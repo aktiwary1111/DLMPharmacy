@@ -267,13 +267,13 @@ try {
   const allowedCors = await context.request.fetch(`${base}/api/v1/auth/session`, {
     method: 'OPTIONS',
     headers: {
-      Origin: 'https://localhost',
+      Origin: 'https://trusted.localhost',
       'Access-Control-Request-Method': 'POST',
       'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
     }
   });
   console.log('Allowed CORS preflight status and headers:', allowedCors.status(), JSON.stringify(allowedCors.headers()));
-  assert.equal(allowedCors.headers()['access-control-allow-origin'], 'https://localhost',
+  assert.equal(allowedCors.headers()['access-control-allow-origin'], 'https://trusted.localhost',
     'configured browser origin must receive the exact CORS allow-origin value');
 
   console.log('PR460 browser/security verification passed: bootstrap, login, session rotation, authenticated API, logout, SMTP delivery, reset token, single-use token, old/new password, HTTPS cookie flags, and CORS rejection.');
