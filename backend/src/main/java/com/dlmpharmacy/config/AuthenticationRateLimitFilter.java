@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -28,10 +29,13 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final Set<String> trustedProxyAddresses;
 
+    @Autowired
     public AuthenticationRateLimitFilter(@Value("${dlm.security.rate-limit.trusted-proxies:}") java.util.List<String> trustedProxies) {
         this.trustedProxyAddresses = trustedProxies == null ? Set.of() : trustedProxies.stream()
             .map(String::trim).filter(value -> !value.isEmpty()).collect(Collectors.toUnmodifiableSet());
     }
+
+    public AuthenticationRateLimitFilter() { this(java.util.List.of()); }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
