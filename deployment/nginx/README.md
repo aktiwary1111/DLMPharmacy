@@ -24,6 +24,10 @@ All Spring Boot replicas must sit behind one logical, shared edge enforcement po
 
 The production profile uses Spring Session JDBC with the same PostgreSQL database, so the `JSESSIONID` resolves to a shared session on every application replica. Apply `backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql` to an existing Pharmacy database before enabling the production profile; fresh databases also receive these tables from `db/schema.sql`. Keep all replicas pointed at the same database and do not set `spring.session.jdbc.initialize-schema` to create/overwrite production tables automatically. The application checks the persisted password hash on each authenticated request, so a password reset/change invalidates the shared session when any replica next receives it. CI verifies this against two independently started application processes.
 
+## Production SMTP requirement
+
+The production profile requires explicit `DLM_BILL_EMAIL_SMTP_HOST`, `DLM_BILL_EMAIL_SENDER`, and `DLM_BILL_EMAIL_SMTP_PASSWORD` values; the port defaults to 587. Use exactly one encrypted transport: STARTTLS (`DLM_BILL_EMAIL_SMTP_STARTTLS=true`, default) or implicit SSL (`DLM_BILL_EMAIL_SMTP_SSL=true`). Startup fails if credentials are missing, both transport modes are enabled, or plaintext SMTP is selected without the explicit test-only override. Keep `DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP=false` in production. CI sets that override only for its isolated Mailpit test service.
+
 ## Multi-node edge requirement
 
 Nginx OSS shared-memory zones are shared across workers on one Nginx host, not across independent gateway pods/VMs. If the edge tier itself has multiple active nodes, do not rely on these local zones for a cluster-wide quota. Configure the cloud provider's shared WAF/API-gateway rate-based rule (aggregated by source IP) in front of every edge node, and retain the Nginx/app limits as additional layers. A deployment is not production-ready until that shared policy is attached to the public entry point and its effective policy has been tested.
