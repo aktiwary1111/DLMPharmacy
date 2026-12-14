@@ -54,7 +54,7 @@ public class SecurityConfig {
         List<RequestMatcher> matchers = new ArrayList<>();
         for (String path : List.of(
             "/", "/index.html", "/login", "/login.html", "/setup.html",
-            "/change-password.html", "/reset-password.html"
+            "/change-password.html", "/reset-password.html", "/forgot-password.html"
         )) {
             matchers.add(new AntPathRequestMatcher(path));
         }
