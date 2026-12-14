@@ -43,7 +43,10 @@ public class AuthController {
     }
 
     @GetMapping("/csrf")
-    public ResponseEntity<?> csrf(CsrfToken csrfToken) {
+    public ResponseEntity<?> csrf(CsrfToken csrfToken, HttpServletRequest request) {
+        // Establish a real anonymous session before login so the browser can
+        // verify that the session identifier is rotated at authentication.
+        request.getSession(true);
         return ResponseEntity.ok(Map.of("headerName", csrfToken.getHeaderName(), "token", csrfToken.getToken()));
     }
 
