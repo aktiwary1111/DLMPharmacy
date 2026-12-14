@@ -1,6 +1,8 @@
 package com.dlmpharmacy.config;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,8 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Per-instance emergency throttling for credential and password-reset endpoints.
- * Uses the socket peer address, never an untrusted X-Forwarded-For header.
- * Multi-instance deployments should additionally enforce shared edge/API-gateway limits.
+ * Production must additionally enforce a shared rate limit at the common edge
+ * gateway/WAF in front of every application replica.
  */
 @Component
 public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
@@ -55,51 +57,79 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
         if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_KEYS) {
             windows.entrySet().removeIf(entry -> now - entry.getValue().startedAt >= WINDOW_MILLIS);
             if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_KEYS) {
-                response.setStatus(429);
-                response.setHeader("Retry-After", "900");
-                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write("{\"message\":\"Authentication capacity is temporarily busy. Please retry later.\"}");
+                reject(response, 900, "Authentication capacity is temporarily busy. Please retry later.");
                 return;
             }
         }
         Window window = windows.compute(key, (ignored, current) ->
                 current == null || now - current.startedAt >= WINDOW_MILLIS
                         ? new Window(now, new AtomicInteger(0)) : current);
-
         if (windows.size() > MAX_TRACKED_KEYS) {
             windows.entrySet().removeIf(entry -> now - entry.getValue().startedAt >= WINDOW_MILLIS);
         }
         if (window.count.incrementAndGet() > limit) {
-            response.setStatus(429);
-            response.setHeader("Retry-After", String.valueOf(Math.max(1, (window.startedAt + WINDOW_MILLIS - now) / 1000)));
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            response.setCharacterEncoding("UTF-8");
-            response.getWriter().write("{\"message\":\"Too many attempts. Please wait before trying again.\"}");
+            reject(response, (int) Math.max(1, (window.startedAt + WINDOW_MILLIS - now) / 1000),
+                    "Too many attempts. Please wait before trying again.");
             return;
         }
         chain.doFilter(request, response);
     }
 
+    private static void reject(HttpServletResponse response, int retryAfter, String message) throws IOException {
+        response.setStatus(429);
+        response.setHeader("Retry-After", String.valueOf(retryAfter));
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"message\":\"" + message + "\"}");
+    }
+
     /**
-     * Trust forwarded client identity only when the immediate socket peer is
-     * explicitly allowlisted. Proxies must overwrite/append X-Forwarded-For.
-     * Walking from right to left prevents a client-supplied leftmost spoof.
+     * Walk X-Forwarded-For from the socket peer toward the client. The first
+     * untrusted hop is the client. This is safe only when every trusted edge
+     * proxy appends the actual socket peer and does not pass a client-supplied
+     * header unchanged. Invalid chains fall back to the socket peer.
      */
     private String resolveClientAddress(HttpServletRequest request) {
         String peer = request.getRemoteAddr();
-        if (peer == null || !trustedProxyAddresses.contains(peer)) return peer == null ? "unknown" : peer;
+        if (peer == null || !isIpLiteral(peer) || !trustedProxyAddresses.contains(peer)) {
+            return peer == null ? "unknown" : peer;
+        }
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded == null || forwarded.isBlank()) return peer;
-        String[] hops = forwarded.split(",");
+        String[] hops = forwarded.split(",", -1);
         String candidate = peer;
         for (int i = hops.length - 1; i >= 0; i--) {
             String hop = hops[i].trim();
-            if (hop.isEmpty() || hop.length() > 64 || hop.chars().anyMatch(Character::isWhitespace)) return peer;
+            if (!isIpLiteral(hop)) return peer;
             candidate = hop;
             if (!trustedProxyAddresses.contains(hop)) return hop;
         }
         return candidate;
     }
+
+    private static boolean isIpLiteral(String value) {
+        if (value == null || value.isEmpty() || value.length() > 64
+                || value.chars().anyMatch(Character::isWhitespace)) return false;
+        if (value.indexOf(':') < 0) {
+            String[] octets = value.split("\\.", -1);
+            if (octets.length != 4) return false;
+            for (String octet : octets) {
+                if (octet.isEmpty() || octet.length() > 3 || !octet.chars().allMatch(Character::isDigit)) return false;
+                try {
+                    if (Integer.parseInt(octet) > 255) return false;
+                } catch (NumberFormatException ex) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (!value.matches("[0-9A-Fa-f:.]+")) return false;
+        try {
+            return InetAddress.getByName(value).getAddress().length == 16;
+        } catch (UnknownHostException ex) {
+            return false;
+        }
+    }
+
     private record Window(long startedAt, AtomicInteger count) {}
 }
