@@ -128,8 +128,10 @@ try {
   });
   assert.equal(secondSessionBeforeReset, 200, 'second independent session must be authenticated before reset');
 
-  await page.goto(`${base}/reset-password.html`);
-  await page.locator('[name="token"]').fill(token);
+  const resetPageResponse = await page.goto(`${base}/reset-password.html`);
+  assert.equal(resetPageResponse?.status(), 200, `reset page must load; url=${page.url()}`);
+  await page.locator('#resetPasswordForm input[name="token"]').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('#resetPasswordForm input[name="token"]').fill(token);
   await page.locator('[name="newPassword"]').fill(newPassword);
   await page.locator('[name="confirmPassword"]').fill(newPassword);
   await page.locator('#resetBtn').click();
