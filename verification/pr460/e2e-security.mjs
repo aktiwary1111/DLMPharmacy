@@ -104,7 +104,8 @@ try {
     if (candidate) {
       const id = candidate.ID || candidate.Id || candidate.id;
       const detail = await (await fetch(`${mailpit}/api/v1/message/${id}`)).json();
-      message = JSON.stringify(detail);
+      const textResponse = await fetch(`${mailpit}/view/${id}.txt`);
+      message = textResponse.ok ? await textResponse.text() : String(detail.Text || detail.HTML || '');
       break;
     }
     await new Promise(resolve => setTimeout(resolve, 1000));
