@@ -17,6 +17,16 @@ spring:
       initialize-schema: never
       table-name: SPRING_SESSION
 
+dlm:
+  bill:
+    email:
+      smtp-host: ${DLM_BILL_EMAIL_SMTP_HOST}
+      smtp-port: ${DLM_BILL_EMAIL_SMTP_PORT:587}
+      sender: ${DLM_BILL_EMAIL_SENDER}
+      smtp-password: ${DLM_BILL_EMAIL_SMTP_PASSWORD}
+      starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}
+      ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}
+
 server:
   # Native Tomcat RemoteIpValve validates the socket peer against this exact
   # proxy regex before it honors X-Forwarded-* headers.
