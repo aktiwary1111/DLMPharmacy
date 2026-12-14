@@ -1056,110 +1056,7 @@ ALTER TABLE pharmacy_business_profile ADD COLUMN IF NOT EXISTS postal_code VARCH
 
 ALTER TABLE pharmacy_business_profile ADD COLUMN IF NOT EXISTS country VARCHAR(80) NOT NULL DEFAULT 'India';
 
-CREATE INDEX IF NOT EXISTS idx_role_page_permissions_role ON role_page_permissions(role_id);
 
-CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_catalogue_id ON pharmacy_medicines(catalogue_id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_name ON pharmacy_medicines (LOWER(medicine_name));
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_generic ON pharmacy_medicines (LOWER(generic_name));
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_staff_employee_id ON pharmacy_staff(LOWER(employee_id)) WHERE employee_id IS NOT NULL AND employee_id<>'';
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_doctors_doctor_id ON pharmacy_doctors(doctor_id);
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_pharmacy_doctors_name ON pharmacy_doctors(LOWER(doctor_name));
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_stock_batches_expiry ON pharmacy_stock_batches(expiry_date);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_stock_ledger_medicine_date ON pharmacy_stock_ledger(medicine_id,transaction_at);
-
-CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_date ON pharmacy_supplier_ledger(supplier_id,transaction_at);
-
-CREATE INDEX IF NOT EXISTS idx_purchase_returns_purchase ON pharmacy_purchase_returns(purchase_id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_batch_fefo ON pharmacy_stock_batches(medicine_id,expiry_date,id) WHERE quantity_on_hand>0;
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_sales_date ON pharmacy_sales(invoice_date);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_audit_entity ON pharmacy_audit_log(entity_type,entity_id,occurred_at);
-
-CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_name ON medicine_catalogue (LOWER(product_name));
-
-CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_generic ON medicine_catalogue (LOWER(generic_name));
-
-
-CREATE INDEX IF NOT EXISTS idx_catalogue_ingredients_catalogue ON medicine_catalogue_ingredients(catalogue_id,sort_order);
-
-CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue_identifiers(identifier_value);
-
-CREATE INDEX IF NOT EXISTS idx_catalogue_aliases_text ON medicine_catalogue_aliases(LOWER(alias_text));
-
-CREATE INDEX IF NOT EXISTS idx_stock_batches_status_expiry ON pharmacy_stock_batches(batch_status,expiry_date);
-
-CREATE INDEX IF NOT EXISTS idx_stock_batches_supplier_invoice ON pharmacy_stock_batches(supplier_id,purchase_invoice_id);
-
-CREATE INDEX IF NOT EXISTS idx_purchase_lines_batch_id ON pharmacy_purchase_lines(batch_id);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_stock_ledger_idempotency ON pharmacy_stock_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_stock_ledger_source_line ON pharmacy_stock_ledger(reference_type,reference_id,source_line_id);
-
-CREATE INDEX IF NOT EXISTS idx_stock_ledger_actor_date ON pharmacy_stock_ledger(performed_by,transaction_at);
-
--- manufacturer/pack/market identity needs reviewed matching before consolidation.
-CREATE INDEX IF NOT EXISTS idx_medicine_master_barcode ON pharmacy_medicines(barcode) WHERE barcode IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_medicine_master_active_name ON pharmacy_medicines(active,LOWER(medicine_name));
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_manufacturer ON pharmacy_medicines(manufacturer_id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_therapeutic_category ON pharmacy_medicines(LOWER(therapeutic_category));
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_one_primary_identifier
-  ON medicine_catalogue_identifiers(catalogue_id) WHERE is_primary=TRUE;
-
-CREATE INDEX IF NOT EXISTS idx_medicine_product_image_gallery_medicine ON medicine_product_image_gallery(medicine_id,sort_order,id);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_product_image_gallery_primary ON medicine_product_image_gallery(medicine_id) WHERE is_primary=TRUE;
-
-CREATE INDEX IF NOT EXISTS idx_stock_blocks_batch ON pharmacy_stock_blocks(batch_id,status);
-
-CREATE INDEX IF NOT EXISTS idx_opening_stock_date ON pharmacy_opening_stock_entries(opening_date,status);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_opening_stock_batch ON pharmacy_opening_stock_lines(medicine_id,batch_number,expiry_date);
-
-the expression index also
--- prevents legacy EAN/UPC labels from duplicating canonical GTIN values.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_gtin_canonical
-  ON medicine_catalogue_identifiers (
-    (CASE identifier_scheme WHEN 'EAN' THEN 'GTIN-13' WHEN 'UPC' THEN 'GTIN-12' ELSE identifier_scheme END),
-    identifier_value,
-    packaging_level
-  )
-  WHERE identifier_scheme IN ('GTIN-8','GTIN-12','GTIN-13','GTIN-14','EAN','UPC');
-
--- UPIC identifies the product, not an individual packaging level.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_upic_value
-  ON medicine_catalogue_identifiers(identifier_value)
-  WHERE identifier_scheme='UPIC';
-
-CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_scheme_value
-  ON medicine_catalogue_identifiers(identifier_scheme,identifier_value);
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_journal_source ON pharmacy_journal_entries(source_type,source_id) WHERE source_id IS NOT NULL;
-
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_journal_reversal ON pharmacy_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_date ON pharmacy_journal_entries(journal_date,id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_lines_account ON pharmacy_journal_lines(account_id,journal_id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_branch_date ON pharmacy_journal_entries(branch_id,journal_date,id);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_gst_business ON pharmacy_gst_registrations(business_id,status);
-
-CREATE INDEX IF NOT EXISTS idx_pharmacy_branch_gst_branch ON pharmacy_branch_gst_mapping(branch_id,effective_from,effective_to);
 
 -- Stock movement history is append-only; corrections must be compensating movements.
 CREATE OR REPLACE FUNCTION pharmacy_reject_stock_ledger_mutation() RETURNS trigger
@@ -1582,6 +1479,112 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_staff_login_user ON pharmacy_staff
 INSERT INTO roles(business_id,code,name,description,system_role,active)
 SELECT b.id,'OWNER','Owner','Business-wide ownership and administration',TRUE,TRUE FROM businesses b
 ON CONFLICT(business_id,code) DO UPDATE SET name='Owner',description='Business-wide ownership and administration',active=TRUE;
+
+-- All secondary indexes are created after additive schema migrations.
+CREATE INDEX IF NOT EXISTS idx_role_page_permissions_role ON role_page_permissions(role_id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_catalogue_id ON pharmacy_medicines(catalogue_id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_name ON pharmacy_medicines (LOWER(medicine_name));
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_generic ON pharmacy_medicines (LOWER(generic_name));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_staff_employee_id ON pharmacy_staff(LOWER(employee_id)) WHERE employee_id IS NOT NULL AND employee_id<>'';
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_doctors_doctor_id ON pharmacy_doctors(doctor_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pharmacy_doctors_name ON pharmacy_doctors(LOWER(doctor_name));
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_stock_batches_expiry ON pharmacy_stock_batches(expiry_date);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_stock_ledger_medicine_date ON pharmacy_stock_ledger(medicine_id,transaction_at);
+
+CREATE INDEX IF NOT EXISTS idx_supplier_ledger_supplier_date ON pharmacy_supplier_ledger(supplier_id,transaction_at);
+
+CREATE INDEX IF NOT EXISTS idx_purchase_returns_purchase ON pharmacy_purchase_returns(purchase_id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_batch_fefo ON pharmacy_stock_batches(medicine_id,expiry_date,id) WHERE quantity_on_hand>0;
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_sales_date ON pharmacy_sales(invoice_date);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_audit_entity ON pharmacy_audit_log(entity_type,entity_id,occurred_at);
+
+CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_name ON medicine_catalogue (LOWER(product_name));
+
+CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_generic ON medicine_catalogue (LOWER(generic_name));
+
+
+CREATE INDEX IF NOT EXISTS idx_catalogue_ingredients_catalogue ON medicine_catalogue_ingredients(catalogue_id,sort_order);
+
+CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue_identifiers(identifier_value);
+
+CREATE INDEX IF NOT EXISTS idx_catalogue_aliases_text ON medicine_catalogue_aliases(LOWER(alias_text));
+
+CREATE INDEX IF NOT EXISTS idx_stock_batches_status_expiry ON pharmacy_stock_batches(batch_status,expiry_date);
+
+CREATE INDEX IF NOT EXISTS idx_stock_batches_supplier_invoice ON pharmacy_stock_batches(supplier_id,purchase_invoice_id);
+
+CREATE INDEX IF NOT EXISTS idx_purchase_lines_batch_id ON pharmacy_purchase_lines(batch_id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_stock_ledger_idempotency ON pharmacy_stock_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_stock_ledger_source_line ON pharmacy_stock_ledger(reference_type,reference_id,source_line_id);
+
+CREATE INDEX IF NOT EXISTS idx_stock_ledger_actor_date ON pharmacy_stock_ledger(performed_by,transaction_at);
+
+-- manufacturer/pack/market identity needs reviewed matching before consolidation.
+CREATE INDEX IF NOT EXISTS idx_medicine_master_barcode ON pharmacy_medicines(barcode) WHERE barcode IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_medicine_master_active_name ON pharmacy_medicines(active,LOWER(medicine_name));
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_manufacturer ON pharmacy_medicines(manufacturer_id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_therapeutic_category ON pharmacy_medicines(LOWER(therapeutic_category));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_one_primary_identifier
+  ON medicine_catalogue_identifiers(catalogue_id) WHERE is_primary=TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_medicine_product_image_gallery_medicine ON medicine_product_image_gallery(medicine_id,sort_order,id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_product_image_gallery_primary ON medicine_product_image_gallery(medicine_id) WHERE is_primary=TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_stock_blocks_batch ON pharmacy_stock_blocks(batch_id,status);
+
+CREATE INDEX IF NOT EXISTS idx_opening_stock_date ON pharmacy_opening_stock_entries(opening_date,status);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_opening_stock_batch ON pharmacy_opening_stock_lines(medicine_id,batch_number,expiry_date);
+
+the expression index also
+-- prevents legacy EAN/UPC labels from duplicating canonical GTIN values.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_gtin_canonical
+  ON medicine_catalogue_identifiers (
+    (CASE identifier_scheme WHEN 'EAN' THEN 'GTIN-13' WHEN 'UPC' THEN 'GTIN-12' ELSE identifier_scheme END),
+    identifier_value,
+    packaging_level
+  )
+  WHERE identifier_scheme IN ('GTIN-8','GTIN-12','GTIN-13','GTIN-14','EAN','UPC');
+
+-- UPIC identifies the product, not an individual packaging level.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_upic_value
+  ON medicine_catalogue_identifiers(identifier_value)
+  WHERE identifier_scheme='UPIC';
+
+CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_scheme_value
+  ON medicine_catalogue_identifiers(identifier_scheme,identifier_value);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_journal_source ON pharmacy_journal_entries(source_type,source_id) WHERE source_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pharmacy_journal_reversal ON pharmacy_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_date ON pharmacy_journal_entries(journal_date,id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_lines_account ON pharmacy_journal_lines(account_id,journal_id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_journal_branch_date ON pharmacy_journal_entries(branch_id,journal_date,id);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_gst_business ON pharmacy_gst_registrations(business_id,status);
+
+CREATE INDEX IF NOT EXISTS idx_pharmacy_branch_gst_branch ON pharmacy_branch_gst_mapping(branch_id,effective_from,effective_to);
 
 -- External catalogue fields are introduced by the ALTER TABLE migration above.
 CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_external ON medicine_catalogue(catalogue_source, external_catalogue_id);
