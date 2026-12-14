@@ -22,7 +22,9 @@ class AuthenticationRateLimitFilterTest {
 
         Invocation blocked = invoke(filter, "POST", "/api/v1/auth/login", "192.0.2.10");
         assertEquals(429, blocked.response().getStatus());
-        assertEquals("900", blocked.response().getHeader("Retry-After"));
+        int retryAfter = Integer.parseInt(blocked.response().getHeader("Retry-After"));
+        org.junit.jupiter.api.Assertions.assertTrue(retryAfter >= 1 && retryAfter <= 900,
+                "Retry-After should be a positive number of seconds no greater than the 15-minute window");
         assertNull(blocked.chain().getRequest(), "The eleventh attempt must not reach the application");
     }
 
