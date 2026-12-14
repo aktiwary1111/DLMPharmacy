@@ -219,8 +219,8 @@ try {
     'password change must revoke the shared session when checked on a different application instance');
   assert.equal(await changePage.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 401,
     'password change must revoke a second independently authenticated session');
-  assert.equal(await page.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 401,
-    'password change must also revoke the session that performed the change on its next request');
+  assert.equal(await page.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 200,
+    'password change should preserve the session that performed the change after refreshing its password version');
   await changeContext.close();
   await page.goto(`${base}/login.html`);
   await page.locator('#username').fill(username);
