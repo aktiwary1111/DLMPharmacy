@@ -106,6 +106,55 @@ class AuthenticationRateLimitFilterTest {
         assertEquals(429, blocked.getStatus(), "untrusted X-Forwarded-For must not bypass the per-client limit");
     }
 
+    @Test
+    void resolvesClientBehindMultipleTrustedProxyHopsAndIgnoresSpoofedPrefix() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(
+                java.util.List.of("10.0.0.10", "10.0.0.20"));
+        String actualClient = "198.51.100.44";
+        String chain = "203.0.113.99, " + actualClient + ", 10.0.0.10";
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertNotNull(invokeForwardedChain(filter, "10.0.0.20", chain).chain().getRequest());
+        }
+        assertEquals(429, invokeForwardedChain(filter, "10.0.0.20", chain).response().getStatus(),
+                "a spoofed leftmost value must not create a fresh quota when the edge appends the actual client");
+        assertEquals(200, invokeForwardedChain(filter, "10.0.0.20",
+                "203.0.113.99, 198.51.100.45, 10.0.0.10").response().getStatus(),
+                "a different actual client must receive an independent quota");
+    }
+
+    @Test
+    void malformedForwardedChainsFallBackToTheTrustedSocketPeer() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertNotNull(invokeForwardedChain(filter, "10.0.0.10", "198.51.100.70, invalid-hop")
+                    .chain().getRequest());
+        }
+        assertEquals(429, invokeForwardedChain(filter, "10.0.0.10", "198.51.100.71")
+                .response().getStatus(),
+                "malformed forwarded data must fall back to the same proxy peer bucket, not mint client identities");
+    }
+
+    @Test
+    void rejectsNonIpAndOutOfRangeForwardedValues() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertNotNull(invokeForwardedChain(filter, "10.0.0.10", "999.1.1.1").chain().getRequest());
+        }
+        assertEquals(429, invokeForwardedChain(filter, "10.0.0.10", "not-an-ip").response().getStatus());
+    }
+
+    private static Invocation invokeForwardedChain(AuthenticationRateLimitFilter filter, String proxy, String chainValue)
+            throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        request.setServletPath("/api/v1/auth/login");
+        request.setRemoteAddr(proxy);
+        request.addHeader("X-Forwarded-For", chainValue);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        return new Invocation(response, chain);
+    }
+
     private static Invocation invokeForwarded(AuthenticationRateLimitFilter filter, String proxy, String client)
             throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
