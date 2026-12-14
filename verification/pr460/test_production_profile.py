@@ -20,6 +20,11 @@ EDGE_DOC = ROOT / "deployment/nginx/README.md"
 E2E = ROOT / "verification/pr460/e2e-security.mjs"
 PROXY_TESTS = ROOT / "backend/src/test/java/com/dlmpharmacy/config/AuthenticationRateLimitFilterTest.java"
 SESSION_FILTER = ROOT / "backend/src/main/java/com/dlmpharmacy/config/PasswordVersionSessionFilter.java"
+POM = ROOT / "backend/pom.xml"
+SESSION_MIGRATION = ROOT / "backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql"
+SESSION_COOKIE = ROOT / "backend/src/main/java/com/dlmpharmacy/config/ProductionSessionCookieConfig.java"
+PR_WORKFLOW = ROOT / ".github/workflows/pr460-integration-verification.yml"
+PRINCIPAL = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthenticatedPharmacyUser.java"
 
 prod = PROD.read_text(encoding="utf-8")
 security = SECURITY.read_text(encoding="utf-8")
@@ -39,6 +44,11 @@ edge_doc = EDGE_DOC.read_text(encoding="utf-8")
 e2e = E2E.read_text(encoding="utf-8")
 proxy_tests = PROXY_TESTS.read_text(encoding="utf-8")
 session_filter = SESSION_FILTER.read_text(encoding="utf-8")
+pom = POM.read_text(encoding="utf-8")
+session_migration = SESSION_MIGRATION.read_text(encoding="utf-8")
+session_cookie = SESSION_COOKIE.read_text(encoding="utf-8")
+pr_workflow = PR_WORKFLOW.read_text(encoding="utf-8")
+principal = PRINCIPAL.read_text(encoding="utf-8")
 
 checks = [
     ("production DB URL is mandatory", re.search(r"url:\s*\$\{DB_URL\}\s*$", prod, re.M) is not None),
@@ -57,6 +67,12 @@ checks = [
     ("proxy-chain tests cover multi-hop and malformed forwarded headers", "resolvesClientBehindMultipleTrustedProxyHops" in proxy_tests and "malformedForwardedChainsFallBack" in proxy_tests),
     ("session filter revokes changed-password sessions", "user.password().equals(currentHashes.get(0))" in session_filter and "session.invalidate()" in session_filter),
     ("browser E2E tests verify password-change session revocation", "password change must revoke a second independently authenticated session" in e2e),
+    ("production uses shared JDBC-backed HTTP sessions", "spring-session-jdbc" in pom and "store-type: jdbc" in prod and "initialize-schema: never" in prod),
+    ("shared session schema is additive and idempotent", "CREATE TABLE IF NOT EXISTS spring_session (" in session_migration and "CREATE TABLE IF NOT EXISTS spring_session_attributes" in session_migration),
+    ("authenticated principal is serializable for JDBC session storage", "implements UserDetails, java.io.Serializable" in principal),
+    ("production session cookie preserves secure JSESSIONID contract", 'setCookieName("JSESSIONID")' in session_cookie and 'setUseSecureCookie(true)' in session_cookie and 'setSameSite("Strict")' in session_cookie),
+    ("CI starts a second application replica and routes same-origin test traffic to it", "-Dserver.port=8082" in pr_workflow and "proxy_pass http://127.0.0.1:8082;" in pr_workflow),
+    ("browser E2E verifies reset and password-change revocation on the second replica", "secondarySessionStatus(secondPage)" in e2e and "secondarySessionStatus(changePage)" in e2e),
     ("shared edge gateway defines common auth rate-limit zones", "limit_req_zone $binary_remote_addr zone=dlm_auth_login" in edge_nginx and "limit_req zone=dlm_auth_login" in edge_nginx),
     ("edge proxy overwrites client-supplied forwarded address", "proxy_set_header X-Forwarded-For $remote_addr;" in edge_doc),
     ("multi-node edge requires a shared provider WAF/API gateway", "multiple active nodes" in edge_doc and "shared WAF/API-gateway" in edge_doc),
