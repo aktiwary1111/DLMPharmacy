@@ -180,6 +180,11 @@ jobs:
           curl -kfsS https://localhost/actuator/health
           curl -kfsSI https://localhost/actuator/health | grep -Eiq '^Strict-Transport-Security:'
           test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
+          first_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.1' https://localhost/__edge-rate-limit-probe)"
+          second_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.2' https://localhost/__edge-rate-limit-probe)"
+          test "$first_edge_status" = "204"
+          test "$second_edge_status" = "429"
+          echo "Shared edge rate-limit probe passed; client-supplied X-Forwarded-For did not mint a new quota."
       - name: Verify optional real staging HTTPS endpoint
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
         env:
