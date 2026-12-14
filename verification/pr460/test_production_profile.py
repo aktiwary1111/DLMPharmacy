@@ -77,6 +77,8 @@ checks = [
     ("production JSESSIONID cookie name is explicit", "name: JSESSIONID" in prod),
     ("authenticated principal is serializable for JDBC session storage", "implements UserDetails, java.io.Serializable" in principal),
     ("production session cookie preserves secure JSESSIONID contract", 'setCookieName("JSESSIONID")' in session_cookie and 'setUseSecureCookie(true)' in session_cookie and 'setSameSite("Strict")' in session_cookie),
+    ("production SMTP host, sender and password are explicit deployment requirements", "smtp-host: ${DLM_BILL_EMAIL_SMTP_HOST}" in prod and "sender: ${DLM_BILL_EMAIL_SENDER}" in prod and "smtp-password: ${DLM_BILL_EMAIL_SMTP_PASSWORD}" in prod),
+    ("production SMTP defaults to STARTTLS and keeps SSL mode explicit", "starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}" in prod and "ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}" in prod),
     ("CI starts a second application replica and routes same-origin test traffic to it", "-Dserver.port=8082" in pr_workflow and "proxy_pass http://127.0.0.1:8082;" in pr_workflow),
     ("browser E2E verifies reset and password-change revocation on the second replica", "secondarySessionStatus(secondPage)" in e2e and "secondarySessionStatus(changePage)" in e2e),
     ("shared edge gateway defines common auth rate-limit zones", "limit_req_zone $binary_remote_addr zone=dlm_auth_login" in edge_nginx and "limit_req zone=dlm_auth_login" in edge_nginx),
