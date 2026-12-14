@@ -198,6 +198,8 @@ jobs:
           sudo nginx -s quit || true
           sudo nginx
           curl -kfsS https://localhost/actuator/health
+          curl -kfsS --tlsv1.2 --tls-max 1.2 https://localhost/actuator/health >/dev/null
+          curl -kfsS --tlsv1.3 --tls-max 1.3 https://localhost/actuator/health >/dev/null
           curl -kfsSI https://localhost/actuator/health | grep -Eiq '^Strict-Transport-Security:'
           test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
           first_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.1' https://localhost/__edge-rate-limit-probe)"
