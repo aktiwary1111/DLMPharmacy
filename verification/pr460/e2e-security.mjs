@@ -39,7 +39,8 @@ try {
   await page.evaluate(() => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
   const before = await context.cookies(base);
   const beforeSession = before.find(c => c.name === 'JSESSIONID');
-  // If the framework has already created an anonymous session, preserve its id for fixation comparison.\n  const anonymousSessionId = beforeSession?.value || null;
+  // If the framework has already created an anonymous session, preserve its id for fixation comparison.
+  const anonymousSessionId = beforeSession?.value || null;
 
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(password);
@@ -48,7 +49,8 @@ try {
   const after = await context.cookies(base);
   const sessionCookie = after.find(c => c.name === 'JSESSIONID');
   assert.ok(sessionCookie, 'authenticated JSESSIONID should exist');
-  if (anonymousSessionId) assert.notEqual(sessionCookie.value, anonymousSessionId, 'session id must rotate on login');\n  assert.equal(sessionCookie.sameSite, 'Strict', 'production session cookie must use SameSite=Strict');
+  if (anonymousSessionId) assert.notEqual(sessionCookie.value, anonymousSessionId, 'session id must rotate on login');
+  assert.equal(sessionCookie.sameSite, 'Strict', 'production session cookie must use SameSite=Strict');
   assert.equal(sessionCookie.secure, true, 'production session cookie must be Secure');
   assert.equal(sessionCookie.httpOnly, true, 'production session cookie must be HttpOnly');
   assert.match((await page.locator('body').innerText()).toLowerCase(), /dashboard|inventory|pharmacy|welcome/);
@@ -58,7 +60,21 @@ try {
     return { status: r.status, body: await r.json() };
   });
   assert.equal(me.status, 200);
-  assert.equal(me.body.username, username);\n  await page.evaluate(() => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));\n  const authenticatedCookies = await context.cookies(base);\n  const csrfCookie = authenticatedCookies.find(c => c.name === 'XSRF-TOKEN');\n  assert.ok(csrfCookie, 'CSRF cookie should be issued for authenticated browser requests');\n  const csrfRejected = await context.request.post(`${base}/api/v1/auth/logout`);\n  assert.equal(csrfRejected.status(), 403, 'state-changing request without CSRF token must be rejected');\n  const dashboard = await page.evaluate(async () => {\n    const r = await fetch('/api/v1/pharmacy/dashboard/summary', { credentials: 'same-origin' });\n    return { status: r.status, body: await r.json() };\n  });\n  assert.equal(dashboard.status, 200, 'dashboard summary API must load after login');\n  assert.ok(['medicineCount','supplierCount','customerCount'].every(k => k in dashboard.body), 'dashboard summary should include its expected counters');\n  await page.locator('#nav').waitFor({ state: 'visible' });\n  assert.ok((await page.locator('#nav').innerText()).trim().length > 0, 'authenticated navigation should render');
+  assert.equal(me.body.username, username);
+  await page.evaluate(() => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
+  const authenticatedCookies = await context.cookies(base);
+  const csrfCookie = authenticatedCookies.find(c => c.name === 'XSRF-TOKEN');
+  assert.ok(csrfCookie, 'CSRF cookie should be issued for authenticated browser requests');
+  const csrfRejected = await context.request.post(`${base}/api/v1/auth/logout`);
+  assert.equal(csrfRejected.status(), 403, 'state-changing request without CSRF token must be rejected');
+  const dashboard = await page.evaluate(async () => {
+    const r = await fetch('/api/v1/pharmacy/dashboard/summary', { credentials: 'same-origin' });
+    return { status: r.status, body: await r.json() };
+  });
+  assert.equal(dashboard.status, 200, 'dashboard summary API must load after login');
+  assert.ok(['medicineCount','supplierCount','customerCount'].every(k => k in dashboard.body), 'dashboard summary should include its expected counters');
+  await page.locator('#nav').waitFor({ state: 'visible' });
+  assert.ok((await page.locator('#nav').innerText()).trim().length > 0, 'authenticated navigation should render');
   const unauthenticatedOtherContext = await browser.newContext({ ignoreHTTPSErrors: true });
   const unauthMe = await unauthenticatedOtherContext.request.get(`${base}/api/v1/auth/me`);
   assert.equal(unauthMe.status(), 401);
