@@ -60,6 +60,7 @@ checks = [
     ("production DB password is mandatory", re.search(r"password:\s*\$\{DB_PASSWORD\}\s*$", prod, re.M) is not None),
     ("production Hibernate schema mode is validate", "ddl-auto: validate" in prod),
     ("production SQL initialization is disabled", re.search(r"sql:\s*\n\s+init:\s*\n\s+mode:\s*never", prod) is not None),
+    ("production Flyway safely baselines pre-existing Pharmacy schema at version 1", "baseline-on-migrate: true" in prod and "baseline-version: 1" in prod),
     ("production first-run setup is disabled", re.search(r"first-run-setup:\s*\n\s+enabled:\s*false", prod) is not None),
     ("production session cookie is Secure and HttpOnly", "secure: true" in prod and "http-only: true" in prod),
     ("production session cookie SameSite is Strict", "same-site: strict" in prod),
