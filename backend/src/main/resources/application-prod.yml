@@ -18,7 +18,7 @@ server:
   forward-headers-strategy: native
   tomcat:
     remoteip:
-      internal-proxies: ${DLM_TRUSTED_PROXY_PATTERN:127\.0\.0\.1}
+      internal-proxies: ${DLM_TRUSTED_PROXY_PATTERN}
   servlet:
     session:
       timeout: 30m
@@ -39,7 +39,7 @@ dlm:
       allowed-origins: ${DLM_CORS_ALLOWED_ORIGINS}
     rate-limit:
       # Comma-separated exact socket-peer IPs of trusted reverse proxies only.
-      trusted-proxies: ${DLM_TRUSTED_PROXY_ADDRESSES:}
+      trusted-proxies: ${DLM_TRUSTED_PROXY_ADDRESSES}
   pharmacy:
     first-run-setup:
       enabled: false
