@@ -114,6 +114,8 @@ public class SecurityConfig {
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(cors -> {})
+            .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts
+                .includeSubDomains(true).maxAgeInSeconds(31_536_000)))
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
