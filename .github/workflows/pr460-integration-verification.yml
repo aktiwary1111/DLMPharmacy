@@ -124,6 +124,7 @@ jobs:
             server_name localhost;
             ssl_certificate /etc/ssl/certs/pr460.crt;
             ssl_certificate_key /etc/ssl/private/pr460.key;
+            add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
             location / {
               proxy_pass http://127.0.0.1:8081;
               proxy_set_header Host $host;
@@ -135,7 +136,8 @@ jobs:
           sudo rm -f /etc/nginx/sites-enabled/default
           sudo ln -s /etc/nginx/sites-available/pr460 /etc/nginx/sites-enabled/pr460
           sudo nginx -t
-          sudo systemctl restart nginx
+          sudo nginx -s quit || true
+          sudo nginx
           curl -kfsS https://localhost/actuator/health
           curl -kfsSI https://localhost/actuator/health | grep -Eiq '^Strict-Transport-Security:'
           test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
