@@ -789,9 +789,7 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS account_status VARCHAR(30) NOT NU
 
 ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS access_level VARCHAR(12) NOT NULL DEFAULT 'NONE';
 
-ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS access_level VARCHAR(12) NOT NULL DEFAULT 'NONE';
-
-DO $
+DO $pr462$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
@@ -802,7 +800,7 @@ BEGIN
             ADD CONSTRAINT ck_role_page_permissions_access_level
             CHECK (access_level IN ('NONE','VIEW','OPERATE'));
     END IF;
-END $;
+END $pr462$;
 
 ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS allow_merge BOOLEAN NOT NULL DEFAULT FALSE;
 
