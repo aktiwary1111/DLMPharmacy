@@ -212,9 +212,9 @@ jobs:
           test "$second_edge_status" = "429"
           echo "Shared edge rate-limit probe passed; client-supplied X-Forwarded-For did not mint a new quota."
       - name: Verify optional real staging HTTPS endpoint
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.staging_url != '') || vars.DLM_STAGING_HTTPS_URL != '' }}
         env:
-          STAGING_URL: ${{ inputs.staging_url }}
+          STAGING_URL: ${{ inputs.staging_url || vars.DLM_STAGING_HTTPS_URL }}
         run: |
           python3 - <<'PY'
           import os, sys
