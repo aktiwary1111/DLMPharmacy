@@ -143,6 +143,31 @@ class AuthenticationRateLimitFilterTest {
         assertEquals(429, invokeForwardedChain(filter, "10.0.0.10", "not-an-ip").response().getStatus());
     }
 
+    @Test
+    void usesTomcatResolvedClientOnlyAfterContainerValidatedTheSocketProxy() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+            request.setServletPath("/api/v1/auth/login");
+            request.setRemoteAddr("198.51.100.80");
+            request.setAttribute("org.apache.catalina.AccessLog.RemoteAddr", "10.0.0.10");
+            request.addHeader("X-Forwarded-For", "203.0.113." + (attempt + 1));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+            filter.doFilter(request, response, chain);
+            assertNotNull(chain.getRequest());
+        }
+        MockHttpServletRequest sameClient = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        sameClient.setServletPath("/api/v1/auth/login");
+        sameClient.setRemoteAddr("198.51.100.80");
+        sameClient.setAttribute("org.apache.catalina.AccessLog.RemoteAddr", "10.0.0.10");
+        sameClient.addHeader("X-Forwarded-For", "203.0.113.250");
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(sameClient, blocked, new MockFilterChain());
+        assertEquals(429, blocked.getStatus(),
+                "the filter must use Tomcat's validated resolved client address, not re-trust a mutable header");
+    }
+
     private static Invocation invokeForwardedChain(AuthenticationRateLimitFilter filter, String proxy, String chainValue)
             throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
