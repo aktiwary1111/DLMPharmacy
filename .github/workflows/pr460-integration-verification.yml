@@ -243,7 +243,7 @@ jobs:
       - name: Install Playwright and PostgreSQL test client
         run: npm install --no-save playwright@1.56.1 pg@8.16.3
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run browser, session, CSRF, SMTP and HTTPS tests
         env:
           BASE_URL: https://localhost
