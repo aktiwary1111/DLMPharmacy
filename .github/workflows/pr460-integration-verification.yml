@@ -147,7 +147,7 @@ jobs:
         run: |
           sudo openssl req -x509 -nodes -newkey rsa:2048 -days 2 -keyout /etc/ssl/private/pr460.key -out /etc/ssl/certs/pr460.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
           sudo tee /etc/nginx/conf.d/pr460-edge-rate-limit.conf >/dev/null <<'NGINX'
-          limit_req_zone $binary_remote_addr zone=pr460_edge_probe:1m rate=1r/1m;
+          limit_req_zone $binary_remote_addr zone=pr460_edge_probe:1m rate=1r/m;
           limit_req_status 429;
           NGINX
           sudo tee /etc/nginx/sites-available/pr460 >/dev/null <<'NGINX'
