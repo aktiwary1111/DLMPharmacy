@@ -5,6 +5,9 @@ spring:
       max-request-size: 20MB
   application:
     name: dlm-pharmacy-backend
+  # Local/dev uses container-managed sessions; production explicitly overrides with JDBC.
+  session:
+    store-type: none
   datasource:
     url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/dlm_pharmacy_pr416}
     username: ${DB_USERNAME:dlmclinicflow_pr17_app}
