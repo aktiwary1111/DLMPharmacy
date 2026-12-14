@@ -13,6 +13,7 @@ CSRF_STATIC = ROOT / "backend/src/main/resources/static/core/CsrfFetch.js"
 APP_HTML = ROOT / "frontend/index.html"
 LOGIN_HTML = ROOT / "frontend/login.html"
 RESET_HTML = ROOT / "frontend/reset-password.html"
+RESET_HTML_STATIC = ROOT / "backend/src/main/resources/static/reset-password.html"
 RESET_JS = ROOT / "frontend/ResetPasswordPage.js"
 LOGIN_JS = ROOT / "frontend/LoginPage.js"
 EDGE_NGINX = ROOT / "deployment/nginx/dlm-pharmacy-edge.conf"
@@ -37,6 +38,7 @@ csrf_static = CSRF_STATIC.read_text(encoding="utf-8")
 app_html = APP_HTML.read_text(encoding="utf-8")
 login_html = LOGIN_HTML.read_text(encoding="utf-8")
 reset_html = RESET_HTML.read_text(encoding="utf-8")
+reset_html_static = RESET_HTML_STATIC.read_text(encoding="utf-8")
 reset_js = RESET_JS.read_text(encoding="utf-8")
 login_js = LOGIN_JS.read_text(encoding="utf-8")
 edge_nginx = EDGE_NGINX.read_text(encoding="utf-8")
@@ -103,6 +105,7 @@ checks = [
     ("reset page loads CSRF helper", "CsrfFetch.js" in reset_html),
     ("reset page loads an existing stylesheet", 'href="/ApplicationCore.css"' in reset_html),
     ("reset page has a closed HTML title element", re.search(r"<title>[^<]*</title>", reset_html, re.IGNORECASE) is not None),
+    ("frontend and backend reset page copies are identical", reset_html == reset_html_static),
     ("forgot password UI calls recovery API", "forgot-password" in login_js and "reset-password.html" in login_js),
 ]
 for name, passed in checks:
