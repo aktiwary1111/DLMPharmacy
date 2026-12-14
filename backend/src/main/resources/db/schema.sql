@@ -1554,7 +1554,7 @@ CREATE INDEX IF NOT EXISTS idx_opening_stock_date ON pharmacy_opening_stock_entr
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_opening_stock_batch ON pharmacy_opening_stock_lines(medicine_id,batch_number,expiry_date);
 
-the expression index also
+-- The expression index prevents legacy EAN/UPC labels from duplicating canonical GTIN values.
 -- prevents legacy EAN/UPC labels from duplicating canonical GTIN values.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_medicine_catalogue_gtin_canonical
   ON medicine_catalogue_identifiers (
