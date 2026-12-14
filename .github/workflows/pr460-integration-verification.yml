@@ -175,7 +175,12 @@ jobs:
           config = config.replace("pharmacy.example.com", "localhost")
           config = config.replace("/etc/letsencrypt/live/localhost/fullchain.pem", "/etc/ssl/certs/pr460.crt")
           config = config.replace("/etc/letsencrypt/live/localhost/privkey.pem", "/etc/ssl/private/pr460.key")
-          probe = """    location = /__edge-rate-limit-probe {
+          probe = """    location ^~ /__node2/ {
+                  rewrite ^/__node2/(.*)$ /$1 break;
+                  proxy_pass http://127.0.0.1:8082;
+                  include /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf;
+              }
+              location = /__edge-rate-limit-probe {
                   limit_req zone=pr460_edge_probe;
                   proxy_pass http://dlm_pharmacy_app/actuator/health;
                   include /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf;
