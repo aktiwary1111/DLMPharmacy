@@ -97,9 +97,11 @@ try {
   // The UI's real forgot-password flow triggers delivery to Mailpit.
   await page.evaluate(() => fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }));
   await page.goto(`${base}/login.html`);
-  page.once('dialog', dialog => dialog.accept(email));
   await page.locator('#forgotPassword').click();
-  await page.getByText(/one-time reset token/i).waitFor({ timeout: 10000 });
+  await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
+  await page.locator('#forgotEmail').fill(email);
+  await page.locator('#forgotSubmit').click();
+  await page.getByText(/if the email address is associated with an active account/i).waitFor({ timeout: 10000 });
 
   let message = null;
   for (let i = 0; i < 30; i++) {
