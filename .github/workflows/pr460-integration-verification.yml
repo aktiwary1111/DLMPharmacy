@@ -146,37 +146,35 @@ jobs:
       - name: Configure local HTTPS reverse proxy and HTTP redirect
         run: |
           sudo openssl req -x509 -nodes -newkey rsa:2048 -days 2 -keyout /etc/ssl/private/pr460.key -out /etc/ssl/certs/pr460.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
-          sudo tee /etc/nginx/conf.d/pr460-edge-rate-limit.conf >/dev/null <<'NGINX'
+          sudo mkdir -p /etc/nginx/snippets
+          sudo tee /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf >/dev/null <<'NGINX'
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $remote_addr;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header Connection "";
+          NGINX
+          sudo tee /etc/nginx/conf.d/pr460-edge-rate-limit-probe.conf >/dev/null <<'NGINX'
           limit_req_zone $binary_remote_addr zone=pr460_edge_probe:1m rate=1r/m;
-          limit_req_status 429;
           NGINX
-          sudo tee /etc/nginx/sites-available/pr460 >/dev/null <<'NGINX'
-          server {
-            listen 80;
-            server_name localhost;
-            return 308 https://localhost$request_uri;
-          }
-          server {
-            listen 443 ssl;
-            server_name localhost;
-            ssl_certificate /etc/ssl/certs/pr460.crt;
-            ssl_certificate_key /etc/ssl/private/pr460.key;
-            add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-            proxy_hide_header Strict-Transport-Security;
-            location = /__edge-rate-limit-probe {
-              limit_req zone=pr460_edge_probe;
-              return 204;
-            }
-            location / {
-              proxy_pass http://127.0.0.1:8081;
-              proxy_set_header Host $host;
-              proxy_set_header X-Forwarded-Proto https;
-              proxy_set_header X-Forwarded-For $remote_addr;
-            }
-          }
-          NGINX
+          python3 - <<'PY'
+          from pathlib import Path
+          config = Path("deployment/nginx/dlm-pharmacy-edge.conf").read_text()
+          config = config.replace("pharmacy.example.com", "localhost")
+          config = config.replace("/etc/letsencrypt/live/localhost/fullchain.pem", "/etc/ssl/certs/pr460.crt")
+          config = config.replace("/etc/letsencrypt/live/localhost/privkey.pem", "/etc/ssl/private/pr460.key")
+          probe = """    location = /__edge-rate-limit-probe {
+                  limit_req zone=pr460_edge_probe;
+                  return 204;
+              }
+
+          """
+          config = config.replace("    location / {", probe + "    location / {", 1)
+          Path("/tmp/pr460-edge.conf").write_text(config)
+          PY
+          sudo cp /tmp/pr460-edge.conf /etc/nginx/conf.d/pr460-edge.conf
           sudo rm -f /etc/nginx/sites-enabled/default
-          sudo ln -s /etc/nginx/sites-available/pr460 /etc/nginx/sites-enabled/pr460
           sudo nginx -t
           sudo nginx -s quit || true
           sudo nginx
