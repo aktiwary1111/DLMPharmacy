@@ -80,6 +80,10 @@ jobs:
         env:
           PGPASSWORD: pr460_test_only_password
         run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
+      - name: Apply additive PR462 shared-session migration
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
       - name: Verify database safety baseline
         env:
           PGPASSWORD: pr460_test_only_password
@@ -138,10 +142,17 @@ jobs:
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app.log 2>&1 &
           echo $! > /tmp/pr460-app.pid
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then exit 0; fi
+            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then break; fi
             sleep 2
           done
-          cat /tmp/pr460-app.log
+          curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null || { cat /tmp/pr460-app.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app2.log 2>&1 &
+          echo $! > /tmp/pr460-app2.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/pr460-app2.log
           exit 1
       - name: Configure local HTTPS reverse proxy and HTTP redirect
         run: |
