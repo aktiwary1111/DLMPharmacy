@@ -17,7 +17,8 @@ All Spring Boot replicas must sit behind one logical, shared edge enforcement po
   This deliberately replaces, rather than blindly forwards, a client-supplied X-Forwarded-For value. If a load balancer precedes Nginx, configure the Nginx real-IP module with only that load balancer's exact source CIDRs before using the snippet.
 - Replace the sample hostname, certificate paths, and upstream list with deployment values. Do not expose the Spring Boot ports publicly.
 - Set `DLM_TRUSTED_PROXY_ADDRESSES` to the exact private socket IP address(es) from which the application receives connections from this gateway. Do not use broad private-network ranges or `0.0.0.0/0`.
-- Keep Spring's production forwarded-header strategy enabled only behind this explicitly configured proxy boundary.
+- Set `DLM_TRUSTED_PROXY_PATTERN` to a Java-regex alternation of those exact socket IPs, escaping dots (for example, `10\\.0\\.0\\.10|10\\.0\\.0\\.11`). This is consumed by Tomcat's native `RemoteIpValve`; the default is loopback only.
+- Keep Spring's production forwarded-header strategy set to `native`. Tomcat validates the socket peer against `DLM_TRUSTED_PROXY_PATTERN` before rewriting the client address. The application rate limiter uses Tomcat's resolved address only after that validation, and falls back to the raw peer for untrusted connections.
 
 ## Multi-node edge requirement
 
