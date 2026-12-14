@@ -39,10 +39,10 @@ public class PasswordResetService {
         var accounts = jdbc.query("""
             SELECT id, email FROM app_users
             WHERE active=TRUE AND (LOWER(username)=LOWER(?) OR LOWER(COALESCE(email,''))=LOWER(?))
-            ORDER BY id LIMIT 1
+            ORDER BY id LIMIT 2
             """, (rs, row) -> Map.of("id", rs.getObject("id", UUID.class),
                     "email", rs.getString("email") == null ? "" : rs.getString("email")), identifier, identifier);
-        if (accounts.isEmpty()) return;
+        if (accounts.size() != 1) return;
         UUID userId = (UUID) accounts.get(0).get("id");
         String email = String.valueOf(accounts.get(0).get("email"));
         if (email.isBlank()) return;
