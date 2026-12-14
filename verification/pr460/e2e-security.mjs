@@ -6,6 +6,7 @@ const mailpit = process.env.MAILPIT_URL || 'http://127.0.0.1:8025';
 const password = 'TestOnly!Passw0rd-460';
 const newPassword = 'ResetOnly!Passw0rd-461';
 const email = 'pr460-admin@example.invalid';
+const edgeRateLimitInterval = 6100;
 const username = 'pr460-admin';
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -44,6 +45,8 @@ try {
 
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(password);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 15000 });
   const after = await context.cookies(base);
@@ -121,6 +124,8 @@ try {
   await secondPage.goto(`${base}/login.html`);
   await secondPage.locator('#username').fill(username);
   await secondPage.locator('#pwd').fill(password);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await secondPage.locator('#loginForm button[type="submit"]').click();
   await secondPage.waitForURL('**/index.html', { timeout: 15000 });
   const secondSessionBeforeReset = await secondPage.evaluate(async () => {
@@ -165,10 +170,14 @@ try {
   await page.goto(`${base}/login.html`);
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(password);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await page.locator('#loginForm button[type="submit"]').click();
   await page.locator('#loginError').waitFor({ state: 'visible' });
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(newPassword);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 15000 });
 
@@ -179,6 +188,8 @@ try {
   await changePage.goto(`${base}/login.html`);
   await changePage.locator('#username').fill(username);
   await changePage.locator('#pwd').fill(newPassword);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await changePage.locator('#loginForm button[type="submit"]').click();
   await changePage.waitForURL('**/index.html', { timeout: 15000 });
   assert.equal(await changePage.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 200,
@@ -202,10 +213,14 @@ try {
   await page.goto(`${base}/login.html`);
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(newPassword);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await page.locator('#loginForm button[type="submit"]').click();
   await page.locator('#loginError').waitFor({ state: 'visible' });
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(changedPassword);
+  await new Promise(resolve => setTimeout(resolve, edgeRateLimitInterval));
+
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 15000 });
 
