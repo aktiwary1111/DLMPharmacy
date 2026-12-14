@@ -4,7 +4,7 @@ on:
   push:
     branches: [pr460-integration-verification]
   pull_request:
-    branches: [main]
+    branches: [main, pr460-security-hardening]
   workflow_dispatch:
 
 permissions:
