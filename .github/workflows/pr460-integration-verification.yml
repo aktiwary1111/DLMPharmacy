@@ -249,7 +249,9 @@ jobs:
           psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
       - name: Print application log on failure
         if: failure()
-        run: tail -n 300 /tmp/pr460-app.log || true
+        run: |
+          tail -n 300 /tmp/pr460-app.log || true
+          tail -n 300 /tmp/pr460-app2.log || true
       - name: Upload application log on failure
         if: failure()
         uses: actions/upload-artifact@v4
