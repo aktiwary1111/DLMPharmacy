@@ -27,6 +27,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 @Configuration
 public class SecurityConfig {
@@ -100,6 +101,25 @@ public class SecurityConfig {
         repository.setCookiePath("/");
         repository.setHeaderName("X-XSRF-TOKEN");
         return repository;
+    }
+
+    // These OncePerRequestFilters belong only inside Spring Security's chain.
+    // Servlet auto-registration would execute them before SecurityContext loading
+    // and mark them already-filtered, silently skipping the security-chain pass.
+    @Bean
+    FilterRegistrationBean<AuthenticationRateLimitFilter> authenticationRateLimitServletRegistration(
+            AuthenticationRateLimitFilter filter) {
+        FilterRegistrationBean<AuthenticationRateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<PasswordVersionSessionFilter> passwordVersionSessionServletRegistration(
+            PasswordVersionSessionFilter filter) {
+        FilterRegistrationBean<PasswordVersionSessionFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean
