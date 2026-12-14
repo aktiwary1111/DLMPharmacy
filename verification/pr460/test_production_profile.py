@@ -9,6 +9,7 @@ AUTH = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthController.java"
 RESET_SERVICE = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/PasswordResetService.java"
 SCHEMA = ROOT / "backend/src/main/resources/db/schema.sql"
 CSRF_JS = ROOT / "frontend/core/CsrfFetch.js"
+CSRF_STATIC = ROOT / "backend/src/main/resources/static/core/CsrfFetch.js"
 APP_HTML = ROOT / "frontend/index.html"
 LOGIN_HTML = ROOT / "frontend/login.html"
 RESET_HTML = ROOT / "frontend/reset-password.html"
@@ -22,6 +23,7 @@ auth = AUTH.read_text(encoding="utf-8")
 reset_service = RESET_SERVICE.read_text(encoding="utf-8")
 schema = SCHEMA.read_text(encoding="utf-8")
 csrf_js = CSRF_JS.read_text(encoding="utf-8")
+csrf_static = CSRF_STATIC.read_text(encoding="utf-8")
 app_html = APP_HTML.read_text(encoding="utf-8")
 login_html = LOGIN_HTML.read_text(encoding="utf-8")
 reset_html = RESET_HTML.read_text(encoding="utf-8")
@@ -45,6 +47,12 @@ checks = [
     ("rate limiter returns HTTP 429 with Retry-After", "response.setStatus(429)" in rate_limit and '"Retry-After"' in rate_limit),
     ("CSRF protection enabled with cookie token repository", "CookieCsrfTokenRepository.withHttpOnlyFalse()" in security and "csrf.disable()" not in security),
     ("CSRF helper adds token to unsafe HTTP methods", "X-XSRF-TOKEN" in csrf_js and "DELETE" in csrf_js),
+    ("CSRF helper restricts token forwarding to same-origin URLs", "isSameOrigin(input)" in csrf_js and "window.location.origin" in csrf_js),
+    ("frontend and backend CSRF helpers are byte-identical", csrf_js == csrf_static),
+    ("login rotates the session identifier before saving authentication", "httpRequest.changeSessionId();" in auth and auth.index("httpRequest.changeSessionId();") < auth.index("securityContextRepository.saveContext(context, httpRequest, httpResponse);")),
+    ("login clears the anonymous CSRF token after authentication", "csrfTokenRepository.saveToken(null, httpRequest, httpResponse);" in auth),
+    ("logout invalidates session and clears CSRF cookie", "session.invalidate();" in auth and "csrfTokenRepository.saveToken(null, request, response);" in auth),
+    ("CSRF repository is shared by security filter and auth lifecycle", "CsrfTokenRepository csrfTokenRepository()" in security and "csrfTokenRepository(csrfTokenRepository)" in security),
     ("main application loads CSRF helper before other scripts", app_html.index("CsrfFetch.js") < app_html.index("PharmacyCore.js")),
     ("login page loads CSRF helper before login script", login_html.index("CsrfFetch.js") < login_html.index("LoginPage.js")),
     ("forgot and reset API endpoints are implemented", "forgot-password" in auth and "reset-password" in auth and "return ResponseEntity.status(501)" not in auth),
