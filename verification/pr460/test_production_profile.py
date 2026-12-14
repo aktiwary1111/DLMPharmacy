@@ -66,6 +66,7 @@ checks = [
     ("rate limiter prefers Tomcat's container-validated client address", "org.apache.catalina.AccessLog.RemoteAddr" in rate_limit and "return peer;" in rate_limit),
     ("proxy-chain tests cover multi-hop and malformed forwarded headers", "resolvesClientBehindMultipleTrustedProxyHops" in proxy_tests and "malformedForwardedChainsFallBack" in proxy_tests),
     ("session filter revokes changed-password sessions", "user.password().equals(currentHashes.get(0))" in session_filter and "session.invalidate()" in session_filter),
+    ("password change refreshes only the current session principal", "updatedHash" in auth and "securityContextRepository.saveContext(updatedContext, httpRequest, httpResponse)" in auth),
     ("browser E2E tests verify password-change session revocation", "password change must revoke a second independently authenticated session" in e2e),
     ("production uses shared JDBC-backed HTTP sessions", "spring-session-jdbc" in pom and "store-type: jdbc" in prod and "initialize-schema: never" in prod),
     ("shared session schema is additive and idempotent", "CREATE TABLE IF NOT EXISTS spring_session (" in session_migration and "CREATE TABLE IF NOT EXISTS spring_session_attributes" in session_migration),
