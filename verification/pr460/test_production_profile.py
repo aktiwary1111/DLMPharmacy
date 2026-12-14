@@ -3,6 +3,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PROD = ROOT / "backend/src/main/resources/application-prod.yml"
+LOCAL_APP = ROOT / "backend/src/main/resources/application.yml"
 SECURITY = ROOT / "backend/src/main/java/com/dlmpharmacy/config/SecurityConfig.java"
 RATE_LIMIT = ROOT / "backend/src/main/java/com/dlmpharmacy/config/AuthenticationRateLimitFilter.java"
 AUTH = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthController.java"
@@ -29,6 +30,7 @@ PRINCIPAL = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthenticatedPhar
 EMAIL_SERVICE = ROOT / "backend/src/main/java/com/dlmpharmacy/core/BillEmailDeliveryService.java"
 
 prod = PROD.read_text(encoding="utf-8")
+local_app = LOCAL_APP.read_text(encoding="utf-8")
 security = SECURITY.read_text(encoding="utf-8")
 rate_limit = RATE_LIMIT.read_text(encoding="utf-8")
 auth = AUTH.read_text(encoding="utf-8")
@@ -61,6 +63,7 @@ checks = [
     ("production Hibernate schema mode is validate", "ddl-auto: validate" in prod),
     ("production SQL initialization is disabled", re.search(r"sql:\s*\n\s+init:\s*\n\s+mode:\s*never", prod) is not None),
     ("production Flyway safely baselines pre-existing Pharmacy schema at version 1", "baseline-on-migrate: true" in prod and "baseline-version: 1" in prod),
+    ("local/default Flyway safely baselines pre-existing Pharmacy schema at version 1", "baseline-on-migrate: true" in local_app and "baseline-version: 1" in local_app),
     ("production first-run setup is disabled", re.search(r"first-run-setup:\s*\n\s+enabled:\s*false", prod) is not None),
     ("production session cookie is Secure and HttpOnly", "secure: true" in prod and "http-only: true" in prod),
     ("production session cookie SameSite is Strict", "same-site: strict" in prod),
