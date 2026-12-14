@@ -51,7 +51,7 @@ jobs:
       DB_PASSWORD: pr460_test_only_password
       SPRING_PROFILES_ACTIVE: prod
       DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
-      DLM_CORS_ALLOWED_ORIGINS: https://localhost
+      DLM_CORS_ALLOWED_ORIGINS: https://localhost,https://trusted.localhost
       DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
       DLM_TRUSTED_PROXY_PATTERN: 127\.0\.0\.1
       DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
