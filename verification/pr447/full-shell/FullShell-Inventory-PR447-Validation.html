@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="file:///mnt/data/pr447_work/source/frontend/ApplicationCore.css"><link rel="stylesheet" href="file:///mnt/data/pr447_work/source/frontend/Pharmacy.css"><link rel="stylesheet" href="file:///mnt/data/pr447_work/source/frontend/core/ApplicationShell.css"><link rel="stylesheet" href="file:///mnt/data/pr447_work/source/frontend/Inventory/Inventory.css">
+<style>
+/* Test fixture only: reproduce the real application header and shell dimensions. */
+body{height:100vh;overflow:hidden}.approved-header.dlm-header{height:8vh;min-height:8vh;max-height:8vh}.app-shell.dlm-shell{height:92vh}.dlm-header-row{grid-template-columns:22% 1fr 48px}.application-footer{--dlm-footer:2vh}
+</style></head><body>
+<header class="approved-header dlm-header"><div class="dlm-header-row"><div class="dlm-brand"><span style="font-size:20px;color:white">✚</span><span class="dlm-brand-copy"><strong>DLM Pharmacy</strong><small>आपका स्वास्थ्य, हमारी प्राथमिकता</small></span></div><nav class="dlm-main-nav"></nav><div class="dlm-header-tools">SUPER ADMIN</div></div></header>
+<div class="app-shell dlm-shell"><main><section id="app"></section><footer class="application-footer">© 2026 DLM Pharmacy. All rights reserved.</footer></main></div><div id="modal"></div>
+<script>const sample=Array.from({length:25},(_,i)=>({sku:'SKU-'+(1000+i),medicine_name:'Medicine '+(i+1),generic_name:'Generic '+(i+1),batch_number:'BATCH-'+(i+1),expiry_date:'2027-06-30',purchase_rate:10+i,mrp:15+i,saleable_quantity:100+i,reorder_level:10,medicine_id:i+1}));window.fetch=async(url)=>({status:200,ok:true,text:async()=>JSON.stringify(url.includes('/summary')?{total_units:5000,batch_count:25,expiring_batches:3,expired_batches:1}:sample)});</script>
+<script src="file:///mnt/data/pr447_work/source/frontend/Inventory/Inventory.js"></script><script>window.addEventListener('load',()=>window.DLMInventory.openLanding());</script>
+</body></html>

@@ -1,0 +1,87 @@
+/* Stock Alerts landing is owned by StockAlerts.js. */
+.pharmacy-stockAlerts.landing-page-frame{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:10px 12px 0}
+.pharmacy-stockAlerts .page-head{flex:0 0 auto}
+.pharmacy-stockAlerts .alert-tabs{flex:0 0 auto;display:flex;gap:6px;padding:0 0 9px}
+.pharmacy-stockAlerts .alert-tabs button{height:32px;padding:0 13px;border:1px solid #cbdbea;border-radius:6px;background:#fff;color:#174574;font-weight:700;cursor:pointer}
+.pharmacy-stockAlerts .alert-tabs button.active{background:#078b83;border-color:#078b83;color:#fff}
+.pharmacy-stockAlerts .alert-table-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0;padding:9px 10px 0}
+.pharmacy-stockAlerts .panel-head{flex:0 0 auto}
+.pharmacy-stockAlerts .alert-table-area{flex:1 1 auto;min-height:0;overflow:auto}
+.pharmacy-stockAlerts .alert-table-wrap{height:100%;overflow:auto}
+.pharmacy-stockAlerts table{width:100%;border-collapse:collapse}
+.pharmacy-stockAlerts thead th{position:sticky;top:0;z-index:1}
+.pharmacy-stockAlerts tbody td{height:var(--alert-row-height,34px);box-sizing:border-box;padding:4px 8px}
+.pharmacy-stockAlerts .alert-empty-row td{height:var(--alert-row-height,34px)!important;padding:0!important;background:#fff}
+.pharmacy-stockAlerts .landing-pagination{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex:0 0 max(var(--dlm-pagination-row,26px),28px);
+ width:100%;height:max(var(--dlm-pagination-row,26px),28px);min-height:max(var(--dlm-pagination-row,26px),28px);
+ max-height:max(var(--dlm-pagination-row,26px),28px);gap:8px;margin:auto 0 0;padding:1px 8px;overflow:hidden;
+ border-top:1px solid #e1e8f0;background:#fff;color:#718198;font-size:8px;white-space:nowrap;
+}
+.pharmacy-stockAlerts .landing-pagination>div{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.pharmacy-stockAlerts .landing-pagination .btn{
+ box-sizing:border-box;width:24px;min-width:24px;height:24px;min-height:24px;padding:0 5px;
+ border:1px solid #cfdbe7;border-radius:5px;font-size:9px;line-height:1;
+}
+.pharmacy-stockAlerts .landing-pagination label{
+ display:inline-flex;align-items:center;gap:4px;margin:0;color:#718198;font-size:8px;font-weight:700;white-space:nowrap;
+}
+.pharmacy-stockAlerts .landing-pagination select{
+ box-sizing:border-box;width:62px;height:24px;min-height:24px;padding:0 17px 0 6px;
+ border:1px solid #cfdbe7;border-radius:5px;background:#fff;color:#173d68;font-size:9px;font-weight:800;
+}
+@media(max-width:680px){
+ .pharmacy-stockAlerts .landing-pagination{flex-wrap:nowrap;padding:1px 5px}
+ .pharmacy-stockAlerts .landing-pagination select{width:54px}
+}
+@media(max-width:560px){.pharmacy-stockAlerts .alert-tabs{flex-wrap:wrap}}
+/* PR358: per-column filters and configurable columns for each alert tab. */
+.pharmacy-stockAlerts .panel-head{position:relative;display:flex;align-items:center;gap:10px}
+.pharmacy-stockAlerts .alert-column-tools{margin-left:auto;display:flex;align-items:center;gap:7px;position:relative}
+.pharmacy-stockAlerts .alert-columns-menu,.pharmacy-stockAlerts .alert-filter-pop{position:absolute;z-index:30;min-width:190px;padding:9px 11px;border:1px solid #cbdbea;border-radius:8px;background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69}
+.pharmacy-stockAlerts .alert-columns-menu{right:0;top:calc(100% + 5px);display:grid;gap:7px;max-height:260px;overflow:auto}
+.pharmacy-stockAlerts .alert-columns-menu[hidden]{display:none}
+.pharmacy-stockAlerts .alert-columns-menu label{display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap}
+.pharmacy-stockAlerts th{position:relative;white-space:nowrap}
+.pharmacy-stockAlerts .alert-filter-trigger,.pharmacy-stockAlerts .alert-sort-trigger{display:inline-flex;align-items:center;justify-content:center;margin-left:5px;padding:2px;border:0;background:transparent;color:#71879d;vertical-align:middle;cursor:pointer}
+.pharmacy-stockAlerts .alert-filter-trigger svg{width:13px;height:13px;fill:currentColor}
+.pharmacy-stockAlerts .alert-filter-trigger:hover,.pharmacy-stockAlerts .alert-filter-trigger.is-active,.pharmacy-stockAlerts .alert-sort-trigger:hover{color:#078b83}
+.pharmacy-stockAlerts .alert-filter-pop{top:100%;left:5px;display:grid;gap:7px;min-width:205px}
+.pharmacy-stockAlerts .alert-filter-pop input{height:30px;padding:4px 7px;border:1px solid #cbdbea;border-radius:5px;color:#173f69}
+.pharmacy-stockAlerts .alert-filter-pop>div{display:flex;justify-content:flex-end;gap:6px}
+.pharmacy-stockAlerts .alert-filter-pop button{border:1px solid #cbdbea;border-radius:5px;background:#fff;color:#174574;padding:4px 9px;cursor:pointer}
+.pharmacy-stockAlerts .alert-filter-pop button[data-apply]{background:#078b83;border-color:#078b83;color:#fff}
+.pharmacy-stockAlerts .alert-columns-menu input[type="checkbox"]{width:14px!important;height:14px!important;min-height:14px!important;padding:0!important;flex:0 0 14px;accent-color:#078b83}
+
+/* PR359: align landing workspace, prevent clipped columns and remove blank-row grid lines. */
+.pharmacy-stockAlerts.landing-page-frame{padding:0!important;background:#fff!important}
+.pharmacy-stockAlerts>.page-head{height:38px;min-height:38px;max-height:38px;flex:0 0 38px;box-sizing:border-box;padding:0 20px!important;margin:0!important;border-bottom:1px solid #e1e8f0!important;background:#fff;overflow:hidden}
+.pharmacy-stockAlerts>.page-head h1{margin:0!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;color:#173d68!important}
+.pharmacy-stockAlerts>.page-head .eyebrow,.pharmacy-stockAlerts>.page-head .muted{display:none!important}
+.pharmacy-stockAlerts .alert-tabs{height:34px;min-height:34px;box-sizing:border-box;align-items:center;padding:0 10px!important;gap:5px!important}
+.pharmacy-stockAlerts .alert-tabs button{height:25px;padding:0 9px;font-size:9px}
+.pharmacy-stockAlerts .alert-table-panel{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.pharmacy-stockAlerts .panel-head{height:34px;min-height:34px;box-sizing:border-box;padding:0 10px!important}
+.pharmacy-stockAlerts .panel-head h2{font-size:11px!important}
+.pharmacy-stockAlerts .alert-column-tools .btn{height:25px;min-height:25px;padding:0 8px;font-size:9px}
+.pharmacy-stockAlerts .alert-table-area{overflow:hidden!important;overscroll-behavior:none}
+.pharmacy-stockAlerts .alert-table-wrap{height:100%;overflow:hidden!important}
+.pharmacy-stockAlerts table{height:100%;table-layout:fixed}
+.pharmacy-stockAlerts thead th{height:26px;box-sizing:border-box;padding:0 7px;font-size:9px}
+.pharmacy-stockAlerts tbody td{box-sizing:border-box;padding:0 7px;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
+.pharmacy-stockAlerts .alert-empty-row td{border:0!important;box-shadow:none!important;background:#fff!important}
+
+
+/* PR360: all alert tabs, selected category and controls share one horizontal toolbar. */
+.pharmacy-stockAlerts .alert-toolbar-row{height:38px;min-height:38px;max-height:38px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:0 10px;white-space:nowrap;overflow-x:auto;overflow-y:visible;border-bottom:1px solid #e3ebf3;background:#fff}
+.pharmacy-stockAlerts .alert-toolbar-row .alert-tabs{height:100%;min-height:0;display:flex;flex:0 0 auto;align-items:center;gap:6px;padding:0!important;white-space:nowrap}
+.pharmacy-stockAlerts .alert-toolbar-row .alert-tabs button{height:28px;min-height:28px;padding:0 11px;font-size:10px;white-space:nowrap}
+.pharmacy-stockAlerts .alert-selected-title{display:inline-flex;align-items:center;margin-left:5px;padding:5px 11px;border-left:2px solid #078b83;border-radius:0 12px 12px 0;background:#eaf7f5;color:#07857e;font-size:11px;font-weight:800;white-space:nowrap}
+.pharmacy-stockAlerts .alert-column-tools{flex:0 0 auto;margin-left:auto;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pharmacy-stockAlerts .alert-column-tools .btn{height:28px;min-height:28px;padding:0 10px;font-size:10px;white-space:nowrap}
+.pharmacy-stockAlerts .alert-table-panel{flex:1 1 auto;min-height:0}
+@media(max-width:560px){.pharmacy-stockAlerts .alert-toolbar-row{overflow-x:auto}.pharmacy-stockAlerts .alert-column-tools{margin-left:8px}}
+/* PR374: keep global pharmacy-table cell padding from overriding calculated alert row heights. */
+#app .pharmacy-stockAlerts .alert-table-wrap tbody td{height:var(--alert-row-height)!important;min-height:0!important;padding:0 7px!important;line-height:1.1!important;box-sizing:border-box!important}
+#app .pharmacy-stockAlerts .alert-table-wrap .alert-view-detail{height:22px!important;min-height:22px!important;padding:0 6px!important;font-size:8px!important}
+#app .pharmacy-stockAlerts .alert-table-wrap .alert-empty-row td{height:var(--alert-row-height)!important;padding:0!important}

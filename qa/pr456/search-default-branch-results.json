@@ -1,0 +1,10 @@
+{
+  "role_search_matches": 1,
+  "branch_search_matches": 1,
+  "default_branch_options": [
+    "Select default branch",
+    "Maker (MAIN)"
+  ],
+  "default_branch_value": "1",
+  "result": "PASS"
+}

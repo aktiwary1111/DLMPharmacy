@@ -1,0 +1,254 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PR-175 Canvas bill renderer smoke</title><style>body{margin:0;background:#ddd;font:12px Arial}canvas{display:block;max-width:100%;height:auto;background:white;margin:10px auto;border:1px solid #aaa}</style></head><body><div id="previews"></div><pre id="pdf1"></pre><pre id="pdf7"></pre><script>
+const DEFAULT_CLINIC_BILL_CONFIG={clinicName:'Daroga Tiwari & Lalmuni Devi Memorial Bonchic Orthopedic Clinic',address:'Maker Sasan Near Kanjil Petrol Pump, Saran Bihar',mobile:'9955152701',email:'krishnanand3777@gmail.com',tagline:'आपका स्वास्थ्य, हमारी प्राथमिकता',showContact:true,showTagline:true,showSignature:false,signatureDataUrl:'',signatureLabel:'Authorized Signature',fields:[
+{key:'patientName',label:'Patient Name',visible:true},{key:'billNumber',label:'Bill Number',visible:true},{key:'patientId',label:'Patient ID / MRN',visible:true},{key:'billDate',label:'Bill Date',visible:true},{key:'genderAge',label:'Gender / Age',visible:true},{key:'doctor',label:'Doctor',visible:true},{key:'mobile',label:'Mobile',visible:true},{key:'paymentMode',label:'Payment Mode',visible:true},{key:'address',label:'Address',visible:true},{key:'billingCategory',label:'Billing Category',visible:true}]};
+const getClinicBillConfiguration=async()=>DEFAULT_CLINIC_BILL_CONFIG;
+const billFieldValues=b=>({patientName:'Abhishekkkkkk Kumar Tiwary',billNumber:'BILL00000020',patientId:'PT00000013',billDate:'9 Oct 2026, 7:06 pm',genderAge:'Female / 34 Years',doctor:'Dr. Abhishek Tiwary',mobile:'9119221601',paymentMode:'Cash',address:'01, BALESHWAR, Odisha, 756035',billingCategory:'Normal Consultation Bill'});
+const billItemFinancials=item=>{const qty=Number(item.quantity??1),rate=Number(item.unit_amount??item.rate??0),amount=Number(item.line_amount??qty*rate);return {qty,rate,amount,discount:Number(item.discount_amount??0),taxable:amount,cgst:0,cgstRate:0,sgst:0,sgstRate:0};};
+
+const billTotal=b=>Number(b.gross_amount??(b.items||[]).reduce((s,it)=>s+Number(it.line_amount??0),0));
+const billPaidAmount=b=>Number(b.amount_received??b.paid_amount??billTotal(b));
+const billBalanceAmount=b=>Math.max(0,billTotal(b)-billPaidAmount(b));
+const billAmountInWords=n=>Number(n)===200?'Rupees Two Hundred Only':`Rupees ${Number(n).toLocaleString('en-IN')} Only`;
+const money=n=>`₹${Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const ME={displayName:'admin',username:'admin'};
+  async function billCanvasPages(b){
+    const cfg=await getClinicBillConfiguration();
+    const allRows=Array.isArray(b.items)&&b.items.length?b.items:[{description:'Service',quantity:1,unit_amount:0,line_amount:0}];
+    // Internal canvas dimensions are intentionally mapped to a physical A4 landscape page.
+    // Older builds used 1600x1120 as the PDF MediaBox (points), producing a poster-sized PDF
+    // that clipped horizontally at 100% zoom. 1120x792 has the landscape A4 aspect ratio.
+    const W=1120,H=792,pad=40,inner=W-pad*2,fontFamily='Arial, Helvetica, sans-serif';
+    const colMm=[14.76,51.16,12.76,22.76,25.76,27.76,27.76,24.76,27.76,24.76,17.0];
+    const colWidths=colMm.map(v=>v*inner/277),colEdges=[pad];
+    colWidths.forEach(w=>colEdges.push(colEdges[colEdges.length-1]+w));
+    const setFont=(ctx,size,weight='normal')=>{ctx.font=`${weight} ${size}px ${fontFamily}`;};
+    const wrapLines=(ctx,value,maxWidth)=>{
+      const textValue=String(value??'—');if(!textValue)return ['—'];
+      const words=textValue.split(/\s+/),output=[''];
+      for(const word of words){const idx=output.length-1,candidate=output[idx]?`${output[idx]} ${word}`:word;if(ctx.measureText(candidate).width<=maxWidth||!output[idx])output[idx]=candidate;else output.push(word);}
+      return output;
+    };
+    const ctxMeasure=document.createElement('canvas').getContext('2d');
+    const values=billFieldValues(b);
+    const fields=(Array.isArray(cfg.fields)?cfg.fields:DEFAULT_CLINIC_BILL_CONFIG.fields).filter(f=>f&&f.visible!==false&&Object.prototype.hasOwnProperty.call(values,f.key));
+    const shortBillSpaceBoost=Math.max(0,7-Math.min(7,allRows.length))*3.3;
+    const formatContact=[];if(cfg.address)formatContact.push(`Address: ${cfg.address}`);if(cfg.mobile)formatContact.push(`Mobile: ${cfg.mobile}`);if(cfg.email)formatContact.push(`Email: ${cfg.email}`);
+    const contactText=formatContact.join('  |  ');
+    const clinicName=cfg.clinicName||DEFAULT_CLINIC_BILL_CONFIG.clinicName;
+    // Estimate the same top section heights used by renderPage so pagination is content-driven,
+    // including long configurable clinic/contact/metadata values, rather than only counting rows.
+    setFont(ctxMeasure,26,'bold');
+    let firstItemY=34+wrapLines(ctxMeasure,clinicName,inner-20).length*28;
+    if(cfg.showContact&&formatContact.length){
+      setFont(ctxMeasure,15,'normal');
+      firstItemY+=1+wrapLines(ctxMeasure,contactText,inner-8).length*18;
+    }
+    firstItemY+=6+22+12+20;
+    for(let i=0;i<fields.length;i+=2){
+      const pair=fields.slice(i,i+2);let rowHeight=21+shortBillSpaceBoost/5;
+      pair.forEach(f=>{
+        setFont(ctxMeasure,12,'bold');
+        const valueLines=wrapLines(ctxMeasure,values[f.key],inner/2-8-145-5).length;
+        rowHeight=Math.max(rowHeight,valueLines*15+2);
+      });
+      firstItemY+=rowHeight;
+    }
+    firstItemY+=4+18+31; // metadata rule + gap + table heading and breathing room before first record
+    const rowBlockHeights=allRows.map((item)=>{
+      setFont(ctxMeasure,11,'bold');const descRows=wrapLines(ctxMeasure,item.description||item.service_name||'Service',colWidths[1]-13).length;
+      const code=String(item.service_code||item.code||'');setFont(ctxMeasure,9,'normal');const codeRows=code?wrapLines(ctxMeasure,code,colWidths[1]-13).length:0;
+      return Math.max(22,descRows*13+codeRows*10+4)+shortBillSpaceBoost*0.45+3;
+    });
+    const heightOf=arr=>arr.reduce((sum,index)=>sum+rowBlockHeights[index],0);
+    const hasTagline=!!(cfg.showTagline&&String(cfg.tagline||'').trim());
+    const finalTailHeight=8+shortBillSpaceBoost/2+19+7*(15.5+shortBillSpaceBoost/4)+7+18+21+45+(hasTagline?44:20)+18;
+    const finalPageHeight=indices=>firstItemY+heightOf(indices)+finalTailHeight;
+    const continuationPageHeight=indices=>firstItemY+heightOf(indices)+37;
+    const canFitLastPage=indices=>indices.length>0&&finalPageHeight(indices)<=H;
+    const canFitContinuation=indices=>indices.length>0&&indices.length<=18&&continuationPageHeight(indices)<=H;
+    // Fit the largest possible suffix with the totals/footer on the final page, then balance
+    // preceding continuation pages. Split only between records; never emit a poster-sized page.
+    const indices=allRows.map((_,i)=>i),chunks=[];let remaining=indices.slice(),paginationGuard=0;
+    while(remaining.length&&!canFitLastPage(remaining)){
+      if(++paginationGuard>allRows.length+1)throw new Error('Bill pagination could not find a safe page split.');
+      if(remaining.length===1){chunks.push(remaining);remaining=[];break;} // never loop forever on one unusually tall row
+      let finalStart=remaining.length;
+      for(let start=remaining.length-1;start>=0;start--){
+        if(canFitLastPage(remaining.slice(start)))finalStart=start;
+        else break;
+      }
+      if(finalStart===remaining.length)finalStart=remaining.length-1; // one unusually tall record: best-effort single-row page
+      // Avoid a very short first page when only one or two rows overflow the last-page budget.
+      // Rebalance that boundary toward half the rows, while keeping the suffix within final-page limits.
+      if(finalStart>0&&finalStart<4&&remaining.length>=9){
+        let balancedStart=Math.floor(remaining.length/2);
+        while(balancedStart<remaining.length-1&&!canFitLastPage(remaining.slice(balancedStart)))balancedStart++;
+        finalStart=Math.max(finalStart,balancedStart);
+      }
+      const continuationCount=Math.max(1,finalStart);
+      const continuationPages=Math.ceil(continuationCount/18);
+      let take=Math.min(18,Math.ceil(continuationCount/continuationPages));
+      while(take>1&&!canFitContinuation(remaining.slice(0,take)))take--;
+      if(take<1)take=1;
+      if(take>=remaining.length)take=remaining.length-1;
+      chunks.push(remaining.slice(0,take));
+      remaining=remaining.slice(take);
+    }
+    if(remaining.length)chunks.push(remaining);
+    const totalPages=chunks.length;
+
+    function cropPage(sourceCanvas,requestedHeight){
+      const cropped=document.createElement('canvas');cropped.width=W;
+      cropped.height=Math.max(1,Math.min(H,Math.ceil(requestedHeight)));
+      const croppedContext=cropped.getContext('2d');
+      croppedContext.fillStyle='#fff';croppedContext.fillRect(0,0,W,cropped.height);
+      croppedContext.drawImage(sourceCanvas,0,0,W,cropped.height,0,0,W,cropped.height);
+      return cropped;
+    }
+
+    function renderContact(ctx,contact,y){
+      setFont(ctx,15,'normal');ctx.fillStyle='#000';ctx.textAlign='center';
+      const lines=wrapLines(ctx,contact,inner-8);lines.forEach((lineText,i)=>ctx.fillText(lineText,W/2,y+i*18));
+      ctx.textAlign='left';return lines.length*18;
+    }
+    async function renderPage(pageRows,pageIndexes,pageIndex){
+      const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+      const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
+      const text=(value,x,y,size=14,weight='normal',align='left')=>{setFont(c,size,weight);c.fillStyle='#000';c.textAlign=align;c.fillText(String(value??'—'),x,y);c.textAlign='left';};
+      const line=(x1,y1,x2,y2,color='#000',width=1)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();};
+      const wrapText=(value,x,y,maxWidth,size=13,weight='normal',gap=15)=>{setFont(c,size,weight);c.fillStyle='#000';c.textAlign='left';const lines=wrapLines(c,value,maxWidth);lines.forEach((lineText,i)=>c.fillText(lineText,x,y+i*gap));return lines.length*gap;};
+      let y=34;
+      setFont(c,26,'bold');const clinicRows=wrapLines(c,clinicName,inner-20);
+      clinicRows.forEach(row=>{text(row,W/2,y,26,'bold','center');y+=28;});
+      if(cfg.showContact&&formatContact.length){y+=1;y+=renderContact(c,formatContact.join('  |  '),y);}
+      y+=6;line(pad,y,W-pad,y,'#000',1.1);y+=22;
+      text('SERVICE BILL',W/2,y,23,'bold','center');y+=12;line(pad,y,W-pad,y,'#000',1);y+=20;
+
+      // Configurable metadata order is preserved and laid out in two columns row by row.
+      for(let i=0;i<fields.length;i+=2){
+        const pair=fields.slice(i,i+2);let rowHeight=21+shortBillSpaceBoost/5;
+        pair.forEach((f,j)=>{
+          const x=pad+j*(inner/2+8),fieldW=inner/2-8,labelW=145;
+          text(f.label,x,y,12,'bold');
+          const value=String(values[f.key]??'—');
+          const valueHeight=wrapText(value,x+labelW,y,fieldW-labelW-5,12,'bold',15);
+          rowHeight=Math.max(rowHeight,valueHeight+2);
+        });
+        y+=rowHeight;
+      }
+      y+=4;line(pad,y,W-pad,y,'#000',1);y+=18;
+
+      const headings=['Sr.','Particulars','Qty','Rate (₹)','Disc. Amt. (₹)','Taxable Amt. (₹)','CGST Amt. (₹)','CGST Rate (%)','SGST Amt. (₹)','SGST Rate (%)','Total (₹)'];
+      const tableTop=y;
+      line(pad,tableTop-11,W-pad,tableTop-11,'#000',1);
+      // Give headings breathing room above/below their baselines. Total heading shares the exact right edge with values.
+      for(let j=0;j<headings.length;j++)text(headings[j],j===10?colEdges[j+1]:colEdges[j]+5,tableTop+3,10,'bold',j===10?'right':'left');
+      y=tableTop+14;line(pad,y,W-pad,y,'#000',1);y+=17;
+      for(let i=0;i<pageRows.length;i++){
+        const item=pageRows[i],m=billItemFinancials(item),originalIndex=pageIndexes[i];
+        const cells=[String(originalIndex+1),String(item.description||item.service_name||'Service'),String(m.qty),money(m.rate),money(m.discount),money(m.taxable),money(m.cgst),`${m.cgstRate.toFixed(2)}%`,money(m.sgst),`${m.sgstRate.toFixed(2)}%`,money(m.amount)];
+        setFont(c,11,'bold');const descRows=wrapLines(c,cells[1],colWidths[1]-13);
+        const code=String(item.service_code||item.code||'');setFont(c,9,'normal');const codeRows=code?wrapLines(c,code,colWidths[1]-13):[];
+        const rowHeight=Math.max(22,descRows.length*13+codeRows.length*10+4)+shortBillSpaceBoost*0.45;
+        for(let j=0;j<cells.length;j++){
+          const cellX=colEdges[j]+5,maxWidth=colWidths[j]-10;
+          if(j===1){wrapText(cells[j],cellX,y,maxWidth,11,'bold',13);if(code)wrapText(code,cellX,y+descRows.length*13,maxWidth,9,'normal',10);}
+          else text(cells[j],j===10?colEdges[j+1]:cellX,y,10.5,j===10?'bold':'normal',j===10?'right':'left');
+        }
+        y+=rowHeight;line(pad,y,W-pad,y,'#c6ccd1',0.8);y+=3;
+      }
+
+      if(pageIndex<totalPages-1){
+        y+=11;
+        text(`Continued on next page · Page ${pageIndex+1} of ${totalPages}`,W/2,y,9,'normal','center');
+        return cropPage(canvas,y+25);
+      }
+
+      y+=8+shortBillSpaceBoost/2;line(pad,y,W-pad,y,'#000',1);y+=19;
+      const total=billTotal(b),paid=billPaidAmount(b),balance=billBalanceAmount(b);
+      const wordText=billAmountInWords(total);text('Amount in Words:',pad+2,y,13,'bold');
+      setFont(c,13,'bold');const wordX=pad+2+c.measureText('Amount in Words:').width+4;
+      const totals=[['Bill Total',b.gross_amount??total],['Discount / Waiver',b.discount_amount??0],['Net Amount',b.net_amount??total],['Patient Credit Adjusted',b.credit_applied_amount??b.patient_credit_adjusted??b.patient_credit??0],['Amount Payable',b.amount_payable??total],['Paid Amount',paid],['Balance',balance]];
+      const totalsX=W-pad-330;
+      text(wordText,wordX,y,13,'bold');
+      text(totals[0][0],totalsX,y,11,'normal');text(money(totals[0][1]),W-pad,y,11,'bold','right');
+      line(totalsX,y+6,W-pad,y+6,'#c6ccd1',0.7);y+=15.5+shortBillSpaceBoost/4;
+      for(let i=1;i<totals.length;i++){
+        const [label,value]=totals[i];text(label,totalsX,y,11,i===totals.length-1?'bold':'normal');text(money(value),W-pad,y,11,'bold','right');
+        if(i<totals.length-1)line(totalsX,y+6,W-pad,y+6,'#c6ccd1',0.7);
+        y+=15.5+shortBillSpaceBoost/4;
+      }
+      y+=7;line(pad,y,W-pad,y,'#000',1);y+=18;
+      text('Prepared By',pad+2,y,12,'bold');text(ME?.displayName||ME?.username||'admin',pad+125,y,12,'bold');
+      const printY=y+21;text('Print Date / Time',pad+2,printY,12,'bold');text(new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}),pad+125,printY,12,'bold');
+      const sigCenter=W-pad-120,sigLeft=W-pad-180,sigRight=W-pad-8;line(sigLeft,printY-4,sigRight,printY-4,'#000',1);
+      text(String(cfg.signatureLabel||'Authorized Signature'),sigCenter,printY,10,'normal','center');
+      if(cfg.signatoryName)text(String(cfg.signatoryName),sigCenter,printY+12,9,'normal','center');
+      if(cfg.showSignature&&cfg.signatureDataUrl){
+        try{await new Promise(resolve=>{const img=new Image();img.onload=()=>{try{const maxW=150,maxH=32,scale=Math.min(maxW/img.width,maxH/img.height);c.drawImage(img,sigCenter-(img.width*scale)/2,printY-36,img.width*scale,img.height*scale);}catch(_){}resolve();};img.onerror=resolve;img.src=cfg.signatureDataUrl;});}catch(_){}
+      }
+      // Keep the centered footer close to payment details, and crop the PDF page after one blank
+      // text row below the optional tagline. The PDF width remains A4-landscape width, so 100% zoom
+      // no longer creates horizontal clipping or large empty bands on short bills.
+      const footerY=printY+45;
+      text('Get Well Soon',W/2,footerY,14,'bold','center');
+      line(pad,footerY+20,W-pad,footerY+20,'#000',1);
+      if(hasTagline)text(cfg.tagline,W/2,footerY+44,10,'bold','center');
+      const footerContentBottom=footerY+(hasTagline?44:20);
+      return cropPage(canvas,footerContentBottom+18);
+    }
+    const pages=[];
+    for(let i=0;i<chunks.length;i++)pages.push(await renderPage(chunks[i].map(index=>allRows[index]),chunks[i],i));
+    return pages;
+  }
+  function dataUrlBytes(dataUrl){const b64=dataUrl.split(',')[1]||'',raw=atob(b64),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
+  async function billJpgFile(b){
+    const pages=await billCanvasPages(b);let canvas=pages[0];
+    if(pages.length>1){
+      canvas=document.createElement('canvas');canvas.width=pages[0].width;canvas.height=pages.reduce((sum,page)=>sum+page.height,0);
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      let offsetY=0;pages.forEach(page=>{ctx.drawImage(page,0,offsetY);offsetY+=page.height;});
+    }
+    const blob=await new Promise((res,rej)=>canvas.toBlob(x=>x?res(x):rej(Error('Could not generate JPG')),'image/jpeg',0.94));
+    return new File([blob],`${b.bill_number||'bill'}.jpg`,{type:'image/jpeg'});
+  }
+  async function billPdfFile(b){
+    const pages=await billCanvasPages(b),enc=new TextEncoder(),objects=[];
+    const addObject=(id,content)=>{objects[id]=typeof content==='string'?enc.encode(content):content;};
+    const pageWidth=841.8898;
+    addObject(1,'1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    const pageRefs=pages.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+    addObject(2,`2 0 obj\n<< /Type /Pages /Kids [${pageRefs}] /Count ${pages.length} >>\nendobj\n`);
+    pages.forEach((canvas,i)=>{
+      const pageId=3+i*3,imageId=pageId+1,contentId=pageId+2;
+      const pageHeight=Number((canvas.height*pageWidth/canvas.width).toFixed(4));
+      const jpg=dataUrlBytes(canvas.toDataURL('image/jpeg',0.92));
+      addObject(pageId,`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+      const imageHead=enc.encode(`${imageId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+      const imageTail=enc.encode('\nendstream\nendobj\n');
+      const imageObject=new Uint8Array(imageHead.length+jpg.length+imageTail.length);
+      imageObject.set(imageHead);imageObject.set(jpg,imageHead.length);imageObject.set(imageTail,imageHead.length+jpg.length);addObject(imageId,imageObject);
+      const stream=`q\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\n/Im${i} Do\nQ\n`;
+      addObject(contentId,`${contentId} 0 obj\n<< /Length ${enc.encode(stream).length} >>\nstream\n${stream}endstream\nendobj\n`);
+    });
+    const header=enc.encode('%PDF-1.4\n%Clinic bill\n');let offset=header.length;const offsets=[0];const parts=[header];
+    for(let id=1;id<objects.length;id++){const obj=objects[id];offsets[id]=offset;parts.push(obj);offset+=obj.length;}
+    const xrefStart=offset;
+    let xref=`xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+    for(let id=1;id<objects.length;id++)xref+=`${String(offsets[id]).padStart(10,'0')} 00000 n \n`;
+    xref+=`trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+    parts.push(enc.encode(xref));
+    return new File(parts,`${b.bill_number||'bill'}.pdf`,{type:'application/pdf'});
+  }
+
+async function b64(file){const bytes=new Uint8Array(await file.arrayBuffer());let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(bin)}
+(async()=>{
+  const makeItems=n=>Array.from({length:n},(_,i)=>({description:['Consultation Fee','X-ray (Knee)','Dressing / Wound Care','Physiotherapy Session','Medical Supplies','Injection Administration','Follow-up Consultation'][i%7],quantity:i===3?2:1,unit_amount:[200,300,150,150,80,120,150][i%7],line_amount:[200,300,150,300,80,120,150][i%7]}));
+  for(const n of [1,7]){
+    const items=makeItems(n);const b={bill_number:`BILL00000020`,items,gross_amount:items.reduce((s,r)=>s+r.line_amount,0),net_amount:items.reduce((s,r)=>s+r.line_amount,0),amount_received:items.reduce((s,r)=>s+r.line_amount,0)};
+    const pages=await billCanvasPages(b);pages.forEach((page,i)=>{page.style.width='1120px';document.getElementById('previews').appendChild(page);const mark=document.createElement('div');mark.textContent=`${n} records, page ${i+1}/${pages.length}, canvas ${page.width}x${page.height}`;mark.style.textAlign='center';document.getElementById('previews').appendChild(mark);});
+    const file=await billPdfFile(b);document.getElementById(n===1?'pdf1':'pdf7').textContent=await b64(file);
+  }
+  document.body.dataset.ready='true';
+})().catch(e=>{document.body.dataset.error=String(e.stack||e);});
+</script></body></html>

@@ -1,0 +1,119 @@
+package com.dlmpharmacy.config;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+@Configuration
+public class SecurityConfig {
+    /*
+     * Spring Framework 6 uses PathPattern parsing for String request matchers.
+     * Recursive extension patterns are not valid in that parser. Use
+     * AntPathRequestMatcher explicitly for nested static resources; this keeps
+     * frontend assets public without weakening authenticated API endpoints.
+     */
+    private static List<RequestMatcher> publicStaticResourceMatchers() {
+        List<RequestMatcher> matchers = new ArrayList<>();
+        String[] extensions = {
+            "js", "css", "png", "jpg", "jpeg", "gif", "svg", "ico",
+            "woff", "woff2", "ttf", "map"
+        };
+        for (String extension : extensions) {
+            matchers.add(new AntPathRequestMatcher("/*." + extension));
+            matchers.add(new AntPathRequestMatcher("/**/*." + extension));
+        }
+        return matchers;
+    }
+
+    private static List<RequestMatcher> publicShellMatchers() {
+        List<RequestMatcher> matchers = new ArrayList<>();
+        for (String path : List.of(
+            "/", "/index.html", "/login", "/login.html", "/setup.html",
+            "/change-password.html"
+        )) {
+            matchers.add(new AntPathRequestMatcher(path));
+        }
+        matchers.addAll(publicStaticResourceMatchers());
+        return matchers;
+    }
+
+    /**
+     * Static frontend assets must be fetchable before login so the login page and
+     * client-side router can render. Only file-based public resources are ignored;
+     * API endpoints remain inside the authenticated SecurityFilterChain below.
+     */
+    @Bean
+    WebSecurityCustomizer staticResourceSecurity() {
+        return web -> web.ignoring().requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new));
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    DaoAuthenticationProvider authenticationProvider(UserDetailsService userDetailsService,
+                                                     PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return provider;
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                             SecurityContextRepository securityContextRepository) throws Exception {
+        http.csrf(csrf -> csrf.disable())
+            .cors(cors -> {})
+            .securityContext(context -> context.securityContextRepository(securityContextRepository))
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                .sessionFixation(fixation -> fixation.migrateSession()))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v1/health", "/actuator/health", "/api/v1/auth/**",
+                    "/api/v1/setup/status", "/api/v1/setup/first-admin", "/api/public/branding").permitAll()
+                .requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new)).permitAll()
+                .anyRequest().authenticated());
+        return http.build();
+    }
+
+    @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration c = new CorsConfiguration();
+        c.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", "file://*", "null"));
+        c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        c.setAllowedHeaders(List.of("*"));
+        c.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource s = new UrlBasedCorsConfigurationSource();
+        s.registerCorsConfiguration("/**", c);
+        return s;
+    }
+}

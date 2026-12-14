@@ -1,0 +1,742 @@
+{
+  "sizes": [
+    {
+      "viewport": {
+        "w": 1774,
+        "h": 889
+      },
+      "app": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "frame": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "panel": {
+        "top": 157.109375,
+        "bottom": 871.21875,
+        "height": 714.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "tableArea": {
+        "top": 195.109375,
+        "bottom": 842.21875,
+        "height": 647.109375,
+        "left": 11,
+        "right": 1763
+      },
+      "pagination": {
+        "top": 842.21875,
+        "bottom": 870.21875,
+        "height": 28,
+        "left": 11,
+        "right": 1763
+      },
+      "footer": {
+        "top": 871.21875,
+        "bottom": 888.984375,
+        "height": 17.765625,
+        "left": 0,
+        "right": 1774
+      },
+      "rowCount": 10,
+      "rowHeights": [
+        61.5,
+        61.5,
+        61.5
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 647.109375,
+      "selected": 10,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 61.51,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1774,
+        "h": 889
+      },
+      "app": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "frame": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "panel": {
+        "top": 157.109375,
+        "bottom": 871.21875,
+        "height": 714.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "tableArea": {
+        "top": 195.109375,
+        "bottom": 842.21875,
+        "height": 647.109375,
+        "left": 11,
+        "right": 1763
+      },
+      "pagination": {
+        "top": 842.21875,
+        "bottom": 870.21875,
+        "height": 28,
+        "left": 11,
+        "right": 1763
+      },
+      "footer": {
+        "top": 871.21875,
+        "bottom": 888.984375,
+        "height": 17.765625,
+        "left": 0,
+        "right": 1774
+      },
+      "rowCount": 15,
+      "rowHeights": [
+        41,
+        41,
+        41
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 647.109375,
+      "selected": 15,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 41.01,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1774,
+        "h": 889
+      },
+      "app": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "frame": {
+        "top": 71.109375,
+        "bottom": 871.21875,
+        "height": 800.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "panel": {
+        "top": 157.109375,
+        "bottom": 871.21875,
+        "height": 714.109375,
+        "left": 0,
+        "right": 1774
+      },
+      "tableArea": {
+        "top": 195.109375,
+        "bottom": 842.21875,
+        "height": 647.109375,
+        "left": 11,
+        "right": 1763
+      },
+      "pagination": {
+        "top": 842.21875,
+        "bottom": 870.21875,
+        "height": 28,
+        "left": 11,
+        "right": 1763
+      },
+      "footer": {
+        "top": 871.21875,
+        "bottom": 888.984375,
+        "height": 17.765625,
+        "left": 0,
+        "right": 1774
+      },
+      "rowCount": 20,
+      "rowHeights": [
+        30.75,
+        30.75,
+        30.75
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 647.109375,
+      "selected": 20,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 30.76,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "tableArea": {
+        "top": 185.4375,
+        "bottom": 723.625,
+        "height": 538.1875,
+        "left": 11,
+        "right": 1355
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1355
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1366
+      },
+      "rowCount": 10,
+      "rowHeights": [
+        50.609375,
+        50.609375,
+        50.609375
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 538.1875,
+      "selected": 10,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 50.62,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "tableArea": {
+        "top": 185.4375,
+        "bottom": 723.625,
+        "height": 538.1875,
+        "left": 11,
+        "right": 1355
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1355
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1366
+      },
+      "rowCount": 15,
+      "rowHeights": [
+        33.734375,
+        33.734375,
+        33.734375
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 538.1875,
+      "selected": 15,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 33.75,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1366,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1366
+      },
+      "tableArea": {
+        "top": 185.4375,
+        "bottom": 723.625,
+        "height": 538.1875,
+        "left": 11,
+        "right": 1355
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1355
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1366
+      },
+      "rowCount": 20,
+      "rowHeights": [
+        25.296875,
+        25.296875,
+        25.296875
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 538.1875,
+      "selected": 20,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 25.31,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "tableArea": {
+        "top": 254.828125,
+        "bottom": 723.625,
+        "height": 468.796875,
+        "left": 11,
+        "right": 1013
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1013
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1024
+      },
+      "rowCount": 10,
+      "rowHeights": [
+        43.671875,
+        43.671875,
+        43.671875
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 468.796875,
+      "selected": 10,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 43.68,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "tableArea": {
+        "top": 254.828125,
+        "bottom": 723.625,
+        "height": 468.796875,
+        "left": 11,
+        "right": 1013
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1013
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1024
+      },
+      "rowCount": 15,
+      "rowHeights": [
+        29.109375,
+        29.109375,
+        29.109375
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 468.796875,
+      "selected": 15,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 29.12,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "app": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "frame": {
+        "top": 61.4375,
+        "bottom": 752.625,
+        "height": 691.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "panel": {
+        "top": 147.4375,
+        "bottom": 752.625,
+        "height": 605.1875,
+        "left": 0,
+        "right": 1024
+      },
+      "tableArea": {
+        "top": 254.828125,
+        "bottom": 723.625,
+        "height": 468.796875,
+        "left": 11,
+        "right": 1013
+      },
+      "pagination": {
+        "top": 723.625,
+        "bottom": 751.625,
+        "height": 28,
+        "left": 11,
+        "right": 1013
+      },
+      "footer": {
+        "top": 752.625,
+        "bottom": 767.984375,
+        "height": 15.359375,
+        "left": 0,
+        "right": 1024
+      },
+      "rowCount": 20,
+      "rowHeights": [
+        21.828125,
+        21.828125,
+        21.828125
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 468.796875,
+      "selected": 20,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 21.84,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 768,
+        "h": 1024
+      },
+      "app": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "frame": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "panel": {
+        "top": 215.90625,
+        "bottom": 1003.515625,
+        "height": 787.609375,
+        "left": 0,
+        "right": 768
+      },
+      "tableArea": {
+        "top": 323.296875,
+        "bottom": 974.515625,
+        "height": 651.21875,
+        "left": 11,
+        "right": 757
+      },
+      "pagination": {
+        "top": 974.515625,
+        "bottom": 1002.515625,
+        "height": 28,
+        "left": 11,
+        "right": 757
+      },
+      "footer": {
+        "top": 1003.515625,
+        "bottom": 1023.984375,
+        "height": 20.46875,
+        "left": 0,
+        "right": 768
+      },
+      "rowCount": 10,
+      "rowHeights": [
+        61.921875,
+        61.921875,
+        61.921875
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 651.21875,
+      "selected": 10,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 61.92,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 768,
+        "h": 1024
+      },
+      "app": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "frame": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "panel": {
+        "top": 215.90625,
+        "bottom": 1003.515625,
+        "height": 787.609375,
+        "left": 0,
+        "right": 768
+      },
+      "tableArea": {
+        "top": 323.296875,
+        "bottom": 974.515625,
+        "height": 651.21875,
+        "left": 11,
+        "right": 757
+      },
+      "pagination": {
+        "top": 974.515625,
+        "bottom": 1002.515625,
+        "height": 28,
+        "left": 11,
+        "right": 757
+      },
+      "footer": {
+        "top": 1003.515625,
+        "bottom": 1023.984375,
+        "height": 20.46875,
+        "left": 0,
+        "right": 768
+      },
+      "rowCount": 15,
+      "rowHeights": [
+        41.28125,
+        41.28125,
+        41.28125
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 651.21875,
+      "selected": 15,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 41.28,
+      "rowFormulaPassed": true
+    },
+    {
+      "viewport": {
+        "w": 768,
+        "h": 1024
+      },
+      "app": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "frame": {
+        "top": 81.90625,
+        "bottom": 1003.515625,
+        "height": 921.609375,
+        "left": 0,
+        "right": 768
+      },
+      "panel": {
+        "top": 215.90625,
+        "bottom": 1003.515625,
+        "height": 787.609375,
+        "left": 0,
+        "right": 768
+      },
+      "tableArea": {
+        "top": 323.296875,
+        "bottom": 974.515625,
+        "height": 651.21875,
+        "left": 11,
+        "right": 757
+      },
+      "pagination": {
+        "top": 974.515625,
+        "bottom": 1002.515625,
+        "height": 28,
+        "left": 11,
+        "right": 757
+      },
+      "footer": {
+        "top": 1003.515625,
+        "bottom": 1023.984375,
+        "height": 20.46875,
+        "left": 0,
+        "right": 768
+      },
+      "rowCount": 20,
+      "rowHeights": [
+        30.953125,
+        30.953125,
+        30.953125
+      ],
+      "theadHeight": 32,
+      "tableAreaHeight": 651.21875,
+      "selected": 20,
+      "paginationFooterGap": 1.0,
+      "paginationAtFooter": true,
+      "rowFormulaExpected": 30.96,
+      "rowFormulaPassed": true
+    }
+  ],
+  "emptyState": {
+    "paginationBottom": 870.21875,
+    "footerTop": 871.21875,
+    "gap": 1,
+    "emptyRows": 0
+  }
+}

@@ -1,0 +1,288 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PR447 Actual Inventory JS Validation</title><style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif;color:#173d68;background:#fff}.topnav{height:68px;background:linear-gradient(90deg,#0c3f70,#075985);display:flex;align-items:center;padding:0 18px;color:#fff;gap:34px}.brand{font-size:22px;font-weight:800;min-width:340px}.brand small{display:block;font-size:12px;color:#b8f3eb}.navitems{display:flex;align-items:center;justify-content:space-around;flex:1;font-size:12px;font-weight:700}.navitems span{padding:24px 12px}.navitems .active{background:#12678c;border-bottom:3px solid #25c7b5}.user{font-size:12px;font-weight:700}.app-shell{height:calc(100% - 68px);display:flex;flex-direction:column}.pharmacy-module-page{height:100%;min-height:0}.page-head{height:54px;padding:0 28px;display:flex;align-items:center;border-bottom:1px solid #e1e8f0}.page-head h1{font-size:27px;color:#173d68;margin:0;font-weight:800}.panel{background:#fff}.panel-head h2{font-size:16px;font-weight:800;color:#078b83}.muted{font-size:12px;color:#7b8da2}.btn{border:1px solid #cbdbea;border-radius:7px;background:#fff;color:#174574;font-weight:700;font-size:12px;cursor:pointer}.pharmacy-search input{border:1px solid #cbdbea;border-radius:7px;padding:0 12px;color:#7b8da2;font-size:12px;height:36px;min-height:36px;box-sizing:border-box}.inventory-expiry-control select{font-family:inherit}.inventory-table th{background:#f1f6fb;border-top:1px solid #dbe6f0;border-bottom:1px solid #dbe6f0;color:#173d68;font-weight:800}.inventory-table td{border-bottom:1px solid #edf1f5}.landing-pagination{position:relative}
+</style><style>/* Inventory landing page — isolated layout and controls. */
+.pharmacy-inventory.landing-page-frame{
+ box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;
+ gap:0!important;padding:0!important;overflow:hidden;overscroll-behavior:none;background:#fff!important;
+}
+.pharmacy-inventory>.page-head{
+ box-sizing:border-box;display:flex;align-items:center;flex:0 0 38px;height:38px;min-height:38px;max-height:38px;
+ margin:0!important;padding:0 20px!important;overflow:hidden;border-bottom:1px solid #e1e8f0!important;background:#fff;
+}
+.pharmacy-inventory>.page-head h1{
+ margin:0!important;color:#173d68!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;
+}
+.pharmacy-inventory>.page-head .eyebrow,.pharmacy-inventory>.page-head .muted{display:none!important}
+.pharmacy-inventory .inventory-kpi-strip{
+ box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:0 0 auto;
+ gap:0;margin:0;padding:0 10px;min-width:0;width:100%;
+}
+.pharmacy-inventory .inventory-kpi{
+ box-sizing:border-box;display:flex;align-items:center;gap:9px;min-width:0;height:48px;min-height:48px;
+ padding:0 14px;border:1px solid #d5e2ef;border-left-width:3px;border-right:0;border-radius:0;background:#fff;box-shadow:none;
+}
+.pharmacy-inventory .inventory-kpi:first-child{background:#eef5ff;border-color:#d4e3f5;border-left-color:#4387d3}
+.pharmacy-inventory .inventory-kpi:nth-child(2){background:#edf8f2;border-color:#d1e9dc;border-left-color:#26966e}
+.pharmacy-inventory .inventory-kpi:nth-child(3){background:#fff7e9;border-color:#f0e1c5;border-left-color:#d49328}
+.pharmacy-inventory .inventory-kpi:nth-child(4){background:#fff0f0;border-color:#efd3d4;border-left-color:#cf6267}
+.pharmacy-inventory .inventory-kpi-icon{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 27px;width:27px;height:27px;
+ border-radius:8px;background:#dcecff;color:#3977b7;font-size:15px;font-weight:800;
+}
+.pharmacy-inventory .inventory-kpi:nth-child(2) .inventory-kpi-icon{background:#d9f0e6;color:#21815f}
+.pharmacy-inventory .inventory-kpi:nth-child(3) .inventory-kpi-icon{background:#ffebc9;color:#b7791f}
+.pharmacy-inventory .inventory-kpi:nth-child(4) .inventory-kpi-icon{background:#ffdddd;color:#bd4f55}
+.pharmacy-inventory .inventory-kpi-label{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#627b95;font-size:11px;font-weight:700;
+}
+.pharmacy-inventory .inventory-kpi strong{
+ flex:0 0 auto;margin-left:auto;color:#174574;font-size:19px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.pharmacy-inventory .inventory-kpi-warning .inventory-kpi-icon{background:#fff5e8;color:#b7791f}
+.pharmacy-inventory .inventory-kpi-warning strong{color:#b7791f}
+.pharmacy-inventory .inventory-kpi-danger .inventory-kpi-icon{background:#fff0ef;color:#c2414b}
+.pharmacy-inventory .inventory-kpi-danger strong{color:#c2414b}
+.pharmacy-inventory .inventory-kpi:last-child{border-right:1px solid #efd3d4}
+.pharmacy-inventory .landing-table-panel{
+ box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;width:100%;
+ margin:0!important;padding:0 10px 0!important;border-top:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden;
+}
+.pharmacy-inventory .landing-table-panel>.panel-head{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex:0 0 auto;flex-wrap:nowrap;
+ gap:8px;min-width:0;margin:0;padding:0 0 1px;border-bottom:1px solid #e1e8f0;white-space:nowrap;
+}
+.pharmacy-inventory .inventory-register-title{
+ display:flex;align-items:center;gap:10px;flex:0 0 auto;min-width:max-content;
+}
+.pharmacy-inventory .inventory-register-title h2{margin:0;white-space:nowrap}
+.pharmacy-inventory .inventory-register-title .muted,
+.pharmacy-inventory .inventory-register-title #inventoryCount{display:inline-block;white-space:nowrap}
+.pharmacy-inventory .inventory-filter-row{
+ display:flex;align-items:center;flex:0 0 auto;gap:8px;min-width:0;margin:0 0 0 auto;padding:0;
+}
+.pharmacy-inventory .inventory-filter-row .pharmacy-search{
+ position:relative;display:flex;align-items:center;flex:0 1 270px;width:270px;min-width:0;margin:0;
+}
+#app .pharmacy-inventory .inventory-filter-row .pharmacy-search input{
+ box-sizing:border-box;flex:0 0 calc(100% - 18px);width:calc(100% - 18px);min-width:0;height:36px!important;min-height:36px!important;max-height:36px!important;
+}
+.pharmacy-inventory .inventory-expiry-control{
+ display:flex;align-items:center;flex:0 0 auto;flex-direction:row;gap:6px;margin:0;
+ color:#45627f;font-size:10px;font-weight:750;line-height:1.1;white-space:nowrap;
+}
+#app .pharmacy-inventory .inventory-expiry-control select{
+ box-sizing:border-box;width:164px;height:36px!important;min-height:36px!important;max-height:36px!important;padding:4px 9px;
+ border:1px solid #cbdbea;border-radius:6px;background:#fff;color:#173f69;font-size:11px;font-weight:700;
+}
+.pharmacy-inventory .inventory-column-tools{
+ position:relative;display:flex;align-items:center;flex:0 0 auto;gap:6px;margin:0;white-space:nowrap;
+}
+.pharmacy-inventory .inventory-column-tools>.btn{
+ height:36px;min-height:36px;padding:0 12px;white-space:nowrap;
+}
+.pharmacy-inventory .inventory-columns-menu{
+ position:absolute;z-index:60;min-width:190px;padding:9px 11px;border:1px solid #cbdbea;border-radius:8px;
+ background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69;
+}
+.pharmacy-inventory .inventory-columns-menu{top:calc(100% + 5px);right:0;display:grid;gap:7px;max-height:260px;overflow:auto}
+.pharmacy-inventory .inventory-columns-menu[hidden]{display:none}
+.pharmacy-inventory .inventory-columns-menu label{display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap}
+.pharmacy-inventory .inventory-columns-menu input[type="checkbox"]{
+ width:14px!important;height:14px!important;min-height:14px!important;padding:0!important;flex:0 0 14px;accent-color:#078b83;
+}
+.pharmacy-inventory .inventory-filter-pop{
+ position:absolute;z-index:80;top:34px;display:grid;gap:8px;width:245px;box-sizing:border-box;padding:10px;
+ border:1px solid #cbdbea;border-radius:8px;background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69;
+}
+.pharmacy-inventory .inventory-filter-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800}
+.pharmacy-inventory .inventory-filter-pop input{box-sizing:border-box;width:100%;height:32px;min-width:0;padding:5px 8px;border:1px solid #cbdbea;border-radius:5px;color:#173f69;font:inherit}
+.pharmacy-inventory .inventory-filter-actions{display:flex;justify-content:flex-end;gap:6px}
+.pharmacy-inventory .inventory-filter-pop button{min-height:26px;padding:4px 10px;border:1px solid #cbdbea;border-radius:5px;background:#fff;color:#174574;font-size:10px;font-weight:700;cursor:pointer}
+.pharmacy-inventory .inventory-filter-pop button[data-apply]{border-color:#078b83;background:#078b83;color:#fff}
+.pharmacy-inventory .inventory-table-area{
+ position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow:hidden;overscroll-behavior:none;
+}
+.pharmacy-inventory .inventory-table-area>.pharmacy-table-wrap,
+.pharmacy-inventory .inventory-table-area>#inventoryTable,
+.pharmacy-inventory .pharmacy-table-wrap{
+ box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none;scrollbar-width:none;
+}
+.pharmacy-inventory .inventory-table-area::-webkit-scrollbar,
+.pharmacy-inventory .inventory-table-area>.pharmacy-table-wrap::-webkit-scrollbar{display:none;width:0;height:0}
+.pharmacy-inventory .inventory-table{width:100%;height:auto;min-width:0;table-layout:fixed;border-collapse:collapse}
+.pharmacy-inventory .inventory-table th{
+ position:relative;box-sizing:border-box;height:32px;min-width:0;padding:5px 8px;overflow:visible;
+ font-size:11px;white-space:nowrap;text-overflow:ellipsis;
+}
+.pharmacy-inventory .inventory-th-content{display:flex;align-items:center;gap:5px;min-width:0;width:100%;height:100%;white-space:nowrap}
+.pharmacy-inventory .inventory-th-label{position:relative;display:block;min-width:0;overflow:visible;flex:0 1 auto;cursor:help}
+.pharmacy-inventory .inventory-th-label-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pharmacy-inventory .inventory-th-label:hover::after,
+.pharmacy-inventory .inventory-th-label:focus-visible::after{content:attr(data-full-label);position:absolute;left:0;top:calc(100% + 5px);z-index:1000;width:max-content;max-width:min(260px,70vw);padding:6px 8px;border:1px solid #cbdbea;border-radius:6px;background:#173f69;color:#fff;box-shadow:0 6px 16px rgba(18,59,92,.2);font-size:11px;font-weight:700;line-height:1.25;white-space:normal;pointer-events:none}
+.pharmacy-inventory .inventory-th-label:focus-visible{outline:2px solid #078b83;outline-offset:2px;border-radius:2px}
+.pharmacy-inventory .inventory-th-content button{flex:0 0 16px;width:16px;height:18px;margin:0;padding:0}
+.pharmacy-inventory .inventory-table tbody td{
+ box-sizing:border-box;height:var(--inventory-row-height,34px);min-width:0;padding:1px 8px;
+ overflow:hidden;font-size:11px;line-height:1;white-space:nowrap;text-overflow:ellipsis;
+}
+.pharmacy-inventory .inventory-filter-trigger,.pharmacy-inventory .inventory-sort-trigger{
+ display:inline-flex;align-items:center;justify-content:center;margin-left:5px;padding:2px;
+ border:0;background:transparent;color:#71879d;vertical-align:middle;cursor:pointer;
+}
+.pharmacy-inventory .inventory-filter-trigger svg{width:13px;height:13px;fill:currentColor}
+.pharmacy-inventory .inventory-filter-trigger:hover,
+.pharmacy-inventory .inventory-filter-trigger.is-active,
+.pharmacy-inventory .inventory-sort-trigger:hover{color:#078b83}
+.pharmacy-inventory .inventory-table .btn{height:clamp(12px,calc(var(--inventory-row-height,34px) - 5px),25px);min-height:12px;padding:0 9px;border-radius:5px;font-size:10px;line-height:1}
+.pharmacy-inventory .landing-pagination{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex:0 0 max(var(--dlm-pagination-row,26px),28px);
+ width:100%;height:max(var(--dlm-pagination-row,26px),28px);min-height:max(var(--dlm-pagination-row,26px),28px);
+ max-height:max(var(--dlm-pagination-row,26px),28px);gap:8px;margin:0;padding:1px 8px;overflow:hidden;
+ border-top:1px solid #e1e8f0;background:#fff;color:#718198;font-size:8px;white-space:nowrap;
+}
+.pharmacy-inventory .landing-pagination>div{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.pharmacy-inventory .landing-pagination .btn{
+ box-sizing:border-box;width:24px;min-width:24px;height:24px;min-height:24px;padding:0 5px;
+ border:1px solid #cfdbe7;border-radius:5px;font-size:9px;line-height:1;
+}
+.pharmacy-inventory .landing-pagination label{
+ display:inline-flex;align-items:center;gap:4px;margin:0;color:#718198;font-size:8px;font-weight:700;white-space:nowrap;
+}
+.pharmacy-inventory .landing-pagination select{
+ box-sizing:border-box;width:62px;height:24px;min-height:24px;padding:0 17px 0 6px;
+ border:1px solid #cfdbe7;border-radius:5px;background:#fff;color:#173d68;font-size:9px;font-weight:800;
+}
+@media(max-width:1100px){
+ .pharmacy-inventory .landing-table-panel>.panel-head{display:flex;flex-wrap:wrap}
+ .pharmacy-inventory .inventory-filter-row{order:2;display:flex;flex:1 1 100%;margin-left:0}
+ .pharmacy-inventory .inventory-column-tools{order:3;margin-left:auto}
+}
+@media(max-width:820px){.pharmacy-inventory .inventory-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+ .pharmacy-inventory .inventory-filter-row{flex-wrap:wrap;flex:1 1 100%}
+ .pharmacy-inventory .inventory-filter-row .pharmacy-search{flex:1 1 100%}
+ .pharmacy-inventory .inventory-expiry-control{flex:1 1 145px}
+ .pharmacy-inventory .landing-pagination{flex-wrap:nowrap;padding:1px 5px}
+ .pharmacy-inventory .landing-pagination select{width:54px}
+}
+@media(max-width:480px){
+ .pharmacy-inventory .inventory-kpi-strip{grid-template-columns:1fr 1fr}
+ .pharmacy-inventory .inventory-kpi{height:42px;min-height:42px;padding:0 7px;gap:6px}
+ .pharmacy-inventory .inventory-kpi-label{font-size:9px}
+ .pharmacy-inventory .inventory-kpi strong{font-size:16px}
+}
+
+/* PR374 approved product detail: compact colourful information panels and one-row activity ribbon. */
+.pharmacy-inventory-detail{box-sizing:border-box;height:100%;min-height:0;overflow:auto;padding:10px 14px 8px;background:#f3f8fd;color:#173b66}
+.pharmacy-inventory-detail .id-breadcrumb{height:30px;display:flex;align-items:center;gap:9px;color:#54718e;font-size:11px;font-weight:700;margin-bottom:8px}
+.pharmacy-inventory-detail .id-breadcrumb button{margin-left:auto;height:28px;min-height:28px;padding:0 12px}
+.pharmacy-inventory-detail .id-hero{display:grid;grid-template-columns:minmax(340px, .95fr) minmax(0,1.45fr);gap:14px;align-items:center;padding:12px 14px;margin-bottom:10px;border:1px solid #cbdff4;border-left:4px solid #7654d8;border-radius:13px;background:linear-gradient(110deg,#fff 0%,#f5faff 65%,#eef6ff 100%);box-shadow:0 3px 12px #1b4d7810}
+.pharmacy-inventory-detail .id-identity{display:flex;align-items:center;gap:13px;min-width:0}.pharmacy-inventory-detail .id-product-mark{width:58px;height:58px;flex:0 0 58px;border-radius:12px;background:linear-gradient(145deg,#d9f4f2,#e5efff);display:grid;place-items:center;color:#168e8a;font-size:28px;font-weight:800}.pharmacy-inventory-detail .id-product-copy{min-width:0}.pharmacy-inventory-detail .id-product-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pharmacy-inventory-detail .id-product-title h1{margin:0;color:#153f70;font-size:22px;line-height:1.15;font-weight:800}.pharmacy-inventory-detail .id-active-pill{padding:4px 10px;border-radius:20px;background:#d9f5e5;color:#167345;font-size:10px;font-weight:800}.pharmacy-inventory-detail .id-product-copy p{margin:5px 0 0;color:#5c7590;font-size:11px}.pharmacy-inventory-detail .id-product-copy p i{padding:0 4px;color:#9aacc0;font-style:normal}.pharmacy-inventory-detail .id-tags{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}.pharmacy-inventory-detail .id-tags span{padding:3px 8px;border-radius:14px;background:#e7efff;color:#315fa2;font-size:9px;font-weight:700}
+.pharmacy-inventory-detail .id-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.pharmacy-inventory-detail .id-metric{min-width:0;min-height:76px;box-sizing:border-box;border-radius:11px;padding:9px 8px;display:grid;grid-template-columns:25px 1fr;grid-template-rows:auto auto;align-content:center;column-gap:5px}.pharmacy-inventory-detail .id-metric-icon{grid-row:1/3;align-self:center;font-size:20px;font-weight:800}.pharmacy-inventory-detail .id-metric-label{font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pharmacy-inventory-detail .id-metric strong{font-size:21px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}.pharmacy-inventory-detail .id-metric.blue{background:#dceeff;color:#145ca5}.pharmacy-inventory-detail .id-metric.green{background:#def7e9;color:#167345}.pharmacy-inventory-detail .id-metric.orange{background:#ffeadb;color:#a94d17}.pharmacy-inventory-detail .id-metric.red{background:#ffe4e7;color:#a62e3c}.pharmacy-inventory-detail .id-metric.gold{background:#fff1c9;color:#95630a}
+.pharmacy-inventory-detail .id-info-grid{display:grid;grid-template-columns:1.55fr 1fr 1.25fr;gap:10px;margin-bottom:10px;align-items:stretch}.pharmacy-inventory-detail .id-info-card{min-width:0;overflow:hidden;border:1px solid;border-radius:13px;box-shadow:0 2px 7px #1b4d780c}.pharmacy-inventory-detail .id-info-card>header{min-height:37px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px}.pharmacy-inventory-detail .id-info-card>header h3{margin:0;font-size:13px;font-weight:800;flex:1}.pharmacy-inventory-detail .id-card-icon{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;background:#ffffffb8;font-size:16px;font-weight:800}.pharmacy-inventory-detail .id-product-card{border-color:#a7def5;background:linear-gradient(140deg,#e7f8ff,#f4fbff)}.pharmacy-inventory-detail .id-product-card>header{color:#145b91;background:#d9f2fc}.pharmacy-inventory-detail .id-reg-card{border-color:#d1c0ff;background:linear-gradient(140deg,#f2edff,#fbf9ff)}.pharmacy-inventory-detail .id-reg-card>header{color:#5737a1;background:#e9e0ff}.pharmacy-inventory-detail .id-pricing-card{border-color:#ffd0b5;background:linear-gradient(140deg,#fff1e8,#fffaf6)}.pharmacy-inventory-detail .id-pricing-card>header{color:#9a481d;background:#ffe5d5}.pharmacy-inventory-detail .id-card-body{padding:7px 9px 8px}.pharmacy-inventory-detail .id-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}.pharmacy-inventory-detail .id-field{min-width:0;min-height:31px;box-sizing:border-box;padding:4px 6px;border-radius:7px;background:#ffffffb8;display:flex;align-items:center;justify-content:space-between;gap:7px}.pharmacy-inventory-detail .id-field span{min-width:0;color:#627b96;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pharmacy-inventory-detail .id-field strong{min-width:0;color:#183e68;font-size:10px;font-weight:800;text-align:right;overflow-wrap:anywhere}.pharmacy-inventory-detail .id-text-link{border:0;background:transparent;color:#075fbd;font-size:10px;font-weight:800;padding:5px 1px 0;cursor:pointer}.pharmacy-inventory-detail .id-stock-note{margin-top:6px;color:#95633e;font-size:9px}
+.pharmacy-inventory-detail .id-activity-tabs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;padding:5px;border:1px solid #c9dcf2;border-radius:11px;background:#fff;box-shadow:0 2px 8px #1b4d780b;margin-bottom:8px}.pharmacy-inventory-detail .id-activity-tabs button{min-width:0;min-height:43px;padding:4px 3px;border:0;border-right:1px solid #e3ebf4;background:transparent;color:#355777;font-size:9px;font-weight:750;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:nowrap;cursor:pointer}.pharmacy-inventory-detail .id-activity-tabs button:last-child{border-right:0}.pharmacy-inventory-detail .id-activity-tabs button span{font-size:15px;line-height:1}.pharmacy-inventory-detail .id-activity-tabs button.active{border-radius:8px;border-right-color:transparent;background:linear-gradient(145deg,#e1f3ff,#e9f0ff);color:#075fbd;box-shadow:inset 0 -3px #1478d4}.pharmacy-inventory-detail .id-activity-panel{min-height:140px;padding:9px 10px;margin:0;background:#fff;border:1px solid #d8e5f1;border-radius:10px}.pharmacy-inventory-detail .id-module-placeholder{padding:14px;border-radius:8px;background:#f3f8fd;color:#365879;font-size:12px}.pharmacy-inventory-detail .id-module-placeholder p{margin:5px 0 0;color:#6b8198}
+@media(max-width:1100px){.pharmacy-inventory-detail .id-hero{grid-template-columns:1fr}.pharmacy-inventory-detail .id-info-grid{grid-template-columns:1fr 1fr}.pharmacy-inventory-detail .id-pricing-card{grid-column:1/-1}.pharmacy-inventory-detail .id-activity-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){.pharmacy-inventory-detail .id-info-grid{grid-template-columns:1fr}.pharmacy-inventory-detail .id-pricing-card{grid-column:auto}.pharmacy-inventory-detail .id-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.pharmacy-inventory-detail .id-activity-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.pharmacy-inventory-detail .id-product-title h1{font-size:19px}}
+
+</style></head><body><header class="topnav"><div class="brand">◉ DLM Pharmacy<small>आपका स्वास्थ्य, हमारी प्राथमिकता</small></div><nav class="navitems"><span>⌂<br>Dashboard</span><span>▤<br>Medicine Master</span><span>♟<br>Suppliers</span><span>●<br>Customers</span><span>₹<br>Billing</span><span>▧<br>Accounting</span><span>▤<br>Reports</span><span class="active">▣<br>Stock</span><span>⇧<br>Purchases</span><span>⚙<br>Administration</span></nav><div class="user">S　Super Admin</div></header><main class="app-shell"><div id="app"></div></main><pre id="validation" style="position:fixed;left:-10000px"></pre><script>
+const fixtureRows=[{"medicine_id": 1, "sku": "SKU-0001", "medicine_name": "Paracetamol 500 mg", "generic_name": "Paracetamol", "batch_number": "BCH-2026-01", "expiry_date": "2027-08-31", "purchase_rate": 12, "mrp": 20, "saleable_quantity": 120, "reorder_level": 20}, {"medicine_id": 2, "sku": "SKU-0002", "medicine_name": "Amoxicillin 250 mg", "generic_name": "Amoxicillin", "batch_number": "BCH-2026-02", "expiry_date": "2027-02-28", "purchase_rate": 34, "mrp": 55, "saleable_quantity": 75, "reorder_level": 15}];const fixtureSummary={"total_units": 1250, "batch_count": 42, "expiring_batches": 6, "expired_batches": 2};window.fetch=async(url)=>({status:200,ok:true,text:async()=>JSON.stringify(String(url).endsWith('/inventory/summary')?fixtureSummary:fixtureRows)});window.toast=()=>{};
+</script><script>(()=>{'use strict';const API='/api/v1/pharmacy',app=document.getElementById('app'),inventoryHiddenColumns={};const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const toast=(m,b=false)=>window.toast?.(m,b);async function request(path,options={}){const r=await fetch(API+path,{credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});if(r.status===401){location.href='/login.html';throw Error('Please sign in again.')}const raw=await r.text();let d=null;try{d=raw?JSON.parse(raw):null}catch{}if(!r.ok)throw Error(d?.detail||d?.message||d?.title||raw||'Request failed');return d}function head(k,t,s,a=''){return `<div class="page-head"><div>${k?`<div class="eyebrow">${k}</div>`:''}<h1>${t}</h1>${s?`<div class="muted">${s}</div>`:''}</div>${a}</div>`}function table(headers,rows){return `<div class="pharmacy-table-wrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||'<tr><td colspan="9" class="empty">No records found</td></tr>'}</tbody></table></div>`}
+async function inventory(){
+ app._dlmPageCleanup?.();app._dlmPageCleanup=null;
+ const [rows,summary]=await Promise.all([request('/inventory'),request('/inventory/summary')]);
+ const expiring=Number(summary.expiring_batches||0),expired=Number(summary.expired_batches||0);
+ const cols=[['sku','SKU'],['medicine_name','Medicine'],['generic_name','Generic name'],['batch_number','Batch'],['expiry_date','Expiry'],['purchase_rate','Purchase rate'],['mrp','MRP'],['saleable_quantity','Saleable quantity'],['reorder_level','Reorder level'],['__details','Details']];
+ let page=1,pageSize=10,filtered=[...rows],sortKey='medicine_name',sortDir='asc',filters={},hidden=inventoryHiddenColumns;
+ const value=(r,k)=>k==='expiry_date'?String(r.expiry_date||'').slice(0,10):r[k];
+ const visible=()=>cols.filter(([k])=>!hidden[k]);
+ app.innerHTML=`<div class="pharmacy-module-page pharmacy-inventory landing-page-frame">${head('STOCK CONTROL','Inventory','Medicine-wise and batch-wise stock, expiry dates and purchase cost.')}<section class="inventory-kpi-strip" aria-label="Inventory summary"><div class="inventory-kpi"><span class="inventory-kpi-icon" aria-hidden="true">▦</span><span class="inventory-kpi-label">Units on hand</span><strong>${esc(summary.total_units)}</strong></div><div class="inventory-kpi"><span class="inventory-kpi-icon" aria-hidden="true">▤</span><span class="inventory-kpi-label">Active batches</span><strong>${esc(summary.batch_count)}</strong></div><div class="inventory-kpi inventory-kpi-warning"><span class="inventory-kpi-icon" aria-hidden="true">◷</span><span class="inventory-kpi-label">Expiring within 90 days</span><strong>${expiring}</strong></div><div class="inventory-kpi ${expired?'inventory-kpi-danger':''}"><span class="inventory-kpi-icon" aria-hidden="true">✓</span><span class="inventory-kpi-label">Expired batches</span><strong>${expired}</strong></div></section><section class="panel landing-table-panel"><div class="panel-head"><div class="inventory-register-title"><h2>Batch stock register</h2><span class="muted" id="inventoryCount">${rows.length} batch records</span></div><div class="inventory-filter-row"><label class="pharmacy-search"><span aria-hidden="true">⌕</span><input id="inventorySearch" type="search" placeholder="Search medicine, SKU, generic name or batch"></label><label class="inventory-expiry-control"><span>Expiry status</span><select id="inventoryExpiry"><option value="ALL">All batches</option><option value="VALID">Not expired</option><option value="NEAR">Expiring within 90 days</option><option value="EXPIRED">Expired</option></select></label></div><div class="inventory-column-tools"><button class="btn secondary" id="clearInventoryFilters" type="button">Clear filters</button><button class="btn secondary" id="inventoryColumnsButton" type="button">⚙ Columns</button><div class="inventory-columns-menu" id="inventoryColumnsMenu" hidden></div></div></div><div class="inventory-table-area"><div id="inventoryTable"></div></div><div class="landing-pagination"><span id="inventoryPageInfo"></span><div><button class="btn secondary" id="inventoryPrev">‹</button><span id="inventoryPageNo"></span><button class="btn secondary" id="inventoryNext">›</button><label>Rows <select id="inventoryPageSize"><option>10</option><option>15</option><option>20</option></select></label></div></div></section></div>`;
+ const apply=()=>{activeFilterClose?.();const q=document.getElementById('inventorySearch').value.trim().toLowerCase(),mode=document.getElementById('inventoryExpiry').value,today=new Date();today.setHours(0,0,0,0);filtered=rows.filter(x=>{const hay=[x.sku,x.medicine_name,x.generic_name,x.batch_number].join(' ').toLowerCase(),d=new Date(String(x.expiry_date).slice(0,10)+'T00:00:00'),days=Math.ceil((d-today)/86400000);return(!q||hay.includes(q))&&(mode==='ALL'||(mode==='EXPIRED'&&days<0)||(mode==='NEAR'&&days>=0&&days<=90)||(mode==='VALID'&&days>90))&&Object.entries(filters).every(([k,v])=>!v||String(value(x,k)??'').toLowerCase().includes(v.toLowerCase()))});page=1;render()};
+ const render=()=>{if(!document.getElementById('inventoryTable'))return;const data=[...filtered];if(sortKey)data.sort((a,b)=>String(value(a,sortKey)??'').localeCompare(String(value(b,sortKey)??''),undefined,{numeric:true,sensitivity:'base'})*(sortDir==='asc'?1:-1));const pages=Math.max(1,Math.ceil(data.length/pageSize));page=Math.min(page,pages);const shown=data.slice((page-1)*pageSize,page*pageSize);document.getElementById('inventoryTable').innerHTML=inventoryRows(shown,visible(),filters,sortKey,sortDir);document.getElementById('inventoryCount').textContent=`${data.length} batch records`;document.getElementById('inventoryPageInfo').textContent=data.length?`Showing ${(page-1)*pageSize+1}–${Math.min(page*pageSize,data.length)} of ${data.length} records`:'Showing 0 records';document.getElementById('inventoryPageNo').textContent=`${page} / ${pages}`;document.getElementById('inventoryPrev').disabled=page<=1;document.getElementById('inventoryNext').disabled=page>=pages;bindDetails();sizeRows();bindTableControls()};
+ const bindDetails=()=>app.querySelectorAll('[data-inventory-detail]').forEach(b=>b.onclick=()=>inventoryMedicineDetail(Number(b.dataset.inventoryDetail),rows));
+ let activeFilterClose=null;
+ const sizeRows=()=>{const w=document.querySelector('.inventory-table-area');if(!w)return;const bodyRows=[...w.querySelectorAll('tbody tr')];if(!bodyRows.length){w.style.removeProperty('--inventory-row-height');return}const headerHeight=w.querySelector('thead')?.getBoundingClientRect().height||0,available=Math.max(0,w.getBoundingClientRect().height-headerHeight),rh=available/Math.max(1,pageSize);w.style.setProperty('--inventory-row-height',`${rh}px`);bodyRows.forEach(tr=>{tr.style.height=`${rh}px`;tr.querySelectorAll('td').forEach(td=>{td.style.height=`${rh}px`;td.style.maxHeight=`${rh}px`;td.style.overflow='hidden'})})};
+ const bindTableControls=()=>{
+  app.querySelectorAll('[data-inventory-sort]').forEach(b=>b.onclick=()=>{const k=b.dataset.inventorySort;sortDir=sortKey===k&&sortDir==='asc'?'desc':'asc';sortKey=k;render()});
+  app.querySelectorAll('[data-inventory-filter]').forEach(b=>b.onclick=()=>{
+   activeFilterClose?.();app.querySelector('.inventory-filter-pop')?.remove();
+   const k=b.dataset.inventoryFilter,label=b.dataset.label,area=app.querySelector('.inventory-table-area'),pop=document.createElement('section');
+   if(!area)return;
+   pop.className='inventory-filter-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',`Filter ${label}`);
+   pop.innerHTML=`<div class="inventory-filter-title"><b>Filter ${esc(label)}</b><button type="button" data-close aria-label="Close filter">×</button></div><input type="search" value="${esc(filters[k]||'')}" placeholder="Search ${esc(label)}…" aria-label="Filter ${esc(label)}"><div class="inventory-filter-actions"><button type="button" data-clear>Clear</button><button type="button" data-apply>Apply</button></div>`;
+   area.append(pop);
+   const ar=area.getBoundingClientRect(),br=b.getBoundingClientRect();
+   pop.style.left=`${Math.max(4,Math.min(br.left-ar.left,area.clientWidth-pop.offsetWidth-4))}px`;
+   pop.style.top='34px';
+   const input=pop.querySelector('input');input.focus();input.select();
+   const close=()=>{if(pop.isConnected)pop.remove();document.removeEventListener('pointerdown',dismissOutside,true);document.removeEventListener('keydown',dismissEscape,true);if(activeFilterClose===close)activeFilterClose=null};
+   const dismissOutside=e=>{const target=e.target?.nodeType===1?e.target:e.target?.parentElement;if(!target||pop.contains(target)||target.closest('[data-inventory-filter]'))return;close()};
+   const dismissEscape=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+   document.addEventListener('pointerdown',dismissOutside,true);
+   document.addEventListener('keydown',dismissEscape,true);
+   activeFilterClose=close;
+   pop.querySelector('[data-close]').onclick=close;
+   pop.querySelector('[data-clear]').onclick=()=>{close();delete filters[k];page=1;apply()};
+   const applyFilter=()=>{const v=input.value.trim();if(v)filters[k]=v;else delete filters[k];page=1;close();apply()};
+   pop.querySelector('[data-apply]').onclick=applyFilter;
+   input.onkeydown=e=>{if(e.key==='Enter')applyFilter();if(e.key==='Escape')close()};
+  });
+ };
+ document.getElementById('inventorySearch').addEventListener('input',apply);document.getElementById('inventoryExpiry').onchange=apply;
+ document.getElementById('clearInventoryFilters').onclick=()=>{filters={};document.getElementById('inventorySearch').value='';document.getElementById('inventoryExpiry').value='ALL';page=1;apply()};
+ document.getElementById('inventoryColumnsButton').onclick=()=>{const m=document.getElementById('inventoryColumnsMenu');m.hidden=!m.hidden;m.innerHTML=cols.filter(([k])=>k!=='__details').map(([k,l])=>`<label><input type="checkbox" data-inventory-column="${k}" ${hidden[k]?'':'checked'}> ${esc(l)}</label>`).join('');m.querySelectorAll('[data-inventory-column]').forEach(ch=>ch.onchange=()=>{hidden[ch.dataset.inventoryColumn]=!ch.checked;if(visible().length===0)hidden[ch.dataset.inventoryColumn]=false;render()})};
+ document.getElementById('inventoryPrev').onclick=()=>{page=Math.max(1,page-1);render()};document.getElementById('inventoryNext').onclick=()=>{page++;render()};document.getElementById('inventoryPageSize').onchange=e=>{pageSize=Number(e.target.value);page=1;render()};
+ window.addEventListener('resize',sizeRows,{passive:true});app._dlmPageCleanup=()=>{activeFilterClose?.();window.removeEventListener('resize',sizeRows)};render();
+}
+function inventoryRows(rows,columns=null,filters={},sortKey='',sortDir='asc'){
+ const defs=columns||[['sku','SKU'],['medicine_name','Medicine'],['generic_name','Generic name'],['batch_number','Batch'],['expiry_date','Expiry'],['purchase_rate','Purchase rate'],['mrp','MRP'],['saleable_quantity','Saleable quantity'],['reorder_level','Reorder level'],['__details','Details']];
+ const val=(x,k)=>k==='expiry_date'?String(x.expiry_date||'').slice(0,10):x[k];
+ const headers=defs.map(([k,l])=>k==='__details'?`<th><div class="inventory-th-content"><span class="inventory-th-label" title="${esc(l)}" aria-label="${esc(l)}" data-full-label="${esc(l)}" tabindex="0"><span class="inventory-th-label-text">${esc(l)}</span></span></div></th>`:`<th><div class="inventory-th-content"><span class="inventory-th-label" title="${esc(l)}" aria-label="${esc(l)}" data-full-label="${esc(l)}" tabindex="0"><span class="inventory-th-label-text">${esc(l)}</span></span><button type="button" class="inventory-filter-trigger ${filters[k]?'is-active':''}" data-inventory-filter="${k}" data-label="${esc(l)}" aria-label="Filter ${esc(l)}" title="Filter ${esc(l)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"/></svg></button><button type="button" class="inventory-sort-trigger" data-inventory-sort="${k}" aria-label="Sort ${esc(l)}" title="Sort ${esc(l)}">${sortKey===k?(sortDir==='asc'?'↑':'↓'):'↕'}</button></div></th>`).join('');
+ const body=rows.map(x=>`<tr>${defs.map(([k])=>k==='__details'?`<td><button class="btn secondary" data-inventory-detail="${x.medicine_id}">View product</button></td>`:`<td>${k==='medicine_name'?`<b>${esc(val(x,k))}</b>`:esc(val(x,k)??'—')}</td>`).join('')}</tr>`).join('');
+ const widths={sku:8,medicine_name:13,generic_name:13,batch_number:9,expiry_date:9,purchase_rate:11,mrp:8,saleable_quantity:12,reorder_level:10,__details:7};
+ const totalWidth=defs.reduce((sum,[k])=>sum+(widths[k]||10),0);
+ return `<div class="pharmacy-table-wrap"><table class="inventory-table"><colgroup>${defs.map(([k])=>`<col style="width:${((widths[k]||10)/totalWidth*100).toFixed(3)}%">`).join('')}</colgroup><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+async function inventoryMedicineDetail(medicineId,allRows){
+ const products=await request('/medicines');
+ const m=products.find(x=>Number(x.id)===medicineId);
+ if(!m){toast('Medicine details could not be found.',true);return}
+ const batches=allRows.filter(x=>Number(x.medicine_id)===medicineId);
+ const qty=batches.reduce((n,b)=>n+Number(b.quantity_on_hand||0),0);
+ const today=new Date();today.setHours(0,0,0,0);
+ const expired=batches.filter(b=>b.expiry_date&&new Date(String(b.expiry_date).slice(0,10)+'T00:00:00')<today).reduce((n,b)=>n+Number(b.quantity_on_hand||0),0);
+ const near=batches.filter(b=>{if(!b.expiry_date)return false;const d=new Date(String(b.expiry_date).slice(0,10)+'T00:00:00');const days=Math.ceil((d-today)/86400000);return days>=0&&days<=90}).reduce((n,b)=>n+Number(b.quantity_on_hand||0),0);
+ const blocked=batches.reduce((n,b)=>n+Number(b.blocked_quantity||0),0);
+ const saleable=batches.filter(b=>!b.recalled&&!b.quarantined&&!(b.expiry_date&&new Date(String(b.expiry_date).slice(0,10)+'T00:00:00')<today)).reduce((n,b)=>n+Number(b.saleable_quantity??b.quantity_on_hand??0),0);
+ let active='batches';
+ const canView=key=>window.DLMApplicationRouter?.canView(key)!==false;
+ const tabs=[['batches','▦','Batches'],...(canView('purchases')?[['purchases','🛒','Purchases']]:[]),...(canView('purchaseReturns')?[['purchaseReturns','↶','Purchase Returns']]:[]),...(canView('billing')?[['sales','▤','Sales'],['salesReturns','↩','Sales Returns']]:[]),...(canView('blockedStock')?[['blocked','▣','Blocked Stock']]:[]),['ledger','☷','Stock Ledger'],['additional','ⓘ','Additional Info']];
+ const metric=(label,value,cls,icon)=>`<div class="id-metric ${cls}"><span class="id-metric-icon">${icon}</span><span class="id-metric-label">${label}</span><strong>${esc(value)}</strong></div>`;
+ const field=(label,value)=>`<div class="id-field"><span>${label}</span><strong>${esc(value===null||value===undefined||value===''?'—':value)}</strong></div>`;
+ const card=(title,icon,cls,body,link='')=>`<section class="id-info-card ${cls}"><header><span class="id-card-icon">${icon}</span><h3>${title}</h3>${link}</header><div class="id-card-body">${body}</div></section>`;
+ const productFields=[['Category',m.product_category||m.category],['Product Type',m.product_type],['Therapeutic Category',m.therapeutic_category],['Dosage Form',m.dosage_form],['Strength',m.strength],['Concentration',m.concentration],['Route',m.route_of_administration],['Composition',m.active_ingredient_details||m.composition],['Pack Description',m.pack_description||m.pack_size],['Packaging Type',m.packaging_type],['Pack Quantity',m.pack_quantity||m.units_per_purchase_pack],['Base Unit',m.base_stock_unit],['Purchase Unit',m.purchase_unit]];
+ const supplierFields=[['Manufacturer',m.manufacturer],['Marketer',m.marketer],['Brand',m.brand_name],['GTIN',m.gtin_values],['Manufacturer UPIC',m.upic_values],['Legacy / local barcode',m.barcode],['HSN Code',m.hsn_code],['Drug Schedule',m.drug_schedule],['Storage',m.storage_condition]];
+ const pricingFields=[['Standard MRP',m.mrp===null||m.mrp===undefined?'—':'₹'+m.mrp],['GST',m.gst_rate===null||m.gst_rate===undefined?'—':m.gst_rate+'%'],['Minimum Stock',m.reorder_level??0],['Maximum Stock',m.maximum_stock],['Reorder Quantity',m.reorder_quantity],['Preferred Supplier',m.preferred_supplier_name||m.preferred_supplier]];
+ app.innerHTML=`<div class="pharmacy-module-page pharmacy-inventory-detail"><div class="id-breadcrumb"><span>INVENTORY</span><span>›</span><b>PRODUCT DETAILS</b><button class="btn secondary" id="backInventory">← Back to Inventory</button></div>
+ <section class="id-hero"><div class="id-identity"><div class="id-product-mark">✚</div><div class="id-product-copy"><div class="id-product-title"><h1>${esc(m.medicine_name)}</h1><span class="id-active-pill">${esc(m.status||'Active')}</span></div><p>SKU: ${esc(m.sku||'—')} <i>·</i> Generic: ${esc(m.generic_name||'—')} <i>·</i> Brand: ${esc(m.brand_name||'—')}</p><p>${esc(m.strength||'—')} <i>·</i> ${esc(m.pack_description||m.pack_size||'—')}</p><div class="id-tags"><span>${esc(m.product_category||'Medicine')}</span><span>${esc(m.product_type||'—')}</span><span>${esc(m.dosage_form||'—')}</span></div></div></div><div class="id-metrics">${metric('Total Stock',qty,'blue','▱')}${metric('Saleable',saleable,'green','✓')}${metric('Blocked',blocked,'orange','▣')}${metric('Expired',expired,'red','⌁')}${metric('Near Expiry',near,'gold','◷')}</div></section>
+ <div class="id-info-grid">${card('Product Information','⬡','id-product-card',`<div class="id-fields">${productFields.map(x=>field(x[0],x[1])).join('')}</div>`,canView('medicines')?`<button type="button" class="id-text-link" id="idProductInfoLink">View Product Info →</button>`:'')}${card('Supplier & Regulatory','⬡','id-reg-card',`<div class="id-fields">${supplierFields.map(x=>field(x[0],x[1])).join('')}</div>`)}${card('Pricing & Stock Control','▤','id-pricing-card',`<div class="id-fields">${pricingFields.map(x=>field(x[0],x[1])).join('')}</div><div class="id-stock-note">Stock figures are calculated from batch records</div>`)}</div>
+ <nav class="id-activity-tabs" aria-label="Inventory activity">${tabs.map(([k,ic,l])=>`<button type="button" data-inv-tab="${k}" class="${k===active?'active':''}"><span>${ic}</span>${l}</button>`).join('')}</nav><section class="panel id-activity-panel" id="inventoryDetailContent"></section></div>`;
+ document.getElementById('backInventory').onclick=()=>inventory();
+ document.getElementById('idProductInfoLink')?.addEventListener('click',()=>{window.go?.('medicines');toast('Open this product in Medicine Master to view or edit its full record.')});
+ const show=async key=>{active=key;app.querySelectorAll('[data-inv-tab]').forEach(b=>b.classList.toggle('active',b.dataset.invTab===key));const host=document.getElementById('inventoryDetailContent');host.innerHTML='<p class="muted">Loading…</p>';try{
+ if(key==='batches')host.innerHTML=table(['Batch','Expiry','Purchase rate','MRP','Physical qty','Blocked qty','Saleable qty','Status'],batches.map(b=>`<tr><td>${esc(b.batch_number)}</td><td>${esc(String(b.expiry_date).slice(0,10))}</td><td>₹${esc(b.purchase_rate)}</td><td>₹${esc(b.mrp)}</td><td>${esc(b.quantity_on_hand)}</td><td>${esc(b.blocked_quantity||0)}</td><td>${esc(b.saleable_quantity??b.quantity_on_hand)}</td><td>${b.recalled?'Recalled':b.quarantined?'Quarantined':(b.expiry_date&&new Date(String(b.expiry_date).slice(0,10)+'T00:00:00')<today?'Expired':'Saleable')}</td></tr>`).join(''));
+ else if(key==='purchases'){const a=await request('/purchases');host.innerHTML=table(['Invoice','Supplier','Date','Status','Amount'],a.map(p=>`<tr><td>${esc(p.supplier_invoice_number)}</td><td>${esc(p.supplier_name)}</td><td>${esc(String(p.invoice_date).slice(0,10))}</td><td>${esc(p.intake_status)}</td><td>₹${esc(p.grand_total)}</td></tr>`).join(''))}
+ else if(key==='purchaseReturns'){const a=await request('/purchase-returns');host.innerHTML=table(['Return No.','Supplier','Date','Reason','Amount','Status'],a.map(p=>`<tr><td>${esc(p.return_number)}</td><td>${esc(p.supplier_name)}</td><td>${esc(String(p.return_date).slice(0,10))}</td><td>${esc(p.reason)}</td><td>₹${esc(p.total_amount)}</td><td>${esc(p.status)}</td></tr>`).join(''))}
+ else if(key==='sales'){const a=await request('/sales');host.innerHTML=table(['Invoice','Date','Customer','Total','Status'],a.map(p=>`<tr><td>${esc(p.invoice_number||p.bill_number||p.id)}</td><td>${esc(String(p.invoice_date||'').slice(0,10))}</td><td>${esc(p.customer_name||'—')}</td><td>₹${esc(p.grand_total||p.total_amount||'—')}</td><td>${esc(p.status||'—')}</td></tr>`).join(''))}
+ else if(key==='salesReturns')host.innerHTML='<p class="muted">Sales return records are available through the Sales Returns workflow.</p>';
+ else if(key==='ledger'){const a=await request(`/inventory/medicine/${medicineId}/ledger`);host.innerHTML=table(['Date','Transaction','Batch','In','Out','Balance','Reference'],a.map(l=>`<tr><td>${esc(String(l.transaction_at).replace('T',' ').slice(0,16))}</td><td>${esc(l.transaction_type)}</td><td>${esc(l.batch_number)}</td><td>${esc(l.quantity_in)}</td><td>${esc(l.quantity_out)}</td><td><b>${esc(l.balance_after)}</b></td><td>${esc(l.reference_type)} #${esc(l.reference_id)}</td></tr>`).join(''))}
+ else if(key==='blocked')host.innerHTML=table(['Batch','Blocked quantity','Reason','Expiry','Status'],batches.filter(b=>Number(b.blocked_quantity||0)>0||b.recalled||b.quarantined).map(b=>`<tr><td>${esc(b.batch_number)}</td><td>${esc(b.blocked_quantity??b.quantity_on_hand)}</td><td>${esc(b.recall_reason||b.quarantine_reason||'Quality hold')}</td><td>${esc(String(b.expiry_date).slice(0,10))}</td><td>${b.recalled?'Recalled':'Quarantined'}</td></tr>`).join(''));
+ 
+ else host.innerHTML=`<div class="id-fields id-additional-fields">${[['SKU',m.sku],['Brand',m.brand_name],['Generic name',m.generic_name],['Product image',m.product_image_name],['Active ingredients',m.active_ingredient_details],['Storage',m.storage_condition],['Minimum stock',m.reorder_level],['Maximum stock',m.maximum_stock],['Reorder quantity',m.reorder_quantity]].map(x=>field(x[0],x[1])).join('')}</div>`;
+ }catch(e){host.innerHTML=`<p class="muted">Could not load this view: ${esc(e.message)}</p>`}};
+ app.querySelectorAll('[data-inv-tab]').forEach(b=>b.onclick=()=>show(b.dataset.invTab));show(active)
+}
+window.DLMInventory=window.DLMInventory||{};window.DLMInventory.openLanding=inventory;
+})();
+</script><script>
+(async()=>{const results=[];const assert=(name,ok,detail='')=>results.push({name,ok,detail});await window.DLMInventory.openLanding();const app=document.querySelector('#app'),cards=[...app.querySelectorAll('.inventory-kpi')],widths=cards.map(x=>x.getBoundingClientRect().width),panel=app.querySelector('.landing-table-panel'),table=app.querySelector('.inventory-table'),search=app.querySelector('#inventorySearch'),expiry=app.querySelector('#inventoryExpiry'),buttons=[...app.querySelectorAll('.inventory-column-tools>.btn')];assert('Four summary cards have equal full-width columns',Math.max(...widths)-Math.min(...widths)<1,JSON.stringify(widths));assert('Summary strip and register share the same outer width',Math.abs(app.querySelector('.inventory-kpi-strip').getBoundingClientRect().width-panel.getBoundingClientRect().width)<1);assert('Table fills register width',Math.abs(table.getBoundingClientRect().width-(panel.getBoundingClientRect().width-20))<2);assert('Search, expiry and action buttons retain 36px control height',Math.abs(search.getBoundingClientRect().height-36)<1&&Math.abs(expiry.getBoundingClientRect().height-36)<1&&buttons.every(b=>Math.abs(b.getBoundingClientRect().height-36)<1),[search,expiry,...buttons].map(x=>x.getBoundingClientRect().height).join(','));assert('All table labels expose their full text',[...app.querySelectorAll('.inventory-th-label')].every(x=>x.title===x.dataset.fullLabel));const widthsPct=[...table.querySelectorAll('col')].map(c=>parseFloat(c.style.width));assert('Table column proportions total 100%',Math.abs(widthsPct.reduce((a,b)=>a+b,0)-100)<0.02,widthsPct.join(','));const first=app.querySelector('[data-inventory-filter]');first.click();assert('Actual Inventory.js opens column filter',!!app.querySelector('.inventory-filter-pop'));search.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));assert('Actual Inventory.js closes filter on outside interaction',!app.querySelector('.inventory-filter-pop'));first.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert('Actual Inventory.js closes filter on Escape',!app.querySelector('.inventory-filter-pop'));document.body.dataset.validation=results.every(x=>x.ok)?'passed':'failed';document.body.dataset.validationDetails=JSON.stringify(results);document.querySelector('#validation').textContent=results.map(x=>(x.ok?'PASS':'FAIL')+' — '+x.name+(x.detail?' ('+x.detail+')':'')).join(String.fromCharCode(10));})();
+</script></body></html>

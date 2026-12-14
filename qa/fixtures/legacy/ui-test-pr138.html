@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/ApplicationCore.css"><link rel="stylesheet" href="/ApplicationFeatureStyles.css"><link rel="stylesheet" href="/ApplicationLayout.css"><link rel="stylesheet" href="/PageShell.css"><link rel="stylesheet" href="/DoctorsSchedules.css">
+<style>html,body{margin:0;width:100%;height:100%;font-family:Arial,sans-serif} body{background:#fff}.app-shell{height:calc(100vh - 70px)}.app-shell main{height:100%}.dlm-header{height:70px!important}.dlm-header-row{height:70px!important}.dlm-main-nav{display:flex!important}.application-footer{height:24px!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important}</style>
+</head><body data-page="doctors">
+<header class="approved-header dlm-header"><div class="dlm-header-row"><button class="dlm-brand" type="button"><span class="dlm-brand-copy"><strong>DLMClinic<span>Flow</span></strong><small>आपका स्वास्थ्य, हमारी प्राथमिकता</small></span></button><nav class="dlm-main-nav"><span>Dashboard</span><span>Patients</span><span>Visit Record</span><span>Booking</span><span>Billing</span><span>Queue</span><span>Clinical Care</span><span>Reports</span><span>Administration</span></nav><div class="dlm-header-tools"><div class="dlm-account-block"><button class="dlm-account-button"><span class="user-avatar">A</span><span class="user-copy"><b>admin</b><small>ADMIN</small></span><span class="user-chevron">⌄</span></button></div></div></div></header>
+<div class="app-shell dlm-shell"><main><section id="app"></section><footer class="application-footer">© 2026 DLMClinicFlow. All rights reserved.</footer></main></div>
+<script>
+window.A=document.getElementById('app');
+window.admin=()=>true; window.toast=(t,e)=>{}; window.cleanErr=e=>String(e||''); window.esc=v=>String(v??'').replace(/[&<>\'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+window.OPERATION_CONTEXT={activeBranch:{id:'b1',name:'Main Branch'},branchAccess:[{id:'b1',name:'Main Branch'}]};
+window.DLMPageShell={setPage:()=>{}};
+const doctor={id:1,display_name:'Doctor1',specialization_name:'abc',branch_names:'Main Branch',doctor_code:'DR-67E6C0B407',registration_number:'REG-001',branch_active:true};
+const rules=['01:00','01:01','01:00','01:00','12:02','01:01','01:01'].map((s,i)=>({id:i+1,day_of_week:i+1,start_time:s,end_time:['23:53','23:49','23:51','23:55','23:57','23:55','23:54'][i],valid_from:'2026-09-29',valid_until:'2027-01-27',slot_minutes:15}));
+window.api=async (url,opts={})=>{
+ if(url==='/api/v1/admin/doctors') return [doctor];
+ if(url==='/api/v1/admin/doctors/masters') return {branches:[{id:'b1',name:'Main Branch'}],departments:[{name:'dep'}],specializations:[{name:'abc'}]};
+ if(url.includes('/availability/now')) return {available:true,present:true,presentSince:'05:17'};
+ if(url.includes('/schedule') && url.includes('/doctors/1/schedule')) return {doctor,schedulingOwner:{id:11,owner_type:'DOCTOR',owner_code:'DR-67E6C0B407',owner_name:'Doctor1',timezone:'Asia/Kolkata',booking_unit_minutes:15,capacity_per_unit:1},rules,exceptions:[{id:1,schedule_date:'2026-10-06',available:true,start_time:'05:17',end_time:'23:59',reason:'Marked available from now',notes:'Immediate availability action'},{id:2,schedule_date:'2026-10-05',available:true,start_time:'19:48',end_time:'23:59',reason:'Marked available from now',notes:'Immediate availability action'},{id:3,schedule_date:'2026-10-01',available:true,start_time:'11:41',end_time:'23:59',reason:'Marked available from now',notes:'Immediate availability action'},{id:4,schedule_date:'2026-09-30',available:false,reason:'Marked unavailable from now',notes:'Immediate availability action'}]};
+ if(url.includes('/scheduling-owners/11/presence/now')) return {present:true,presentSince:'05:17'};
+ if(url.includes('/scheduling-owners/11/availability-range')) {const out={}; for(let d=1;d<=31;d++) out['2026-10-'+String(d).padStart(2,'0')]=d===6?91:(d%7===0?95:91); return out;}
+ return {};
+};
+</script><script src="/DoctorsSchedules.js"></script><script>
+window.addEventListener('load',async()=>{window.__DLM_CLEAN_DOCTORS_ACTIVE=true; document.body.dataset.page='doctors'; await window.openDoctorsSchedulesClean(); setTimeout(async()=>{document.getElementById('dsScheduleTop')?.click();},50);});
+</script></body></html>

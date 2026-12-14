@@ -1,0 +1,48 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  application:
+    name: dlm-pharmacy-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/dlm_pharmacy_pr416}
+    username: ${DB_USERNAME:dlmclinicflow_pr17_app}
+    # Inject through the process environment or deployment secret manager.
+    password: ${DB_PASSWORD:Ashakr@121}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  sql:
+    init:
+      mode: never
+server:
+  port: ${SERVER_PORT:8081}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+# PR-179: SMTP credentials are supplied only through backend environment variables.
+dlm:
+  bill:
+    email:
+      smtp-host: ${DLM_BILL_EMAIL_SMTP_HOST:smtp.gmail.com}
+      smtp-port: ${DLM_BILL_EMAIL_SMTP_PORT:587}
+      sender: ${DLM_BILL_EMAIL_SENDER:}
+      smtp-password: ${DLM_BILL_EMAIL_SMTP_PASSWORD:}
+      starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}
+      ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}
+
+  pharmacy:
+    uploads: ${DLM_PHARMACY_UPLOADS:${user.home}/.dlm-pharmacy/uploads}
+    invoice-storage: ${DLM_PHARMACY_INVOICE_STORAGE:${user.home}/.dlm-pharmacy/invoices}
+    ocr-python: ${DLM_PHARMACY_OCR_PYTHON:python}
+
+    # One-time setup is exposed only while platform_setup_state is NOT_CONFIGURED.
+    first-run-setup:
+      enabled: ${DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED:true}

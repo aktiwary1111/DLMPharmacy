@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const pharmacy=fs.readFileSync('frontend/Pharmacy.js','utf8');
+const employees=fs.readFileSync('frontend/Employees/Employees.js','utf8');
+const doctors=fs.readFileSync('frontend/Doctors/Doctors.js','utf8');
+const java=fs.readFileSync('backend/src/main/java/com/dlmclinicflow/pharmacy/PharmacyMasterDataController.java','utf8');
+const css=fs.readFileSync('frontend/Pharmacy.css','utf8');
+assert.match(employees,/custField\('Date of Birth','dateOfBirth',false,'date'\)/,'DOB must be optional');
+assert.match(employees,/custField\('Age','age',true,'number'\)/,'Age remains required');
+assert.match(employees,/<option>Unknown<\/option>/,'Unknown blood group remains available');
+assert.doesNotMatch(employees,/Please select Gender and Blood group/,'old gender/blood group validation error removed');
+assert.match(java,/java\.sql\.Date birthDate=business\?null:dateValue\(r,"dateOfBirth"\)/,'backend accepts optional DOB');
+assert.doesNotMatch(java,/required\(r,"gender"\)/,'backend does not require gender');
+assert.doesNotMatch(java,/required\(r,"bloodGroup"\)/,'backend does not require explicit blood group');
+assert.match(pharmacy,/id="billDoctorSearch"/,'doctor field is rendered in pharmacy billing');
+assert.match(pharmacy,/request\('\/doctors'\)/,'doctor directory is loaded');
+assert.match(css,/\.billing-parties\{grid-template-columns:minmax\(300px,1\.55fr\) repeat\(3/,'four-card responsive billing context layout');
+console.log('Pharmacy v11 regression checks passed (10 assertions).');

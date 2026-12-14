@@ -1,0 +1,38 @@
+{
+  "changed_existing_files": [
+    "source/frontend/AddProduct.css",
+    "source/backend/src/main/resources/static/AddProduct.css",
+    "source/backend/src/main/resources/static/Employees/Employees.css",
+    "source/backend/src/main/resources/static/Employees/Employees.js",
+    "source/frontend/Employees/Employees.css",
+    "source/frontend/Employees/Employees.js"
+  ],
+  "line_counts": {
+    "source/frontend/AddProduct.css": {
+      "added": 4,
+      "deleted": 4
+    },
+    "source/backend/src/main/resources/static/AddProduct.css": {
+      "added": 4,
+      "deleted": 4
+    },
+    "source/backend/src/main/resources/static/Employees/Employees.css": {
+      "added": 18,
+      "deleted": 13
+    },
+    "source/backend/src/main/resources/static/Employees/Employees.js": {
+      "added": 4,
+      "deleted": 4
+    },
+    "source/frontend/Employees/Employees.css": {
+      "added": 18,
+      "deleted": 13
+    },
+    "source/frontend/Employees/Employees.js": {
+      "added": 4,
+      "deleted": 4
+    }
+  },
+  "total_added": 52,
+  "total_deleted": 42
+}

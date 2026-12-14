@@ -1,0 +1,18 @@
+[
+  {
+    "viewport": "1024px",
+    "selected_branch_count": 12,
+    "summary_uses_ellipsis": true,
+    "full_value_in_title": true,
+    "client_width": 317,
+    "scroll_width": 3143
+  },
+  {
+    "viewport": "480px",
+    "selected_branch_count": 12,
+    "summary_uses_ellipsis": true,
+    "full_value_in_title": true,
+    "client_width": 443,
+    "scroll_width": 3143
+  }
+]

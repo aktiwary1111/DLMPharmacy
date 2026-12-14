@@ -1,0 +1,28 @@
+{
+  "desktop_title": "Sign In to Your Account",
+  "desktop_no_horizontal_overflow": true,
+  "background_loaded": true,
+  "password_eye_icon_present": true,
+  "mobile_label": "Mobile Number *",
+  "mobile_placeholder": "Enter Mobile Number",
+  "mobile_input_mode": "tel",
+  "password_toggle_reveals": true,
+  "submitted_identifier_type": "MOBILE",
+  "submitted_identifier": "9876543210",
+  "successful_login_redirect": true,
+  "employee_id_payload_type": "EMPLOYEE_ID",
+  "employee_id_payload_value": "EMP-0001",
+  "mobile_viewport_no_horizontal_overflow": true,
+  "mobile_card_fits": true,
+  "mobile_dropdown_switches_label": true,
+  "responsive_viewports": {
+    "1366x768_no_horizontal_overflow": true,
+    "1366x768_card_fits": true,
+    "1024x768_no_horizontal_overflow": true,
+    "1024x768_card_fits": true,
+    "768x1024_no_horizontal_overflow": true,
+    "768x1024_card_fits": true,
+    "320x700_no_horizontal_overflow": true,
+    "320x700_card_fits": true
+  }
+}

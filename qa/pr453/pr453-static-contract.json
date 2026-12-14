@@ -1,0 +1,12 @@
+{
+  "frontend_backend_stock_alerts_css_identical": true,
+  "desktop_pagination_rules_match_inventory": true,
+  "mobile_pagination_rules_match_inventory": true,
+  "pagination_row_28px": true,
+  "pagination_buttons_24px": true,
+  "pagination_select_62px": true,
+  "mobile_select_width_54px": true,
+  "old_custom_30px_rule_removed": true,
+  "old_mobile_wrap_rule_removed": true,
+  "stockalerts_js_syntax_passed": true
+}

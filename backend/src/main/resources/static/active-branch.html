@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DLM Pharmacy — Select Active Branch</title>
+<link rel="stylesheet" href="/ActiveBranchSelection.css">
+</head>
+<body class="active-branch-page">
+<main class="active-branch-shell">
+  <section class="active-branch-card" aria-labelledby="activeBranchTitle">
+    <div class="active-branch-brand">
+      <img src="/dlm-leaf-logo.png" alt="DLM Pharmacy logo">
+      <div><strong>DLM Pharmacy</strong><span>आपका स्वास्थ्य, हमारी प्राथमिकता</span></div>
+    </div>
+    <div class="active-branch-eyebrow">OPERATION CONTEXT</div>
+    <h1 id="activeBranchTitle">Select Active Branch</h1>
+    <p class="active-branch-intro">Choose the branch where you will perform your work today. Your selection controls which branch you are authorized to operate in for pharmacy activities.</p>
+    <div id="activeBranchError" class="active-branch-error" hidden></div>
+    <form id="activeBranchForm">
+      <div id="activeBranchList" class="active-branch-list" aria-label="Authorized branches"></div>
+      <div class="active-branch-actions">
+        <button type="button" id="activeBranchLogout" class="secondary-btn">Sign out</button>
+        <button type="submit" id="activeBranchContinue" class="primary-btn" disabled>Continue →</button>
+      </div>
+    </form>
+  </section>
+</main>
+<script src="/ActiveBranchSelection.js"></script>
+</body></html>

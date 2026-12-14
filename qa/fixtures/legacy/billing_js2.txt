@@ -1,0 +1,1177 @@
+(function(){
+  function landingZoomPercent(){
+    const outer=Number(window.outerWidth||0), inner=Number(window.innerWidth||0);
+    if(outer>0&&inner>0){
+      const ratio=outer/inner;
+      if(ratio<1.05)return 100;
+      if(ratio<1.18)return 110;
+      if(ratio<1.38)return 125;
+      return Math.round(ratio*100);
+    }
+    return 100;
+  }
+  const state={all:[],rows:[],page:0,size:10,doctors:[],columns:[['Bill ID',1,0],['Patient',1,1],['Mobile',1,2],['Bill Date',1,3],['Category',1,4],['Payment',1,5],['Amount',1,6],['Doctor',1,7],['Status',1,8],['Appointment',1,9],['Visit',1,10],['Actions',1,11]]};
+  const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  const name=r=>[r.patient_first,r.patient_last].filter(Boolean).join(' ')||'—';
+  const doctor=r=>[r.doctor_first,r.doctor_last].filter(Boolean).join(' ')||'—';
+  const money=v=>v==null?'—':`₹${Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  /* PR-166-R13: compact, colorful payment-mode visuals.  These are inline SVGs
+   * so the mode remains crisp and does not depend on an external icon font. */
+  /* PR-166-R16 — five payment modes only. Each mode uses an inline SVG so the
+   * control stays crisp, colourful and dependency-free at all zoom levels. */
+  const PAYMENT_MODE_CHOICES=[
+    ['CASH','Cash',`<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 6.5h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z" fill="#16a085"/><path d="M5 8.5h14v7H5z" fill="#eafff8"/><circle cx="12" cy="12" r="2.6" fill="#f2b84b"/><path d="M6.5 10h2M15.5 14h2" stroke="#fff" stroke-width="1.35" stroke-linecap="round"/></svg>`],
+    ['UPI','UPI',`<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3.2" fill="#5b5bd6"/><rect x="7.5" y="5" width="9" height="11" rx="1.5" fill="#f5f3ff"/><path d="M9 11h5l-1.6-1.7M15 13h-5l1.6 1.7" fill="none" stroke="#16a085" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="19" r="1" fill="#ffd166"/></svg>`],
+    ['CREDIT_CARD','Credit Card',`<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.8" fill="#4f7cf0"/><path d="M2.5 9h19" stroke="#dbeafe" stroke-width="1.5"/><rect x="5.3" y="12" width="4.8" height="3.2" rx=".7" fill="#e8efff"/><rect x="14" y="11.5" width="4.4" height="3.8" rx=".8" fill="#7c4dff"/><path d="M15.3 13.4h2" stroke="#ffd166" stroke-width="1.1" stroke-linecap="round"/></svg>`],
+    ['DEBIT_CARD','Debit Card',`<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.8" fill="#ef476f"/><path d="M2.5 9h19" stroke="#ffe4ec" stroke-width="1.5"/><rect x="5.2" y="12" width="5" height="3.3" rx=".8" fill="#fff1f5"/><circle cx="17" cy="13.5" r="2.4" fill="#ffd166"/><path d="M15.8 13.5h2.4" stroke="#c2416a" stroke-width="1.2" stroke-linecap="round"/></svg>`],
+    ['BANK_TRANSFER','Bank Transfer',`<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M3 8.5 12 4l9 4.5v2H3z" fill="#f59e0b"/><path d="M5 11h14v7H5z" fill="#fff8e7"/><path d="M8 13v3.4M12 13v3.4M16 13v3.4" stroke="#b45309" stroke-width="1.45" stroke-linecap="round"/><path d="M3 18h18" stroke="#b45309" stroke-width="1.8" stroke-linecap="round"/><path d="M6 5.7 3.8 7.1M18 5.7l2.2 1.4" stroke="#4f7cf0" stroke-width="1.5" stroke-linecap="round"/></svg>`]
+  ];
+  function header(){return `<header class="dlm-billing-header"><div><div class="dlm-module-kicker">Financial operations</div><h1>Billing</h1></div><div class="dlm-billing-actions"><button class="primary" onclick="DLMBilling.create()">＋ Create Bill</button></div></header>`}
+  function field(id,label,ph,type='text'){return `<div class="dlm-billing-field"><label>${label}</label><input id="${id}" type="${type}" placeholder="${esc(ph)}"></div>`}
+  function filters(){const docs=state.doctors.map(d=>`<option value="${esc(d.id)}">Dr. ${esc([d.firstName,d.lastName].filter(Boolean).join(' '))}</option>`).join('');return `<section class="dlm-billing-filter"><div class="dlm-billing-filter-head"><strong>Filters</strong><button class="secondary small-btn" type="button" id="blToggleFilters" onclick="DLMBilling.toggleFilters()">Hide Filters</button></div><div id="blFilterBody"><div class="dlm-billing-filter-grid">${field('blSearch','Patient / Mobile / MRN','Patient name, mobile or MRN')}${field('blBillId','Bill ID','Bill number')}<div class="dlm-billing-field"><label>Doctor</label><select id="blDoctor"><option value="">All doctors</option>${docs}</select></div><div class="dlm-billing-field"><label>Bill Role</label><select id="blRole"><option value="">All roles</option><option value="JOURNEY">Journey Bill</option><option value="SUPPLEMENTARY">Supplementary Bill</option></select></div><div class="dlm-billing-field"><label>Payment Status</label><select id="blPayment"><option value="">All payments</option><option>SUCCESS</option><option>PENDING</option><option>FAILED</option></select></div><div class="dlm-billing-field dlm-date-range-field"><label>Bill Date</label><div class="dlm-date-range"><input id="blFrom" type="date" aria-label="Bill date from"><input id="blTo" type="date" aria-label="Bill date to"></div></div><div class="dlm-billing-filter-actions"><button class="primary small-btn" onclick="DLMBilling.search()"><span>✓</span>Apply Filters</button><button class="secondary small-btn" onclick="DLMBilling.clear()"><span>↺</span>Reset</button></div></div></div></section>`}
+  function columns(){return `<div class="dlm-columns-wrap"><div class="dlm-table-toolbar"><button class="secondary" onclick="DLMBilling.exportCsv()">⇩ Export</button><button class="secondary" onclick="DLMBilling.toggleColumns()">Columns ⚙</button></div><div id="blColumns" class="dlm-columns-panel" hidden><strong>Column Order &amp; Visibility</strong><div class="dlm-columns-list">${state.columns.map((x,i)=>`<div class="dlm-column-row"><input type="checkbox" ${x[1]?'checked':''} onchange="DLMBilling.col(${i},this.checked)"><span>${esc(x[0])}</span><div class="dlm-column-move"><button type="button" ${i===0?'disabled':''} onclick="DLMBilling.moveColumn(${i},-1)">↑</button><button type="button" ${i===state.columns.length-1?'disabled':''} onclick="DLMBilling.moveColumn(${i},1)">↓</button></div></div>`).join('')}</div></div></div>`}
+
+  /* PR-124 — deterministic landing-page record geometry.
+   * One transaction owns the record workspace, rows and pagination. At 100%
+   * the selected 10/15/20 rows are always fitted into the fixed workspace;
+   * no scrollbar is permitted. Above 100%, natural fit is attempted first and
+   * the records workspace becomes scrollable only after rendered geometry
+   * genuinely cannot fit. Pagination is always a fixed visible sibling. */
+  let landingFitGeneration=0;
+  let landingFitFrame=0;
+  function fitLandingRows() {
+    const generation=++landingFitGeneration;
+    const record=document.querySelector('.dlm-billing-record');
+    const body=document.querySelector('#blBody');
+    const table=body?.querySelector('.dlm-billing-table');
+    const pager=record?.querySelector('#blPager');
+    if(!record||!body||!table||!pager)return;
+
+    record.style.setProperty('height','100%','important');
+    record.style.setProperty('min-height','0','important');
+    record.style.setProperty('max-height','100%','important');
+    record.style.setProperty('overflow','hidden','important');
+    record.style.setProperty('display','grid','important');
+    record.style.setProperty('grid-template-rows','30px minmax(0,1fr) 30px','important');
+    body.style.setProperty('height','100%','important');
+    body.style.setProperty('min-height','0','important');
+    body.style.setProperty('max-height','none','important');
+    body.style.setProperty('overflow-x','hidden','important');
+    body.style.setProperty('overflow-y','hidden','important');
+    pager.style.setProperty('height','30px','important');
+    pager.style.setProperty('min-height','30px','important');
+    pager.style.setProperty('max-height','30px','important');
+    pager.style.setProperty('overflow','visible','important');
+
+    const rows=[...(table.tBodies?.[0]?.rows||[])];
+    rows.forEach(r=>{
+      r.classList.remove('dlm-fit-row');
+      r.style.removeProperty('--dlm-fit-row-height');
+      r.style.removeProperty('height');
+    });
+    body.classList.remove('dlm-natural-overflow');
+    if(!rows.length)return;
+
+    /* LOCKED RULE: pagination controls row geometry, but pagination itself is
+       not changed. The selected 10/15/20 capacity is the divisor and the
+       actual rendered records determine how many rows exist. */
+    const selectedSize=[10,15,20].includes(Number(state.size))?Number(state.size):10;
+    const zoom=typeof landingZoomPercent==='function'?landingZoomPercent():100;
+    const is100=zoom<105;
+
+    const measure=()=>{
+      if(generation!==landingFitGeneration)return null;
+      const currentBody=record.querySelector('#blBody');
+      const currentTable=currentBody?.querySelector('.dlm-billing-table');
+      const currentPager=record.querySelector('#blPager');
+      const currentRows=[...(currentTable?.tBodies?.[0]?.rows||[])];
+      if(!currentBody||!currentTable||!currentPager||!currentRows.length)return null;
+      const bodyRect=currentBody.getBoundingClientRect();
+      const tableHeadRect=currentTable.tHead?.getBoundingClientRect();
+      const pagerRect=currentPager.getBoundingClientRect();
+      const recordRect=record.getBoundingClientRect();
+      const headHeight=Math.max(0,tableHeadRect?.height||26);
+      const top=bodyRect.top+headHeight;
+      const bottom=Math.min(bodyRect.bottom,pagerRect.top,recordRect.bottom);
+      const workspace=Math.max(0,bottom-top);
+      const total=currentRows.reduce((sum,r)=>sum+(r.getBoundingClientRect().height||0),0);
+      return {body:currentBody,rows:currentRows,workspace,total,target:workspace/selectedSize};
+    };
+
+    const enableOverflow=()=>{
+      if(generation!==landingFitGeneration)return;
+      body.classList.add('dlm-natural-overflow');
+      body.style.setProperty('overflow-y','auto','important');
+      body.style.setProperty('overflow-x','hidden','important');
+    };
+
+    const m=measure();
+    if(!m||m.workspace<=0)return;
+
+    /* Exact locked formula: usable records workspace / selected pagination
+       capacity. No tolerance, compact floor, pass limit or arbitrary offset. */
+    const rowHeight=m.workspace/selectedSize;
+    m.rows.forEach(r=>{
+      r.classList.add('dlm-fit-row');
+      r.style.setProperty('--dlm-fit-row-height',`${rowHeight}px`);
+    });
+
+    requestAnimationFrame(()=>{
+      if(generation!==landingFitGeneration)return;
+      const check=measure();
+      if(!check)return;
+
+      /* 100% is an absolute no-scroll boundary. We do not manufacture a
+         scrollbar and we do not change pagination to achieve this. */
+      if(is100){
+        check.body.classList.remove('dlm-natural-overflow');
+        check.body.style.setProperty('overflow-y','hidden','important');
+        check.body.style.setProperty('overflow-x','hidden','important');
+        return;
+      }
+
+      /* Above 100%, scrolling is allowed only when the rendered rows
+         genuinely exceed the usable records workspace. */
+      if(check.total>check.workspace){
+        enableOverflow();
+      }else{
+        check.body.classList.remove('dlm-natural-overflow');
+        check.body.style.setProperty('overflow-y','hidden','important');
+        check.body.style.setProperty('overflow-x','hidden','important');
+      }
+    });
+  }
+  function scheduleLandingFit(){
+    landingFitGeneration+=1;
+    cancelAnimationFrame(landingFitFrame);
+    const generation=landingFitGeneration;
+    landingFitFrame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(generation!==landingFitGeneration)return;
+      fitLandingRows();
+    }));
+  }
+  window.addEventListener('resize',scheduleLandingFit,{passive:true});
+  window.addEventListener('load',scheduleLandingFit,{passive:true});
+  function render(){const start=state.page*state.size,items=state.rows.slice(start,start+state.size),pages=Math.max(1,Math.ceil(state.rows.length/state.size)),visible=state.columns.filter(x=>x[1]);const rows=items.map(r=>{const cells=[`<button class="dlm-billing-link" onclick="DLMBilling.view(${r.id})">${esc(r.bill_number||'—')}</button>`,`<span><b>${esc(name(r))}</b><small>${esc(r.mrn||'')}</small></span>`,esc(r.mobile||'—'),esc(String(r.issued_at||'').replace('T',' ').slice(0,16)||'—'),esc(String(r.bill_role||'JOURNEY').replaceAll('_',' ')),esc(r.payment_status||'—'),`<b>${money(r.amount)}</b>`,`Dr. ${esc(doctor(r))}`,`<span class="dlm-billing-badge">${esc(r.status||'—')}</span>`,r.appointment_id?`<button class="dlm-billing-link" onclick="appointmentDetails?.('${r.appointment_id}')">${esc(r.appointment_number||'Appointment')}</button>`:'—',`<button class="dlm-billing-link" onclick="journeyDetails?.('${r.appointment_id||''}')">${esc(r.visit_number||'—')}</button>`,`<div class="dlm-billing-row-actions"><button type="button" class="secondary small-btn" onclick="DLMBilling.view(${r.id})">View</button><button type="button" class="secondary small-btn" onclick="DLMBilling.send(${r.id})">Send</button><button type="button" class="secondary small-btn" onclick="DLMBilling.download(${r.id})">Download</button></div>`];return `<tr>${visible.map(x=>`<td data-col="${x[2]}">${cells[x[2]]}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${Math.max(visible.length,1)}"><div class="dlm-billing-empty">No bills found</div></td></tr>`;document.getElementById('blBody').innerHTML=`<table class="dlm-billing-table"><thead><tr>${visible.map(x=>`<th>${esc(x[0])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;document.getElementById('blCount').textContent=state.rows.length;const nums=Array.from({length:pages},(_,i)=>i).slice(0,7);document.getElementById('blPager').innerHTML=`<span>Showing ${state.rows.length?start+1:0}–${Math.min(start+state.size,state.rows.length)} of ${state.rows.length}</span><div class="vr-pager-controls"><div class="dlm-visitrecord-page-buttons"><button class="secondary small-btn" ${state.page===0?'disabled':''} onclick="DLMBilling.page(${state.page-1})">‹</button>${nums.map(i=>`<button class="${i===state.page?'primary':'secondary'} small-btn" onclick="DLMBilling.page(${i})">${i+1}</button>`).join('')}<button class="secondary small-btn" ${state.page>=pages-1?'disabled':''} onclick="DLMBilling.page(${state.page+1})">›</button></div><div class="dlm-page-size"><label for="blPageSize">Rows</label><select id="blPageSize" class="dlm-page-size-select" aria-label="Rows per page" onchange="DLMBilling.setPageSize(this.value)"><option value="10" ${state.size===10?'selected':''}>10</option><option value="15" ${state.size===15?'selected':''}>15</option><option value="20" ${state.size===20?'selected':''}>20</option></select></div></div>`;scheduleLandingFit();}
+  function apply(){const q=document.getElementById('blSearch').value.trim().toLowerCase(),id=document.getElementById('blBillId').value.trim().toLowerCase(),doctorId=document.getElementById('blDoctor').value,role=document.getElementById('blRole').value,payment=document.getElementById('blPayment').value,from=document.getElementById('blFrom').value,to=document.getElementById('blTo').value;state.rows=state.all.filter(r=>{const hay=[name(r),r.mobile,r.mrn,r.bill_number].join(' ').toLowerCase(),d=String(r.issued_at||'').slice(0,10);return(!q||hay.includes(q))&&(!id||String(r.bill_number||'').toLowerCase().includes(id))&&(!doctorId||String(r.doctor_id)===doctorId)&&(!role||String(r.bill_role||'JOURNEY')===role)&&(!payment||r.payment_status===payment)&&(!from||d>=from)&&(!to||d<=to)});state.page=0;render()}
+  async function create(ctx={}){
+    renderNavigation('billing');
+    A.innerHTML=`<div class="dlm-billing-page dlm-bill-create-page">
+      <div class="dlm-bill-create-shell">
+        <header class="dlm-bill-create-header">
+          <div class="dlm-bill-create-title"><h1>Create Bill</h1></div>
+          <button type="button" class="dlm-create-back" onclick="DLMBilling.open()">← &nbsp;Back to Billing</button>
+        </header>
+        <form id="dlmBillForm" class="dlm-bill-form" autocomplete="off">
+          <section class="dlm-bill-context-card">
+            <div class="dlm-patient-context">
+              <div class="dlm-patient-avatar" id="blPatientAvatar">—</div>
+              <div class="dlm-patient-context-main">
+                <div class="dlm-bill-label">Patient</div>
+                <div class="dlm-patient-name-row"><div class="dlm-patient-name" id="blPatientName">Select patient</div><button type="button" class="dlm-context-change" id="blPatientChange" hidden>Change</button></div>
+                <div class="dlm-patient-meta" id="blPatientMeta"><span id="blPatientMetaLine1">MRN: — &nbsp;|&nbsp; Mobile: —</span><span id="blPatientMetaLine2">Age: — &nbsp;|&nbsp; Gender: —</span></div>
+                <div class="dlm-bill-patient-search booking-search-wrap"><input id="blPatientSearch" class="dlm-compact-control" aria-label="Patient" placeholder="Search patient by name, MRN or mobile"><input type="hidden" id="blPatientId"><div id="blPatientSuggestions" class="dlm-bill-typeahead" hidden></div></div>
+                <div id="blPatientSelected" hidden></div>
+              </div>
+            </div>
+            <div class="dlm-context-field dlm-role-field">
+              <div class="dlm-bill-label">Bill Role</div>
+              <div class="dlm-vertical-choice" role="radiogroup">
+                <label class="selected"><input type="radio" name="billRole" value="JOURNEY" checked><span class="choice-dot"></span><span>Journey Bill</span></label>
+                <label><input type="radio" name="billRole" value="SUPPLEMENTARY"><span class="choice-dot"></span><span>Supplementary Bill</span></label>
+              </div>
+            </div>
+            <div class="dlm-context-field">
+              <div class="dlm-bill-label">Visit Type</div>
+              <div class="dlm-vertical-choice" role="radiogroup">
+                <label class="selected"><input type="radio" name="visitType" value="PRE_BOOKED" checked><span class="choice-dot"></span><span>▣</span><span>Pre-booked</span></label>
+                <label><input type="radio" name="visitType" value="WALK_IN"><span class="choice-dot"></span><span>♟</span><span>Walk-in</span></label>
+              </div>
+            </div>
+            <div class="dlm-context-field">
+              <label class="dlm-bill-label" for="blVisitId">Visit / Journey ID <span class="req">*</span></label>
+              <input id="blVisitId" class="dlm-compact-control dlm-journey-trigger" readonly placeholder="Visit ID">
+              <div id="blJourneySuggestions" class="dlm-journey-suggestions" hidden></div><small id="blVisitMeta" class="dlm-control-meta">—</small>
+            </div>
+            <div class="dlm-context-field">
+              <label class="dlm-bill-label" for="blBookingId">Booking ID <span class="req">*</span></label>
+              <input id="blBookingId" class="dlm-compact-control" readonly placeholder="Booking ID">
+              <small id="blBookingMeta" class="dlm-control-meta">—</small>
+            </div>
+            <div class="dlm-context-field dlm-journey-bill-field">
+              <label class="dlm-bill-label" for="blJourneyBillId">Journey Bill ID <span class="req">*</span></label>
+              <input id="blJourneyBillId" class="dlm-compact-control" readonly placeholder="Journey Bill ID">
+              <small id="blJourneyBillMeta" class="dlm-control-meta">Not applicable for Journey Bill</small>
+            </div>
+            <div class="dlm-context-field dlm-doctor-picker-field">
+              <label class="dlm-bill-label" for="blDoctorSearch">Doctor <span class="req">*</span></label>
+              <div class="booking-search-wrap dlm-bill-doctor-search-wrap">
+                <input id="blDoctorSearch" class="dlm-compact-control" autocomplete="off" placeholder="Search doctor by name or specialty..." aria-required="true">
+                <div id="blDoctorSuggestions" class="booking-typeahead dlm-bill-doctor-typeahead" hidden></div>
+                <div id="blDoctorSelected" class="booking-selected-card dlm-bill-doctor-selected" hidden></div>
+              </div>
+              <select id="blDoctor" aria-hidden="true" tabindex="-1" hidden><option value="">Select doctor</option></select>
+            </div>
+            <div class="dlm-context-field dlm-mode-field">
+              <div class="dlm-bill-label">Visit Mode</div>
+              <div class="dlm-vertical-choice dlm-mode-choices" role="radiogroup">
+                <label class="selected"><input type="radio" name="visitMode" value="ONLINE"><span class="choice-dot"></span><span>Online</span></label>
+                <label><input type="radio" name="visitMode" value="IN_PERSON"><span class="choice-dot"></span><span>In-person</span></label>
+              </div>
+            </div>
+          </section>
+
+          <div class="dlm-bill-content-grid">
+            <div class="dlm-bill-main-column">
+              <section class="dlm-bill-section-card dlm-purpose-section">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">♧</span><h2>Journey Purpose</h2></div>
+                <div id="blPurposeCards" class="dlm-purpose-cards"></div>
+              </section>
+
+              <section class="dlm-bill-section-card dlm-items-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▣</span><h2 id="blItemsTitle">Bill Items (0)</h2><div class="dlm-item-toolbar"><div class="dlm-item-search"><span>⌕</span><input id="blItemSearch" placeholder="Search item by name, code or category…"><div id="blItemSuggestions" class="dlm-item-suggestions" hidden></div></div><button type="button" class="dlm-outline-action" id="blAddItem">＋ &nbsp;Add Item</button></div></div>
+                <div id="blItemTabs" hidden aria-hidden="true"></div>
+                <div class="dlm-item-table-wrap"><table class="dlm-item-table"><thead><tr><th>#</th><th>Item / Service</th><th>Code</th><th>Rate (₹)</th><th>Qty</th><th>Discount (₹)</th><th>Tax (%)</th><th>Amount (₹)</th><th>Actions</th></tr></thead><tbody id="blItemBody"></tbody></table><div id="blItemEmpty" class="dlm-item-empty">No bill items added. Use Add Item to select a service.</div></div>
+              </section>
+
+              <div class="dlm-bottom-left-grid">
+                <section class="dlm-bill-section-card dlm-adjust-card">
+                  <div class="dlm-section-heading"><span class="dlm-section-icon">%</span><h2>Adjustments <em>(Optional)</em></h2><button type="button" class="dlm-outline-action compact" id="blAddAdjustment">＋ &nbsp;Add Adjustment</button></div>
+                  <div class="dlm-adjust-head"><span>#</span><span>Type</span><span>Description</span><span>Amount (₹)</span><span>Actions</span></div>
+                  <div id="blAdjustmentBody" class="dlm-adjust-body"></div>
+                </section>
+                <section class="dlm-bill-section-card dlm-notes-card">
+                  <div class="dlm-section-heading"><span class="dlm-section-icon">▤</span><h2>Notes <em>(Optional)</em></h2></div>
+                  <textarea id="blNotes" maxlength="500" placeholder="Add any notes about this bill …"></textarea>
+                  <div class="dlm-note-count"><span id="blNoteCount">0</span>/500</div>
+                </section>
+              </div>
+            </div>
+
+            <div class="dlm-bill-right-column">
+              <section class="dlm-bill-section-card dlm-summary-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▦</span><h2>Bill Summary</h2></div>
+                <div class="dlm-summary-lines">
+                  <div><span>Subtotal</span><b id="blSubtotal">₹0.00</b></div>
+                  <div><span>Discount (-)</span><b id="blDiscount">₹0.00</b></div>
+                  <div><span>Tax (+)</span><b id="blTax">₹0.00</b></div>
+                  <div><span>Adjustments (+/-)</span><b id="blAdjustments">₹0.00</b></div>
+                </div>
+                <div class="dlm-summary-total"><span>Total Amount (₹)</span><b id="blTotal">₹0.00</b></div>
+              </section>
+              <section class="dlm-bill-section-card dlm-payment-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▣</span><h2>Payment Information</h2></div>
+                <div class="dlm-payment-grid">
+                  <div class="dlm-payment-mode-field"><label>Payment Mode <span class="req">*</span></label><div id="blPaymentModeChoices" class="dlm-payment-mode-choices" role="radiogroup" aria-label="Payment mode">${PAYMENT_MODE_CHOICES.map(([v,l,icon],i)=>`<label class="${i===0?'selected':''}"><input type="radio" name="paymentMode" value="${v}" ${i===0?'checked':''}><span class="choice-dot"></span><span class="dlm-payment-icon" aria-hidden="true">${icon}</span><b>${l}</b></label>`).join('')}</div></div>
+                  <div><label>Amount Received <span class="req">*</span></label><input id="blAmountReceived" type="number" min="0" step="0.01" placeholder="0.00"></div>
+                  <div><label>Reference No.</label><input id="blPaymentReference" maxlength="150" placeholder="e.g. UTR / Receipt No."></div>
+                </div>
+                <div class="dlm-balance"><span class="balance-icon">✓</span><span>Balance Amount (₹)</span><b id="blBalance">0.00</b></div>
+              </section>
+            </div>
+          </div>
+
+          <div class="dlm-bill-form-actions v064-form-actions">
+            <div id="blCreateMessage" class="dlm-create-message" role="alert" aria-live="polite"></div>
+            <div class="dlm-bill-action-buttons"><button type="button" class="secondary" id="blReset">↻ &nbsp;Reset</button><button type="button" class="secondary danger" onclick="DLMBilling.open()">✕ &nbsp;Cancel</button><button type="submit" class="primary" id="blCreateButton">✓ &nbsp;Create Bill</button></div>
+          </div>
+        </form>
+      </div>
+      <div id="blItemPicker" class="dlm-item-picker" hidden>
+  <div class="dlm-item-picker-panel" role="dialog" aria-modal="true" aria-labelledby="blPickerTitle">
+    <div class="dlm-picker-head"><b id="blPickerTitle">Add Bill Items</b><button type="button" id="blPickerClose" aria-label="Close">×</button></div>
+    <div class="dlm-picker-body">
+      <div class="dlm-picker-toolbar">
+        <div class="dlm-picker-search"><span>⌕</span><input id="blPickerSearch" type="search" placeholder="Search item by name, code or category…" aria-label="Search bill items"></div>
+        <div class="dlm-picker-selected-count" id="blPickerSelectedCount">Selected: 0</div>
+      </div>
+      <div id="blPickerCategories" class="dlm-picker-categories" role="tablist" aria-label="Bill item categories"></div>
+      <div id="blPickerList" class="dlm-picker-list"></div>
+    </div>
+    <div class="dlm-picker-foot"><span id="blPickerHint">Select one or more permitted items.</span><div class="dlm-picker-actions"><button type="button" class="secondary small-btn" id="blPickerCancel">Cancel</button><button type="button" class="primary small-btn" id="blPickerAdd" disabled>Add Selected Items</button></div></div>
+  </div>
+</div>
+    </div>`;
+
+    const createPage=A.querySelector('.dlm-bill-create-page');
+    const syncCreatePageOverflow=()=>{const z=landingZoomPercent();if(document.body){document.body.classList.toggle('dlm-billing-create-lock',z<=125);}if(document.documentElement){document.documentElement.classList.toggle('dlm-billing-create-lock',z<=125);}};
+    const applyBillZoomContract=()=>{if(!createPage)return;const z=landingZoomPercent();createPage.dataset.dlmBillZoom=z>125?'over125':String(z);syncCreatePageOverflow();};
+    document.body.classList.add('dlm-billing-create-active');
+    applyBillZoomContract();
+    window.addEventListener('resize',applyBillZoomContract,{passive:true});
+    const form=document.getElementById('dlmBillForm');
+    const patientInput=document.getElementById('blPatientSearch'),patientBox=document.getElementById('blPatientSuggestions'),patientId=document.getElementById('blPatientId');
+    const doctorSelect=document.getElementById('blDoctor'),doctorSearch=document.getElementById('blDoctorSearch'),doctorBox=document.getElementById('blDoctorSuggestions'),doctorSelected=document.getElementById('blDoctorSelected'),bookingInput=document.getElementById('blBookingId'),visitInput=document.getElementById('blVisitId'),journeyBillInput=document.getElementById('blJourneyBillId'),journeyBillMeta=document.getElementById('blJourneyBillMeta');
+    const bookingMeta=document.getElementById('blBookingMeta'),visitMeta=document.getElementById('blVisitMeta');
+    const modeInputs=[...form.querySelectorAll('input[name="visitMode"]')], roleInputs=[...form.querySelectorAll('input[name="billRole"]')], visitInputs=[...form.querySelectorAll('input[name="visitType"]')];
+    const amountReceived=document.getElementById('blAmountReceived'), note=document.getElementById('blNotes'), msg=document.getElementById('blCreateMessage'), submit=document.getElementById('blCreateButton');
+    const purposeValues=[['CONSULTATION','♧','Consultation'],['PROCEDURE','▰','Procedure'],['SERVICE','♧','Service / Allied Service'],['INVESTIGATION','♜','Investigation'],['PHARMACY','●','Pharmacy'],['MIXED','▰','Mixed']];
+    const itemTabs=[['CONSULTATION','Consultation'],['PROCEDURE_SERVICE','Procedure / Service'],['INVESTIGATION','Investigation'],['PHARMACY','Pharmacy']];
+    const stateCreate={patient:null,journeys:[],selectedJourney:null,purpose:'CONSULTATION',visitType:'PRE_BOOKED',visitMode:'ONLINE',services:[],servicesLoaded:false,servicesError:null,selectedDoctor:null,activeTab:'CONSULTATION',lines:[],adjustments:[],context:ctx||{},purposeLocked:false,doctorLocked:false};
+    let patientTimer=0,patientSeq=0,doctorTimer=0,doctorSeq=0;
+    const ctxRole=String(ctx.billRole||'JOURNEY').toUpperCase()==='SUPPLEMENTARY'?'SUPPLEMENTARY':'JOURNEY';
+    const ctxVisit=String(ctx.visitType||'PRE_BOOKED').toUpperCase().replace('PRE_BOOKING','PRE_BOOKED');
+    const rawCtxMode=String(ctx.visitMode||ctx.operatingMode||'ONLINE').toUpperCase();
+    const ctxMode=rawCtxMode==='OFFLINE'||rawCtxMode==='IN_PERSON'?'IN_PERSON':'ONLINE';
+    stateCreate.visitType=(ctxRole==='SUPPLEMENTARY'?'PRE_BOOKED':(ctxVisit==='WALK_IN'?'WALK_IN':'PRE_BOOKED'));
+    stateCreate.visitMode=ctxMode;
+
+    function initials(p){return [p?.firstName||p?.first_name,p?.lastName||p?.last_name].filter(Boolean).map(x=>String(x)[0]).join('').slice(0,2).toUpperCase()||'PT'}
+    function patientAge(p){if(p?.age!=null)return p.age;const d=p?.dateOfBirth||p?.date_of_birth;if(!d)return '—';const dob=new Date(d);if(Number.isNaN(dob.getTime()))return '—';const t=new Date(),a=t.getFullYear()-dob.getFullYear()-((t.getMonth()<dob.getMonth()||t.getMonth()===dob.getMonth()&&t.getDate()<dob.getDate())?1:0);return a}
+    function setMessage(text,isError=true){msg.textContent=text||'';msg.classList.toggle('error',!!text&&isError);msg.classList.toggle('success',!!text&&!isError)}
+    function setRadioVisual(name){form.querySelectorAll(`input[name="${name}"]`).forEach(x=>x.closest('label')?.classList.toggle('selected',x.checked))}
+    function normalizePurpose(v){const p=String(v||'').toUpperCase();return p.includes('MIXED')?'MIXED':p.includes('INVEST')?'INVESTIGATION':p.includes('PHARM')?'PHARMACY':p.includes('ALLIED')||p==='SERVICE'?'SERVICE':p.includes('PROCEDURE')?'PROCEDURE':'CONSULTATION'}
+    function rawCategory(s){return String(s?.category||s?.service_category||s?.type||'').toUpperCase()}
+    function categoryForService(s){
+      const c=rawCategory(s);
+      if(c.includes('CONSULT'))return 'CONSULTATION';
+      if(c.includes('INVEST'))return 'INVESTIGATION';
+      if(c.includes('PHARM')||c.includes('MEDIC'))return 'PHARMACY';
+      if(c.includes('PROCEDURE'))return 'PROCEDURE_SERVICE';
+      if(c.includes('SERVICE')||c.includes('ALLIED'))return 'PROCEDURE_SERVICE';
+      return 'PROCEDURE_SERVICE';
+    }
+    function lineCategory(l){
+      if(l?.itemRole==='CONSULTATION_FEE'||l?.category==='CONSULTATION_FEE')return 'CONSULTATION_FEE';
+      const c=String(l?.serviceCategory||l?.rawCategory||l?.category||'').toUpperCase();
+      if(c.includes('CONSULT'))return 'CONSULTATION';
+      if(c.includes('INVEST'))return 'INVESTIGATION';
+      if(c.includes('PHARM')||c.includes('MEDIC'))return 'PHARMACY';
+      if(c.includes('PROCEDURE'))return 'PROCEDURE';
+      if(c.includes('SERVICE')||c.includes('ALLIED'))return 'SERVICE';
+      const n=String(l?.name||'').toUpperCase();
+      if(n.includes('CONSULTATION FEE'))return 'CONSULTATION_FEE';
+      if(n.includes('CONSULT'))return 'CONSULTATION';
+      if(n.includes('INVEST')||n.includes('XRAY')||n.includes('RADIOLOGY'))return 'INVESTIGATION';
+      if(n.includes('PHARM')||n.includes('MEDIC'))return 'PHARMACY';
+      if(n.includes('PROCEDURE'))return 'PROCEDURE';
+      if(n.includes('SERVICE')||n.includes('ALLIED'))return 'SERVICE';
+      return '';
+    }
+    function lineMatchesPurpose(l,purpose){
+      const c=lineCategory(l);
+      const isCons=c==='CONSULTATION'||c==='CONSULTATION_FEE';
+      const isProc=c==='PROCEDURE';
+      const isSvc=c==='SERVICE';
+      const isInv=c==='INVESTIGATION';
+      const isPh=c==='PHARMACY';
+      if(c==='CONSULTATION_FEE') return purpose==='CONSULTATION';
+      if(purpose==='CONSULTATION')return !isCons; // doctor fee is the only consultation-category line
+      if(purpose==='PROCEDURE')return !isCons&&(isProc||isSvc||isInv||isPh);
+      if(purpose==='SERVICE')return isSvc;
+      if(purpose==='INVESTIGATION')return isInv;
+      if(purpose==='PHARMACY')return isPh;
+      if(purpose==='MIXED')return isSvc||isInv;
+      return true;
+    }
+    function itemAllowedForPurpose(s,purpose){
+      const c=rawCategory(s),cat=categoryForService(s);
+      if(purpose==='CONSULTATION')return cat!=='CONSULTATION'; // consultation fee comes from doctor master, not Services & Charges
+      if(purpose==='PROCEDURE')return ['PROCEDURE_SERVICE','INVESTIGATION','PHARMACY'].includes(cat);
+      if(purpose==='SERVICE')return cat==='PROCEDURE_SERVICE' && (c.includes('SERVICE')||c.includes('ALLIED')) && !c.includes('PROCEDURE');
+      if(purpose==='INVESTIGATION')return cat==='INVESTIGATION';
+      if(purpose==='PHARMACY')return cat==='PHARMACY';
+      if(purpose==='MIXED')return (c.includes('SERVICE')||c.includes('ALLIED'))&&!c.includes('PROCEDURE')||cat==='INVESTIGATION';
+      return true;
+    }
+    function mandatoryConsultationLine(){
+      return stateCreate.lines.find(l=>l.itemRole==='CONSULTATION_FEE'||l.mandatory);
+    }
+    function doctorConsultationFee(){
+      const d=stateCreate.selectedDoctor||stateCreateDoctors.find(x=>String(x.id)===String(doctorSelect.value||''));
+      const fee=Number(d?.consultation_fee??d?.consultationFee);
+      return Number.isFinite(fee)&&fee>0?fee:null;
+    }
+    function purposeCounts(){
+      return {
+        consultation:stateCreate.lines.some(l=>lineCategory(l)==='CONSULTATION_FEE'),
+        procedure:stateCreate.lines.some(l=>lineCategory(l)==='PROCEDURE'),
+        service:stateCreate.lines.some(l=>lineCategory(l)==='SERVICE'),
+        investigation:stateCreate.lines.some(l=>lineCategory(l)==='INVESTIGATION'),
+        pharmacy:stateCreate.lines.some(l=>lineCategory(l)==='PHARMACY')
+      };
+    }
+    function purposeRequirements(){
+      const p=stateCreate.purpose,role=selectedRole(),c=purposeCounts();
+      if(role==='SUPPLEMENTARY'){
+        return stateCreate.lines.length>0 && stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      }
+      if(p==='CONSULTATION'){
+        const fee=doctorConsultationFee(),line=mandatoryConsultationLine();
+        return !!fee && !!line && Number(line.qty)===1 && Math.abs(Number(line.rate||0)-fee)<0.009 &&
+          stateCreate.lines.filter(l=>lineCategory(l)==='CONSULTATION_FEE').length===1 &&
+          stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      }
+      if(p==='PROCEDURE')return c.procedure&&stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      if(p==='SERVICE')return c.service&&stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      if(p==='INVESTIGATION')return c.investigation&&stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      if(p==='PHARMACY')return c.pharmacy&&stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      if(p==='MIXED')return c.service&&c.investigation&&stateCreate.lines.length>=2&&stateCreate.lines.every(l=>lineMatchesPurpose(l,p));
+      return false;
+    }
+    function requirementMessage(){
+      const p=stateCreate.purpose;
+      if(selectedRole()==='SUPPLEMENTARY')return 'Add at least one valid item for the existing Journey Purpose.';
+      if(p==='CONSULTATION'){
+        const fee=doctorConsultationFee();
+        return fee?`Consultation requires the mandatory Doctor Consultation Fee (${money(fee)}).`:'The selected Doctor does not have a valid consultation fee configured in the Doctor master.';
+      }
+      if(p==='PROCEDURE')return 'Procedure Journey requires at least one Procedure item and no Consultation item.';
+      if(p==='SERVICE')return 'Service / Allied Service Journey requires at least one Allied Service item.';
+      if(p==='INVESTIGATION')return 'Investigation Journey requires at least one Investigation item.';
+      if(p==='PHARMACY')return 'Pharmacy Journey requires at least one Pharmacy / Medicine item.';
+      if(p==='MIXED')return 'Mixed Journey requires at least one Allied Service and at least one Investigation item.';
+      return '';
+    }
+    function renderPurposeCards(){const host=document.getElementById('blPurposeCards');host.innerHTML=purposeValues.map(([v,ic,l])=>`<label class="dlm-purpose-card ${stateCreate.purpose===v?'selected':''} ${stateCreate.purposeLocked?'is-locked':''}"><input type="radio" name="journeyPurpose" value="${v}" ${stateCreate.purpose===v?'checked':''} ${stateCreate.purposeLocked?'disabled':''}><span class="purpose-icon">${ic}</span><b>${l}</b></label>`).join('');host.querySelectorAll('input').forEach(x=>x.onchange=()=>{if(stateCreate.purposeLocked)return;stateCreate.purpose=x.value;stateCreate.activeTab=anchorTabForPurpose(x.value);reconcilePurposeLines();if(x.value==='PROCEDURE'){stateCreate.visitMode='IN_PERSON';const pin=modeInputs.find(m=>m.value==='IN_PERSON');if(pin)pin.checked=true;setRadioVisual('visitMode')}renderPurposeCards();renderTabs();renderItems();updateJourneyEligibility();updateTotals()})}
+    function reconcilePurposeLines(){
+      const p=stateCreate.purpose;
+      stateCreate.lines=stateCreate.lines.filter(l=>l.itemRole==='CONSULTATION_FEE'||lineMatchesPurpose(l,p));
+      if(p!=='CONSULTATION')stateCreate.lines=stateCreate.lines.filter(l=>l.itemRole!=='CONSULTATION_FEE');
+      ensureMandatoryConsultation();
+    }
+    function syncPatientMeta(p){
+      const meta1=document.getElementById('blPatientMetaLine1'),meta2=document.getElementById('blPatientMetaLine2');
+      if(meta1)meta1.innerHTML=`MRN: ${esc(p?.patientNumber||p?.patient_number||'—')} &nbsp;|&nbsp; Mobile: ${esc(p?.phone||p?.mobile||'—')}`;
+      if(meta2)meta2.innerHTML=`Age: ${esc(patientAge(p))} Years &nbsp;|&nbsp; Gender: ${esc(p?.gender||'—')}`;
+    }
+    function clearContextBillLines(){
+      stateCreate.lines=[];
+      stateCreate.adjustments=[];
+      const noteEl=document.getElementById('blNotes');
+      if(noteEl) noteEl.value='';
+      const noteCount=document.getElementById('blNoteCount');
+      if(noteCount) noteCount.textContent='0';
+      renderTabs();renderItems();renderAdjustments();updateTotals();
+    }
+    async function updatePatient(p){
+      const previousId=stateCreate.patient?.id||'';
+      if(String(previousId)!==String(p?.id||'')){ clearContextBillLines(); clearDoctor(true); stateCreate.selectedJourney=null; }
+      stateCreate.patient=p||null;
+      patientId.value=p?.id||'';
+      document.getElementById('blPatientName').textContent=p?patientDisplay(p):'Select patient';
+      document.getElementById('blPatientAvatar').textContent=initials(p);
+      syncPatientMeta(p);
+      const ch=document.getElementById('blPatientChange');
+      if(p){
+        patientInput.value='';patientInput.hidden=true;
+        if(ch)ch.hidden=false;
+      }else{
+        patientInput.value='';patientInput.hidden=false;
+        if(ch)ch.hidden=true;
+      }
+      await loadJourneys(p?.id);
+    }
+    function clearPatient(){
+      stateCreate.patient=null;stateCreate.journeys=[];stateCreate.selectedJourney=null;patientId.value='';
+      patientInput.value='';patientInput.hidden=false;patientBox.hidden=true;patientBox.style.cssText='';
+      const ch=document.getElementById('blPatientChange');if(ch)ch.hidden=true;
+      syncPatientMeta(null);bookingInput.value='';visitInput.value='';bookingMeta.textContent='Select patient first';visitMeta.textContent='—';
+      clearDoctor(false);stateCreate.purposeLocked=false;stateCreate.doctorLocked=false;clearContextBillLines();renderPurposeCards();renderJourneyPicker();updateJourneyEligibility();updateTotals();patientInput.focus();
+    }
+    async function loadJourneys(pid){
+      stateCreate.journeys=[];stateCreate.selectedJourney=null;clearContextBillLines();bookingInput.value='';visitInput.value='';
+      bookingMeta.textContent=pid?'Loading eligible visits…':'Select patient first';visitMeta.textContent='—';
+      if(pid){try{stateCreate.journeys=await DLMBillingApi.journeys(pid);}catch(e){setMessage(`Unable to load visits for this patient: ${cleanErr(e.message)}`)}}
+      renderJourneyPicker();updateJourneyEligibility();
+    }
+    function selectedRole(){return form.querySelector('input[name="billRole"]:checked')?.value||'JOURNEY'}
+    function selectedVisitType(){return form.querySelector('input[name="visitType"]:checked')?.value||stateCreate.visitType}
+    function selectedMode(){return form.querySelector('input[name="visitMode"]:checked')?.value||stateCreate.visitMode}
+    function selectedPaymentMethod(){return form.querySelector('input[name="paymentMode"]:checked')?.value||'CASH'}
+    function normalizeVisitType(v){const x=String(v||'').toUpperCase();return x.includes('WALK')?'WALK_IN':'PRE_BOOKED'}
+    function syncJourneyBillContext(j){
+      const role=selectedRole(),has=!!j;if(!journeyBillInput)return;
+      journeyBillInput.disabled=role!=='SUPPLEMENTARY';
+      if(role==='SUPPLEMENTARY'&&has){journeyBillInput.value=j.bill_number||j.billNumber||j.journey_bill_number||'Journey Bill';journeyBillMeta.textContent='Existing Journey Bill';}
+      else if(role==='SUPPLEMENTARY'){journeyBillInput.value='';journeyBillMeta.textContent=stateCreate.journeys.some(x=>x.bill_id||x.billId)?'Select existing Journey Bill':'No existing Journey Bill for this patient';}
+      else{journeyBillInput.value='Not applicable';journeyBillMeta.textContent='Not applicable for Journey Bill';}
+    }
+    function ownerName(row){return row?.owner_name||row?.displayName||row?.name||[row?.firstName||row?.first_name,row?.lastName||row?.last_name].filter(Boolean).join(' ')||'Doctor'}
+    function ownerCode(row){return row?.owner_code||row?.code||row?.employee_id||row?.doctor_code||''}
+    function personInitials(text){return String(text||'').replace(/^Dr\.\s*/i,'').split(/\s+/).filter(Boolean).map(x=>x[0]).join('').slice(0,2).toUpperCase()||'DR'}
+    function doctorRowFromJourney(j){
+      const id=j?.doctor_id||j?.doctorId||'';
+      const d=stateCreateDoctors.find(x=>String(x.id)===String(id));
+      return {
+        id,source_entity_id:id,
+        owner_name:j?.doctor_name||j?.doctor_display_name||j?.doctor_full_name||([j?.doctor_first,j?.doctor_last].filter(Boolean).length?`Dr. ${[j?.doctor_first,j?.doctor_last].filter(Boolean).join(' ')}`:(d?`Dr. ${ownerName(d).replace(/^Dr\.\s*/i,'')}`:'Dr. Linked Doctor')),
+        owner_type_label:'Doctor',
+        owner_code:j?.doctor_code||j?.doctor_employee_id||ownerCode(d)||'',
+        specialization:j?.doctor_specialization||j?.specialization||d?.specialization||d?.specialization_name||'',
+        phone:j?.doctor_phone||j?.phone||d?.phone||d?.mobile||'',
+        consultation_fee:j?.consultation_fee??d?.consultation_fee
+      };
+    }
+    function doctorMatchesJourney(j){const linked=String(j?.doctor_id||j?.doctorId||'');const selected=String(doctorSelect.value||'');return !!linked&&!!selected&&linked===selected}
+    function setDoctorSelected(row,locked=false){
+      const doctorId=row?.source_entity_id||row?.doctor_id||row?.id||'';
+      if(!doctorId){clearDoctor(!locked);return}
+      const master=stateCreateDoctors.find(x=>String(x.id)===String(doctorId))||{};
+      const resolved={...master,...(row||{})};
+      stateCreate.selectedDoctor=resolved;stateCreate.doctorLocked=!!locked;doctorSelect.value=String(doctorId);
+      doctorSearch.value='';doctorSearch.hidden=true;doctorSearch.disabled=!!locked;doctorBox.hidden=true;
+      const name=ownerName(resolved).startsWith('Dr.')?ownerName(resolved):`Dr. ${ownerName(resolved)}`,code=ownerCode(row)||ownerCode(master)||'—',phone=row?.phone||row?.mobile||master?.phone||master?.mobile||'—';
+      doctorSelected.innerHTML=`<span class="booking-avatar doctor dlm-doctor-avatar">${esc(personInitials(name))}</span><span class="dlm-doctor-selected-main"><b>${esc(name)}</b><small>Doctor ID: ${esc(code)} &nbsp;|&nbsp; Mobile: ${esc(phone)}</small></span>${locked?'<span class="dlm-owner-lock" title="Linked to selected Journey">🔒</span>':'<button type="button" class="dlm-doctor-change" aria-label="Change doctor">Change</button>'}`;
+      doctorSelected.hidden=false;
+      const ch=doctorSelected.querySelector('.dlm-doctor-change');if(ch)ch.onclick=()=>{if(!stateCreate.doctorLocked)clearDoctor(true)};
+      updateCreateReady();
+    }
+    function clearDoctor(showSearch=true){
+      stateCreate.selectedDoctor=null;stateCreate.doctorLocked=false;doctorSelect.value='';doctorSearch.value='';doctorSearch.disabled=false;doctorSearch.hidden=!showSearch;doctorSelected.hidden=true;doctorSelected.innerHTML='';doctorBox.hidden=true;updateCreateReady();
+    }
+    function syncDoctorPickerFromId(id,locked=false,rowOverride=null){
+      const v=String(id||'');if(!v){clearDoctor(!locked);return}
+      const d=rowOverride||stateCreateDoctors.find(x=>String(x.id)===v);
+      if(d)setDoctorSelected(d,locked);else setDoctorSelected({id:v,source_entity_id:v,owner_name:'Dr. Linked Doctor',owner_type_label:'Doctor',owner_code:''},locked);
+    }
+    function enforceLinkedContext(){
+      const role=selectedRole(),j=stateCreate.selectedJourney,prebook=selectedVisitType()==='PRE_BOOKED',supp=role==='SUPPLEMENTARY';
+      syncJourneyBillContext(j);
+      if(!j){
+        stateCreate.doctorLocked=false;stateCreate.purposeLocked=supp;
+        doctorSearch.disabled=supp||prebook;doctorSearch.hidden=false;
+        doctorSearch.placeholder=supp?'Select Journey Bill to resolve doctor…':(prebook?'Select Visit / Journey first…':'Search doctor by name or specialty…');
+        return;
+      }
+      const linkedDoctor=j.doctor_id||j.doctorId;
+      if(linkedDoctor&&(supp||prebook))syncDoctorPickerFromId(linkedDoctor,true,doctorRowFromJourney(j));
+      else if(!supp&&!prebook){stateCreate.doctorLocked=false;doctorSearch.disabled=false;doctorSearch.hidden=false;doctorSearch.placeholder='Search doctor by name or specialty…';}
+      else{doctorSearch.disabled=true;doctorSearch.hidden=false;doctorSearch.placeholder='Doctor linked to selected Journey';}
+      const linkedPurpose=j.purpose||j.journey_purpose;
+      if(linkedPurpose&&(supp||prebook)){stateCreate.purpose=normalizePurpose(linkedPurpose);stateCreate.activeTab=anchorTabForPurpose(stateCreate.purpose);stateCreate.purposeLocked=true;}
+      else stateCreate.purposeLocked=supp;
+      if(supp){stateCreate.visitType=normalizeVisitType(j.visit_type||j.visitType||j.source_type);const v=visitInputs.find(x=>x.value===stateCreate.visitType);if(v)v.checked=true;setRadioVisual('visitType');}
+      if(j.operating_mode||j.operatingMode){stateCreate.visitMode=String(j.operating_mode||j.operatingMode).toUpperCase()==='OFFLINE'?'IN_PERSON':String(j.operating_mode||j.operatingMode).toUpperCase();const m=modeInputs.find(x=>x.value===stateCreate.visitMode);if(m)m.checked=true;setRadioVisual('visitMode');}
+    }
+    function updateJourneyEligibility(){
+      const role=selectedRole(),supp=role==='SUPPLEMENTARY';
+      stateCreate.visitType=selectedVisitType();stateCreate.visitMode=selectedMode();
+      let walkIn=stateCreate.visitType==='WALK_IN';
+      visitInputs.forEach(v=>v.disabled=supp);
+      const eligible=supp?stateCreate.journeys.filter(j=>j.bill_id||j.billId):stateCreate.journeys.filter(j=>!(j.bill_id||j.billId));
+      if(supp&&stateCreate.selectedJourney&&!eligible.some(j=>String(j.id)===String(stateCreate.selectedJourney.id)))stateCreate.selectedJourney=null;
+      if(supp&&!stateCreate.selectedJourney&&eligible.length===1)stateCreate.selectedJourney=eligible[0];
+      if(walkIn&&role==='JOURNEY'){
+        stateCreate.selectedJourney=null;stateCreate.purposeLocked=false;stateCreate.doctorLocked=false;
+        bookingInput.value='Not applicable';visitInput.value='Created on save';bookingMeta.textContent='Walk-in';visitMeta.textContent='New Visit ID is created atomically';
+        bookingInput.disabled=true;visitInput.disabled=true;doctorSelect.disabled=false;doctorSearch.disabled=false;doctorSearch.hidden=false;doctorSearch.placeholder='Search doctor by name or specialty…';doctorSelected.hidden=true;syncJourneyBillContext(null);
+      }else{
+        bookingInput.disabled=false;visitInput.disabled=false;
+        const j=stateCreate.selectedJourney;
+        if(j){
+          bookingInput.value=j.booking_number||j.bookingNumber||'Not applicable';visitInput.value=j.journey_number||j.journeyNumber||j.visit_number||'—';bookingMeta.textContent=j.requested_date||j.service_date||j.booking_date||'Linked booking';visitMeta.textContent=j.status||'PLANNED';
+          if(supp){stateCreate.visitType=normalizeVisitType(j.visit_type||j.visitType||j.source_type);const v=visitInputs.find(x=>x.value===stateCreate.visitType);if(v)v.checked=true;}
+          enforceLinkedContext();
+        }else{
+          bookingInput.value='';visitInput.value='';bookingMeta.textContent=eligible.length?'Select existing Journey Bill':'Select patient first';visitMeta.textContent='—';syncJourneyBillContext(null);stateCreate.purposeLocked=supp;stateCreate.doctorLocked=false;doctorSearch.disabled=supp||selectedVisitType()==='PRE_BOOKED';doctorSearch.hidden=false;doctorSearch.placeholder=supp?'Select Journey Bill to resolve doctor…':(selectedVisitType()==='PRE_BOOKED'?'Select Visit / Journey first…':'Search doctor by name or specialty…');doctorSelected.hidden=true;
+        }
+      }
+      if(stateCreate.purpose==='PROCEDURE'&&!stateCreate.purposeLocked){stateCreate.visitMode='IN_PERSON';const pin=modeInputs.find(m=>m.value==='IN_PERSON');if(pin)pin.checked=true;setRadioVisual('visitMode')}
+      renderPurposeCards();ensureMandatoryConsultation();updateCreateReady();renderItems();
+    }
+    function ensureMandatoryConsultation(){
+      if(selectedRole()!=='JOURNEY'||stateCreate.purpose!=='CONSULTATION')return;
+      const fee=doctorConsultationFee();
+      if(!fee)return;
+      const doctorName=stateCreate.selectedDoctor?ownerName(stateCreate.selectedDoctor):'Selected Doctor';
+      let existing=stateCreate.lines.find(l=>l.itemRole==='CONSULTATION_FEE');
+      if(!existing)existing=stateCreate.lines.find(l=>l.mandatory);
+      const line={serviceId:null,name:'Consultation Fee',code:'—',category:'CONSULTATION',serviceCategory:'CONSULTATION_FEE',rate:fee,qty:1,discount:0,tax:0,mandatory:true,itemRole:'CONSULTATION_FEE',itemNote:`${doctorName} · Doctor master fee`};
+      if(existing){Object.assign(existing,line)} else stateCreate.lines.unshift(line);
+    }
+        function renderTabs(){const hook=document.getElementById('blItemTabs');if(hook)hook.innerHTML='';renderPickerCategories();}
+    function lineAmount(l){const base=Number(l.rate||0)*Number(l.qty||1);const discount=Number(l.discount||0);const taxable=Math.max(0,base-discount);return taxable + taxable*(Number(l.tax||0)/100)}
+    function anchorTabForPurpose(p){
+      if(p==='CONSULTATION')return 'CONSULTATION';
+      if(p==='PROCEDURE'||p==='SERVICE')return 'PROCEDURE_SERVICE';
+      if(p==='INVESTIGATION')return 'INVESTIGATION';
+      if(p==='PHARMACY')return 'PHARMACY';
+      if(p==='MIXED')return 'PROCEDURE_SERVICE';
+      return 'CONSULTATION';
+    }
+    function rowsForBillItems(){
+      return stateCreate.lines.slice();
+    }
+    function renderItems(){
+      const rows=rowsForBillItems(),body=document.getElementById('blItemBody'),empty=document.getElementById('blItemEmpty');
+      const title=document.getElementById('blItemsTitle');if(title)title.textContent=`Bill Items (${rows.length})`;
+      empty.style.display=rows.length?'none':'flex';
+      body.innerHTML=rows.map((l,idx)=>{
+        const globalIdx=stateCreate.lines.indexOf(l),locked=!!l.mandatory,fee=!!(l.itemRole==='CONSULTATION_FEE');
+        return `<tr class="${locked?'mandatory-item':''}">
+          <td>${idx+1}</td>
+          <td><b>${esc(l.name)}</b>${fee?`<small class="dlm-mandatory-item">${esc(l.itemNote||'Doctor master fee')}</small>`:''}</td>
+          <td>${esc(l.code||'—')}</td>
+          <td>${money(l.rate)}</td>
+          <td><input class="cell-input qty" data-i="${globalIdx}" type="number" min="1" max="1" step="1" value="${locked?1:Number(l.qty||1)}" ${locked?'disabled':''}></td>
+          <td><input class="cell-input discount" data-i="${globalIdx}" type="number" min="0" step="0.01" value="${Number(l.discount||0).toFixed(2)}" ${locked?'disabled':''}></td>
+          <td><select class="cell-select tax" data-i="${globalIdx}" ${locked?'disabled':''}><option value="0" ${Number(l.tax||0)===0?'selected':''}>0%</option><option value="5" ${Number(l.tax||0)===5?'selected':''}>5%</option><option value="12" ${Number(l.tax||0)===12?'selected':''}>12%</option><option value="18" ${Number(l.tax||0)===18?'selected':''}>18%</option></select></td>
+          <td><b>${money(lineAmount(l))}</b></td>
+          <td>${locked?'<span class="dlm-lock-indicator" title="Required consultation fee">🔒</span>':`<button type="button" class="dlm-row-icon edit" data-edit="${globalIdx}" title="Edit quantity">✎</button><button type="button" class="dlm-row-icon delete" data-del="${globalIdx}" title="Remove">▣</button>`}</td>
+        </tr>`;
+      }).join('');
+      body.querySelectorAll('.qty:not(:disabled),.discount:not(:disabled),.tax:not(:disabled)').forEach(el=>el.addEventListener('input',()=>{
+        const i=Number(el.dataset.i),line=stateCreate.lines[i];if(!line)return;
+        line[el.classList.contains('qty')?'qty':el.classList.contains('discount')?'discount':'tax']=Number(el.value||0);
+        renderItems();updateTotals();
+      }));
+      body.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+        const i=Number(b.dataset.del);if(stateCreate.lines[i]?.mandatory){setMessage('The mandatory Doctor Consultation Fee cannot be removed or replaced.');return}
+        stateCreate.lines.splice(i,1);renderTabs();renderItems();updateTotals();
+      });
+      body.querySelectorAll('[data-edit]').forEach(b=>document.querySelector(`.qty[data-i="${b.dataset.edit}"]`)?.focus());
+      updateTotals();
+    }
+    async function loadServices(force=false){if(stateCreate.servicesLoaded&&!force)return stateCreate.services;try{stateCreate.services=await DLMBillingApi.services();stateCreate.servicesLoaded=true;stateCreate.servicesError=null;return stateCreate.services}catch(e){stateCreate.services=[];stateCreate.servicesLoaded=false;stateCreate.servicesError=cleanErr(e.message);return []}}
+    function pricedServices(){return stateCreate.services.filter(s=>Number.isFinite(Number(s.current_amount))&&Number(s.current_amount)>=0)}
+    function visibleServices(q=''){const p=stateCreate.purpose;return pricedServices().filter(s=>itemAllowedForPurpose(s,p)&&(!q||[s.name,s.code,s.category].join(' ').toLowerCase().includes(q))).slice(0,50)}
+    function addService(s){
+      const cat=categoryForService(s);
+      if(!itemAllowedForPurpose(s,stateCreate.purpose)){setMessage('This bill item is not permitted for the selected Journey Purpose.');return}
+      if(rawCategory(s).includes('CONSULT')){setMessage('The Consultation Fee is taken from the selected Doctor master and cannot be added from Services & Charges.');return}
+      stateCreate.lines.push({serviceId:s.id,name:s.name,code:s.code||'',category:cat,serviceCategory:rawCategory(s),rate:Number(s.current_amount||0),qty:1,discount:0,tax:0,mandatory:false,itemRole:'BILLABLE_ITEM'});
+      renderTabs();renderItems();updateTotals();
+    }
+    const pickerCategories=[['CONSULTATION','Consultation'],['PROCEDURE_SERVICE','Procedure / Service'],['INVESTIGATION','Investigation'],['PHARMACY','Pharmacy']];
+    let pickerCategory='PROCEDURE_SERVICE';
+    let pickerSelected=new Set();
+    function pickerCategoryAllowed(cat){
+      const p=stateCreate.purpose;
+      if(cat==='CONSULTATION') return false;
+      if(p==='CONSULTATION') return ['PROCEDURE_SERVICE','INVESTIGATION','PHARMACY'].includes(cat);
+      if(p==='PROCEDURE') return ['PROCEDURE_SERVICE','INVESTIGATION','PHARMACY'].includes(cat);
+      if(p==='SERVICE') return cat==='PROCEDURE_SERVICE';
+      if(p==='INVESTIGATION') return cat==='INVESTIGATION';
+      if(p==='PHARMACY') return cat==='PHARMACY';
+      if(p==='MIXED') return ['PROCEDURE_SERVICE','INVESTIGATION'].includes(cat);
+      return false;
+    }
+    function pickerCount(cat){return stateCreate.lines.filter(l=>{const lc=lineCategory(l);return (cat==='CONSULTATION'&&lc==='CONSULTATION_FEE')||lc===cat||(cat==='PROCEDURE_SERVICE'&&['PROCEDURE','SERVICE'].includes(lc));}).length;}
+    function renderPickerCategories(){
+      const host=document.getElementById('blPickerCategories'); if(!host)return;
+      host.innerHTML=pickerCategories.map(([v,l])=>{const allowed=pickerCategoryAllowed(v);const selected=pickerCategory===v;return `<button type="button" role="tab" aria-selected="${selected}" aria-disabled="${!allowed}" class="dlm-picker-category ${selected?'active':''} ${allowed?'':'disabled'}" data-picker-cat="${v}" ${allowed?'':'disabled'}>${esc(l)} <span>${pickerCount(v)}</span></button>`}).join('');
+      host.querySelectorAll('[data-picker-cat]').forEach(b=>b.onclick=()=>{if(b.disabled)return;pickerCategory=b.dataset.pickerCat;renderPickerCategories();renderPickerList();});
+    }
+    function pickerSelectedCount(){return pickerSelected.size;}
+    function updatePickerSelectedCount(){
+      const c=document.getElementById('blPickerSelectedCount'),add=document.getElementById('blPickerAdd');
+      if(c)c.textContent=`Selected: ${pickerSelectedCount()}`;
+      if(add)add.disabled=pickerSelected.size===0;
+    }
+    function pickerCatalogRows(){
+      const q=(document.getElementById('blPickerSearch')?.value||'').trim().toLowerCase();
+      const existing=new Set(stateCreate.lines.filter(l=>l.serviceId!=null).map(l=>String(l.serviceId)));
+      return pricedServices().filter(s=>categoryForService(s)===pickerCategory && pickerCategoryAllowed(pickerCategory) && itemAllowedForPurpose(s,stateCreate.purpose) && (!q||[s.name,s.code,s.category].join(' ').toLowerCase().includes(q))).slice(0,100).map(s=>({s,existing:existing.has(String(s.id))}));
+    }
+    function renderPickerList(){
+      const host=document.getElementById('blPickerList'); if(!host)return;
+      if(!pickerCategoryAllowed(pickerCategory)){host.innerHTML='<div class="dlm-picker-empty">This category is not permitted for the selected Journey Purpose.</div>';updatePickerSelectedCount();return;}
+      const rows=pickerCatalogRows();
+      host.innerHTML=rows.map(({s,existing})=>{const sid=String(s.id),checked=pickerSelected.has(sid)||existing;return `<label class="dlm-picker-item ${existing?'already-added':''}"><input type="checkbox" data-picker-service="${esc(sid)}" ${checked?'checked':''} ${existing?'disabled':''}><span class="dlm-picker-item-main"><b>${esc(s.name||'Billable Item')}</b><small>${esc(s.code||'—')} · ${esc(s.category||'—')}</small></span><strong>${money(s.current_amount)}</strong>${existing?'<em>Added</em>':''}</label>`}).join('')||'<div class="dlm-picker-empty">No permitted active billable items match this category/search.</div>';
+      host.querySelectorAll('[data-picker-service]').forEach(cb=>cb.onchange=()=>{const id=String(cb.dataset.pickerService);if(cb.checked)pickerSelected.add(id);else pickerSelected.delete(id);updatePickerSelectedCount();});
+      updatePickerSelectedCount();
+    }
+    async function openPicker(){
+      const modal=document.getElementById('blItemPicker');
+      const host=document.getElementById('blPickerList');
+      pickerSelected=new Set();
+      const candidates=pickerCategories.filter(([v])=>pickerCategoryAllowed(v));
+      pickerCategory=(candidates.find(([v])=>v===anchorTabForPurpose(stateCreate.purpose))||candidates[0]||pickerCategories[1])[0];
+      document.getElementById('blPickerSearch').value='';
+      document.getElementById('blPickerHint').textContent=`Journey Purpose: ${stateCreate.purpose==='SERVICE'?'Service / Allied Service':stateCreate.purpose.charAt(0)+stateCreate.purpose.slice(1).toLowerCase()}. Only permitted categories can be selected.`;
+      host.innerHTML='<div class="dlm-picker-loading">Loading billable items…</div>';
+      modal.hidden=false;
+      renderPickerCategories();
+      await loadServices(true);
+      if(stateCreate.servicesError){host.innerHTML=`<div class="dlm-picker-empty error">Unable to load billable services.<br><small>${esc(stateCreate.servicesError)}</small><button type="button" class="secondary small-btn" id="blPickerRetry">Retry</button></div>`;document.getElementById('blPickerRetry')?.addEventListener('click',openPicker);return;}
+      renderPickerList();
+    }
+    function addSelectedPickerItems(){
+      const ids=[...pickerSelected];
+      const existing=new Set(stateCreate.lines.filter(l=>l.serviceId!=null).map(l=>String(l.serviceId)));
+      let added=0;
+      ids.forEach(id=>{if(existing.has(String(id)))return;const s=stateCreate.services.find(x=>String(x.id)===String(id));if(!s||!itemAllowedForPurpose(s,stateCreate.purpose))return;stateCreate.lines.push({serviceId:s.id,name:s.name,code:s.code||'',category:categoryForService(s),serviceCategory:rawCategory(s),rate:Number(s.current_amount||0),qty:1,discount:0,tax:0,mandatory:false,itemRole:'BILLABLE_ITEM'});added++;});
+      if(added===0&&ids.length)setMessage('Selected items are already on the bill or are not permitted for this Journey Purpose.');
+      const modal=document.getElementById('blItemPicker');modal.hidden=true;pickerSelected=new Set();renderPickerCategories();renderItems();updateTotals();
+      if(added) setMessage(`${added} item${added===1?'':'s'} added to the bill.`,false);
+    }
+    function patientDisplay(p){return [p?.firstName||p?.first_name,p?.lastName||p?.last_name].filter(Boolean).join(' ')||'Patient'}
+    async function selectJourney(j){
+      let full=j||null;
+      if(j?.id){
+        try{ full=await DLMBillingApi.journey(j.id) || j; }catch(e){ /* keep list row; linked fields remain best-effort */ }
+      }
+      const nextId=full?.id||j?.id||'';
+      if(String(stateCreate.selectedJourney?.id||'')!==String(nextId)) clearContextBillLines();
+      stateCreate.selectedJourney=full||null;
+      setMessage('');
+      updateJourneyEligibility();
+    }
+    function renderJourneyPicker(){const role=selectedRole(),eligible=role==='SUPPLEMENTARY'?stateCreate.journeys.filter(j=>j.bill_id||j.billId):stateCreate.journeys.filter(j=>!(j.bill_id||j.billId));if(stateCreate.selectedJourney&&!eligible.some(j=>String(j.id)===String(stateCreate.selectedJourney.id)))stateCreate.selectedJourney=null;const box=document.getElementById('blJourneySuggestions');if(!box)return;box.innerHTML=eligible.map(j=>`<button type="button" class="dlm-journey-option" data-journey="${esc(j.id)}"><b>${esc(j.journey_number||j.journeyNumber||j.visit_number||'Journey')}</b><span>${esc([j.patient_first,j.patient_last].filter(Boolean).join(' ')||patientDisplay(stateCreate.patient))} · ${esc(j.purpose||j.journey_purpose||'—')} · ${esc(j.status||'—')}</span><small>${esc(j.booking_number||j.bookingNumber||'No Booking')} ${j.bill_number?`· ${esc(j.bill_number)}`:''}</small></button>`).join('')||'<div class="dlm-picker-empty">No eligible Journey found.</div>';box.querySelectorAll('[data-journey]').forEach(b=>b.onclick=async()=>{const j=eligible.find(x=>String(x.id)===b.dataset.journey);if(j){box.hidden=true;await selectJourney(j)}})}
+    function updateTotals(){const subtotal=stateCreate.lines.reduce((n,l)=>n+Number(l.rate||0)*Number(l.qty||1),0),discount=stateCreate.lines.reduce((n,l)=>n+Number(l.discount||0),0),tax=stateCreate.lines.reduce((n,l)=>n+Math.max(0,Number(l.rate||0)*Number(l.qty||1)-Number(l.discount||0))*(Number(l.tax||0)/100),0),adj=stateCreate.adjustments.reduce((n,a)=>n+(a.type==='SURCHARGE'?1:-1)*Number(a.amount||0),0),total=Math.max(0,subtotal-discount+tax+adj),received=Number(amountReceived.value||0),balance=Math.max(0,total-received);document.getElementById('blSubtotal').textContent=money(subtotal);document.getElementById('blDiscount').textContent=money(discount);document.getElementById('blTax').textContent=money(tax);document.getElementById('blAdjustments').textContent=(adj<0?'− ':'')+money(Math.abs(adj));document.getElementById('blTotal').textContent=money(total);document.getElementById('blBalance').textContent=balance.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});updateCreateReady();return{subtotal,discount,tax,adj,total,received,balance}}
+    function renderAdjustments(){const host=document.getElementById('blAdjustmentBody');host.innerHTML=stateCreate.adjustments.map((a,i)=>`<div class="dlm-adjust-row"><span>${i+1}</span><select data-adj-type="${i}"><option value="DISCOUNT" ${a.type==='DISCOUNT'?'selected':''}>Discount</option><option value="CUSTOMER_CREDIT" ${a.type==='CUSTOMER_CREDIT'?'selected':''}>Customer Credit</option><option value="SURCHARGE" ${a.type==='SURCHARGE'?'selected':''}>Surcharge</option></select><input data-adj-desc="${i}" value="${esc(a.description||'')}" maxlength="120" placeholder="${a.type==='CUSTOMER_CREDIT'?'Customer credit reference':'Adjustment description'}"><input data-adj-amt="${i}" type="number" min="0" step="0.01" value="${Number(a.amount||0).toFixed(2)}"><button type="button" class="dlm-row-icon delete" data-adj-del="${i}">▣</button></div>`).join('')||'<div class="dlm-adjust-empty">No adjustments added.</div>';host.querySelectorAll('[data-adj-type]').forEach(x=>x.onchange=()=>{const row=stateCreate.adjustments[Number(x.dataset.adjType)];row.type=x.value;if(!row.description&&x.value==='CUSTOMER_CREDIT')row.description='Customer credit applied';renderAdjustments();updateTotals()});host.querySelectorAll('[data-adj-desc]').forEach(x=>x.oninput=()=>stateCreate.adjustments[Number(x.dataset.adjDesc)].description=x.value);host.querySelectorAll('[data-adj-amt]').forEach(x=>x.oninput=()=>{stateCreate.adjustments[Number(x.dataset.adjAmt)].amount=Number(x.value||0);updateTotals()});host.querySelectorAll('[data-adj-del]').forEach(x=>x.onclick=()=>{stateCreate.adjustments.splice(Number(x.dataset.adjDel),1);renderAdjustments();updateTotals()})}
+    function updateCreateReady(){const calcSubtotal=stateCreate.lines.reduce((n,l)=>n+Number(l.rate||0)*Number(l.qty||1),0),calcDiscount=stateCreate.lines.reduce((n,l)=>n+Number(l.discount||0),0),calcTax=stateCreate.lines.reduce((n,l)=>n+Math.max(0,Number(l.rate||0)*Number(l.qty||1)-Number(l.discount||0))*(Number(l.tax||0)/100),0),calcAdj=stateCreate.adjustments.reduce((n,a)=>n+(a.type==='SURCHARGE'?1:-1)*Number(a.amount||0),0),calc=Math.max(0,calcSubtotal-calcDiscount+calcTax+calcAdj),received=Number(amountReceived.value||0),role=selectedRole(),walkin=role==='JOURNEY'&&selectedVisitType()==='WALK_IN',purposeOk=purposeRequirements(),linkOk=walkin||!!stateCreate.selectedJourney,doctorOk=!!doctorSelect.value&&(walkin||!stateCreate.selectedJourney||doctorMatchesJourney(stateCreate.selectedJourney)),ready=!!patientId.value&&doctorOk&&stateCreate.lines.length>0&&purposeOk&&calc>0&&received+0.009>=calc&&linkOk;submit.disabled=!ready;form.dataset.amount=String(calc);submit.title=ready?'':'Complete required billing details';}
+    function reset(){stateCreate.patient=null;stateCreate.journeys=[];stateCreate.selectedJourney=null;stateCreate.purpose='CONSULTATION';stateCreate.visitType='PRE_BOOKED';stateCreate.visitMode='ONLINE';stateCreate.lines=[];stateCreate.adjustments=[];stateCreate.purposeLocked=false;stateCreate.doctorLocked=false;form.reset();patientInput.hidden=false;patientBox.hidden=true;patientBox.style.cssText='';patientId.value='';document.getElementById('blPatientAvatar').textContent='—';document.getElementById('blPatientName').textContent='Select patient';document.getElementById('blPatientMeta').innerHTML='MRN: — &nbsp;|&nbsp; Mobile: — &nbsp;|&nbsp; Age: — &nbsp;|&nbsp; Gender: —';bookingInput.value='';visitInput.value='';bookingMeta.textContent='Select patient first';visitMeta.textContent='—';doctorSelect.value='';doctorSearch.value='';doctorSearch.disabled=false;doctorSearch.hidden=false;doctorSelected.hidden=true;doctorSelected.innerHTML='';doctorBox.hidden=true;stateCreate.selectedDoctor=null;document.getElementById('blNoteCount').textContent='0';note.value='';amountReceived.value='';setMessage('');renderPurposeCards();renderTabs();renderItems();renderAdjustments();setRadioVisual('billRole');setRadioVisual('visitType');setRadioVisual('visitMode');setRadioVisual('paymentMode');syncJourneyBillContext(null);updateJourneyEligibility();updateTotals()}
+
+    let stateCreateDoctors=[];
+    try{stateCreateDoctors=await DLMBillingApi.doctors();doctorSelect.innerHTML='<option value="">Select doctor</option>'+stateCreateDoctors.map(d=>`<option value="${esc(d.id)}">${esc(ownerName(d).startsWith('Dr.')?ownerName(d):`Dr. ${ownerName(d)}`)}</option>`).join('')}catch(e){setMessage(cleanErr(e.message))}
+    if(stateCreate.selectedDoctor)ensureMandatoryConsultation();
+    roleInputs.forEach(x=>x.checked=x.value===ctxRole);visitInputs.forEach(x=>x.checked=x.value===stateCreate.visitType);modeInputs.forEach(x=>x.checked=x.value===stateCreate.visitMode);setRadioVisual('billRole');setRadioVisual('visitType');setRadioVisual('visitMode');
+    await loadServices(false);
+    setRadioVisual('paymentMode');syncJourneyBillContext(null);renderPurposeCards();renderTabs();renderItems();renderAdjustments();renderPickerCategories();
+    if(ctx.doctorId){syncDoctorPickerFromId(ctx.doctorId,false);ensureMandatoryConsultation();}
+    document.getElementById('blPatientChange').onclick=()=>clearPatient();
+    const positionPatientSuggestions=()=>{if(!patientBox||patientBox.hidden||patientInput.hidden)return;const r=patientInput.getBoundingClientRect();Object.assign(patientBox.style,{position:'fixed',left:`${Math.round(r.left)}px`,top:`${Math.round(r.bottom+3)}px`,width:`${Math.round(r.width)}px`,zIndex:'3200',maxHeight:'220px',overflowY:'auto'});};
+    async function runPatientSearch(q,token){
+      if(token!==patientSeq)return;
+      if(q.length<2){patientBox.hidden=true;return}
+      patientBox.innerHTML='<div class="booking-typeahead-empty">Searching registered patients…</div>';patientBox.hidden=false;positionPatientSuggestions();
+      try{
+        const result=await DLMBillingApi.patientSearch(q);
+        if(token!==patientSeq || q!==patientInput.value.trim())return;
+        const rows=Array.isArray(result)?result:(result?.content||result?.items||[]);
+        patientBox.innerHTML=(Array.isArray(rows)?rows:[]).map(p=>`<button type="button" class="booking-typeahead-option dlm-patient-result" data-id="${esc(p.id)}"><span class="booking-avatar owner">${esc(initials(p))}</span><span><b>${esc(patientDisplay(p))}</b><small>MRN: ${esc(p.patientNumber||p.patient_number||p.mrn||'—')} · Mobile: ${esc(p.phone||p.mobile||'—')}</small></span></button>`).join('')||'<div class="booking-typeahead-empty">No matching registered patient</div>';
+        patientBox.hidden=false;positionPatientSuggestions();
+        patientBox.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const p=(Array.isArray(rows)?rows:[]).find(x=>String(x.id)===b.dataset.id);if(!p)return;patientBox.hidden=true;patientBox.style.cssText='';updatePatient(p)});
+      }catch(e){
+        if(token!==patientSeq)return;
+        patientBox.innerHTML=`<div class="booking-typeahead-empty">Patient search unavailable<br><small>${esc(cleanErr(e.message))}</small></div>`;patientBox.hidden=false;positionPatientSuggestions();
+      }
+    }
+    patientInput.addEventListener('input',()=>{
+      clearTimeout(patientTimer);
+      const q=patientInput.value.trim();
+      patientId.value='';stateCreate.patient=null;
+      const token=++patientSeq;
+      patientTimer=setTimeout(()=>runPatientSearch(q,token),120);
+    });
+    patientInput.addEventListener('focus',()=>{const q=patientInput.value.trim();if(q.length>=2){const token=++patientSeq;clearTimeout(patientTimer);patientTimer=setTimeout(()=>runPatientSearch(q,token),60)}});
+    window.addEventListener('resize',positionPatientSuggestions,{passive:true});
+    window.addEventListener('scroll',positionPatientSuggestions,{passive:true,capture:true});
+    document.addEventListener('click',e=>{if(!patientInput.contains(e.target)&&!patientBox.contains(e.target))patientBox.hidden=true},{capture:true});
+    roleInputs.forEach(r=>r.onchange=()=>{
+      if(!r.checked)return;setRadioVisual('billRole');clearContextBillLines();stateCreate.selectedJourney=null;clearDoctor(true);
+      if(r.value==='SUPPLEMENTARY'){const v=visitInputs.find(x=>x.value==='PRE_BOOKED');if(v)v.checked=true;stateCreate.visitType='PRE_BOOKED';}
+      else visitInputs.forEach(v=>v.disabled=false);
+      setRadioVisual('visitType');renderJourneyPicker();updateJourneyEligibility();
+    });
+    visitInputs.forEach(r=>r.onchange=()=>{
+      if(!r.checked)return;
+      if(selectedRole()==='SUPPLEMENTARY'){const j=stateCreate.selectedJourney;if(j)stateCreate.visitType=normalizeVisitType(j.visit_type||j.visitType||j.source_type);setRadioVisual('visitType');updateJourneyEligibility();return;}
+      setRadioVisual('visitType');stateCreate.visitType=r.value;clearContextBillLines();stateCreate.selectedJourney=null;if(r.value==='WALK_IN'){stateCreate.purposeLocked=false;stateCreate.doctorLocked=false;clearDoctor(true)}else clearDoctor(true);updateJourneyEligibility();
+    });
+    modeInputs.forEach(r=>r.onchange=()=>{if(stateCreate.visitType==='PRE_BOOKED'&&stateCreate.selectedJourney){setMessage('Visit Mode is linked to the selected pre-booked Journey and cannot be changed here.');const m=modeInputs.find(x=>x.value===stateCreate.visitMode);if(m)m.checked=true;setRadioVisual('visitMode');return}stateCreate.visitMode=r.value;if(stateCreate.purpose==='PROCEDURE'&&r.value!=='IN_PERSON'){const pin=modeInputs.find(x=>x.value==='IN_PERSON');if(pin)pin.checked=true;stateCreate.visitMode='IN_PERSON'}setRadioVisual('visitMode');updateCreateReady()});
+    doctorSelect.onchange=updateCreateReady;
+    const renderDoctorResult=d=>{const id=d.id||d.source_entity_id,master=stateCreateDoctors.find(x=>String(x.id)===String(id))||{},name=ownerName(d).startsWith('Dr.')?ownerName(d):`Dr. ${ownerName(d)}`,code=ownerCode(d)||ownerCode(master)||'—',phone=d.phone||d.mobile||master.phone||master.mobile||'—';return `<button type="button" class="booking-typeahead-option" data-doctor-id="${esc(id)}"><span class="booking-avatar doctor dlm-doctor-avatar">${esc(personInitials(name))}</span><span><b>${esc(name)}</b><small>Doctor ID: ${esc(code)} &nbsp;|&nbsp; Mobile: ${esc(phone)}</small></span></button>`};
+    async function searchDoctorOwners(q){if(window.DLMBookingApi?.schedulingOwners)return DLMBookingApi.schedulingOwners('DOCTOR',q);if(window.DLMBillingApi?.doctorOwners)return DLMBillingApi.doctorOwners(q);return DLMBillingApi.doctorSearch?.(q)||[]}
+    doctorSearch.addEventListener('input',()=>{clearTimeout(doctorTimer);const q=doctorSearch.value.trim();if(stateCreate.doctorLocked)return;stateCreate.selectedDoctor=null;doctorSelect.value='';doctorSelected.hidden=true;doctorBox.hidden=true;if(q.length<2){updateCreateReady();return}const token=++doctorSeq;doctorTimer=setTimeout(async()=>{try{const rows=await searchDoctorOwners(q);if(token!==doctorSeq)return;doctorBox.innerHTML=(Array.isArray(rows)?rows:[]).map(renderDoctorResult).join('')||'<div class="booking-typeahead-empty">No matching registered doctor</div>';doctorBox.hidden=false;doctorBox.querySelectorAll('[data-doctor-id]').forEach(btn=>btn.onclick=()=>{const row=(Array.isArray(rows)?rows:[]).find(x=>String(x.id||x.source_entity_id)===btn.dataset.doctorId);if(!row)return;doctorBox.hidden=true;setDoctorSelected(row,false);ensureMandatoryConsultation();renderTabs();renderItems()})}catch(e){doctorBox.innerHTML='<div class="booking-typeahead-empty">Doctor search unavailable</div>';doctorBox.hidden=false}},180)});
+    doctorSearch.addEventListener('focus',()=>{if(!stateCreate.doctorLocked&&doctorSearch.value.trim().length>=2)doctorSearch.dispatchEvent(new Event('input'))});
+    document.addEventListener('click',e=>{if(!doctorSearch.contains(e.target)&&!doctorBox.contains(e.target))doctorBox.hidden=true},{capture:true});
+    form.querySelectorAll('input[name="paymentMode"]').forEach(r=>r.onchange=()=>setRadioVisual('paymentMode'));
+    amountReceived.oninput=updateTotals;
+    document.getElementById('blItemSearch').addEventListener('input',async()=>{const q=document.getElementById('blItemSearch').value.trim().toLowerCase(),box=document.getElementById('blItemSuggestions');if(q.length>=2&&!stateCreate.servicesLoaded)await loadServices(false);if(stateCreate.servicesError){box.innerHTML=`<div class="dlm-inline-item-error">Unable to load billable items. ${esc(stateCreate.servicesError)}</div>`;box.hidden=false;return}const rows=visibleServices(q).slice(0,8);box.innerHTML=rows.map(s=>`<button type="button" class="dlm-inline-item-option" data-service="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.code||'')} · ${money(s.current_amount)}</span></button>`).join('')||'<div class="dlm-inline-item-error">No permitted active billable item matches this Journey Purpose.</div>';box.hidden=!q;box.querySelectorAll('[data-service]').forEach(b=>b.onclick=()=>{const svc=stateCreate.services.find(x=>String(x.id)===b.dataset.service);if(!svc)return;addService(svc);box.hidden=true;document.getElementById('blItemSearch').value=''})});
+    document.getElementById('blAddItem').onclick=openPicker;document.getElementById('blPickerClose').onclick=()=>document.getElementById('blItemPicker').hidden=true;document.getElementById('blPickerCancel').onclick=()=>document.getElementById('blItemPicker').hidden=true;document.getElementById('blPickerAdd').onclick=addSelectedPickerItems;document.getElementById('blPickerSearch').addEventListener('input',renderPickerList);document.getElementById('blItemPicker').addEventListener('click',e=>{if(e.target.id==='blItemPicker')e.currentTarget.hidden=true});
+    const showJourneyPicker=()=>{if(selectedRole()==='JOURNEY'&&selectedVisitType()==='WALK_IN')return;renderJourneyPicker();const box=document.getElementById('blJourneySuggestions');box.hidden=!box.hidden};document.getElementById('blVisitId').onclick=showJourneyPicker;document.getElementById('blBookingId').onclick=showJourneyPicker;journeyBillInput.onclick=()=>{if(selectedRole()==='SUPPLEMENTARY')showJourneyPicker()};document.addEventListener('click',e=>{const box=document.getElementById('blJourneySuggestions'),trigger=document.getElementById('blVisitId');if(box&&!box.hidden&&!box.contains(e.target)&&e.target!==trigger&&e.target!==document.getElementById('blBookingId'))box.hidden=true},{capture:true});
+    document.getElementById('blAddAdjustment').onclick=()=>{stateCreate.adjustments.push({type:'DISCOUNT',description:'',amount:0});renderAdjustments();document.querySelector('#blAdjustmentBody input[data-adj-desc]:last-of-type')?.focus();updateTotals()};
+    note.oninput=()=>document.getElementById('blNoteCount').textContent=note.value.length;
+    document.getElementById('blReset').onclick=reset;
+    form.onsubmit=async e=>{
+      e.preventDefault();setMessage('');
+      const calc=updateTotals(),role=selectedRole(),visitType=selectedVisitType(),walkin=role==='JOURNEY'&&visitType==='WALK_IN';
+      if(!patientId.value){setMessage('Select the required patient.');return}
+      if(!doctorSelect.value){setMessage('Select the required doctor.');return}
+      if(!purposeRequirements()){setMessage(requirementMessage());return}
+      if(!walkin&&!stateCreate.selectedJourney){setMessage('Select the linked Visit / Journey before creating the bill.');return}
+      if(role==='SUPPLEMENTARY'&&!stateCreate.selectedJourney?.bill_id&&!stateCreate.selectedJourney?.billId){setMessage('Supplementary Bill requires an existing billed Journey.');return}
+      if(stateCreate.selectedJourney&&visitType==='PRE_BOOKED'&&!doctorMatchesJourney(stateCreate.selectedJourney)){
+        setMessage('The Doctor is locked to the selected pre-booked Journey. Re-select the Journey to restore its linked Doctor.');
+        return;
+      }
+      if(!calc.total||calc.received+0.009<calc.total){setMessage(`Amount Received must cover the bill total of ${money(calc.total)}.`);return}
+      submit.disabled=true;submit.textContent='Creating…';
+      try{
+        /* Payment timestamp is server/API generated; no client Payment Date is sent. */
+        const body={billRole:role,visitType,journeyId:walkin?null:Number(stateCreate.selectedJourney.id),bookingId:walkin?null:(stateCreate.selectedJourney.booking_id||stateCreate.selectedJourney.bookingId||null),patientId:patientId.value,doctorId:doctorSelect.value,journeyPurpose:stateCreate.purpose,operatingMode:stateCreate.visitMode,paymentMethod:selectedPaymentMethod(),paymentReference:document.getElementById('blPaymentReference').value||null,currencyCode:'INR',paymentStatus:'SUCCESS',amountReceived:calc.received,grossAmount:calc.subtotal,discountAmount:calc.discount,taxAmount:calc.tax,adjustmentAmount:calc.adj,netAmount:calc.total,notes:note.value||null,items:stateCreate.lines.map(l=>({serviceId:l.serviceId||null,description:l.name,quantity:Number(l.qty||1),unitAmount:Number(l.rate||0),lineAmount:Number(lineAmount(l)),mandatory:!!l.mandatory,itemRole:l.itemRole||'BILLABLE_ITEM'}))};
+        const out=await DLMBillingApi.createBill(body);
+        toast(`${out.bill_number||out.invoiceNumber||'Bill'} created successfully.`);
+        await showBillCreated(out);
+      }catch(err){
+        const raw=cleanErr(err.message);
+        setMessage(raw);
+        submit.disabled=false;submit.textContent='✓  Create Bill';updateCreateReady();
+      }
+    };
+    updateJourneyEligibility();updateTotals();
+    if(ctx.patientId){try{const p=await getPatientById(ctx.patientId);await updatePatient(p);await applyContextJourney(ctx,stateCreate,selectedRole,selectJourney)}catch(e){setMessage(cleanErr(e.message))}}
+    else if(ctx.journeyId){try{const j=await DLMBillingApi.journey(ctx.journeyId);if(j?.patient_id){const p=await getPatientById(j.patient_id);await updatePatient(p);await selectJourney(j)}}catch(e){setMessage(cleanErr(e.message))}}
+    if(ctx.bookingId&&stateCreate.journeys.length)await applyContextJourney(ctx,stateCreate,selectedRole,selectJourney);
+  }
+  async function getPatientById(id){return fetch('/api/v1/patients/'+encodeURIComponent(id),{credentials:'include'}).then(async r=>{if(!r.ok)throw Error(await r.text());return r.json()})}
+  async function applyContextJourney(ctx,stateCreate,selectedRole,selectJourney){
+    const role=selectedRole();
+    if(stateCreate.visitType==='WALK_IN' && role==='JOURNEY')return;
+    const eq=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
+    let j=null;
+    if(ctx.journeyId) j=stateCreate.journeys.find(x=>eq(x.id,ctx.journeyId)||eq(x.journey_id,ctx.journeyId)||eq(x.journey_number,ctx.journeyId)||eq(x.visit_number,ctx.journeyId))||null;
+    if(!j&&ctx.bookingId) j=stateCreate.journeys.find(x=>eq(x.booking_id,ctx.bookingId)||eq(x.bookingId,ctx.bookingId)||eq(x.booking_number,ctx.bookingId))||null;
+    if(!j&&ctx.journeyNumber) j=stateCreate.journeys.find(x=>eq(x.journey_number,ctx.journeyNumber)||eq(x.journey_id,ctx.journeyNumber)||eq(x.visit_number,ctx.journeyNumber))||null;
+    if(j)await selectJourney(j);
+  }
+  function moveColumn(i,dir){const j=i+dir;if(j<0||j>=state.columns.length)return;const t=state.columns[i];state.columns[i]=state.columns[j];state.columns[j]=t;render();const panel=document.getElementById('blColumns');if(panel)panel.hidden=false;}
+  function csvCell(v){return `"${String(v??'').replaceAll('"','""')}"`;}
+  const billUi={bill:null,mode:'VIEW'};
+  function billDisplayDate(v){return v?new Date(v).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'—'}
+  function billDoctorText(b){return b?.doctor_first?[`Dr. ${b.doctor_first}`,b.doctor_last].filter(Boolean).join(' '):'—'}
+  function billPatientText(b){return [b?.patient_first,b?.patient_middle,b?.patient_last].filter(Boolean).join(' ')||'—'}
+  function billTotal(b){return b?.amount??b?.net_amount??b?.netAmount??0}
+  async function getBillRecord(id){return await DLMBillingApi.detail(id)}
+  function inrWords(value){
+    let n=Math.round(Number(value||0));
+    if(!Number.isFinite(n)||n<0)return '';
+    if(n===0)return 'ZERO RUPEES ONLY';
+    const ones=['','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN','ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN'],tens=['','','TWENTY','THIRTY','FORTY','FIFTY','SIXTY','SEVENTY','EIGHTY','NINETY'];
+    const two=x=>x<20?ones[x]:`${tens[Math.floor(x/10)]}${x%10?' '+ones[x%10]:''}`;
+    const three=x=>`${x>=100?ones[Math.floor(x/100)]+' HUNDRED ':''}${two(x%100)}`.trim();
+    const parts=[];
+    let crore=Math.floor(n/10000000);n%=10000000;
+    let lakh=Math.floor(n/100000);n%=100000;
+    let thousand=Math.floor(n/1000);n%=1000;
+    if(crore)parts.push(three(crore)+' CRORE');
+    if(lakh)parts.push(two(lakh)+' LAKH');
+    if(thousand)parts.push(two(thousand)+' THOUSAND');
+    if(n)parts.push(three(n));
+    return parts.join(' ')+' RUPEES ONLY';
+  }
+  function billPatientAge(b){
+    if(b?.patient_age!=null && String(b.patient_age).trim()!=='') return String(b.patient_age);
+    if(b?.age!=null && String(b.age).trim()!=='') return String(b.age);
+    const d=b?.patient_dob??b?.date_of_birth;
+    if(!d)return '—';
+    const dob=new Date(`${String(d).slice(0,10)}T00:00:00`),now=new Date();
+    if(Number.isNaN(dob.getTime()))return '—';
+    let age=now.getFullYear()-dob.getFullYear();
+    if(now.getMonth()<dob.getMonth() || (now.getMonth()===dob.getMonth() && now.getDate()<dob.getDate())) age--;
+    return age>=0?String(age):'—';
+  }
+  function billAddressText(b){return [b?.patient_address,b?.patient_city,b?.patient_state,b?.patient_pin].filter(Boolean).join(', ')||'—'}
+  function billPaidAmount(b){return Number(b?.amount_received??0)}
+  function billBalanceAmount(b){return Math.max(0,Number(billTotal(b))-billPaidAmount(b))}
+  function billText(b){
+    const lines=[
+      'DLMClinicFlow — BILL',
+      `Bill ID: ${b.bill_number||'—'}`,
+      `Bill Created At: ${billDisplayDate(b.bill_created_at||b.issued_at||b.created_at)}`,
+      `Patient: ${billPatientText(b)}`,
+      `MRN: ${b.mrn||'—'}`,
+      `Mobile: ${b.mobile||'—'}`,
+      `Doctor: ${billDoctorText(b)}`,
+      `Visit / Journey ID: ${b.visit_number||'—'}`,
+      `Booking ID: ${b.booking_number||'—'}`,
+      `Payment Mode: ${b.payment_method||'—'}`,
+      `Payment Status: ${b.payment_status||'—'}`,
+      '',
+      'ITEMS'
+    ];
+    (b.items||[]).forEach((l,i)=>lines.push(`${i+1}. ${l.description||l.service_name||'Service'} | Qty ${l.quantity||1} | Rate ${money(l.unit_amount??l.rate??0)} | Amount ${money(l.line_amount??l.amount??0)}`));
+    lines.push(
+      '',
+      `Subtotal: ${money(b.gross_amount??billTotal(b))}`,
+      `Discount: ${money(b.discount_amount??0)}`,
+      `Tax: ${money(b.tax_amount??0)}`,
+      `Adjustments: ${money(b.adjustment_amount??0)}`,
+      `Total Amount: ${money(billTotal(b))}`,
+      `Amount Received: ${money(billPaidAmount(b))}`,
+      `Balance: ${money(billBalanceAmount(b))}`
+    );
+    if(b.notes)lines.push('',`Notes: ${b.notes}`);
+    return lines.join('\n');
+  }
+  function billPrintHtml(b,mode='a4'){
+    const compact=mode==='compact';
+    const items=(b.items||[]).map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.description||l.service_name||'Service')}</b>${l.service_code?`<br><small>${esc(l.service_code)}</small>`:''}</td><td>${esc(l.quantity??1)}</td><td>—</td><td>${money(l.unit_amount??l.rate??0)}</td><td>${money(l.line_amount??l.amount??0)}</td></tr>`).join('')||'<tr><td>1</td><td>—</td><td>1</td><td>—</td><td>₹0.00</td><td>₹0.00</td></tr>';
+    const paymentDetail=b.payment_method?`<span><b>${esc(b.payment_method)}</b> ${money(billPaidAmount(b))}${b.payment_reference?` • Ref/UTR ${esc(b.payment_reference)}`:''}</span>`:'<span>No payment record</span>';
+    const created=billDisplayDate(b.bill_created_at||b.issued_at||b.created_at);
+    const printStamp=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+    const clinicName=SET?.clinicName||'Clinic',tagline=SET?.tagline||'आपका स्वास्थ्य, हमारी प्राथमिकता',address=SET?.address||'',phone=SET?.phone||'',email=SET?.email||'',logo=SET?.logoPath||'/default-clinic-logo.png';
+    const total=billTotal(b),paid=billPaidAmount(b),balance=Math.max(0,total-paid);
+    const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(b.bill_number||'Bill')}</title><style>
+      @page{size:${compact?'80mm auto':'A4'};margin:${compact?'5mm':'10mm'}}
+      html,body{margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:#fff!important}
+      .hospital-bill{font-family:Arial,Helvetica,sans-serif;color:#202733;border:1px solid #bfc9d2;padding:${compact?'14px 16px':'20px 24px'};background:#fff;width:${compact?'70mm':'100%'};max-width:${compact?'70mm':'none'};box-sizing:border-box;margin:0 auto}
+      .hospital-bill-header{display:grid;grid-template-columns:${compact?'52px':'76px'} minmax(0,1fr);gap:${compact?'9px':'14px'};align-items:center;border-bottom:1px solid #8d9aa5;padding-bottom:10px}
+      .hospital-bill-header img{width:${compact?'48px':'70px'};height:${compact?'48px':'70px'};object-fit:contain}
+      .hospital-clinic-copy h1{font-size:${compact?'14px':'19px'};line-height:1.2;margin:0;color:#17243a}
+      .hospital-clinic-copy p{margin:4px 0;color:#08766d;font-size:${compact?'8px':'11px'};font-weight:700}
+      .hospital-clinic-copy small{font-size:${compact?'7px':'9px'};color:#4b5868;line-height:1.4}
+      .hospital-bill-title{text-align:center;font-weight:800;font-size:${compact?'10px':'13px'};letter-spacing:.04em;padding:8px 0 6px;border-bottom:1px solid #8d9aa5}
+      .hospital-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:${compact?'14px':'30px'};padding:10px 0;border-bottom:1px solid #b8c2cb}
+      .hospital-info-grid dl{display:grid;grid-template-columns:${compact?'90px':'145px'} minmax(0,1fr);gap:4px 8px;margin:0;font-size:${compact?'7px':'9px'}}
+      .hospital-info-grid dt{font-weight:700;color:#465364}
+      .hospital-info-grid dd{margin:0;color:#182334;overflow-wrap:anywhere}
+      .hospital-item-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:${compact?'7px':'9px'}}
+      .hospital-item-table th,.hospital-item-table td{padding:${compact?'4px 4px':'6px 7px'};border-bottom:1px solid #cbd3da;text-align:left}
+      .hospital-item-table th{border-top:1px solid #8d9aa5;border-bottom:1px solid #8d9aa5;font-weight:800;font-size:${compact?'6.5px':'8px'}}
+      .hospital-item-table th:nth-child(n+3),.hospital-item-table td:nth-child(n+3){text-align:right}
+      .hospital-summary-wrap{display:grid;grid-template-columns:minmax(0,1fr) ${compact?'180px':'310px'};gap:${compact?'12px':'24px'};margin-top:8px}
+      .amount-words{display:flex;flex-direction:column;gap:5px;justify-content:flex-end;padding-bottom:5px;font-size:${compact?'7px':'9px'}}
+      .amount-words b{font-size:${compact?'6.5px':'8px'};color:#596575}
+      .amount-words span{font-weight:700}
+      .amount-words small{color:#667085}
+      .hospital-totals{width:100%;border-collapse:collapse;font-size:${compact?'7px':'9px'}}
+      .hospital-totals td{padding:${compact?'3px 4px':'4px 6px'};border-bottom:1px solid #e0e4e8}
+      .hospital-totals td:last-child{text-align:right;font-weight:700}
+      .hospital-totals .total-emphasis td{font-weight:800;border-top:1px solid #8d9aa5;border-bottom:1px solid #8d9aa5}
+      .hospital-payment-details{display:flex;gap:${compact?'8px':'14px'};flex-wrap:wrap;border-top:1px solid #b8c2cb;margin-top:10px;padding-top:7px;font-size:${compact?'6.8px':'8.5px'}}
+      .hospital-bill-footer{display:grid;grid-template-columns:1.5fr .7fr;gap:${compact?'10px':'20px'};margin-top:${compact?'12px':'20px'};font-size:${compact?'6.8px':'8.5px'}}
+      .hospital-bill-footer>div:first-child{display:grid;grid-template-columns:${compact?'72px':'100px'} 1fr;gap:4px 8px}
+      .signature-box{height:${compact?'34px':'52px'};border-bottom:1px dashed #6f7c89;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px}
+      .get-well{text-align:center;margin-top:10px;font-size:${compact?'7px':'9px'};font-weight:800}
+      .no-print{display:none!important}
+    </style></head><body>
+      <div class="hospital-bill">
+        <div class="hospital-bill-header"><img src="${esc(logo)}" alt="Clinic logo"><div class="hospital-clinic-copy"><h1>${esc(clinicName)}</h1><p>${esc(tagline)}</p><small>${esc(address)}${phone?' • '+esc(phone):''}${email?' • '+esc(email):''}</small></div></div>
+        <div class="hospital-bill-title">SERVICE BILL</div>
+        <div class="hospital-info-grid">
+          <div><dl>
+            <dt>PATIENT NAME</dt><dd>${esc(billPatientText(b))}</dd>
+            <dt>PATIENT ID / MRN</dt><dd>${esc(b.mrn||'—')}</dd>
+            <dt>GENDER / AGE</dt><dd>${esc(b.gender||'—')} / ${esc(billPatientAge(b))}${billPatientAge(b)!=='—'?' Years':''}</dd>
+            <dt>MOBILE</dt><dd>${esc(b.mobile||'—')}</dd>
+            <dt>ADDRESS</dt><dd>${esc(billAddressText(b))}</dd>
+          </dl></div>
+          <div><dl>
+            <dt>BILL NUMBER</dt><dd>${esc(b.bill_number||'—')}</dd>
+            <dt>BILL CREATED AT</dt><dd>${esc(created)}</dd>
+            <dt>DOCTOR</dt><dd>${esc(billDoctorText(b))}</dd>
+            <dt>VISIT / JOURNEY</dt><dd>${esc(b.visit_number||'—')}</dd>
+            <dt>BOOKING ID</dt><dd>${esc(b.booking_number||'—')}</dd>
+            <dt>PAYMENT TYPE</dt><dd>${esc(b.payment_method||'—')}</dd>
+            <dt>BILL ROLE</dt><dd>${esc(b.bill_role||'JOURNEY')}</dd>
+          </dl></div>
+        </div>
+        <table class="hospital-item-table"><thead><tr><th>#</th><th>PARTICULARS</th><th>QTY</th><th>Tax %</th><th>RATE</th><th>AMOUNT</th></tr></thead><tbody>${items}</tbody></table>
+        <div class="hospital-summary-wrap">
+          <div class="amount-words"><b>AMOUNT IN WORDS</b><span>${esc(inrWords(total))}</span>${b.notes?`<small>Notes: ${esc(b.notes)}</small>`:''}</div>
+          <table class="hospital-totals">
+            <tr><td>BILL TOTAL</td><td>${money(b.gross_amount??total)}</td></tr>
+            <tr><td>DISCOUNT / WAIVER</td><td>${money(b.discount_amount??0)}</td></tr>
+            <tr><td>TAX</td><td>${money(b.tax_amount??0)}</td></tr>
+            <tr><td>ADJUSTMENTS (+/-)</td><td>${money(b.adjustment_amount??0)}</td></tr>
+            <tr><td>AMOUNT PAYABLE</td><td>${money(total)}</td></tr>
+            <tr><td>PAID AMOUNT</td><td>${money(paid)}</td></tr>
+            <tr class="total-emphasis"><td>BALANCE</td><td>${money(balance)}</td></tr>
+          </table>
+        </div>
+        <div class="hospital-payment-details">${paymentDetail}</div>
+        <div class="hospital-bill-footer"><div><b>GENERATED BY</b><span>DLMClinicFlow</span><b>PRINT DATE / TIME</b><span>${esc(printStamp)}</span></div><div class="signature-box"><span>Authorized Signature</span></div></div>
+        <div class="get-well">“GET WELL SOON”</div>
+      </div>
+    </body></html>`;
+    return html;
+  }
+  function openBillPrintWindow(b,mode='a4'){
+    const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print the bill.',true);
+    try{w.opener=null}catch(_){}
+    w.document.open();w.document.write(billPrintHtml(b,mode));w.document.close();setTimeout(()=>{w.focus();w.print()},450);
+  }
+  function billCanvas(b){
+    const lines=b.items||[],canvas=document.createElement('canvas'),w=1240,pad=58,row=44,h=620+Math.max(1,lines.length)*row;
+    canvas.width=w;canvas.height=h;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#fff';c.fillRect(0,0,w,h);
+    c.fillStyle='#10213f';c.font='bold 30px Arial';c.fillText(SET?.clinicName||'Clinic',pad,64);
+    c.font='17px Arial';c.fillStyle='#08766d';c.fillText(SET?.tagline||'आपका स्वास्थ्य, हमारी प्राथमिकता',pad,96);
+    c.fillStyle='#555';c.font='14px Arial';c.fillText([SET?.address,SET?.phone,SET?.email].filter(Boolean).join(' • ').slice(0,120),pad,125);
+    c.strokeStyle='#9aa8b8';c.beginPath();c.moveTo(pad,145);c.lineTo(w-pad,145);c.stroke();
+    c.fillStyle='#111';c.font='bold 22px Arial';c.fillText('SERVICE BILL',w/2-68,180);
+    c.font='15px Arial';c.fillText(`Patient: ${billPatientText(b)}`,pad,225);c.fillText(`MRN: ${b.mrn||'—'}`,pad,250);c.fillText(`Mobile: ${b.mobile||'—'}`,pad,275);
+    c.fillText(`Bill: ${b.bill_number||'—'}`,680,225);c.fillText(`Date: ${billDisplayDate(b.bill_created_at||b.issued_at||b.created_at)}`,680,250);c.fillText(`Doctor: ${billDoctorText(b)}`,680,275);
+    let y=330;c.font='bold 14px Arial';c.fillText('#',pad,y);c.fillText('PARTICULARS',pad+45,y);c.fillText('QTY',730,y);c.fillText('RATE',855,y);c.fillText('AMOUNT',1030,y);
+    c.beginPath();c.moveTo(pad,y+12);c.lineTo(w-pad,y+12);c.stroke();y+=45;c.font='14px Arial';
+    lines.forEach((l,i)=>{c.fillText(String(i+1),pad,y);c.fillText(String(l.description||l.service_name||'Service').slice(0,70),pad+45,y);c.fillText(String(l.quantity||1),740,y);c.fillText(money(l.unit_amount??l.rate??0),840,y);c.fillText(money(l.line_amount??l.amount??0),1010,y);y+=row});
+    y+=30;c.font='bold 16px Arial';[['Bill Total',b.gross_amount??billTotal(b)],['Discount / Waiver',b.discount_amount??0],['Tax',b.tax_amount??0],['Adjustments',b.adjustment_amount??0],['Net Amount',billTotal(b)],['Paid Amount',billPaidAmount(b)]].forEach(([lab,val])=>{c.fillText(`${lab}:`,790,y);c.fillText(money(val),1030,y);y+=28});
+    c.font='italic 15px Arial';c.fillText('Get well soon',pad,h-55);
+    return canvas;
+  }
+  function dataUrlBytes(dataUrl){const b64=dataUrl.split(',')[1]||'',raw=atob(b64),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out}
+  async function billJpgFile(b){const canvas=billCanvas(b),blob=await new Promise((res,rej)=>canvas.toBlob(x=>x?res(x):rej(Error('Could not generate JPG')),'image/jpeg',0.94));return new File([blob],`${b.bill_number||'bill'}.jpg`,{type:'image/jpeg'})}
+  async function billPdfFile(b){
+    const canvas=billCanvas(b),jpg=dataUrlBytes(canvas.toDataURL('image/jpeg',0.92)),w=canvas.width,h=canvas.height,enc=new TextEncoder(),objs=[],offsets=[];
+    const add=x=>objs.push(typeof x==='string'?enc.encode(x):x);
+    add('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    add('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+    add(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+    const ih=enc.encode(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`),it=enc.encode('\nendstream\nendobj\n'),im=new Uint8Array(ih.length+jpg.length+it.length);
+    im.set(ih);im.set(jpg,ih.length);im.set(it,ih.length+jpg.length);add(im);
+    const stream=`q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`;add(`5 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`);
+    const header=enc.encode('%PDF-1.4\n%Clinic bill\n'),total=header.length+objs.reduce((n,o)=>n+o.length,0),xrefStart=total,pos=header.length;
+    objs.forEach(o=>{offsets.push(pos);pos+=o.length});
+    const xref=enc.encode(`xref\n0 6\n0000000000 65535 f \n${offsets.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+    const all=new Uint8Array(total+xref.length);all.set(header);pos=header.length;objs.forEach(o=>{all.set(o,pos);pos+=o.length});all.set(xref,pos);
+    return new File([all],`${b.bill_number||'bill'}.pdf`,{type:'application/pdf'});
+  }
+  function downloadFile(file){const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+  function billDialogClose(){document.getElementById('dlmBillDialog')?.remove()}
+  function billDialog(title,body,footer=''){
+    billDialogClose();const wrap=document.createElement('div');wrap.id='dlmBillDialog';wrap.className='dlm-bill-modal-backdrop';wrap.innerHTML=`<div class="dlm-bill-dialog" role="dialog" aria-modal="true"><div class="dlm-bill-dialog-head"><div><div class="dlm-bill-dialog-kicker">Billing</div><h2>${title}</h2></div><button type="button" class="dlm-bill-dialog-close" onclick="DLMBilling.closeDialog()">×</button></div><div class="dlm-bill-dialog-body">${body}</div><div class="dlm-bill-dialog-footer">${footer}</div></div>`;document.body.appendChild(wrap);wrap.addEventListener('click',e=>{if(e.target===wrap)billDialogClose()});return wrap
+  }
+  async function resolveCreatedBillId(out){let id=out?.id||out?.bill_id; if(id)return id; const rows=await DLMBillingApi.list();const r=rows.find(x=>String(x.bill_number||'')===String(out?.bill_number||out?.invoiceNumber||''));return r?.id||null}
+  async function showBillCreated(out){let id=null;try{id=await resolveCreatedBillId(out);if(!id)throw Error('Bill was created, but its record ID could not be resolved.');const b=await getBillRecord(id);billDialog(`Bill ${esc(b.bill_number||'created')} created successfully`,`<div class="dlm-bill-success"><div class="dlm-bill-success-mark">✓</div><div><b>${esc(billPatientText(b))}</b><span>Bill ${esc(b.bill_number||'—')} • ${money(billTotal(b))}</span></div></div><div class="dlm-bill-created-grid"><div><label>Visit / Journey</label><b>${esc(b.visit_number||'—')}</b></div><div><label>Booking</label><b>${esc(b.booking_number||'—')}</b></div><div><label>Payment</label><b>${esc(b.payment_method||'—')}</b></div><div><label>Status</label><b>${esc(b.payment_status||'—')}</b></div></div><p class="dlm-bill-dialog-note">The bill is ready. Print it now, download it as PDF/JPG/TEXT, or send/share it to the patient's WhatsApp, mobile message, or email.</p>`, `<button type="button" class="secondary" onclick="DLMBilling.print(${id})">Print Bill</button><button type="button" class="secondary" onclick="DLMBilling.download(${id})">Download</button><button type="button" class="primary" onclick="DLMBilling.send(${id})">Send / Share</button><button type="button" class="secondary" onclick="DLMBilling.continue()">Continue to Billing</button>`);billUi.bill=b;billUi.mode='CREATED'}catch(e){toast(cleanErr(e.message),true)}}
+  const shareState={id:null,bill:null,channel:'WHATSAPP'};
+  function shareDestination(channel){
+    const other=document.querySelector('input[name=dlmShareRecipientMode]:checked')?.value==='other';
+    return String(other?document.getElementById('dlmShareOtherDestination')?.value:document.getElementById('dlmSharePatientDestination')?.value||'').trim();
+  }
+  function renderBillShareChannel(channel){
+    shareState.channel=channel;
+    const body=document.getElementById('dlmBillShareBody'),b=shareState.bill;
+    if(!body)return;
+    const patientMobile=b.mobile||'',patientEmail=b.patient_email||'';
+    const isEmail=channel==='EMAIL',isMobile=!isEmail;
+    body.innerHTML=`<div class="share-channel-tabs">
+      <button type="button" class="${channel==='WHATSAPP'?'active':''}" onclick="DLMBilling.shareChannel('WHATSAPP')">WhatsApp</button>
+      <button type="button" class="${channel==='SMS'?'active':''}" onclick="DLMBilling.shareChannel('SMS')">Mobile Message</button>
+      <button type="button" class="${channel==='EMAIL'?'active':''}" onclick="DLMBilling.shareChannel('EMAIL')">Email</button>
+    </div>
+    <div class="share-grid">
+      <div class="field">
+        <label>Recipient</label>
+        <label class="radio-line"><input type="radio" name="dlmShareRecipientMode" value="patient" checked onchange="DLMBilling.toggleShareRecipient()"> Patient ${isEmail?'email':'mobile'}</label>
+        <label class="radio-line"><input type="radio" name="dlmShareRecipientMode" value="other" onchange="DLMBilling.toggleShareRecipient()"> Other ${isEmail?'email':'number'}</label>
+      </div>
+      <div class="field"><label>Patient ${isEmail?'email':'mobile'}</label><input id="dlmSharePatientDestination" value="${esc(isEmail?patientEmail:patientMobile)}" disabled></div>
+      <div class="field"><label>Other ${isEmail?'email':'number'}</label><input id="dlmShareOtherDestination" ${isEmail?'type="email"':''} placeholder="${isEmail?'name@example.com':'9876543210'}" disabled></div>
+      <div class="field"><label>Format</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="TEXT" checked> Text</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="PDF"> PDF</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="JPG"> JPG</label>
+      </div>
+    </div>
+    ${isEmail?`<div class="field"><label>Subject</label><input id="dlmShareSubject" value="Bill ${esc(b.bill_number||'')}"></div>`:''}
+    <div class="field"><label>Bill text preview</label><textarea id="dlmShareText" class="whatsapp-preview" readonly>${esc(billText(b))}</textarea></div>
+    <div id="dlmShareMsg" class="save-message"></div>
+    <div class="actions">
+      <button type="button" class="secondary" onclick="DLMBilling.copyShareText()">Copy Text</button>
+      <button type="button" class="secondary" onclick="DLMBilling.previewShareBill()">Preview</button>
+      <button type="button" class="primary" onclick="DLMBilling.sendFormat(${shareState.id},'${channel}')">${isEmail?'Send by Email':channel==='SMS'?'Send Mobile Message':'Send on WhatsApp'}</button>
+    </div>
+    <p class="muted share-help">${isMobile?'Personal messaging uses the mobile application/account already available on the device. DLMClinicFlow prepares the bill content; you complete the final Send action.':'The email composer is opened with the selected recipient, subject and prepared bill content.'}</p>`;
+  }
+  async function showBillView(id){
+    try{
+      const b=await getBillRecord(id);billUi.bill=b;billUi.mode='VIEW';
+      const items=(b.items||[]).map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.description||l.service_name||'Service')}</b></td><td>${esc(l.quantity??1)}</td><td>—</td><td>₹${Number(l.unit_amount??l.rate??0).toFixed(2)}</td><td>₹${Number(l.line_amount??l.amount??0).toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="6">No bill items</td></tr>';
+      const paid=billPaidAmount(b),total=billTotal(b),balance=Math.max(0,total-paid);
+      M.innerHTML=`<div class="modalbg"><div class="dialog bill-dialog hospital-bill-dialog">
+        <div class="dialoghead no-print compact-dialog-head"><div><h2>Bill Details</h2><p class="muted">${esc(b.bill_number||'Bill')} • hospital-style service bill</p></div><button class="x" onclick="closeM()">×</button></div>
+        <div class="bill-printable hospital-bill">
+          <div class="hospital-bill-header"><img src="${esc(SET?.logoPath||'/default-clinic-logo.png')}" alt="Clinic logo"><div class="hospital-clinic-copy"><h1>${esc(SET?.clinicName||'Clinic')}</h1><p>${esc(SET?.tagline||'आपका स्वास्थ्य, हमारी प्राथमिकता')}</p><small>${esc(SET?.address||'')}${SET?.phone?' • '+esc(SET.phone):''}${SET?.email?' • '+esc(SET.email):''}</small></div></div>
+          <div class="hospital-bill-title">SERVICE BILL</div>
+          <div class="hospital-info-grid">
+            <div><dl>
+              <dt>PATIENT NAME</dt><dd>${esc(billPatientText(b))}</dd>
+              <dt>PATIENT ID / MRN</dt><dd>${esc(b.mrn||'—')}</dd>
+              <dt>GENDER / AGE</dt><dd>${esc(b.gender||'—')} / ${esc(billPatientAge(b))}${billPatientAge(b)!=='—'?' Years':''}</dd>
+              <dt>MOBILE</dt><dd>${esc(b.mobile||'—')}</dd>
+              <dt>ADDRESS</dt><dd>${esc(billAddressText(b))}</dd>
+            </dl></div>
+            <div><dl>
+              <dt>BILL NUMBER</dt><dd>${esc(b.bill_number||'—')}</dd>
+              <dt>BILL CREATED AT</dt><dd>${esc(billDisplayDate(b.bill_created_at||b.issued_at||b.created_at))}</dd>
+              <dt>DOCTOR</dt><dd>${esc(billDoctorText(b))}</dd>
+              <dt>VISIT / JOURNEY</dt><dd>${esc(b.visit_number||'—')}</dd>
+              <dt>BOOKING ID</dt><dd>${esc(b.booking_number||'—')}</dd>
+              <dt>PAYMENT TYPE</dt><dd>${esc(b.payment_method||'—')}</dd>
+              <dt>BILL ROLE</dt><dd>${esc(b.bill_role||'JOURNEY')}</dd>
+            </dl></div>
+          </div>
+          <table class="hospital-item-table"><thead><tr><th>#</th><th>PARTICULARS</th><th>QTY</th><th>Tax %</th><th>RATE</th><th>AMOUNT</th></tr></thead><tbody>${items}</tbody></table>
+          <div class="hospital-summary-wrap">
+            <div class="amount-words"><b>AMOUNT IN WORDS</b><span>${esc(inrWords(total))}</span>${b.notes?`<small>Notes: ${esc(b.notes)}</small>`:''}</div>
+            <table class="hospital-totals">
+              <tr><td>BILL TOTAL</td><td>₹${Number(b.gross_amount??total).toFixed(2)}</td></tr>
+              <tr><td>DISCOUNT / WAIVER</td><td>₹${Number(b.discount_amount??0).toFixed(2)}</td></tr>
+              <tr><td>TAX</td><td>₹${Number(b.tax_amount??0).toFixed(2)}</td></tr>
+              <tr><td>ADJUSTMENTS (+/-)</td><td>₹${Number(b.adjustment_amount??0).toFixed(2)}</td></tr>
+              <tr><td>AMOUNT PAYABLE</td><td>₹${Number(total).toFixed(2)}</td></tr>
+              <tr><td>PAID AMOUNT</td><td>₹${Number(paid).toFixed(2)}</td></tr>
+              <tr class="total-emphasis"><td>BALANCE</td><td>₹${Number(balance).toFixed(2)}</td></tr>
+            </table>
+          </div>
+          <div class="hospital-payment-details">${b.payment_method?`<span><b>${esc(b.payment_method)}</b> ₹${Number(paid).toFixed(2)}${b.payment_reference?` • Ref/UTR ${esc(b.payment_reference)}`:''}</span>`:'<span>No payment record</span>'}</div>
+          <div class="hospital-bill-footer"><div><b>GENERATED BY</b><span>DLMClinicFlow</span><b>PRINT DATE / TIME</b><span>${esc(new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}))}</span></div><div class="signature-box"><span>Authorized Signature</span></div></div>
+          <div class="get-well">“GET WELL SOON”</div>
+        </div>
+        <div class="actions no-print bill-detail-actions">
+          <button class="secondary" onclick="DLMBilling.print(${id})">Print A4 / Save PDF</button>
+          <button class="secondary" onclick="DLMBilling.printFormat(${id},'compact')">Compact Receipt</button>
+          <button class="secondary" onclick="DLMBilling.send(${id})">Send</button>
+          <button class="secondary" onclick="DLMBilling.download(${id})">Download</button>
+          ${b.appointment_id?`<button class="primary" onclick="journeyDetails('${b.appointment_id}')">Open Patient Journey</button>`:''}
+          <button class="secondary" onclick="closeM()">Close</button>
+        </div>
+      </div></div>`;
+      return b;
+    }catch(e){toast(cleanErr(e.message),true);return null}
+  }
+  async function showBillDownload(id){
+    try{
+      const keepCreated=billUi.mode==='CREATED',b=await getBillRecord(id);billUi.bill=b;billUi.mode=keepCreated?'CREATED':'VIEW';
+      billDialog(`Download ${esc(b.bill_number||'Bill')}`,`<div class="dlm-format-grid"><button type="button" onclick="DLMBilling.downloadFormat(${id},'PDF')"><b>PDF</b><span>Portable bill document</span></button><button type="button" onclick="DLMBilling.downloadFormat(${id},'JPG')"><b>JPG</b><span>Image bill copy</span></button><button type="button" onclick="DLMBilling.downloadFormat(${id},'TEXT')"><b>TEXT</b><span>Plain text bill</span></button></div><p class="dlm-bill-dialog-note">The generated file follows the hospital-style bill document used by the legacy DLMClinicFlow billing view.</p>`,`<button type="button" class="secondary" onclick="DLMBilling.closeDialog()">Close</button>`);
+    }catch(e){toast(cleanErr(e.message),true)}
+  }
+  async function showBillSend(id,channel='WHATSAPP'){
+    try{
+      const keepCreated=billUi.mode==='CREATED',b=await getBillRecord(id);billUi.bill=b;billUi.mode=keepCreated?'CREATED':'VIEW';
+      shareState.id=id;shareState.bill=b;shareState.channel=channel;
+      M.innerHTML=`<div class="modalbg"><div class="dialog whatsapp-send-dialog">
+        <div class="dialoghead compact-dialog-head"><div><h2>Send Bill</h2><p class="muted">Use the patient's WhatsApp, mobile message or email. Choose the bill format before sending.</p></div><button class="x" onclick="closeM()">×</button></div>
+        <div id="dlmBillShareBody"></div>
+      </div></div>`;
+      renderBillShareChannel(channel);return b;
+    }catch(e){toast(cleanErr(e.message),true);return null}
+  }
+  function toggleShareRecipient(){
+    const other=document.querySelector('input[name=dlmShareRecipientMode]:checked')?.value==='other';
+    const el=document.getElementById('dlmShareOtherDestination');if(el)el.disabled=!other;
+  }
+  async function copyShareText(){
+    const text=document.getElementById('dlmShareText')?.value||billText(shareState.bill||{});
+    try{await navigator.clipboard.writeText(text);toast('Bill text copied')}catch(e){toast('Could not copy bill text: '+cleanErr(e.message),true)}
+  }
+  function previewShareBill(){showBillView(shareState.id)}
+  async function sendBillFormat(id,channel){
+    const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id),
+      format=document.querySelector('input[name=dlmShareFormat]:checked')?.value||'TEXT',
+      recipient=shareDestination(channel);
+    const msg=document.getElementById('dlmShareMsg'),text=billText(b),cleanPhone=recipient.replace(/\D/g,'');
+    try{
+      if(!recipient)throw Error(`Enter the patient's ${channel==='EMAIL'?'email address':'mobile number'}.`);
+      if(channel==='EMAIL'&&!/^\S+@\S+\.\S+$/.test(recipient))throw Error('Enter a valid email address.');
+      if(channel!=='EMAIL'&&cleanPhone.length<10)throw Error('Enter a valid mobile number.');
+      if(format==='TEXT'){
+        if(channel==='WHATSAPP')window.open(`https://wa.me/${encodeURIComponent(cleanPhone)}?text=${encodeURIComponent(text)}`,'_blank','noopener');
+        else if(channel==='SMS')location.href=`sms:${encodeURIComponent(cleanPhone)}?body=${encodeURIComponent(text)}`;
+        else location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(document.getElementById('dlmShareSubject')?.value||('Bill '+(b.bill_number||'')))}&body=${encodeURIComponent(text)}`;
+        if(msg){msg.className='save-message success';msg.textContent=channel==='WHATSAPP'?'WhatsApp opened with the prepared bill text. Review and press Send.':channel==='SMS'?'Mobile message composer opened with the prepared bill text.':'Email composer opened with the prepared bill text.'}
+        return;
+      }
+      const file=format==='PDF'?await billPdfFile(b):await billJpgFile(b);
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({title:`Bill ${b.bill_number||''}`,text,files:[file]});
+        if(msg){msg.className='save-message success';msg.textContent=`${format} bill opened in the device share sheet.`}
+        return;
+      }
+      downloadFile(file);
+      if(channel==='WHATSAPP')window.open(`https://wa.me/${encodeURIComponent(cleanPhone)}?text=${encodeURIComponent(text)}`,'_blank','noopener');
+      else if(channel==='SMS')location.href=`sms:${encodeURIComponent(cleanPhone)}?body=${encodeURIComponent(text)}`;
+      else location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(document.getElementById('dlmShareSubject')?.value||('Bill '+(b.bill_number||'')))}&body=${encodeURIComponent(text+'\n\nPlease attach the downloaded '+file.name)}`;
+      if(msg){msg.className='save-message success';msg.textContent=`${format} bill prepared. Complete the final attachment/send step in the opened app.`}
+    }catch(e){if(e?.name!=='AbortError'&&msg){msg.className='save-message error';msg.textContent=cleanErr(e.message)}}
+  }
+    function exportCsv(){const visible=state.columns.filter(x=>x[1]);const lines=[visible.map(x=>csvCell(x[0])).join(',')];state.rows.forEach(r=>{const values=[r.bill_number||'—',name(r),r.mobile||'—',String(r.issued_at||'').replace('T',' ').slice(0,16)||'—',String(r.bill_role||'JOURNEY').replaceAll('_',' '),r.payment_status||'—',r.amount==null?'—':Number(r.amount).toFixed(2),`Dr. ${doctor(r)}`,r.status||'—',r.appointment_number||'—',r.visit_number||'—',''];lines.push(visible.map(x=>csvCell(values[x[2]])).join(','));});const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='billing-export.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+  window.DLMBilling={async open(){document.body.classList.remove('dlm-billing-create-active','dlm-billing-create-lock');document.documentElement.classList.remove('dlm-billing-create-lock');renderNavigation('billing');A.innerHTML=`<div class="dlm-billing-page dlm-landing-page dlm-standard-landing-page">${header()}${filters()}<section class="dlm-billing-record"><div class="dlm-billing-record-head"><div><strong>Bills</strong><span><b id="blCount">0</b> records</span></div>${columns()}</div><div id="blBody"></div><div id="blPager" class="dlm-visitrecord-pager"></div></section></div>`;try{state.doctors=await DLMBillingApi.doctors();await DLMBilling.load()}catch(e){toast(cleanErr(e.message),true)}},async load(){try{state.all=await DLMBillingApi.list();apply()}catch(e){toast(cleanErr(e.message),true)}},toggleFilters(){const b=document.getElementById('blFilterBody'),x=document.getElementById('blToggleFilters');if(!b||!x)return;b.hidden=!b.hidden;x.textContent=b.hidden?'Show Filters':'Hide Filters'},search(){apply()},clear(){['blSearch','blBillId','blFrom','blTo'].forEach(id=>document.getElementById(id).value='');['blDoctor','blRole','blPayment'].forEach(id=>document.getElementById(id).value='');apply()},page(p){state.page=Math.max(0,p);render()},setPageSize(v){const n=Number(v);state.size=[10,15,20].includes(n)?n:10;state.page=0;render()},col(i,v){state.columns[i][1]=v;render()},moveColumn,exportCsv,toggleColumns(){const x=document.getElementById('blColumns');if(x)x.hidden=!x.hidden},async detail(id){return showBillView(id)},async view(id){return showBillView(id)},async send(id){return showBillSend(id)},async download(id){return showBillDownload(id)},async downloadFormat(id,format){return downloadBillFormat(id,format)},async sendFormat(id,channel){return sendBillFormat(id,channel)},async print(id){const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id);openBillPrintWindow(b,'a4')},async printFormat(id,mode){const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id);openBillPrintWindow(b,mode)},async shareChannel(channel){renderBillShareChannel(channel)},toggleShareRecipient,copyShareText,previewShareBill,closeDialog(){const afterCreate=billUi.mode==='CREATED';billDialogClose();if(afterCreate){billUi.mode='VIEW';DLMBilling.open()}},async continue(){billDialogClose();billUi.mode='VIEW';await DLMBilling.open()},create};
+  window.billForm=(ctx)=>DLMBilling.create(ctx||{});
+  window.bills=()=>DLMBilling.open();
+})();

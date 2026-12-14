@@ -1,0 +1,251 @@
+[
+  {
+    "viewport": "1774x889",
+    "metrics": {
+      "cards": {
+        "left": 0,
+        "right": 1774,
+        "width": 1774,
+        "top": 109.109375,
+        "bottom": 157.109375,
+        "height": 48
+      },
+      "firstCard": {
+        "left": 0,
+        "right": 443.5,
+        "width": 443.5,
+        "top": 109.109375,
+        "bottom": 157.109375,
+        "height": 48
+      },
+      "panel": {
+        "left": 0,
+        "right": 1774,
+        "width": 1774,
+        "top": 157.109375,
+        "bottom": 871.21875,
+        "height": 714.109375
+      },
+      "tableArea": {
+        "left": 1,
+        "right": 1773,
+        "width": 1772,
+        "top": 195.109375,
+        "bottom": 842.21875,
+        "height": 647.109375
+      },
+      "table": {
+        "left": 1,
+        "right": 1773,
+        "width": 1772,
+        "top": 195.109375,
+        "bottom": 842.609375,
+        "height": 647.5
+      },
+      "search": {
+        "left": 1095.59375,
+        "right": 1347.59375,
+        "width": 252,
+        "top": 157.109375,
+        "bottom": 193.109375,
+        "height": 36
+      },
+      "expiry": {
+        "left": 1433.4375,
+        "right": 1597.4375,
+        "width": 164,
+        "top": 157.109375,
+        "bottom": 193.109375,
+        "height": 36
+      },
+      "buttons": [
+        {
+          "left": 1605.4375,
+          "right": 1686.46875,
+          "width": 81.03125,
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36
+        },
+        {
+          "left": 1692.46875,
+          "right": 1773,
+          "width": 80.53125,
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36
+        }
+      ],
+      "pagination": {
+        "left": 1,
+        "right": 1773,
+        "width": 1772,
+        "top": 842.21875,
+        "bottom": 870.21875,
+        "height": 28
+      },
+      "footer": {
+        "left": 0,
+        "right": 1774,
+        "width": 1774,
+        "top": 871.21875,
+        "bottom": 888.984375,
+        "height": 17.765625
+      },
+      "cardCount": 4,
+      "labels": [
+        "Units on hand",
+        "Active batches",
+        "Expiring within 90 days",
+        "Expired batches"
+      ],
+      "scrollWidth": 1772,
+      "clientWidth": 1772
+    }
+  },
+  {
+    "viewport": "1366x768",
+    "metrics": {
+      "cards": {
+        "left": 0,
+        "right": 1366,
+        "width": 1366
+      },
+      "panel": {
+        "left": 0,
+        "right": 1366,
+        "width": 1366
+      },
+      "area": {
+        "left": 1,
+        "right": 1365,
+        "width": 1364
+      },
+      "scrollWidth": 1364,
+      "clientWidth": 1364,
+      "scrollable": false,
+      "columns": 10
+    }
+  },
+  {
+    "viewport": "1024x768",
+    "metrics": {
+      "cards": {
+        "left": 0,
+        "right": 1024,
+        "width": 1024
+      },
+      "panel": {
+        "left": 0,
+        "right": 1024,
+        "width": 1024
+      },
+      "area": {
+        "left": 1,
+        "right": 1023,
+        "width": 1022
+      },
+      "scrollWidth": 1120,
+      "clientWidth": 1022,
+      "scrollable": true,
+      "columns": 10
+    }
+  },
+  {
+    "viewport": "768x1024",
+    "metrics": {
+      "cards": {
+        "left": 0,
+        "right": 768,
+        "width": 768
+      },
+      "panel": {
+        "left": 0,
+        "right": 768,
+        "width": 768
+      },
+      "area": {
+        "left": 1,
+        "right": 767,
+        "width": 766
+      },
+      "scrollWidth": 1120,
+      "clientWidth": 766,
+      "scrollable": true,
+      "columns": 10
+    }
+  },
+  {
+    "viewport": "480x900",
+    "metrics": {
+      "cards": {
+        "left": 0,
+        "right": 480,
+        "width": 480
+      },
+      "panel": {
+        "left": 0,
+        "right": 480,
+        "width": 480
+      },
+      "area": {
+        "left": 1,
+        "right": 479,
+        "width": 478
+      },
+      "scrollWidth": 1120,
+      "clientWidth": 478,
+      "scrollable": true,
+      "columns": 10
+    }
+  },
+  {
+    "final": {
+      "pagination": {
+        "top": 842.21875,
+        "bottom": 870.21875,
+        "height": 28,
+        "left": 1,
+        "right": 1773
+      },
+      "footer": {
+        "top": 871.21875,
+        "bottom": 888.984375,
+        "height": 17.765625,
+        "left": 0,
+        "right": 1774
+      },
+      "controls": [
+        {
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36,
+          "left": 1095.59375,
+          "right": 1347.59375
+        },
+        {
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36,
+          "left": 1433.4375,
+          "right": 1597.4375
+        },
+        {
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36,
+          "left": 1605.4375,
+          "right": 1686.46875
+        },
+        {
+          "top": 157.109375,
+          "bottom": 193.109375,
+          "height": 36,
+          "left": 1692.46875,
+          "right": 1773
+        }
+      ],
+      "rows": 10
+    }
+  }
+]

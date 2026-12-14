@@ -1,0 +1,107 @@
+{
+  "viewport_regressions": [
+    {
+      "viewport": "90pct",
+      "dob_to_age": {
+        "age": "32",
+        "ageReadOnly": true,
+        "dobReadOnly": false,
+        "ageRequired": false
+      },
+      "age_to_dob": {
+        "age": "28",
+        "ageReadOnly": false,
+        "dobReadOnly": true,
+        "dobRequired": false
+      },
+      "clear_age_unlocks_dob": {
+        "dobReadOnly": false,
+        "ageRequired": true
+      },
+      "overflow": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "browser_errors": []
+    },
+    {
+      "viewport": "100pct",
+      "dob_to_age": {
+        "age": "32",
+        "ageReadOnly": true,
+        "dobReadOnly": false,
+        "ageRequired": false
+      },
+      "age_to_dob": {
+        "age": "28",
+        "ageReadOnly": false,
+        "dobReadOnly": true,
+        "dobRequired": false
+      },
+      "clear_age_unlocks_dob": {
+        "dobReadOnly": false,
+        "ageRequired": true
+      },
+      "overflow": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "browser_errors": []
+    },
+    {
+      "viewport": "110pct",
+      "dob_to_age": {
+        "age": "32",
+        "ageReadOnly": true,
+        "dobReadOnly": false,
+        "ageRequired": false
+      },
+      "age_to_dob": {
+        "age": "28",
+        "ageReadOnly": false,
+        "dobReadOnly": true,
+        "dobRequired": false
+      },
+      "clear_age_unlocks_dob": {
+        "dobReadOnly": false,
+        "ageRequired": true
+      },
+      "overflow": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "browser_errors": []
+    },
+    {
+      "viewport": "125pct",
+      "dob_to_age": {
+        "age": "32",
+        "ageReadOnly": true,
+        "dobReadOnly": false,
+        "ageRequired": false
+      },
+      "age_to_dob": {
+        "age": "28",
+        "ageReadOnly": false,
+        "dobReadOnly": true,
+        "dobRequired": false
+      },
+      "clear_age_unlocks_dob": {
+        "dobReadOnly": false,
+        "ageRequired": true
+      },
+      "overflow": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "browser_errors": []
+    }
+  ],
+  "backend_source_checks": {
+    "backend_age_derived_from_dob": true,
+    "backend_duplicate_check": true,
+    "concurrency_lock": true,
+    "business_gstin_duplicate": true,
+    "http_conflict": true
+  }
+}

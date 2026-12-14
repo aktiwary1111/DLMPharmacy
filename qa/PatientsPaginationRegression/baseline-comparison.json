@@ -1,0 +1,110 @@
+{
+  "suite": "PR-295 baseline vs PR-296 candidate comparison",
+  "geometryHarness": {
+    "baselineStatus": "FAIL",
+    "baselineCases": 30,
+    "baselineFailures": [
+      {
+        "test": "pager-overlap",
+        "case": {
+          "size": 20,
+          "count": 20,
+          "areaClient": 318,
+          "areaScroll": 666,
+          "scrollClient": 666,
+          "scrollHeight": 666,
+          "bodyClient": 640,
+          "bodyScroll": 640,
+          "fit": true,
+          "overflow": true,
+          "lastRowBottom": 720,
+          "pagerTop": 372,
+          "rowHeights": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "horizontal": false,
+          "viewport": "very-tight-workspace",
+          "viewportSize": [
+            1455,
+            400
+          ],
+          "pagerOverlap": true
+        }
+      }
+    ],
+    "candidateStatus": "PASS",
+    "candidateCases": 30,
+    "candidateFailures": [],
+    "result": "PASS"
+  },
+  "fullShell": {
+    "baselineStatus": "PASS",
+    "candidateStatus": "PASS",
+    "baselineAndCandidateStartupErrorsIdentical": true,
+    "unchangedBaselineErrors": {
+      "90%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      },
+      "100%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      },
+      "110%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      },
+      "120%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      },
+      "125%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      },
+      "150%": {
+        "consoleErrors": [],
+        "pageErrors": [
+          "nav.splice is not a function",
+          "renderNavigation is not defined"
+        ]
+      }
+    },
+    "result": "PASS"
+  },
+  "interpretation": "PR-295 has one pager-overlap failure for 20 rows in a very tight workspace; PR-296 clears stale fit state and its post-fit overflow fallback resolves that case. Full-shell zoom-equivalent layout checks pass in both baseline and candidate; the two startup page errors are identical in baseline and candidate and are not introduced by PR-296."
+}

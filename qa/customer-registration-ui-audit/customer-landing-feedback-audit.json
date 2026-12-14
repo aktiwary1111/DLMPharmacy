@@ -1,0 +1,46 @@
+{
+  "tested_assets": "backend/src/main/resources/static (Spring-served copies)",
+  "landing_uses_v091_master_layout": true,
+  "city_column_label_is_City": true,
+  "city_district_label_removed": true,
+  "post_registration_returns_to_master_landing": true,
+  "saved_customer_id_visible_in_table": true,
+  "success_toast_text": "Customer registered successfully. Customer ID: CUS-202612-000101",
+  "success_toast_class": "toast",
+  "failure_toast_text": "Customer API rejected the request",
+  "failure_toast_class": "toast bad",
+  "responsive_landing_checks": [
+    {
+      "viewport": [
+        1366,
+        768
+      ],
+      "documentWidth": 1366,
+      "clientWidth": 1366,
+      "horizontalOverflow": false
+    },
+    {
+      "viewport": [
+        768,
+        1024
+      ],
+      "documentWidth": 768,
+      "clientWidth": 768,
+      "horizontalOverflow": false
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "documentWidth": 390,
+      "clientWidth": 390,
+      "horizontalOverflow": false
+    }
+  ],
+  "javascript_page_errors": [],
+  "screenshots": [
+    "customers-landing-before.png",
+    "customers-landing-after-save.png"
+  ]
+}

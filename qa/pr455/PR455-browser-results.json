@@ -1,0 +1,867 @@
+[
+  {
+    "page": "employee",
+    "viewport": "1796x829",
+    "pass": true,
+    "runtimeErrors": [],
+    "grid": {
+      "x": 10,
+      "y": 355.2,
+      "w": 1776.1,
+      "h": 115,
+      "right": 1786
+    },
+    "row2": {
+      "x": 24,
+      "y": 418.7,
+      "w": 1748.1,
+      "h": 41.5,
+      "right": 1772
+    },
+    "fields": [
+      {
+        "x": 24,
+        "y": 378.7,
+        "w": 573.3,
+        "h": 28,
+        "right": 597.3
+      },
+      {
+        "x": 611.3,
+        "y": 378.7,
+        "w": 573.4,
+        "h": 28,
+        "right": 1184.7
+      },
+      {
+        "x": 1198.7,
+        "y": 380.7,
+        "w": 115.4,
+        "h": 24,
+        "right": 1314
+      },
+      {
+        "x": 24,
+        "y": 432.2,
+        "w": 573.3,
+        "h": 28,
+        "right": 597.3
+      },
+      {
+        "x": 611.3,
+        "y": 432.2,
+        "w": 573.4,
+        "h": 28,
+        "right": 1184.7
+      },
+      {
+        "x": 1198.7,
+        "y": 432.2,
+        "w": 573.4,
+        "h": 28,
+        "right": 1772
+      }
+    ],
+    "row1Children": [
+      "patient-field",
+      "patient-field",
+      "patient-field employee-password-actions-field"
+    ],
+    "roleSummary": "Pharmacist, Admin",
+    "branchSummary": "Bangalore Main Branch with Extended Regional Name (BLR01), Pune Central Distribution Branch with Long Descriptor (PUN02), Hyderabad Regional Branch with Extended Name (HYD03), Chennai Metropolitan Pharmacy Distribution Centre (CHE04), Kolkata Eastern Regional Warehouse and Pharmacy (KOL05), Mumbai Western Regional Pharmacy Operations (MUM06)",
+    "branchTitle": "Bangalore Main Branch with Extended Regional Name (BLR01), Pune Central Distribution Branch with Long Descriptor (PUN02), Hyderabad Regional Branch with Extended Name (HYD03), Chennai Metropolitan Pharmacy Distribution Centre (CHE04), Kolkata Eastern Regional Warehouse and Pharmacy (KOL05), Mumbai Western Regional Pharmacy Operations (MUM06)",
+    "branchTextOverflow": true,
+    "branchTextOverflowStyle": "ellipsis",
+    "generatedPassword": true,
+    "footer": {
+      "x": 0,
+      "y": 812.4,
+      "w": 1796,
+      "h": 16.6,
+      "right": 1796
+    },
+    "app": {
+      "x": 0,
+      "y": 66.3,
+      "w": 1796,
+      "h": 746.1,
+      "right": 1796
+    },
+    "scrollWidth": 1796,
+    "gridColumns": "573.344px 573.359px 573.359px",
+    "row2Columns": "573.344px 573.359px 573.359px",
+    "fieldHeights": [
+      28,
+      28,
+      24,
+      28,
+      28,
+      28
+    ]
+  },
+  {
+    "page": "employee",
+    "viewport": "1366x768",
+    "pass": true,
+    "runtimeErrors": [],
+    "grid": {
+      "x": 7.8,
+      "y": 347.5,
+      "w": 1350.3,
+      "h": 115,
+      "right": 1358.2
+    },
+    "row2": {
+      "x": 21.8,
+      "y": 411,
+      "w": 1322.3,
+      "h": 41.5,
+      "right": 1344.2
+    },
+    "fields": [
+      {
+        "x": 21.8,
+        "y": 371,
+        "w": 431.4,
+        "h": 28,
+        "right": 453.3
+      },
+      {
+        "x": 467.3,
+        "y": 371,
+        "w": 431.5,
+        "h": 28,
+        "right": 898.7
+      },
+      {
+        "x": 912.7,
+        "y": 373,
+        "w": 115.4,
+        "h": 24,
+        "right": 1028.1
+      },
+      {
+        "x": 21.8,
+        "y": 424.5,
+        "w": 431.4,
+        "h": 28,
+        "right": 453.3
+      },
+      {
+        "x": 467.3,
+        "y": 424.5,
+        "w": 431.4,
+        "h": 28,
+        "right": 898.7
+      },
+      {
+        "x": 912.7,
+        "y": 424.5,
+        "w": 431.5,
+        "h": 28,
+        "right": 1344.2
+      }
+    ],
+    "row1Children": [
+      "patient-field",
+      "patient-field",
+      "patient-field employee-password-actions-field"
+    ],
+    "roleSummary": "Select employee roles",
+    "branchSummary": "Select authorized branches",
+    "branchTitle": "",
+    "branchTextOverflow": false,
+    "branchTextOverflowStyle": "ellipsis",
+    "generatedPassword": true,
+    "footer": {
+      "x": 0,
+      "y": 752.6,
+      "w": 1366,
+      "h": 15.4,
+      "right": 1366
+    },
+    "app": {
+      "x": 0,
+      "y": 61.4,
+      "w": 1366,
+      "h": 691.2,
+      "right": 1366
+    },
+    "scrollWidth": 1366,
+    "gridColumns": "431.438px 431.453px 431.438px",
+    "row2Columns": "431.438px 431.438px 431.453px",
+    "fieldHeights": [
+      28,
+      28,
+      24,
+      28,
+      28,
+      28
+    ]
+  },
+  {
+    "page": "employee",
+    "viewport": "1024x768",
+    "pass": true,
+    "runtimeErrors": [],
+    "grid": {
+      "x": 6.1,
+      "y": 347.5,
+      "w": 1011.8,
+      "h": 115,
+      "right": 1017.9
+    },
+    "row2": {
+      "x": 20.1,
+      "y": 411,
+      "w": 983.8,
+      "h": 41.5,
+      "right": 1003.9
+    },
+    "fields": [
+      {
+        "x": 20.1,
+        "y": 371,
+        "w": 318.6,
+        "h": 28,
+        "right": 338.7
+      },
+      {
+        "x": 352.7,
+        "y": 371,
+        "w": 318.6,
+        "h": 28,
+        "right": 671.3
+      },
+      {
+        "x": 685.3,
+        "y": 373,
+        "w": 115.4,
+        "h": 24,
+        "right": 800.7
+      },
+      {
+        "x": 20.1,
+        "y": 424.5,
+        "w": 318.6,
+        "h": 28,
+        "right": 338.7
+      },
+      {
+        "x": 352.7,
+        "y": 424.5,
+        "w": 318.6,
+        "h": 28,
+        "right": 671.3
+      },
+      {
+        "x": 685.3,
+        "y": 424.5,
+        "w": 318.6,
+        "h": 28,
+        "right": 1003.9
+      }
+    ],
+    "row1Children": [
+      "patient-field",
+      "patient-field",
+      "patient-field employee-password-actions-field"
+    ],
+    "roleSummary": "Select employee roles",
+    "branchSummary": "Select authorized branches",
+    "branchTitle": "",
+    "branchTextOverflow": false,
+    "branchTextOverflowStyle": "ellipsis",
+    "generatedPassword": true,
+    "footer": {
+      "x": 0,
+      "y": 752.6,
+      "w": 1024,
+      "h": 15.4,
+      "right": 1024
+    },
+    "app": {
+      "x": 0,
+      "y": 61.4,
+      "w": 1024,
+      "h": 691.2,
+      "right": 1024
+    },
+    "scrollWidth": 1024,
+    "gridColumns": "318.594px 318.594px 318.594px",
+    "row2Columns": "318.594px 318.594px 318.594px",
+    "fieldHeights": [
+      28,
+      28,
+      24,
+      28,
+      28,
+      28
+    ]
+  },
+  {
+    "page": "employee",
+    "viewport": "768x1024",
+    "pass": true,
+    "runtimeErrors": [],
+    "grid": {
+      "x": 4.8,
+      "y": 379.5,
+      "w": 758.3,
+      "h": 222,
+      "right": 763.2
+    },
+    "row2": {
+      "x": 18.8,
+      "y": 496.5,
+      "w": 730.3,
+      "h": 95,
+      "right": 749.2
+    },
+    "fields": [
+      {
+        "x": 18.8,
+        "y": 403,
+        "w": 358.2,
+        "h": 28,
+        "right": 377
+      },
+      {
+        "x": 391,
+        "y": 403,
+        "w": 358.2,
+        "h": 28,
+        "right": 749.2
+      },
+      {
+        "x": 18.8,
+        "y": 458.5,
+        "w": 115.4,
+        "h": 24,
+        "right": 134.2
+      },
+      {
+        "x": 18.8,
+        "y": 510,
+        "w": 358.2,
+        "h": 28,
+        "right": 377
+      },
+      {
+        "x": 391,
+        "y": 510,
+        "w": 358.2,
+        "h": 28,
+        "right": 749.2
+      },
+      {
+        "x": 18.8,
+        "y": 563.5,
+        "w": 358.2,
+        "h": 28,
+        "right": 377
+      }
+    ],
+    "row1Children": [
+      "patient-field",
+      "patient-field",
+      "patient-field employee-password-actions-field"
+    ],
+    "roleSummary": "Select employee roles",
+    "branchSummary": "Select authorized branches",
+    "branchTitle": "",
+    "branchTextOverflow": false,
+    "branchTextOverflowStyle": "ellipsis",
+    "generatedPassword": true,
+    "footer": {
+      "x": 0,
+      "y": 1003.5,
+      "w": 768,
+      "h": 20.5,
+      "right": 768
+    },
+    "app": {
+      "x": 0,
+      "y": 81.9,
+      "w": 768,
+      "h": 921.6,
+      "right": 768
+    },
+    "scrollWidth": 768,
+    "gridColumns": "358.172px 358.172px",
+    "row2Columns": "358.172px 358.172px",
+    "fieldHeights": [
+      28,
+      28,
+      24,
+      28,
+      28,
+      28
+    ]
+  },
+  {
+    "page": "employee",
+    "viewport": "480x900",
+    "pass": true,
+    "runtimeErrors": [],
+    "grid": {
+      "x": 3.4,
+      "y": 364.1,
+      "w": 473.2,
+      "h": 329,
+      "right": 476.6
+    },
+    "row2": {
+      "x": 17.4,
+      "y": 534.6,
+      "w": 445.2,
+      "h": 148.5,
+      "right": 462.6
+    },
+    "fields": [
+      {
+        "x": 17.4,
+        "y": 387.6,
+        "w": 445.2,
+        "h": 28,
+        "right": 462.6
+      },
+      {
+        "x": 17.4,
+        "y": 441.1,
+        "w": 445.2,
+        "h": 28,
+        "right": 462.6
+      },
+      {
+        "x": 17.4,
+        "y": 496.6,
+        "w": 115.4,
+        "h": 24,
+        "right": 132.8
+      },
+      {
+        "x": 17.4,
+        "y": 548.1,
+        "w": 445.2,
+        "h": 28,
+        "right": 462.6
+      },
+      {
+        "x": 17.4,
+        "y": 601.6,
+        "w": 445.2,
+        "h": 28,
+        "right": 462.6
+      },
+      {
+        "x": 17.4,
+        "y": 655.1,
+        "w": 445.2,
+        "h": 28,
+        "right": 462.6
+      }
+    ],
+    "row1Children": [
+      "patient-field",
+      "patient-field",
+      "patient-field employee-password-actions-field"
+    ],
+    "roleSummary": "Select employee roles",
+    "branchSummary": "Select authorized branches",
+    "branchTitle": "",
+    "branchTextOverflow": false,
+    "branchTextOverflowStyle": "ellipsis",
+    "generatedPassword": true,
+    "footer": {
+      "x": 0,
+      "y": 882,
+      "w": 480,
+      "h": 18,
+      "right": 480
+    },
+    "app": {
+      "x": 0,
+      "y": 72,
+      "w": 480,
+      "h": 810,
+      "right": 480
+    },
+    "scrollWidth": 480,
+    "gridColumns": "445.219px",
+    "row2Columns": "445.219px",
+    "fieldHeights": [
+      28,
+      28,
+      24,
+      28,
+      28,
+      28
+    ]
+  },
+  {
+    "page": "employeeEdit",
+    "viewport": "1366x768",
+    "pass": true,
+    "runtimeErrors": [],
+    "checks": {
+      "title": "Edit Employee",
+      "accessRows": 2,
+      "metaRow": true,
+      "firstRowColumns": "431.438px 431.453px 431.438px",
+      "role": "Pharmacist, Accountant",
+      "branch": "Bangalore Main Branch with Extended Regional Name (BLR01), Pune Central Distribution Branch with Long Descriptor (PUN02)",
+      "defaultBranch": "1",
+      "passwordActions": "Manage from Employee List",
+      "generatedPasswordField": false
+    }
+  },
+  {
+    "page": "addProduct",
+    "viewport": "1796x829",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 66.3,
+      "w": 1796,
+      "h": 746.1,
+      "right": 1796,
+      "bottom": 812.4
+    },
+    "scroll": {
+      "x": 0,
+      "y": 103.6,
+      "w": 1796,
+      "h": 675.6,
+      "right": 1796,
+      "bottom": 779.3
+    },
+    "scrollHeight": 1992,
+    "clientHeight": 676,
+    "actions": {
+      "x": -1,
+      "y": 779.3,
+      "w": 1796,
+      "h": 33.2,
+      "right": 1795,
+      "bottom": 812.4
+    },
+    "cancel": {
+      "x": 1592,
+      "y": 784.3,
+      "w": 96,
+      "h": 24,
+      "right": 1688,
+      "bottom": 808.3
+    },
+    "save": {
+      "x": 1695,
+      "y": 784.3,
+      "w": 96,
+      "h": 24,
+      "right": 1791,
+      "bottom": 808.3
+    },
+    "footer": {
+      "x": 0,
+      "y": 812.4,
+      "w": 1796,
+      "h": 16.6,
+      "right": 1796,
+      "bottom": 829
+    },
+    "documentWidth": 1796,
+    "viewportWidth": 1796
+  },
+  {
+    "page": "addProduct",
+    "viewport": "1366x768",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 61.4,
+      "w": 1366,
+      "h": 691.2,
+      "right": 1366,
+      "bottom": 752.6
+    },
+    "scroll": {
+      "x": 0,
+      "y": 96,
+      "w": 1366,
+      "h": 625.9,
+      "right": 1366,
+      "bottom": 721.9
+    },
+    "scrollHeight": 1926,
+    "clientHeight": 626,
+    "actions": {
+      "x": -1,
+      "y": 721.9,
+      "w": 1366,
+      "h": 30.7,
+      "right": 1365,
+      "bottom": 752.6
+    },
+    "cancel": {
+      "x": 1162,
+      "y": 725.8,
+      "w": 96,
+      "h": 24,
+      "right": 1258,
+      "bottom": 749.8
+    },
+    "save": {
+      "x": 1265,
+      "y": 725.8,
+      "w": 96,
+      "h": 24,
+      "right": 1361,
+      "bottom": 749.8
+    },
+    "footer": {
+      "x": 0,
+      "y": 752.6,
+      "w": 1366,
+      "h": 15.4,
+      "right": 1366,
+      "bottom": 768
+    },
+    "documentWidth": 1366,
+    "viewportWidth": 1366
+  },
+  {
+    "page": "addProduct",
+    "viewport": "1024x768",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 61.4,
+      "w": 1024,
+      "h": 691.2,
+      "right": 1024,
+      "bottom": 752.6
+    },
+    "scroll": {
+      "x": 0,
+      "y": 96,
+      "w": 1024,
+      "h": 625.9,
+      "right": 1024,
+      "bottom": 721.9
+    },
+    "scrollHeight": 1939,
+    "clientHeight": 626,
+    "actions": {
+      "x": -1,
+      "y": 721.9,
+      "w": 1024,
+      "h": 30.7,
+      "right": 1023,
+      "bottom": 752.6
+    },
+    "cancel": {
+      "x": 820,
+      "y": 725.8,
+      "w": 96,
+      "h": 24,
+      "right": 916,
+      "bottom": 749.8
+    },
+    "save": {
+      "x": 923,
+      "y": 725.8,
+      "w": 96,
+      "h": 24,
+      "right": 1019,
+      "bottom": 749.8
+    },
+    "footer": {
+      "x": 0,
+      "y": 752.6,
+      "w": 1024,
+      "h": 15.4,
+      "right": 1024,
+      "bottom": 768
+    },
+    "documentWidth": 1024,
+    "viewportWidth": 1024
+  },
+  {
+    "page": "addProduct",
+    "viewport": "768x1024",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 81.9,
+      "w": 768,
+      "h": 921.6,
+      "right": 768,
+      "bottom": 1003.5
+    },
+    "scroll": {
+      "x": 0,
+      "y": 128,
+      "w": 768,
+      "h": 834.6,
+      "right": 768,
+      "bottom": 962.6
+    },
+    "scrollHeight": 2932,
+    "clientHeight": 835,
+    "actions": {
+      "x": -1,
+      "y": 962.6,
+      "w": 768,
+      "h": 41,
+      "right": 767,
+      "bottom": 1003.5
+    },
+    "cancel": {
+      "x": 564,
+      "y": 971.5,
+      "w": 96,
+      "h": 24,
+      "right": 660,
+      "bottom": 995.5
+    },
+    "save": {
+      "x": 667,
+      "y": 971.5,
+      "w": 96,
+      "h": 24,
+      "right": 763,
+      "bottom": 995.5
+    },
+    "footer": {
+      "x": 0,
+      "y": 1003.5,
+      "w": 768,
+      "h": 20.5,
+      "right": 768,
+      "bottom": 1024
+    },
+    "documentWidth": 768,
+    "viewportWidth": 768
+  },
+  {
+    "page": "addProduct",
+    "viewport": "480x900",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 72,
+      "w": 480,
+      "h": 810,
+      "right": 480,
+      "bottom": 882
+    },
+    "scroll": {
+      "x": 0,
+      "y": 112.5,
+      "w": 480,
+      "h": 733.5,
+      "right": 480,
+      "bottom": 846
+    },
+    "scrollHeight": 4790,
+    "clientHeight": 734,
+    "actions": {
+      "x": -1,
+      "y": 846,
+      "w": 480,
+      "h": 36,
+      "right": 479,
+      "bottom": 882
+    },
+    "cancel": {
+      "x": 276,
+      "y": 852.5,
+      "w": 96,
+      "h": 24,
+      "right": 372,
+      "bottom": 876.5
+    },
+    "save": {
+      "x": 379,
+      "y": 852.5,
+      "w": 96,
+      "h": 24,
+      "right": 475,
+      "bottom": 876.5
+    },
+    "footer": {
+      "x": 0,
+      "y": 882,
+      "w": 480,
+      "h": 18,
+      "right": 480,
+      "bottom": 900
+    },
+    "documentWidth": 480,
+    "viewportWidth": 480
+  },
+  {
+    "page": "addProduct",
+    "viewport": "480x600",
+    "pass": true,
+    "runtimeErrors": [],
+    "pageRect": {
+      "x": 0,
+      "y": 48,
+      "w": 480,
+      "h": 540,
+      "right": 480,
+      "bottom": 588
+    },
+    "scroll": {
+      "x": 0,
+      "y": 75,
+      "w": 480,
+      "h": 485,
+      "right": 480,
+      "bottom": 560
+    },
+    "scrollHeight": 3974,
+    "clientHeight": 485,
+    "actions": {
+      "x": -1,
+      "y": 560,
+      "w": 480,
+      "h": 28,
+      "right": 479,
+      "bottom": 588
+    },
+    "cancel": {
+      "x": 276,
+      "y": 562.5,
+      "w": 96,
+      "h": 24,
+      "right": 372,
+      "bottom": 586.5
+    },
+    "save": {
+      "x": 379,
+      "y": 562.5,
+      "w": 96,
+      "h": 24,
+      "right": 475,
+      "bottom": 586.5
+    },
+    "footer": {
+      "x": 0,
+      "y": 588,
+      "w": 480,
+      "h": 12,
+      "right": 480,
+      "bottom": 600
+    },
+    "documentWidth": 480,
+    "viewportWidth": 480
+  }
+]

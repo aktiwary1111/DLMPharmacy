@@ -1,0 +1,106 @@
+/* Purchase register, invoice entry, OCR review and invoice detail are owned by Purchases.js. */
+.pharmacy-purchases.landing-page-frame{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:10px 12px 0}
+.pharmacy-purchases .page-head{flex:0 0 auto}
+.pharmacy-purchases .landing-table-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0;padding:9px 10px 0}
+.pharmacy-purchases .panel-head{flex:0 0 auto}
+.pharmacy-purchases .purchase-table-area{flex:1 1 auto;min-height:0;overflow:auto}
+.pharmacy-purchases .pharmacy-table-wrap{height:100%;overflow:auto}
+.pharmacy-purchases .pharmacy-column-filter-table{width:100%;min-width:920px;border-collapse:collapse}
+.pharmacy-purchases .pharmacy-column-filter-table th{position:sticky;top:0;z-index:2;white-space:nowrap;background:#f3f7fb;color:#123b65;font-weight:700}
+.pharmacy-purchases .pharmacy-column-filter-table td{height:var(--purchase-row-height,34px);box-sizing:border-box;white-space:nowrap}
+.pharmacy-purchases .purchase-empty-row td{height:var(--purchase-row-height,34px)!important;padding:0!important;background:#fff}
+.pharmacy-purchases .pharmacy-th-label{display:inline-block;vertical-align:middle}
+.pharmacy-purchases .pharmacy-column-filter{display:inline-block;position:relative;margin-left:7px;vertical-align:middle}
+.pharmacy-purchases .pharmacy-column-filter summary{list-style:none;cursor:pointer;color:#71879d;font-size:11px;line-height:1;padding:3px}
+.pharmacy-purchases .pharmacy-column-filter summary::-webkit-details-marker{display:none}
+.pharmacy-purchases .pharmacy-column-filter summary:hover{color:#078c83}
+.pharmacy-purchases .pharmacy-column-filter input{position:absolute;z-index:20;top:22px;left:0;width:150px;height:32px;padding:5px 8px;border:1px solid #cbdced;border-radius:6px;background:#fff;box-shadow:0 4px 12px #173b5c22;color:#123b65}
+.pharmacy-purchases .page-head .eyebrow:empty,.pharmacy-purchases .page-head .muted:empty{display:none}
+.pharmacy-purchase-form,.pharmacy-purchase-review{height:100%;overflow:auto}
+.pharmacy-purchase-form .page-head{align-items:flex-start}
+.pharmacy-purchase-form #purchaseHeader .field-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pharmacy-purchase-form #purchaseHeader .field:last-child{grid-column:span 3}
+.pharmacy-purchase-form .purchase-line{display:grid;grid-template-columns:1.35fr .9fr .9fr .7fr .6fr .6fr .6fr .8fr .7fr .7fr .65fr .75fr .65fr .6fr auto;gap:7px;align-items:end;padding:8px 0;border-bottom:1px solid #e7eef5;min-width:1450px}
+.pharmacy-purchase-form .purchase-line .field{min-width:0;width:auto;margin:0}
+.pharmacy-purchase-form .purchase-line .field label{font-size:10px}
+.pharmacy-purchase-form .purchase-line input,.pharmacy-purchase-form .purchase-line select{height:31px;min-height:31px;padding:4px 6px}
+.pharmacy-purchase-form .purchase-line .field label{display:block;color:#45627f;margin-bottom:4px}
+.pharmacy-purchase-form #purchaseLines{overflow-x:auto}
+.pharmacy-purchase-form .purchase-line>button{align-self:end}
+.pharmacy-purchase-form .ocr-review{margin-top:12px;padding:12px 14px;border:1px solid #cfe0ef;border-radius:8px;background:#f7fbff;color:#173e68}
+.pharmacy-purchase-form .ocr-review h3{margin:0 0 8px;color:#087f86;font-size:14px}
+.pharmacy-purchase-form .ocr-review details{margin-top:8px}
+.pharmacy-purchase-form .ocr-review ol{max-height:220px;overflow:auto;padding-left:22px}
+.pharmacy-purchase-form .ocr-review li{padding:3px 0;border-bottom:1px solid #e3edf6;font-size:12px}
+.purchase-summary{margin:14px 0 0 auto;max-width:280px;text-align:right;color:#536f8b}
+.purchase-summary h2{color:#0b477f}
+.purchase-help{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#9bb9d6;color:#fff;font-size:10px;font-weight:700;cursor:help;margin-left:3px}
+@media(max-width:900px){.pharmacy-purchase-form #purchaseHeader .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pharmacy-purchase-form #purchaseHeader .field:last-child{grid-column:span 2}}
+@media(max-width:520px){.pharmacy-purchase-form #purchaseHeader .field-grid{grid-template-columns:1fr}.pharmacy-purchase-form #purchaseHeader .field:last-child{grid-column:auto}.pharmacy-purchase-form .purchase-line{grid-template-columns:repeat(2,minmax(0,1fr))}.pharmacy-purchase-form .purchase-line>button{grid-column:2}}
+.pharmacy-purchases .pharmacy-column-filter-table td{padding:0 8px;line-height:1}
+.pharmacy-purchases .pharmacy-column-filter-table .btn{min-height:0;height:14px;padding:0 5px;font-size:9px;line-height:1}
+/* PR358: consistent per-column filters and configurable Purchase columns. */
+.pharmacy-purchases .panel-head{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pharmacy-purchases .purchase-register-tools{margin-left:auto;display:flex;align-items:center;gap:7px;position:relative}
+.pharmacy-purchases .purchase-global-search input{width:min(270px,24vw);height:32px;padding:5px 9px;border:1px solid #cbdbea;border-radius:6px;color:#173f69;background:#fff}
+.pharmacy-purchases .purchase-columns-menu,.pharmacy-purchases .purchase-filter-pop{position:absolute;z-index:30;min-width:190px;padding:9px 11px;border:1px solid #cbdbea;border-radius:8px;background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69}
+.pharmacy-purchases .purchase-columns-menu{right:0;top:calc(100% + 5px);display:grid;gap:7px;max-height:260px;overflow:auto}
+.pharmacy-purchases .purchase-columns-menu[hidden]{display:none}
+.pharmacy-purchases .purchase-columns-menu label{display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap}
+.pharmacy-purchases .pharmacy-column-filter-table th{position:relative}
+.pharmacy-purchases .purchase-filter-trigger,.pharmacy-purchases .purchase-sort-trigger{display:inline-flex;align-items:center;justify-content:center;margin-left:5px;padding:2px;border:0;background:transparent;color:#71879d;vertical-align:middle;cursor:pointer}
+.pharmacy-purchases .purchase-filter-trigger svg{width:13px;height:13px;fill:currentColor}
+.pharmacy-purchases .purchase-filter-trigger:hover,.pharmacy-purchases .purchase-filter-trigger.is-active,.pharmacy-purchases .purchase-sort-trigger:hover{color:#078b83}
+.pharmacy-purchases .purchase-filter-pop{top:100%;left:5px;display:grid;gap:7px;min-width:205px}
+.pharmacy-purchases .purchase-filter-pop input{height:30px;padding:4px 7px;border:1px solid #cbdbea;border-radius:5px;color:#173f69}
+.pharmacy-purchases .purchase-filter-pop>div{display:flex;justify-content:flex-end;gap:6px}
+.pharmacy-purchases .purchase-filter-pop button{border:1px solid #cbdbea;border-radius:5px;background:#fff;color:#174574;padding:4px 9px;cursor:pointer}
+.pharmacy-purchases .purchase-filter-pop button[data-apply]{background:#078b83;border-color:#078b83;color:#fff}
+@media(max-width:760px){.pharmacy-purchases .purchase-global-search input{width:100%}.pharmacy-purchases .purchase-register-tools{width:100%;flex-wrap:wrap}}
+.pharmacy-purchases .purchase-columns-menu input[type="checkbox"]{width:14px!important;height:14px!important;min-height:14px!important;padding:0!important;flex:0 0 14px;accent-color:#078b83}
+
+/* PR359: align landing workspace, prevent clipped columns and remove blank-row grid lines. */
+.pharmacy-purchases.landing-page-frame{padding:0!important;background:#fff!important}
+.pharmacy-purchases>.page-head{height:38px;min-height:38px;max-height:38px;flex:0 0 38px;box-sizing:border-box;padding:0 20px!important;margin:0!important;border-bottom:1px solid #e1e8f0!important;background:#fff;overflow:hidden}
+.pharmacy-purchases>.page-head h1{margin:0!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;color:#173d68!important}
+.pharmacy-purchases>.page-head .eyebrow,.pharmacy-purchases>.page-head .muted{display:none!important}
+.pharmacy-purchases>.page-head .btn{height:28px;min-height:28px;padding:0 10px;font-size:9px}
+.pharmacy-purchases .landing-table-panel{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.pharmacy-purchases .panel-head{height:34px;min-height:34px;box-sizing:border-box;padding:0 10px!important;gap:8px}
+.pharmacy-purchases .panel-head h2{font-size:11px!important}
+.pharmacy-purchases .purchase-register-tools{gap:4px!important}
+.pharmacy-purchases .purchase-register-tools .btn{height:25px;min-height:25px;padding:0 8px;font-size:9px}
+.pharmacy-purchases .purchase-global-search input{height:25px!important;font-size:9px!important}
+.pharmacy-purchases .purchase-table-area{overflow:hidden!important;overscroll-behavior:none}
+.pharmacy-purchases .pharmacy-table-wrap{height:100%;overflow:hidden!important}
+.pharmacy-purchases .pharmacy-column-filter-table{height:100%;table-layout:fixed}
+.pharmacy-purchases .pharmacy-column-filter-table th{height:26px;box-sizing:border-box;padding:0 7px;font-size:9px;overflow:visible}
+.pharmacy-purchases .pharmacy-column-filter-table td{box-sizing:border-box;padding:0 7px!important;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
+.pharmacy-purchases .purchase-empty-row td{border:0!important;box-shadow:none!important;background:#fff!important}
+.pharmacy-purchases .landing-pagination{height:max(var(--dlm-pagination-row,26px),28px);min-height:max(var(--dlm-pagination-row,26px),28px);max-height:max(var(--dlm-pagination-row,26px),28px);box-sizing:border-box;padding:1px 8px!important;font-size:8px!important}
+.pharmacy-purchases .landing-pagination .btn{height:24px;min-height:24px;min-width:24px;padding:0 6px;font-size:8px}
+.pharmacy-purchases .landing-pagination select{height:24px;min-height:24px;font-size:8px}
+
+/* Purchase review page-owned styles migrated from legacy Pharmacy.css. */
+.pharmacy-purchase-review{width:100%;height:100%;min-height:0;overflow:auto;padding:10px 14px 14px;box-sizing:border-box;background:#f6fbff;color:#12365e}
+.pharmacy-purchase-review .page-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:3px 8px 9px;margin:0 0 10px;border-bottom:1px solid #d8e5f1}
+.pharmacy-purchase-review .page-head h1{margin:0 0 4px;color:#153f70;font-size:21px;line-height:1.2;font-weight:800}
+.pharmacy-purchase-review .page-head .eyebrow{font-size:9px;letter-spacing:.07em;margin:0 0 3px}
+.pharmacy-purchase-review .page-head .muted{font-size:11px;color:#71869e}
+.pharmacy-purchase-review .panel{background:#fff;border:1px solid #d7e4f0;border-radius:9px;padding:12px 14px;box-shadow:0 1px 4px rgba(20,55,90,.04);margin:0 0 10px}
+.pharmacy-purchase-review .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid #e5edf5}
+.pharmacy-purchase-review .panel-head h2{margin:0;color:#174574;font-size:14px;font-weight:750}
+.pharmacy-purchase-review .purchase-review-table{width:100%;overflow:auto;border:1px solid #e1eaf3;border-radius:7px}
+.pharmacy-purchase-review .purchase-review-table>div{overflow:auto}
+.pharmacy-purchase-review table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px}
+.pharmacy-purchase-review thead th{height:34px;padding:0 10px;background:#f0f6fb;color:#174574;border-bottom:1px solid #d9e5f0;text-align:left;font-size:10px;font-weight:800;white-space:nowrap}
+.pharmacy-purchase-review tbody td{height:34px;padding:6px 10px;color:#294d70;border-bottom:1px solid #e7eef5;white-space:nowrap}
+.pharmacy-purchase-review tbody tr:last-child td{border-bottom:0}
+.pharmacy-purchase-review .purchase-summary{width:min(100%,330px);margin:12px 0 0 auto;padding:10px 12px;background:#f7fafd;border:1px solid #e1eaf3;border-radius:8px;text-align:right}
+.pharmacy-purchase-review .purchase-summary p,.pharmacy-purchase-review .purchase-summary h2{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:0;padding:5px 0;color:#607994;font-size:11px;font-weight:500}
+.pharmacy-purchase-review .purchase-summary b{color:#294d70;font-weight:750}
+.pharmacy-purchase-review .purchase-summary h2{margin-top:5px;padding-top:9px;border-top:1px solid #dbe6f0;color:#174574;font-size:15px;font-weight:800}
+.pharmacy-purchase-review .purchase-summary strong{font-size:17px;color:#087f86}
+.pharmacy-purchase-review .form-actions{justify-content:flex-end;padding-top:10px;margin-top:10px;border-top:1px solid #e7eef5}
+.pharmacy-purchase-review .purchase-posted-note{margin:10px 0 0;padding:9px 11px;border-radius:6px;background:#eef7f5;color:#08776f;font-size:11px}
+@media(max-width:560px){.pharmacy-purchase-review{padding:8px}.pharmacy-purchase-review .page-head{align-items:flex-start;flex-direction:column}}

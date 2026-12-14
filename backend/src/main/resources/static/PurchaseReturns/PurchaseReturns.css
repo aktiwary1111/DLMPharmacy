@@ -1,0 +1,37 @@
+/* Purchase Returns register follows the Purchase Invoices landing-page structure. */
+.pharmacy-purchaseReturns.landing-page-frame{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0!important;background:#fff!important}
+.pharmacy-purchaseReturns>.page-head{height:38px;min-height:38px;max-height:38px;flex:0 0 38px;box-sizing:border-box;padding:0 20px!important;margin:0!important;border-bottom:1px solid #dce6ef!important;background:#fff;overflow:hidden}
+.pharmacy-purchaseReturns>.page-head h1{margin:0!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;color:#173d68!important}
+.pharmacy-purchaseReturns>.page-head .btn{height:30px;min-height:30px;padding:0 12px;font-size:10px}
+.pharmacy-purchaseReturns .landing-table-panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.pharmacy-purchaseReturns .panel-head{height:34px;min-height:34px;box-sizing:border-box;padding:0 12px!important;margin:0!important;display:flex;align-items:center;gap:8px;border-bottom:1px solid #e4edf5}
+.pharmacy-purchaseReturns .panel-head h2{font-size:12px!important;white-space:nowrap}
+.pharmacy-purchaseReturns .panel-head>.muted{font-size:10px;white-space:nowrap}
+.pharmacy-purchaseReturns .return-register-tools{margin-left:auto;display:flex;align-items:center;gap:6px;position:relative;flex-wrap:nowrap}
+.pharmacy-purchaseReturns .return-global-search input{width:min(300px,25vw);height:28px;min-height:28px;padding:4px 9px;border:1px solid #cbdbea;border-radius:6px;color:#173f69;font-size:10px}
+.pharmacy-purchaseReturns .return-register-tools .btn{height:28px;min-height:28px;padding:0 9px;font-size:10px;white-space:nowrap}
+.pharmacy-purchaseReturns .return-columns-menu,.pharmacy-purchaseReturns .return-filter-pop{position:absolute;z-index:30;min-width:190px;padding:9px 11px;border:1px solid #cbdbea;border-radius:8px;background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69}
+.pharmacy-purchaseReturns .return-columns-menu{right:0;top:calc(100% + 5px);display:grid;gap:7px;max-height:260px;overflow:auto}
+.pharmacy-purchaseReturns .return-columns-menu[hidden]{display:none}
+.pharmacy-purchaseReturns .return-columns-menu label{display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap}
+.pharmacy-purchaseReturns .return-columns-menu input[type=checkbox]{width:14px!important;height:14px!important;min-height:14px!important;padding:0!important;flex:0 0 14px;accent-color:#078b83}
+.pharmacy-purchaseReturns .return-table-area{flex:1 1 auto;min-height:0;overflow:hidden}
+.pharmacy-purchaseReturns .return-table-wrap{height:100%;overflow:auto}
+.pharmacy-purchaseReturns .return-filter-table{width:100%;height:100%;table-layout:fixed;border-collapse:collapse}
+.pharmacy-purchaseReturns .return-filter-table th{height:26px;box-sizing:border-box;padding:0 8px;background:#f0f6fb;color:#174574;border-bottom:1px solid #d9e5f0;text-align:left;font-size:10px;font-weight:750;white-space:nowrap;position:relative}
+.pharmacy-purchaseReturns .return-filter-table td{height:var(--return-row-height,34px);box-sizing:border-box;padding:0 8px;color:#294d70;border-bottom:1px solid #e7eef5;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pharmacy-purchaseReturns .return-filter-table .return-empty-row td{border:0!important;background:#fff!important;padding:0!important}
+.pharmacy-purchaseReturns .return-filter-trigger,.pharmacy-purchaseReturns .return-sort-trigger{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:2px;border:0;background:transparent;color:#71879d;vertical-align:middle;cursor:pointer}
+.pharmacy-purchaseReturns .return-filter-trigger svg{width:12px;height:12px;fill:currentColor}
+.pharmacy-purchaseReturns .return-filter-trigger:hover,.pharmacy-purchaseReturns .return-filter-trigger.is-active,.pharmacy-purchaseReturns .return-sort-trigger:hover{color:#078b83}
+.pharmacy-purchaseReturns .return-filter-pop{top:100%;left:5px;display:grid;gap:7px;min-width:205px}
+.pharmacy-purchaseReturns .return-filter-pop input{height:30px;min-height:30px;padding:4px 7px;border:1px solid #cbdbea;border-radius:5px;color:#173f69}
+.pharmacy-purchaseReturns .return-filter-pop>div{display:flex;justify-content:flex-end;gap:6px}
+.pharmacy-purchaseReturns .return-filter-pop button{border:1px solid #cbdbea;border-radius:5px;background:#fff;color:#174574;padding:4px 9px;cursor:pointer}
+.pharmacy-purchaseReturns .return-filter-pop button[data-apply]{background:#078b83;border-color:#078b83;color:#fff}
+.pharmacy-purchaseReturns .landing-pagination{height:max(var(--dlm-pagination-row,26px),28px);min-height:max(var(--dlm-pagination-row,26px),28px);max-height:max(var(--dlm-pagination-row,26px),28px);box-sizing:border-box;padding:1px 10px!important;font-size:9px!important;border-top:1px solid #e2eaf2}
+.pharmacy-purchaseReturns .landing-pagination .btn{height:25px;min-height:25px;min-width:25px;padding:0 6px;font-size:9px}
+.pharmacy-purchaseReturns .landing-pagination select{height:25px;min-height:25px;font-size:9px}
+.pharmacy-purchaseReturns .return-form-panel{flex:0 0 auto;margin:10px 12px!important;max-height:55%;overflow:auto}
+.pharmacy-purchaseReturns .return-form-panel .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.pharmacy-purchaseReturns .panel-head{height:auto;min-height:42px;flex-wrap:wrap;padding:6px 10px!important}.pharmacy-purchaseReturns .return-register-tools{width:100%;margin-left:0;flex-wrap:wrap}.pharmacy-purchaseReturns .return-global-search{flex:1 1 180px}.pharmacy-purchaseReturns .return-global-search input{width:100%}.pharmacy-purchaseReturns .return-table-area{overflow:auto}.pharmacy-purchaseReturns .return-filter-table{min-width:760px}}

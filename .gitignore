@@ -1,0 +1,35 @@
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+*.local.yml
+
+# Build/runtime output
+backend/target/
+backend/.venv-ocr/
+backend/ocr/.venv/
+*.log
+
+# Local pharmacy data (never package customer invoice scans or database dumps)
+data/
+invoices/
+backups/
+
+# Python caches and local test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Browser automation output
+playwright-report/
+test-results/
+
+# IDE and OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
