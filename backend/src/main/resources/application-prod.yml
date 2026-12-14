@@ -32,6 +32,9 @@ dlm:
   security:
     cors:
       allowed-origins: ${DLM_CORS_ALLOWED_ORIGINS}
+    rate-limit:
+      # Comma-separated exact socket-peer IPs of trusted reverse proxies only.
+      trusted-proxies: ${DLM_TRUSTED_PROXY_ADDRESSES:}
   pharmacy:
     first-run-setup:
       enabled: false
