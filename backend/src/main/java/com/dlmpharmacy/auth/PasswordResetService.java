@@ -33,6 +33,7 @@ public class PasswordResetService {
         this.mail = mail;
     }
 
+    @Transactional
     public void requestReset(String usernameOrEmail) {
         String identifier = usernameOrEmail == null ? "" : usernameOrEmail.trim();
         if (identifier.isBlank()) return;
