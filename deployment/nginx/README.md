@@ -1,0 +1,28 @@
+# Production edge and rate-limit deployment
+
+## Required topology
+
+All Spring Boot replicas must sit behind one logical, shared edge enforcement point. The supplied Nginx OSS configuration uses shared-memory `limit_req_zone` buckets at that edge, so every application replica behind it receives the same IP-based login and password-recovery quotas. The application filter remains a per-instance emergency backstop; it is not the cluster-wide control.
+
+- Copy `deployment/nginx/dlm-pharmacy-edge.conf` into the Nginx `http {}` context for the two `limit_req_zone` declarations and the HTTPS/HTTP server blocks.
+- Create `/etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf` with:
+  ```nginx
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header Connection "";
+  ```
+  This deliberately replaces, rather than blindly forwards, a client-supplied X-Forwarded-For value. If a load balancer precedes Nginx, configure the Nginx real-IP module with only that load balancer's exact source CIDRs before using the snippet.
+- Replace the sample hostname, certificate paths, and upstream list with deployment values. Do not expose the Spring Boot ports publicly.
+- Set `DLM_TRUSTED_PROXY_ADDRESSES` to the exact private socket IP address(es) from which the application receives connections from this gateway. Do not use broad private-network ranges or `0.0.0.0/0`.
+- Keep Spring's production forwarded-header strategy enabled only behind this explicitly configured proxy boundary.
+
+## Multi-node edge requirement
+
+Nginx OSS shared-memory zones are shared across workers on one Nginx host, not across independent gateway pods/VMs. If the edge tier itself has multiple active nodes, do not rely on these local zones for a cluster-wide quota. Configure the cloud provider's shared WAF/API-gateway rate-based rule (aggregated by source IP) in front of every edge node, and retain the Nginx/app limits as additional layers. A deployment is not production-ready until that shared policy is attached to the public entry point and its effective policy has been tested.
+
+## Validation
+
+Run `nginx -t`, confirm HTTP returns 308 to HTTPS, verify TLS 1.2/1.3 and a publicly trusted certificate, verify HSTS and secure/HttpOnly/SameSite=Strict session cookies, and exercise login/forgot/reset throttling from the public entry point. The CI self-signed localhost test validates proxy wiring only; it does not establish public certificate trust, DNS, firewall, load-balancer attachment, or the real staging/production WAF policy. Those must be verified against the actual deployment URL.
