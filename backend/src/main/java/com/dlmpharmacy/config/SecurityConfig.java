@@ -13,6 +13,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -105,8 +106,10 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                              SecurityContextRepository securityContextRepository,
                                              CsrfTokenRepository csrfTokenRepository,
-                                             AuthenticationRateLimitFilter authenticationRateLimitFilter) throws Exception {
+                                             AuthenticationRateLimitFilter authenticationRateLimitFilter,
+                                             PasswordVersionSessionFilter passwordVersionSessionFilter) throws Exception {
         http.addFilterBefore(authenticationRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(passwordVersionSessionFilter, SecurityContextHolderFilter.class)
             .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
