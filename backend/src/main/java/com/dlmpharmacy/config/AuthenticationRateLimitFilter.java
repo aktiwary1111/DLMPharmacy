@@ -39,6 +39,17 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
         int limit = "/api/v1/auth/login".equals(path) ? 10 : 5;
         String key = path + "|" + request.getRemoteAddr();
         long now = System.currentTimeMillis();
+        if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_KEYS) {
+            windows.entrySet().removeIf(entry -> now - entry.getValue().startedAt >= WINDOW_MILLIS);
+            if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_KEYS) {
+                response.setStatus(429);
+                response.setHeader("Retry-After", "900");
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.setCharacterEncoding("UTF-8");
+                response.getWriter().write("{\"message\":\"Authentication capacity is temporarily busy. Please retry later.\"}");
+                return;
+            }
+        }
         Window window = windows.compute(key, (ignored, current) ->
                 current == null || now - current.startedAt >= WINDOW_MILLIS
                         ? new Window(now, new AtomicInteger(0)) : current);
