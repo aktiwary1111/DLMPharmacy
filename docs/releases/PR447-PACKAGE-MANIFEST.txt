@@ -1,0 +1,27 @@
+DLM Pharmacy — PR447 Consolidated Inventory UI
+
+Approval: User approved PR447 for ZIP packaging.
+Baseline: PR445 Inventory UI Polish source.
+Included scope:
+- Four aligned, distinct-colour Inventory summary cards.
+- Full-width proportional batch stock register table.
+- 36px register controls.
+- Full column labels on hover/focus.
+- Column-filter dismissal on outside click and Escape.
+- Pagination pinned immediately above the application footer.
+- Dynamic row height based on available working area and selected page size (10, 15, 20).
+
+Page ownership:
+- frontend/Inventory/Inventory.js
+- frontend/Inventory/Inventory.css
+- Exact backend static-resource mirrors.
+
+Validation:
+- Static UI contract: 18/18 passed.
+- Full-shell browser pagination/row-height combinations: 12/12 passed.
+- Pagination/footer gap: 1px in all tested combinations.
+- Node JavaScript syntax check: passed.
+- Frontend/backend JS and CSS byte parity: passed.
+- Browser API responses were fixtures; live backend/database integration was not part of this presentation-only PR.
+
+No API, database, stock calculation, batch, purchase, or ledger behavior changed.

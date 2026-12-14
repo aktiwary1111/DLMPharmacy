@@ -1,0 +1,247 @@
+[
+  {
+    "viewport": "1796x829",
+    "pass": true,
+    "runtime_errors": [],
+    "pagination": {
+      "left": 0,
+      "right": 1796,
+      "top": 782.41,
+      "bottom": 812.41,
+      "width": 1796,
+      "height": 30
+    },
+    "info": {
+      "left": 12,
+      "right": 1594.41,
+      "top": 792.91,
+      "bottom": 801.91,
+      "width": 1582.41,
+      "height": 9
+    },
+    "controls": {
+      "left": 1606.41,
+      "right": 1784,
+      "top": 783.41,
+      "bottom": 811.41,
+      "width": 177.59,
+      "height": 28
+    },
+    "select": {
+      "left": 1720,
+      "right": 1784,
+      "top": 783.41,
+      "bottom": 811.41,
+      "width": 64,
+      "height": 28
+    },
+    "footer": {
+      "left": 0,
+      "right": 1796,
+      "top": 812.41,
+      "bottom": 828.98,
+      "width": 1796,
+      "height": 16.58
+    },
+    "docWidth": 1796,
+    "viewportWidth": 1796,
+    "rowsValue": "10",
+    "heading": "Stock Alerts"
+  },
+  {
+    "viewport": "1366x768",
+    "pass": true,
+    "runtime_errors": [],
+    "pagination": {
+      "left": 0,
+      "right": 1366,
+      "top": 722.63,
+      "bottom": 752.63,
+      "width": 1366,
+      "height": 30
+    },
+    "info": {
+      "left": 12,
+      "right": 1164.41,
+      "top": 733.13,
+      "bottom": 742.13,
+      "width": 1152.41,
+      "height": 9
+    },
+    "controls": {
+      "left": 1176.41,
+      "right": 1354,
+      "top": 723.63,
+      "bottom": 751.63,
+      "width": 177.59,
+      "height": 28
+    },
+    "select": {
+      "left": 1290,
+      "right": 1354,
+      "top": 723.63,
+      "bottom": 751.63,
+      "width": 64,
+      "height": 28
+    },
+    "footer": {
+      "left": 0,
+      "right": 1366,
+      "top": 752.63,
+      "bottom": 767.98,
+      "width": 1366,
+      "height": 15.36
+    },
+    "docWidth": 1366,
+    "viewportWidth": 1366,
+    "rowsValue": "10",
+    "heading": "Stock Alerts"
+  },
+  {
+    "viewport": "1024x768",
+    "pass": true,
+    "runtime_errors": [],
+    "pagination": {
+      "left": 0,
+      "right": 1024,
+      "top": 722.63,
+      "bottom": 752.63,
+      "width": 1024,
+      "height": 30
+    },
+    "info": {
+      "left": 12,
+      "right": 822.41,
+      "top": 733.13,
+      "bottom": 742.13,
+      "width": 810.41,
+      "height": 9
+    },
+    "controls": {
+      "left": 834.41,
+      "right": 1012,
+      "top": 723.63,
+      "bottom": 751.63,
+      "width": 177.59,
+      "height": 28
+    },
+    "select": {
+      "left": 948,
+      "right": 1012,
+      "top": 723.63,
+      "bottom": 751.63,
+      "width": 64,
+      "height": 28
+    },
+    "footer": {
+      "left": 0,
+      "right": 1024,
+      "top": 752.63,
+      "bottom": 767.98,
+      "width": 1024,
+      "height": 15.36
+    },
+    "docWidth": 1024,
+    "viewportWidth": 1024,
+    "rowsValue": "10",
+    "heading": "Stock Alerts"
+  },
+  {
+    "viewport": "768x1024",
+    "pass": true,
+    "runtime_errors": [],
+    "pagination": {
+      "left": 0,
+      "right": 768,
+      "top": 973.52,
+      "bottom": 1003.52,
+      "width": 768,
+      "height": 30
+    },
+    "info": {
+      "left": 12,
+      "right": 566.41,
+      "top": 984.02,
+      "bottom": 993.02,
+      "width": 554.41,
+      "height": 9
+    },
+    "controls": {
+      "left": 578.41,
+      "right": 756,
+      "top": 974.52,
+      "bottom": 1002.52,
+      "width": 177.59,
+      "height": 28
+    },
+    "select": {
+      "left": 692,
+      "right": 756,
+      "top": 974.52,
+      "bottom": 1002.52,
+      "width": 64,
+      "height": 28
+    },
+    "footer": {
+      "left": 0,
+      "right": 768,
+      "top": 1003.52,
+      "bottom": 1023.98,
+      "width": 768,
+      "height": 20.47
+    },
+    "docWidth": 768,
+    "viewportWidth": 768,
+    "rowsValue": "10",
+    "heading": "Stock Alerts"
+  },
+  {
+    "viewport": "480x900",
+    "pass": true,
+    "runtime_errors": [],
+    "pagination": {
+      "left": 0,
+      "right": 480,
+      "top": 828,
+      "bottom": 882,
+      "width": 480,
+      "height": 54
+    },
+    "info": {
+      "left": 8,
+      "right": 472,
+      "top": 834.5,
+      "bottom": 843.5,
+      "width": 464,
+      "height": 9
+    },
+    "controls": {
+      "left": 300.41,
+      "right": 472,
+      "top": 847.5,
+      "bottom": 875.5,
+      "width": 171.59,
+      "height": 28
+    },
+    "select": {
+      "left": 408,
+      "right": 472,
+      "top": 847.5,
+      "bottom": 875.5,
+      "width": 64,
+      "height": 28
+    },
+    "footer": {
+      "left": 0,
+      "right": 480,
+      "top": 882,
+      "bottom": 900,
+      "width": 480,
+      "height": 18
+    },
+    "docWidth": 480,
+    "viewportWidth": 480,
+    "rowsValue": "10",
+    "heading": "Stock Alerts"
+  }
+]

@@ -1,0 +1,2613 @@
+[
+  {
+    "label": "90pct",
+    "individual": {
+      "viewport": [
+        2133,
+        1200
+      ],
+      "doc": [
+        2133,
+        1200
+      ],
+      "client": [
+        2133,
+        1200
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 25.65625,
+          "y": 212,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 549.578125,
+          "y": 212,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 1073.5,
+          "y": 212,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 1597.421875,
+          "y": 212,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 25.65625,
+          "y": 279,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 549.578125,
+          "y": 279,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 1073.5,
+          "y": 279,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 1597.421875,
+          "y": 279,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 25.65625,
+          "y": 338,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 549.578125,
+          "y": 338,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 1073.5,
+          "y": 338,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 1597.421875,
+          "y": 338,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 25.65625,
+          "y": 397,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 549.578125,
+          "y": 397,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 1073.5,
+          "y": 397,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 1597.421875,
+          "y": 397,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 25.65625,
+          "y": 500,
+          "w": 2081.6875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 25.65625,
+          "y": 555,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 549.578125,
+          "y": 555,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 1073.5,
+          "y": 555,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 1597.421875,
+          "y": 555,
+          "w": 509.921875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 1170,
+        "width": 2133,
+        "height": 24,
+        "top": 1170,
+        "right": 2133,
+        "bottom": 1194,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 25.65625,
+        "y": 279,
+        "w": 1033.84375
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 1073.5,
+        "y": 279,
+        "w": 1033.84375
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 25.65625,
+        "y": 384,
+        "w": 2081.6875
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 25.65625,
+        "y": 439,
+        "w": 509.921875
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 549.578125,
+        "y": 439,
+        "w": 509.921875
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 1073.5,
+        "y": 439,
+        "w": 509.921875
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 1597.421875,
+        "y": 439,
+        "w": 509.921875
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "100pct",
+    "individual": {
+      "viewport": [
+        1920,
+        1080
+      ],
+      "doc": [
+        1920,
+        1080
+      ],
+      "client": [
+        1920,
+        1080
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 24.59375,
+          "y": 196.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 495.796875,
+          "y": 196.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 967,
+          "y": 196.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 1438.203125,
+          "y": 196.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 24.59375,
+          "y": 263.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 495.796875,
+          "y": 263.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 967,
+          "y": 263.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 1438.203125,
+          "y": 263.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 24.59375,
+          "y": 322.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 495.796875,
+          "y": 322.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 967,
+          "y": 322.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 1438.203125,
+          "y": 322.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 24.59375,
+          "y": 381.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 495.796875,
+          "y": 381.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 967,
+          "y": 381.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 1438.203125,
+          "y": 381.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 24.59375,
+          "y": 484.984375,
+          "w": 1870.8125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 24.59375,
+          "y": 539.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 495.796875,
+          "y": 539.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 967,
+          "y": 539.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 1438.203125,
+          "y": 539.984375,
+          "w": 457.203125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 1052.40625,
+        "width": 1920,
+        "height": 21.59375,
+        "top": 1052.40625,
+        "right": 1920,
+        "bottom": 1074,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 24.59375,
+        "y": 263.984375,
+        "w": 928.40625
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 967,
+        "y": 263.984375,
+        "w": 928.40625
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 24.59375,
+        "y": 368.984375,
+        "w": 1870.8125
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 24.59375,
+        "y": 423.984375,
+        "w": 457.203125
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 495.796875,
+        "y": 423.984375,
+        "w": 457.203125
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 967,
+        "y": 423.984375,
+        "w": 457.203125
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 1438.203125,
+        "y": 423.984375,
+        "w": 457.203125
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "110pct",
+    "individual": {
+      "viewport": [
+        1745,
+        982
+      ],
+      "doc": [
+        1745,
+        982
+      ],
+      "client": [
+        1745,
+        982
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 23.71875,
+          "y": 184.734375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 451.609375,
+          "y": 184.734375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 879.5,
+          "y": 184.734375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 1307.390625,
+          "y": 184.734375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 23.71875,
+          "y": 251.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 451.609375,
+          "y": 251.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 879.5,
+          "y": 251.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 1307.390625,
+          "y": 251.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 23.71875,
+          "y": 310.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 451.609375,
+          "y": 310.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 879.5,
+          "y": 310.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 1307.390625,
+          "y": 310.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 23.71875,
+          "y": 369.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 451.609375,
+          "y": 369.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 879.5,
+          "y": 369.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 1307.390625,
+          "y": 369.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 23.71875,
+          "y": 472.734375,
+          "w": 1697.5625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 23.71875,
+          "y": 527.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 451.609375,
+          "y": 527.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 879.5,
+          "y": 527.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 1307.390625,
+          "y": 527.734375,
+          "w": 413.890625,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 956.375,
+        "width": 1745,
+        "height": 19.625,
+        "top": 956.375,
+        "right": 1745,
+        "bottom": 976,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 23.71875,
+        "y": 251.734375,
+        "w": 841.78125
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 879.5,
+        "y": 251.734375,
+        "w": 841.78125
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 23.71875,
+        "y": 356.734375,
+        "w": 1697.5625
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 23.71875,
+        "y": 411.734375,
+        "w": 413.890625
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 451.609375,
+        "y": 411.734375,
+        "w": 413.890625
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 879.5,
+        "y": 411.734375,
+        "w": 413.890625
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 1307.390625,
+        "y": 411.734375,
+        "w": 413.890625
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "125pct",
+    "individual": {
+      "viewport": [
+        1536,
+        864
+      ],
+      "doc": [
+        1536,
+        864
+      ],
+      "client": [
+        1536,
+        864
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 22.671875,
+          "y": 169.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 398.828125,
+          "y": 169.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 775,
+          "y": 169.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 1151.15625,
+          "y": 169.984375,
+          "w": 360,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 22.671875,
+          "y": 236.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 398.828125,
+          "y": 236.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 775,
+          "y": 236.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 1151.15625,
+          "y": 236.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 22.671875,
+          "y": 295.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 398.828125,
+          "y": 295.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 775,
+          "y": 295.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 1151.15625,
+          "y": 295.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 22.671875,
+          "y": 354.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 398.828125,
+          "y": 354.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 775,
+          "y": 354.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 1151.15625,
+          "y": 354.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 22.671875,
+          "y": 457.984375,
+          "w": 1490.65625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 22.671875,
+          "y": 512.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 398.828125,
+          "y": 512.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 775,
+          "y": 512.984375,
+          "w": 362.15625,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 1151.15625,
+          "y": 512.984375,
+          "w": 362.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 840.734375,
+        "width": 1536,
+        "height": 17.265625,
+        "top": 840.734375,
+        "right": 1536,
+        "bottom": 858,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 22.671875,
+        "y": 236.984375,
+        "w": 738.328125
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 775,
+        "y": 236.984375,
+        "w": 738.328125
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 22.671875,
+        "y": 341.984375,
+        "w": 1490.65625
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 22.671875,
+        "y": 396.984375,
+        "w": 362.15625
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 398.828125,
+        "y": 396.984375,
+        "w": 362.171875
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 775,
+        "y": 396.984375,
+        "w": 362.15625
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 1151.15625,
+        "y": 396.984375,
+        "w": 362.171875
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "1366",
+    "individual": {
+      "viewport": [
+        1366,
+        768
+      ],
+      "doc": [
+        1366,
+        768
+      ],
+      "client": [
+        1366,
+        768
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 21.828125,
+          "y": 157.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 355.90625,
+          "y": 157.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 690,
+          "y": 157.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 1024.078125,
+          "y": 157.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 21.828125,
+          "y": 224.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 355.90625,
+          "y": 224.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 690,
+          "y": 224.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 1024.078125,
+          "y": 224.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 21.828125,
+          "y": 283.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 355.90625,
+          "y": 283.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 690,
+          "y": 283.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 1024.078125,
+          "y": 283.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 21.828125,
+          "y": 342.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 355.90625,
+          "y": 342.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 690,
+          "y": 342.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 1024.078125,
+          "y": 342.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 21.828125,
+          "y": 445.984375,
+          "w": 1322.34375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 21.828125,
+          "y": 500.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 355.90625,
+          "y": 500.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 690,
+          "y": 500.984375,
+          "w": 320.078125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 1024.078125,
+          "y": 500.984375,
+          "w": 320.09375,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 746.640625,
+        "width": 1366,
+        "height": 15.359375,
+        "top": 746.640625,
+        "right": 1366,
+        "bottom": 762,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 21.828125,
+        "y": 224.984375,
+        "w": 654.171875
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 690,
+        "y": 224.984375,
+        "w": 654.171875
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 21.828125,
+        "y": 329.984375,
+        "w": 1322.34375
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 21.828125,
+        "y": 384.984375,
+        "w": 320.078125
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 355.90625,
+        "y": 384.984375,
+        "w": 320.09375
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 690,
+        "y": 384.984375,
+        "w": 320.078125
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 1024.078125,
+        "y": 384.984375,
+        "w": 320.09375
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "tablet-768",
+    "individual": {
+      "viewport": [
+        768,
+        1024
+      ],
+      "doc": [
+        768,
+        1024
+      ],
+      "client": [
+        768,
+        1024
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": false,
+      "fields": {
+        "customerId": {
+          "x": 18.828125,
+          "y": 189.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 391,
+          "y": 189.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 18.828125,
+          "y": 250.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 391,
+          "y": 250.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 18.828125,
+          "y": 317.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 391,
+          "y": 317.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 18.828125,
+          "y": 378.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 391,
+          "y": 378.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 18.828125,
+          "y": 437.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 391,
+          "y": 437.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 18.828125,
+          "y": 498.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 391,
+          "y": 498.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 18.828125,
+          "y": 557.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 391,
+          "y": 557.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 18.828125,
+          "y": 618.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 391,
+          "y": 618.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 18.828125,
+          "y": 727.984375,
+          "w": 730.34375,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 18.828125,
+          "y": 782.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 391,
+          "y": 782.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 18.828125,
+          "y": 843.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 391,
+          "y": 843.984375,
+          "w": 358.171875,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 927.9375,
+        "width": 768,
+        "height": 20.46875,
+        "top": 927.9375,
+        "right": 768,
+        "bottom": 948.40625,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 18.828125,
+        "y": 317.984375,
+        "w": 358.171875
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 391,
+        "y": 317.984375,
+        "w": 358.171875
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 18.828125,
+        "y": 428.984375,
+        "w": 730.34375
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 18.828125,
+        "y": 483.984375,
+        "w": 358.171875
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 391,
+        "y": 483.984375,
+        "w": 358.171875
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 18.828125,
+        "y": 544.984375,
+        "w": 358.171875
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 391,
+        "y": 544.984375,
+        "w": 358.171875
+      }
+    },
+    "pageErrors": []
+  },
+  {
+    "label": "mobile-390",
+    "individual": {
+      "viewport": [
+        390,
+        844
+      ],
+      "doc": [
+        390,
+        1531
+      ],
+      "client": [
+        390,
+        844
+      ],
+      "horizontalOverflow": false,
+      "verticalOverflow": true,
+      "fields": {
+        "customerId": {
+          "x": 16.9375,
+          "y": 167.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "Generated on save"
+        },
+        "customerType": {
+          "x": 16.9375,
+          "y": 228.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Individual"
+        },
+        "discountPct": {
+          "x": 16.9375,
+          "y": 289.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "0"
+        },
+        "creditBalance": {
+          "x": 16.9375,
+          "y": 350.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": true,
+          "value": "0.00"
+        },
+        "salutation": {
+          "x": 16.9375,
+          "y": 417.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "firstName": {
+          "x": 16.9375,
+          "y": 478.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "middleName": {
+          "x": 16.9375,
+          "y": 539.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "lastName": {
+          "x": 16.9375,
+          "y": 600.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "gender": {
+          "x": 16.9375,
+          "y": 659.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": ""
+        },
+        "phone": {
+          "x": 16.9375,
+          "y": 720.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "alternatePhone": {
+          "x": 16.9375,
+          "y": 781.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "email": {
+          "x": 16.9375,
+          "y": 842.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "dateOfBirth": {
+          "x": 16.9375,
+          "y": 901.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "age": {
+          "x": 16.9375,
+          "y": 962.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "bloodGroup": {
+          "x": 16.9375,
+          "y": 1023.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": null,
+          "value": "Unknown"
+        },
+        "pan": {
+          "x": 16.9375,
+          "y": 1084.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "businessName": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "gstin": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "visible": false,
+          "required": false,
+          "disabled": true,
+          "readOnly": false,
+          "value": ""
+        },
+        "addressLine1": {
+          "x": 16.9375,
+          "y": 1193.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "city": {
+          "x": 16.9375,
+          "y": 1248.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "state": {
+          "x": 16.9375,
+          "y": 1309.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": "Bihar"
+        },
+        "postalCode": {
+          "x": 16.9375,
+          "y": 1370.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": false,
+          "disabled": false,
+          "readOnly": false,
+          "value": ""
+        },
+        "country": {
+          "x": 16.9375,
+          "y": 1431.484375,
+          "w": 356.125,
+          "h": 28,
+          "visible": true,
+          "required": true,
+          "disabled": false,
+          "readOnly": false,
+          "value": "India"
+        }
+      },
+      "agePlaceholder": "Enter age (auto-filled from DOB)",
+      "countryList": "pharmacyCountryOptions",
+      "countryOptions": 7,
+      "footer": {
+        "x": 0,
+        "y": 1508.484375,
+        "width": 390,
+        "height": 16.875,
+        "top": 1508.484375,
+        "right": 390,
+        "bottom": 1525.359375,
+        "left": 0
+      }
+    },
+    "dobAutoAgeExpected": 25,
+    "dobAutoAgeActual": "25",
+    "manualAgeAfterEdit": "26",
+    "business": {
+      "businessName": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 16.9375,
+        "y": 334.484375,
+        "w": 356.125
+      },
+      "gstin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 16.9375,
+        "y": 395.484375,
+        "w": 356.125
+      },
+      "pan": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "firstName": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "dob": {
+        "visible": false,
+        "disabled": true,
+        "required": false,
+        "x": 0,
+        "y": 0,
+        "w": 0
+      },
+      "address": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 16.9375,
+        "y": 506.484375,
+        "w": 356.125
+      },
+      "city": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 16.9375,
+        "y": 561.484375,
+        "w": 356.125
+      },
+      "state": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 16.9375,
+        "y": 622.484375,
+        "w": 356.125
+      },
+      "pin": {
+        "visible": true,
+        "disabled": false,
+        "required": false,
+        "x": 16.9375,
+        "y": 683.484375,
+        "w": 356.125
+      },
+      "country": {
+        "visible": true,
+        "disabled": false,
+        "required": true,
+        "x": 16.9375,
+        "y": 744.484375,
+        "w": 356.125
+      }
+    },
+    "pageErrors": []
+  }
+]

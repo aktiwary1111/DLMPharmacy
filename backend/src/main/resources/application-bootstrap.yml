@@ -1,0 +1,7 @@
+# Loaded only when SPRING_PROFILES_ACTIVE=bootstrap is explicitly supplied.
+spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/pr416-clean-branch-schema.sql
+      separator: "@@"

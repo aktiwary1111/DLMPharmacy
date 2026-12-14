@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<title>DLM Pharmacy</title>
+<meta name="dlm-build" content="PR416-PHARMACY-RUNTIME-ISOLATION">
+<link rel="stylesheet" href="/ApplicationCore.css?v=pr309-exact-header-pharmacy-1">
+
+<link rel="stylesheet" href="/Pharmacy.css?v=PR416-LEGACY-RULES-REDUCED">
+
+
+<link rel="stylesheet" href="/MedicineMaster.css?v=PR374-MEDICINE-MASTER-V1">
+<link rel="stylesheet" href="/AddProduct.css?v=PR374-THERAPEUTIC-OTHER-ROW">
+<link rel="stylesheet" href="/core/ApplicationShell.css?v=PR375-NAV-SINGLE-ROW-FIX">
+<link rel="stylesheet" href="/core/PharmacyCore.css?v=PR416-CORE-TOAST-ISOLATION">
+<link rel="stylesheet" href="/Customers/Customers.css?v=PR363-ROW-FIT">
+<link rel="stylesheet" href="/Employees/Employees.css?v=PR419-EMPLOYEE-ACCOUNT-FORM">
+<link rel="stylesheet" href="/Doctors/Doctors.css?v=PR363-ROW-FIT">
+<link rel="stylesheet" href="/Suppliers/Suppliers.css?v=PR359">
+<link rel="stylesheet" href="/Inventory/Inventory.css?v=PR362">
+<link rel="stylesheet" href="/Dashboard/Dashboard.css?v=PR416-DASHBOARD-CSS-OWNERSHIP">
+<link rel="stylesheet" href="/OpeningStock/OpeningStock.css?v=PR443-OPENING-STOCK-COMMON-OUTER-BOUNDARIES"><link rel="stylesheet" href="/BlockedStock/BlockedStock.css?v=PR376-BLOCKED-STOCK">
+<link rel="stylesheet" href="/StockAlerts/StockAlerts.css?v=PR374-BATCH-ALERTS-ROW-FIT">
+<link rel="stylesheet" href="/Purchases/Purchases.css?v=PR360"><link rel="stylesheet" href="/PurchaseReturns/PurchaseReturns.css?v=PR363-ROW-FIT">
+
+<link rel="stylesheet" href="/Billing/PharmacyBillsRegister.css?v=PR365-BILLS-REGISTER-GRID">
+<link rel="stylesheet" href="/Billing/PharmacyBillForm.css?v=PR365-BILL-FORM-ISOLATION">
+<link rel="stylesheet" href="/Reports/Reports.css?v=PR385-REPORT-DETAIL-BREADCRUMB-NAV">
+<link rel="stylesheet" href="/Accounting/Accounting.css?v=PR389-BUSINESS-GST-BRANCH-ADMIN-DRAFT">
+<link rel="stylesheet" href="/BusinessProfile/BusinessProfile.css?v=PR411-ACTIVE-DOCTOR-VISUAL-PARITY"><link rel="stylesheet" href="/GSTRegistrations/GSTRegistrations.css?v=PR414-GST-DOCTOR-PARITY-CANCEL-REINIT"><link rel="stylesheet" href="/BranchManagement/BranchManagement.css?v=PR413-BRANCH-DOCTOR-FORM-PARITY"><link rel="stylesheet" href="/AdminUsers/AdminUsers.css?v=PR389-ADMIN-USERS">
+</head>
+<body>
+<div id="toast" role="status"></div>
+<header class="approved-header dlm-header">
+ <div class="dlm-header-row">
+  <button class="dlm-brand" type="button" onclick="go('dashboard')" aria-label="DLM Pharmacy dashboard">
+   <img class="dlm-brand-logo" src="/dlm-leaf-logo.png" alt="DLM Pharmacy logo">
+   <span class="dlm-brand-copy"><strong>DLM Pharmacy</strong><small id="dlmTagline">आपका स्वास्थ्य, हमारी प्राथमिकता</small></span>
+  </button>
+  <nav id="nav" class="dlm-main-nav" aria-label="Primary navigation"></nav>
+  <div class="dlm-header-tools"><div class="dlm-account-block">
+   <button id="accountButton" class="dlm-account-button" type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false">
+    <span id="userAvatar" class="user-avatar">A</span><span class="user-copy"><b id="userName">admin</b><small id="userRole">PHARMACY</small></span><span class="user-chevron">⌄</span>
+   </button>
+   <div id="accountMenu" class="dlm-account-menu" hidden><button type="button" id="logoutBtn"><span>↪</span><span>Logout</span></button></div>
+  </div></div>
+  <div class="dlm-compat-hidden" aria-hidden="true"><img id="logo" alt=""><span id="clinicName"></span><span id="tagline"></span><span id="headerAddress"></span><span id="headerPhone"></span><span id="headerEmail"></span><span id="headerTimings"></span><span id="headerDoctorToday"></span><span id="notificationCount"></span><div id="notificationPanel" hidden></div><span id="footTag"></span><span id="footPhone"></span></div>
+ </div>
+</header>
+<div class="app-shell dlm-shell"><main><section id="app"></section><footer class="application-footer">© 2026 DLM Pharmacy. All rights reserved.</footer></main></div>
+<div id="modal"></div>
+<script src="/core/PharmacyCore.js?v=PR416-PHARMACY-RUNTIME-ISOLATION"></script>
+<script src="/Dashboard/Dashboard.js?v=PR416-PHARMACY-RUNTIME-ISOLATION"></script>
+<script src="/Billing/PharmacyBillForm.js?v=PR374-STRUCTURED-BARCODE-LOOKUP"></script>
+<script src="/Billing/PharmacyBillsApi.js?v=PR365-PHARMACY-BILLS-API"></script>
+<script src="/Billing/PharmacyBillsRegister.js?v=PR364-PHARMACY-BILLS-REGISTER"></script>
+<script src="/Suppliers/Suppliers.js?v=PR359"></script>
+<script src="/Inventory/Inventory.js?v=PR376-INVENTORY-ROUTE-FIX"></script>
+<script src="/OpeningStock/OpeningStock.js?v=PR442-OPENING-STOCK-REGISTER-JS"></script><script src="/BlockedStock/BlockedStock.js?v=PR376-BLOCKED-STOCK"></script>
+<script src="/StockAlerts/StockAlerts.js?v=PR374-BATCH-ALERTS"></script>
+<script src="/Purchases/Purchases.js?v=PR374-PURCHASES-STATIC-AUDIT"></script><script src="/PurchaseReturns/PurchaseReturns.js?v=PR363-ROW-FIT"></script>
+<script src="/MedicineMaster.js?v=PR374-BARCODE-AND-NULL-CELLS"></script>
+<script src="/AddProduct.js?v=PR374-SAVE-BUTTON-OUTSIDE-FORM"></script>
+<script src="/PageShell.js?v=PR340-PHASE1"></script>
+<script src="/Customers/Customers.js?v=PR363-ROW-FIT"></script>
+<script src="/Employees/Employees.js?v=PR419-EMPLOYEE-ACCOUNT-FORM"></script>
+<script src="/Doctors/Doctors.js?v=PR416-ROLE-PAGE-ACCESS"></script>
+<script src="/Reports/Reports.js?v=PR385-REPORT-DETAIL-BREADCRUMB-NAV"></script>
+<script src="/Accounting/Accounting.js?v=PR389-BUSINESS-GST-BRANCH-ADMIN-DRAFT"></script>
+<script src="/BusinessProfile/BusinessProfile.js?v=PR411-ACTIVE-DOCTOR-VISUAL-PARITY"></script><script src="/GSTRegistrations/GSTRegistrations.js?v=PR414-GST-DOCTOR-PARITY-CANCEL-REINIT"></script><script src="/BranchManagement/BranchManagement.js?v=PR413-BRANCH-DOCTOR-FORM-PARITY"></script>
+<script src="/core/ApplicationRouter.js?v=PR389-BUSINESS-GST-BRANCH-ADMIN-DRAFT"></script>
+</body></html>

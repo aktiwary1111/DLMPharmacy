@@ -1,0 +1,16 @@
+const fs=require('fs'),assert=require('assert'),path=require('path');
+const root=path.resolve(__dirname,'..');
+const js=fs.readFileSync(path.join(root,'frontend/Customers/Customers.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'frontend/Customers/Customers.css'),'utf8');
+assert(js.includes("field('Customer ID','customerId','Generated on save'"),'Customer ID display exists');
+assert(js.includes("select('Customer type','customerType'"),'Customer type selector exists');
+assert(js.includes("field('Set Default Discount (%)','discountPct'"),'Default discount exists');
+assert(js.includes("field('Credit Balance (₹)','creditBalance','0.00'"),'Read-only credit balance display exists');
+for(const f of ["select('Salutation'","field('First name'","field('Middle name'","field('Last name'","select('Gender'","field('Mobile number'","field('Alternate phone'","field('Email'","field('Date of birth'","field('Age'","select('Blood group'","field('PAN'"]) assert(js.includes(f),`Individual field missing: ${f}`);
+assert(js.includes("field('Business Name','businessName'"),'Business Name exists');assert(js.includes("field('GSTIN','gstin'"),'GSTIN exists');
+assert(!js.includes("field('Contact person','contactPerson'"),'Business form excludes Contact Person');assert(!js.includes("field('businessPhone'"),'Business form excludes separate business phone');
+assert(js.includes("field('Address','addressLine1')"),'Single Address field exists');assert(js.includes("field('City','city')"),'City label is exact');assert(!js.includes('City / District'),'City / District label removed');
+assert(js.includes("field('State','state','Bihar')"),'State defaults to Bihar');assert(js.includes("field('Country','country','India'"),'Country defaults to India');
+assert(js.includes('customer-address-line')&&js.includes('customer-address-location'),'Address is split into requested two lines');
+assert(css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'Four-column alignment rule exists');assert(js.includes("isBusiness?'':digits(raw.phone)"),'Business customer does not require personal mobile field');
+console.log('DLM Pharmacy v15 customer registration checks passed.');

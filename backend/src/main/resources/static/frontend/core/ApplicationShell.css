@@ -1,0 +1,134 @@
+/* DLMClinicFlow — authoritative application shell. No nested viewport, no overlay layout. */
+:root{
+  --dlm-page-inset:.5%;
+  --dlm-side:var(--dlm-page-inset);
+  --dlm-nav:8vh;
+  --dlm-page-header:4.5vh;
+  --dlm-action:max(4vh,28px);
+  --dlm-action-button:24px;
+  --dlm-control-height:28px;
+  --dlm-clinical-textarea-height:48px;
+  --dlm-footer:max(2vh,12px);
+  --dlm-bg:#f6fbff;
+}
+html,body{width:100%;height:100%;margin:0;min-width:320px;overflow-x:hidden;background:var(--dlm-bg);}
+body{box-sizing:border-box;}
+*,*::before,*::after{box-sizing:border-box;}
+
+.approved-header.dlm-header{
+  position:relative!important;inset:auto!important;width:100%!important;height:var(--dlm-nav)!important;min-height:var(--dlm-nav)!important;max-height:var(--dlm-nav)!important;
+  padding:0!important;margin:0!important;border:0!important;display:block!important;z-index:5000!important;overflow:visible!important;background:linear-gradient(105deg,#07376f 0%,#064981 52%,#075d86 100%)!important;
+}
+.dlm-header-row{
+  width:100%;height:100%;min-width:0;display:grid;grid-template-columns:minmax(0,22%) minmax(0,1fr) 48px;align-items:stretch;
+}
+.dlm-brand{height:100%!important;min-width:0!important;padding:0 12px!important;margin:0!important;border:0!important;background:transparent!important;display:flex!important;align-items:center!important;gap:10px!important;color:#fff!important;text-align:left!important;cursor:pointer!important;}
+.dlm-brand-logo{width:min(58px,7vh)!important;height:min(58px,7vh)!important;min-width:min(58px,7vh)!important;object-fit:contain!important;background:#fff!important;border-radius:16px!important;padding:4px!important;box-shadow:0 7px 18px rgba(0,0,0,.16)!important;}
+.dlm-brand-copy{min-width:0!important;display:flex!important;flex-direction:column!important;gap:2px!important;}
+.dlm-brand-copy strong{color:#fff!important;font-size:clamp(15px,1.45vw,25px)!important;line-height:1!important;letter-spacing:-.7px!important;white-space:nowrap!important;}
+.dlm-brand-copy strong span{color:#33d7cc!important;}
+.dlm-brand-copy small{color:#7ce7df!important;font-size:clamp(9px,.7vw,12px)!important;font-weight:800!important;line-height:1.1!important;white-space:nowrap!important;}
+.dlm-header-tools{height:100%!important;min-width:0!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;padding-right:8px!important;}
+.dlm-account-block{position:relative!important;display:flex!important;align-items:center!important;min-width:0!important;overflow:visible!important;}
+.dlm-account-button{height:100%!important;min-width:110px!important;width:110px!important;padding:0 3px!important;border:0!important;background:transparent!important;color:#fff!important;display:grid!important;grid-template-columns:34px minmax(0,1fr) 10px!important;align-items:center!important;gap:5px!important;cursor:pointer!important;}
+.dlm-account-button .user-avatar{width:34px!important;height:34px!important;font-size:14px!important;background:linear-gradient(145deg,#3a8bea,#3566d4)!important;color:#fff!important;box-shadow:0 4px 12px rgba(0,0,0,.16)!important;}
+.dlm-account-button .user-copy{min-width:0!important;display:flex!important;flex-direction:column!important;}
+.dlm-account-button .user-copy b{color:#fff!important;font-size:11px!important;max-width:60px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
+.dlm-account-button .user-copy small{color:#cce4fa!important;font-size:8px!important;}
+.dlm-account-button .user-chevron{color:#fff!important;font-size:11px!important;}
+.dlm-account-menu{position:absolute!important;right:0!important;top:calc(100% - 1px)!important;width:250px!important;padding:8px!important;background:#fff!important;border:1px solid #dce8f0!important;border-radius:0 0 12px 12px!important;box-shadow:0 18px 45px rgba(30,66,100,.20)!important;z-index:9000!important;}
+
+.dlm-main-nav{height:100%!important;min-width:0!important;display:grid!important;grid-template-columns:repeat(11,minmax(0,1fr))!important;grid-auto-flow:column!important;grid-auto-rows:minmax(0,1fr)!important;align-items:stretch!important;gap:0!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;overflow:visible!important;}
+.dlm-nav-item,.dlm-nav-group>summary{height:100%!important;min-width:0!important;width:100%!important;padding:0 4px!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;position:relative!important;font-size:clamp(8px,.62vw,11px)!important;font-weight:800!important;line-height:1.05!important;white-space:nowrap!important;cursor:pointer!important;list-style:none!important;}
+.dlm-nav-item .dlm-nav-icon,.dlm-nav-group>summary .dlm-nav-icon{color:#73e6df!important;font-size:clamp(14px,1.05vw,20px)!important;line-height:1!important;}
+.dlm-nav-item::after,.dlm-nav-group>summary::after{content:"";position:absolute;left:14%;right:14%;bottom:0;height:3px;background:transparent;border-radius:3px 3px 0 0;}
+.dlm-nav-item:hover,.dlm-nav-group>summary:hover{background:rgba(255,255,255,.08)!important;}
+.dlm-nav-item.active,.dlm-nav-group.active>summary{background:rgba(73,221,209,.14)!important;}
+.dlm-nav-item.active::after,.dlm-nav-group.active>summary::after{background:#45ded0!important;}
+.dlm-nav-group{position:relative!important;height:100%!important;min-width:0!important;}
+.dlm-nav-group>summary::-webkit-details-marker{display:none!important;}
+.dlm-nav-group>summary .dlm-nav-chevron{position:absolute!important;right:4px!important;top:5px!important;color:#bdeeea!important;font-size:8px!important;}
+.dlm-nav-menu{position:absolute!important;left:50%!important;top:100%!important;transform:translateX(-50%)!important;min-width:205px!important;padding:7px!important;background:#fff!important;border:1px solid #dbe8f0!important;border-radius:0 0 12px 12px!important;box-shadow:0 18px 45px rgba(30,66,100,.16)!important;z-index:10000!important;}
+.dlm-nav-menu button{width:100%!important;min-height:32px!important;border:0!important;background:#fff!important;color:#153c72!important;text-align:left!important;padding:9px 11px!important;border-radius:8px!important;font-size:11px!important;font-weight:700!important;cursor:pointer!important;}
+.dlm-nav-menu button:hover,.dlm-nav-menu button.active{background:#edf9f7!important;color:#087c73!important;}
+.dlm-admin-nav-menu{min-width:235px!important;max-height:360px!important;overflow:auto!important;}
+.dlm-pharmacy-stock-menu{min-width:220px!important;max-height:320px!important;overflow:auto!important;}
+
+.app-shell.dlm-shell{width:100%;height:calc(100vh - var(--dlm-nav));min-height:0;margin:0;padding:0;display:block;overflow:hidden;background:var(--dlm-bg);}
+.app-shell.dlm-shell>main{width:100%;height:100%;min-height:0;margin:0;padding:0;display:grid;grid-template-rows:minmax(0,1fr) var(--dlm-footer);overflow:hidden;background:var(--dlm-bg);}
+#app{width:100%;height:100%;min-height:0;overflow:hidden;padding:0;margin:0;background:var(--dlm-bg);}
+.dlm-compat-hidden{display:none!important;}.application-footer{height:var(--dlm-footer);min-height:var(--dlm-footer);display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden;border-top:1px solid #d7eceb!important;background:#edf8f7!important;color:#087f76!important;font-size:8px!important;line-height:1!important;font-weight:700!important;padding:0 var(--dlm-page-inset)!important;}
+
+
+/* All routes share the same outer frame; route styles only size their content. */
+
+@media(max-width:1250px){
+  .dlm-header-row{grid-template-columns:minmax(0,22%) minmax(0,1fr) 48px;}
+  .dlm-brand{gap:6px!important;padding-inline:6px!important;}
+  .dlm-brand-logo{width:44px!important;height:44px!important;min-width:44px!important;border-radius:12px!important;}
+  .dlm-brand-copy strong{font-size:clamp(15px,1.55vw,22px)!important;letter-spacing:-.4px!important;}
+  .dlm-brand-copy small{display:none!important;}
+  .dlm-account-button{min-width:42px!important;width:42px!important;grid-template-columns:32px!important;}
+  .dlm-account-button .user-copy,.dlm-account-button .user-chevron{display:none!important;}
+  .dlm-nav-item,.dlm-nav-group>summary{font-size:clamp(7px,.65vw,9px)!important;padding-inline:1px!important;white-space:normal!important;overflow-wrap:anywhere!important;}
+  .dlm-nav-item .dlm-nav-icon,.dlm-nav-group>summary .dlm-nav-icon{font-size:14px!important;}
+}
+@media(max-width:820px){
+  .dlm-brand-logo{width:46px!important;height:46px!important;min-width:46px!important;}
+  .dlm-brand-copy strong{font-size:20px!important;}
+  .dlm-nav-item .dlm-nav-icon,.dlm-nav-group>summary .dlm-nav-icon{font-size:14px!important;}
+  .dlm-nav-item,.dlm-nav-group>summary{padding:0 2px!important;font-size:7px!important;}
+}
+
+/* PR-256 — authoritative universal dimensions. Keep these rules here; page styles own layout, not shared control sizes. */
+.dlm-shell .application-footer{height:var(--dlm-footer)!important;min-height:var(--dlm-footer)!important;max-height:var(--dlm-footer)!important;}
+.dlm-shell .approved-header.dlm-header{height:var(--dlm-nav)!important;min-height:var(--dlm-nav)!important;max-height:var(--dlm-nav)!important;}
+.dlm-shell .application-workspace{min-height:0!important;}
+#app input:not([type=checkbox]):not([type=radio]):not([type=range]),
+#app select:not(.dlm-control-size-exempt),
+#app input[type=date],
+#app input[type=number]{height:var(--dlm-control-height)!important;min-height:var(--dlm-control-height)!important;max-height:var(--dlm-control-height)!important;box-sizing:border-box!important;}
+#app .cc-page textarea,
+#app .vread-page textarea,
+#app .patient-registration-page textarea{height:var(--dlm-clinical-textarea-height)!important;min-height:var(--dlm-clinical-textarea-height)!important;max-height:var(--dlm-clinical-textarea-height)!important;box-sizing:border-box!important;}
+#app .cc-task-actions button,
+#app .vread-actions button,
+#app .rdc-actionbar button,
+#app .patient-registration-actions button,
+#app .dlm-bill-send-actions button{height:var(--dlm-action-button)!important;min-height:var(--dlm-action-button)!important;max-height:var(--dlm-action-button)!important;box-sizing:border-box!important;}
+
+/* PR-256 — shared action-button contract for page-level action areas. */
+#app .patient-page-action,
+#app .patient-secondary-action,
+#app .patient-primary-action,
+#app .patient-registration-actions button,
+#app .cc-heading-actions button,
+#app .cc-task-actions button,
+#app .vread-actions button,
+#app .rdc-actionbar button,
+#app .dlm-queue-actions button,
+#app .dlm-billing-actions button,
+#app .dlm-visitrecord-actions button,
+#app .dlm-appointment-actions button,
+#app .dlm-booking-actions button,
+#app .ds-page-actions button,
+#app .dlm-bill-send-actions button{height:var(--dlm-action-button)!important;min-height:var(--dlm-action-button)!important;max-height:var(--dlm-action-button)!important;box-sizing:border-box!important;}
+
+/* Keep the desktop account control inside its grid column; compact breakpoints retain the 48px icon column. */
+@media(min-width:1251px){.dlm-header-row{grid-template-columns:minmax(0,22%) minmax(0,1fr) 110px!important;}}
+
+
+/* Pharmacy shared clean-page shell contract (migrated from legacy PageShell.css). */
+html,body{width:100%;min-width:320px;}
+body.dlm-clean-page-shell{background:#f6fbff!important;}
+body.dlm-clean-page-shell .application-footer{position:relative!important;inset:auto!important;width:100%!important;height:var(--dlm-footer)!important;min-height:var(--dlm-footer)!important;max-height:var(--dlm-footer)!important;margin:0!important;overflow:hidden!important;}
+
+/* Pharmacy primary-navigation Purchases submenu. */
+/* PR362: Purchases submenu mirrors Administration; selection closes it via router navigation. */
+.dlm-pharmacy-purchases{position:relative;display:flex;align-items:center;}
+.dlm-pharmacy-purchases>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 13px;color:inherit;font-weight:700;font-size:12px;white-space:nowrap;}
+.dlm-pharmacy-purchases>summary::-webkit-details-marker{display:none;}
+.dlm-pharmacy-purchases[open] .dlm-nav-menu{display:flex;position:absolute;z-index:1000;top:100%;right:0;min-width:190px;flex-direction:column;padding:6px;background:#fff;border:1px solid #d7e4f0;border-radius:8px;box-shadow:0 8px 24px #16365c24;}
+.dlm-pharmacy-purchases .dlm-nav-menu button{width:100%;border:0;background:#fff;color:#173e6e;text-align:left;padding:10px 12px;border-radius:5px;cursor:pointer;font-weight:700;}
+.dlm-pharmacy-purchases .dlm-nav-menu button:hover,.dlm-pharmacy-purchases .dlm-nav-menu button.active{background:#edf7fb;color:#087c73;}
+.dlm-pharmacy-purchases.active>summary{background:#12608a;border-bottom:3px solid #36d5c5;}

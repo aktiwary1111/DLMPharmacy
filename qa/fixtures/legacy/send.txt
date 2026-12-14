@@ -1,0 +1,201 @@
+  }
+  async function resolveCreatedBillId(out){let id=out?.id||out?.bill_id; if(id)return id; const rows=await DLMBillingApi.list();const r=rows.find(x=>String(x.bill_number||'')===String(out?.bill_number||out?.invoiceNumber||''));return r?.id||null}
+  function renderBillCreatedPage(b,id){
+    document.body.classList.remove('dlm-billing-create-active','dlm-billing-create-lock');document.documentElement.classList.remove('dlm-billing-create-lock');
+    billUi.bill=b;billUi.mode='CREATED';
+    const total=billTotal(b),paid=billPaidAmount(b),balance=billBalanceAmount(b),items=Array.isArray(b.items)?b.items:[];
+    A.innerHTML=`<div class="dlm-billing-page dlm-bill-result-page">
+      <div class="dlm-bill-result-shell">
+        <header class="dlm-bill-result-header"><h1>Bill Created Successfully</h1><button type="button" class="dlm-create-back" onclick="DLMBilling.continue()">← &nbsp;Back to Billing</button></header>
+        <main class="dlm-bill-result-content">
+          <section class="dlm-bill-result-hero"><div class="dlm-bill-result-check">✓</div><div class="dlm-bill-result-hero-copy"><span class="dlm-bill-result-status">PAYMENT SUCCESSFUL</span><h2>${esc(b.bill_number||'Bill')}</h2><p>${esc(billPatientText(b))} <span>•</span> ${money(total)}</p></div><div class="dlm-bill-result-total"><span>Total Paid</span><strong>${money(paid)}</strong></div></section>
+          <section class="dlm-bill-result-grid">
+            <div><span>Patient</span><b>${esc(billPatientText(b))}</b><small>${esc(b.mrn||'MRN not available')} · ${esc(b.mobile||'Mobile not available')}</small></div>
+            <div><span>Visit / Journey</span><b>${esc(b.visit_number||'—')}</b><small>Linked visit record</small></div>
+            <div><span>Doctor</span><b>${esc(billDoctorText(b))}</b><small>${esc(b.payment_method||'Payment method not available')}</small></div>
+            <div><span>Bill Status</span><b class="success-text">${esc(b.payment_status||'SUCCESS')}</b><small>${esc(billDisplayDate(b.bill_created_at||b.issued_at||b.created_at))}</small></div>
+          </section>
+          <section class="dlm-bill-result-detail"><div class="dlm-bill-result-section-head"><div><span class="dlm-bill-result-section-kicker">BILL SNAPSHOT</span><h3>Bill Summary</h3></div><span>${items.length} item${items.length===1?'':'s'}</span></div><div class="dlm-bill-result-lines">${items.slice(0,6).map((l,i)=>`<div><span><b>${i+1}. ${esc(l.description||l.service_name||'Service')}</b><small>Qty ${esc(l.quantity??1)} × ${money(l.unit_amount??l.rate??0)}</small></span><strong>${money(l.line_amount??l.amount??0)}</strong></div>`).join('')||'<div><span><b>No item details available</b></span><strong>—</strong></div>'}</div><div class="dlm-bill-result-total-row"><span>Net Amount</span><strong>${money(total)}</strong></div><div class="dlm-bill-result-balance"><span>Balance</span><b>${money(balance)}</b></div></section>
+          <section class="dlm-bill-result-actions"><div><h3>What would you like to do next?</h3><p>Keep the workflow on this page — no popup is required.</p></div><div class="dlm-bill-result-action-buttons"><button type="button" class="secondary" onclick="DLMBilling.print(${id})">Print Bill</button><button type="button" class="secondary" onclick="DLMBilling.download(${id})">Download</button><button type="button" class="primary" onclick="DLMBilling.send(${id})">Send Bill</button><button type="button" class="secondary" onclick="DLMBilling.continue()">Continue to Billing</button></div></section>
+        </main>
+      </div>
+    </div>`;
+  }
+  async function showBillCreated(out){let id=null;try{id=await resolveCreatedBillId(out);if(!id)throw Error('Bill was created, but its record ID could not be resolved.');const b=await getBillRecord(id);renderBillCreatedPage(b,id)}catch(e){toast(cleanErr(e.message),true)}}
+  const shareState={id:null,bill:null,channel:'WHATSAPP',fromCreated:false};
+  function shareDestination(channel){
+    const other=document.querySelector('input[name=dlmShareRecipientMode]:checked')?.value==='other';
+    return String(other?document.getElementById('dlmShareOtherDestination')?.value:document.getElementById('dlmSharePatientDestination')?.value||'').trim();
+  }
+  function renderBillShareChannel(channel){
+    shareState.channel=channel;
+    const body=document.getElementById('dlmBillShareBody'),b=shareState.bill;
+    if(!body)return;
+    const patientMobile=b.mobile||'',patientEmail=b.patient_email||'';
+    const isEmail=channel==='EMAIL',isMobile=!isEmail;
+    body.innerHTML=`<div class="share-channel-tabs">
+      <button type="button" class="${channel==='WHATSAPP'?'active':''}" onclick="DLMBilling.shareChannel('WHATSAPP')">WhatsApp</button>
+      <button type="button" class="${channel==='SMS'?'active':''}" onclick="DLMBilling.shareChannel('SMS')">Mobile Message</button>
+      <button type="button" class="${channel==='EMAIL'?'active':''}" onclick="DLMBilling.shareChannel('EMAIL')">Email</button>
+    </div>
+    <div class="share-grid">
+      <div class="field">
+        <label>Recipient</label>
+        <label class="radio-line"><input type="radio" name="dlmShareRecipientMode" value="patient" checked onchange="DLMBilling.toggleShareRecipient()"> Patient ${isEmail?'email':'mobile'}</label>
+        <label class="radio-line"><input type="radio" name="dlmShareRecipientMode" value="other" onchange="DLMBilling.toggleShareRecipient()"> Other ${isEmail?'email':'number'}</label>
+      </div>
+      <div class="field"><label>Patient ${isEmail?'email':'mobile'}</label><input id="dlmSharePatientDestination" value="${esc(isEmail?patientEmail:patientMobile)}" disabled></div>
+      <div class="field" id="dlmShareOtherDestinationWrap" hidden><label>Other ${isEmail?'email':'number'}</label><input id="dlmShareOtherDestination" ${isEmail?'type="email"':''} placeholder="${isEmail?'name@example.com':'9876543210'}" disabled></div>
+      <div class="field"><label>Format</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="TEXT" checked> Text</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="PDF"> PDF</label>
+        <label class="radio-line"><input type="radio" name="dlmShareFormat" value="JPG"> JPG</label>
+      </div>
+    </div>
+    ${isEmail?`<div class="field"><label>Subject</label><input id="dlmShareSubject" value="Bill ${esc(b.bill_number||'')}"></div>`:''}
+    <div class="field"><label>Bill text preview</label><textarea id="dlmShareText" class="whatsapp-preview" readonly>${esc(channel==='WHATSAPP'?billWhatsAppText(b):billText(b))}</textarea></div>
+    <div id="dlmShareMsg" class="save-message"></div>
+    <div class="actions">
+      <button type="button" class="secondary" onclick="DLMBilling.copyShareText()">Copy Text</button>
+      <button type="button" class="secondary" onclick="DLMBilling.previewShareBill()">Preview</button>
+      <button type="button" class="primary" onclick="DLMBilling.sendFormat(${shareState.id},'${channel}')">${isEmail?'Send by Email':channel==='SMS'?'Send Mobile Message':'Send on WhatsApp'}</button>
+    </div>
+    <p class="muted share-help">${isMobile?'Personal messaging uses the mobile application/account already available on the device. DLMClinicFlow prepares the bill content; you complete the final Send action.':'The email composer is opened with the selected recipient, subject and prepared bill content.'}</p>`;
+  }
+  async function showBillView(id){
+    try{
+      const b=await getBillRecord(id);billUi.bill=b;billUi.mode='VIEW';
+      const items=(b.items||[]).map((l,i)=>`<tr><td>${i+1}</td><td><b>${esc(l.description||l.service_name||'Service')}</b></td><td>${esc(l.quantity??1)}</td><td>—</td><td>₹${Number(l.unit_amount??l.rate??0).toFixed(2)}</td><td>₹${Number(l.line_amount??l.amount??0).toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="6">No bill items</td></tr>';
+      const paid=billPaidAmount(b),total=billTotal(b),balance=Math.max(0,total-paid);
+      M.innerHTML=`<div class="modalbg"><div class="dialog bill-dialog hospital-bill-dialog">
+        <div class="dialoghead no-print compact-dialog-head"><div><h2>Bill Details</h2><p class="muted">${esc(b.bill_number||'Bill')} • hospital-style service bill</p></div><button class="x" onclick="closeM()">×</button></div>
+        <div class="bill-printable hospital-bill">
+          <div class="hospital-bill-header"><img src="${esc(SET?.logoPath||'/default-clinic-logo.png')}" alt="Clinic logo"><div class="hospital-clinic-copy"><h1>${esc(SET?.clinicName||'Clinic')}</h1><p>${esc(SET?.tagline||'आपका स्वास्थ्य, हमारी प्राथमिकता')}</p><small>${esc(SET?.address||'')}${SET?.phone?' • '+esc(SET.phone):''}${SET?.email?' • '+esc(SET.email):''}</small></div></div>
+          <div class="hospital-bill-title">SERVICE BILL</div>
+          <div class="hospital-info-grid">
+            <div><dl>
+              <dt>PATIENT NAME</dt><dd>${esc(billPatientText(b))}</dd>
+              <dt>PATIENT ID / MRN</dt><dd>${esc(b.mrn||'—')}</dd>
+              <dt>GENDER / AGE</dt><dd>${esc(b.gender||'—')} / ${esc(billPatientAge(b))}${billPatientAge(b)!=='—'?' Years':''}</dd>
+              <dt>MOBILE</dt><dd>${esc(b.mobile||'—')}</dd>
+              <dt>ADDRESS</dt><dd>${esc(billAddressText(b))}</dd>
+            </dl></div>
+            <div><dl>
+              <dt>BILL NUMBER</dt><dd>${esc(b.bill_number||'—')}</dd>
+              <dt>BILL CREATED AT</dt><dd>${esc(billDisplayDate(b.bill_created_at||b.issued_at||b.created_at))}</dd>
+              <dt>DOCTOR</dt><dd>${esc(billDoctorText(b))}</dd>
+              <dt>VISIT / JOURNEY</dt><dd>${esc(b.visit_number||'—')}</dd>
+              <dt>PAYMENT TYPE</dt><dd>${esc(b.payment_method||'—')}</dd>
+              <dt>BILL ROLE</dt><dd>${esc(b.bill_role||'JOURNEY')}</dd>
+            </dl></div>
+          </div>
+          <table class="hospital-item-table"><thead><tr><th>#</th><th>PARTICULARS</th><th>QTY</th><th>Tax %</th><th>RATE</th><th>AMOUNT</th></tr></thead><tbody>${items}</tbody></table>
+          <div class="hospital-summary-wrap">
+            <div class="amount-words"><b>AMOUNT IN WORDS</b><span>${esc(inrWords(total))}</span>${b.notes?`<small>Notes: ${esc(b.notes)}</small>`:''}</div>
+            <table class="hospital-totals">
+              <tr><td>BILL TOTAL</td><td>₹${Number(b.gross_amount??total).toFixed(2)}</td></tr>
+              <tr><td>DISCOUNT / WAIVER</td><td>₹${Number(b.discount_amount??0).toFixed(2)}</td></tr>
+              <tr><td>TAX</td><td>₹${Number(b.tax_amount??0).toFixed(2)}</td></tr>
+              <tr><td>ADJUSTMENTS (+/-)</td><td>₹${Number(b.adjustment_amount??0).toFixed(2)}</td></tr>
+              <tr><td>AMOUNT PAYABLE</td><td>₹${Number(total).toFixed(2)}</td></tr>
+              <tr><td>PAID AMOUNT</td><td>₹${Number(paid).toFixed(2)}</td></tr>
+              <tr class="total-emphasis"><td>BALANCE</td><td>₹${Number(balance).toFixed(2)}</td></tr>
+            </table>
+          </div>
+          <div class="hospital-payment-details">${b.payment_method?`<span><b>${esc(b.payment_method)}</b> ₹${Number(paid).toFixed(2)}${b.payment_reference?` • Ref/UTR ${esc(b.payment_reference)}`:''}</span>`:'<span>No payment record</span>'}</div>
+          <div class="hospital-bill-footer"><div><b>GENERATED BY</b><span>DLMClinicFlow</span><b>PRINT DATE / TIME</b><span>${esc(new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}))}</span></div><div class="signature-box"><span>Authorized Signature</span></div></div>
+          <div class="get-well">“GET WELL SOON”</div>
+        </div>
+        <div class="actions no-print bill-detail-actions">
+          <button class="secondary" onclick="DLMBilling.print(${id})">Print A4 / Save PDF</button>
+          <button class="secondary" onclick="DLMBilling.printFormat(${id},'compact')">Compact Receipt</button>
+          <button class="secondary" onclick="DLMBilling.send(${id})">Send</button>
+          <button class="secondary" onclick="DLMBilling.download(${id})">Download</button>
+          ${b.appointment_id?`<button class="primary" onclick="journeyDetails('${b.appointment_id}')">Open Patient Journey</button>`:''}
+          <button class="secondary" onclick="closeM()">Close</button>
+        </div>
+      </div></div>`;
+      return b;
+    }catch(e){toast(cleanErr(e.message),true);return null}
+  }
+  async function showBillDownload(id){
+    try{
+      const keepCreated=billUi.mode==='CREATED',b=await getBillRecord(id);billUi.bill=b;billUi.mode=keepCreated?'CREATED':'VIEW';
+      billDialog(`Download ${esc(b.bill_number||'Bill')}`,`<div class="dlm-format-grid"><button type="button" onclick="DLMBilling.downloadFormat(${id},'PDF')"><b>PDF</b><span>Portable bill document</span></button><button type="button" onclick="DLMBilling.downloadFormat(${id},'JPG')"><b>JPG</b><span>Image bill copy</span></button><button type="button" onclick="DLMBilling.downloadFormat(${id},'TEXT')"><b>TEXT</b><span>Plain text bill</span></button></div><p class="dlm-bill-dialog-note">The generated file follows the hospital-style bill document used by the legacy DLMClinicFlow billing view.</p>`,`<button type="button" class="secondary" onclick="DLMBilling.closeDialog()">Close</button>`);
+    }catch(e){toast(cleanErr(e.message),true)}
+  }
+  async function showBillSend(id,channel='WHATSAPP'){
+    try{
+      document.body.classList.remove('dlm-billing-create-active','dlm-billing-create-lock');document.documentElement.classList.remove('dlm-billing-create-lock');
+      const fromCreated=billUi.mode==='CREATED',b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id);
+      billUi.bill=b;billUi.mode=fromCreated?'CREATED':'VIEW';shareState.id=id;shareState.bill=b;shareState.channel=channel;shareState.fromCreated=fromCreated;
+      A.innerHTML=`<div class="dlm-billing-page dlm-bill-send-page"><div class="dlm-bill-send-shell">
+        <header class="dlm-bill-send-header"><div><h1>Send Bill</h1></div><button type="button" class="dlm-create-back" onclick="DLMBilling.backFromSend()">← &nbsp;${fromCreated?'Back to Bill':'Back to Billing'}</button></header>
+        <main class="dlm-bill-send-content"><section class="dlm-bill-send-context"><div class="dlm-bill-send-avatar">✓</div><div><span>Bill</span><b>${esc(b.bill_number||'—')}</b><small>${esc(billPatientText(b))} · ${money(billTotal(b))}</small></div><div class="dlm-bill-send-context-meta"><span>Payment</span><b>${esc(b.payment_method||'—')}</b></div></section><section class="dlm-bill-send-card"><div class="dlm-bill-send-card-head"><div><span class="dlm-bill-result-section-kicker">DELIVERY</span><h2>Choose how to send this bill</h2></div><span class="dlm-bill-send-secure">Patient-ready format</span></div><div id="dlmBillShareBody"></div></section></main>
+      </div></div>`;
+      renderBillShareChannel(channel);return b;
+    }catch(e){toast(cleanErr(e.message),true);return null}
+  }
+  async function backFromSend(){if(shareState.fromCreated&&shareState.bill?.id){renderBillCreatedPage(shareState.bill,shareState.bill.id);return}await DLMBilling.open()}
+  function toggleShareRecipient(){
+    const other=document.querySelector('input[name=dlmShareRecipientMode]:checked')?.value==='other';
+    const el=document.getElementById('dlmShareOtherDestination'),wrap=document.getElementById('dlmShareOtherDestinationWrap');
+    if(el)el.disabled=!other;
+    if(wrap)wrap.hidden=!other;
+  }
+  async function copyShareText(){
+    const text=document.getElementById('dlmShareText')?.value||billText(shareState.bill||{});
+    try{await navigator.clipboard.writeText(text);toast('Bill text copied')}catch(e){toast('Could not copy bill text: '+cleanErr(e.message),true)}
+  }
+  function previewShareBill(){showBillView(shareState.id)}
+  function openWhatsAppTarget(phone,text){
+    const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'');
+    const waUrl=mobileDevice
+      ? `https://wa.me/${encodeURIComponent(phone)}?text=${encodeURIComponent(text)}`
+      : `https://web.whatsapp.com/send?phone=${encodeURIComponent(phone)}&text=${encodeURIComponent(text)}`;
+    const waWindow=window.open(waUrl,'_blank','noopener,noreferrer');
+    return {waUrl,waWindow};
+  }
+  async function sendBillFormat(id,channel){
+    const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id),
+      format=document.querySelector('input[name=dlmShareFormat]:checked')?.value||'TEXT',
+      recipient=shareDestination(channel);
+    const msg=document.getElementById('dlmShareMsg'),text=channel==='WHATSAPP'?billWhatsAppText(b):billText(b),cleanPhone=recipient.replace(/\D/g,'');
+    try{
+      if(!recipient)throw Error(`Enter the patient's ${channel==='EMAIL'?'email address':'mobile number'}.`);
+      if(channel==='EMAIL'&&!/^\S+@\S+\.\S+$/.test(recipient))throw Error('Enter a valid email address.');
+      if(channel!=='EMAIL'&&cleanPhone.length<10)throw Error('Enter a valid mobile number.');
+      if(format==='TEXT'){
+        if(channel==='WHATSAPP'){
+          const target=openWhatsAppTarget(cleanPhone,text);
+          if(!target.waWindow)setTimeout(()=>{window.location.href=target.waUrl},80);
+        }else if(channel==='SMS')location.href=`sms:${encodeURIComponent(cleanPhone)}?body=${encodeURIComponent(text)}`;
+        else location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(document.getElementById('dlmShareSubject')?.value||('Bill '+(b.bill_number||'')))}&body=${encodeURIComponent(text)}`;
+        if(msg){msg.className='save-message success';msg.textContent=channel==='WHATSAPP'?'WhatsApp opened with the prepared bill text. Review and press Send.':channel==='SMS'?'Mobile message composer opened with the prepared bill text.':'Email composer opened with the prepared bill text.'}
+        return;
+      }
+      const file=format==='PDF'?await billPdfFile(b):await billJpgFile(b);
+      /* Preferred personal-device path: hand the generated attachment directly to the OS share sheet, so there is no download step. This is the only browser-standard way to hand a generated PDF/JPG to a personal WhatsApp/email app. It cannot force a recipient selection. If native sharing is unavailable, fall back to the targeted WhatsApp/mail composer without pretending that a web URL can attach a file. */
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({title:`Bill ${b.bill_number||''}`,text,files:[file]});
+        if(msg){msg.className='save-message success';msg.textContent=`${format} bill is ready with the predefined greeting and attachment. Choose ${channel==='WHATSAPP'?'WhatsApp':'your email app'} and press Send.`}
+        return;
+      }
+      if(channel==='WHATSAPP'){
+        const target=openWhatsAppTarget(cleanPhone,text);
+        if(!target.waWindow)setTimeout(()=>{window.location.href=target.waUrl},80);
+        if(msg){msg.className='save-message success';msg.textContent=`WhatsApp opened for ${cleanPhone} with the predefined greeting and compact bill text. This browser cannot attach ${file.name} to a targeted personal chat automatically.`}
+        return;
+      }
+      if(channel==='SMS'){
+        location.href=`sms:${encodeURIComponent(cleanPhone)}?body=${encodeURIComponent(text)}`;
+        if(msg){msg.className='save-message success';msg.textContent='Mobile message composer opened with the predefined compact bill text.'}
+        return;
+      }
+      location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(document.getElementById('dlmShareSubject')?.value||('Bill '+(b.bill_number||'')))}&body=${encodeURIComponent(text)}`;
+      if(msg){msg.className='save-message success';msg.textContent=`Email composer opened with the predefined greeting and compact bill text. This browser cannot attach ${file.name} through mailto.`}
+    }catch(e){if(e?.name!=='AbortError'&&msg){msg.className='save-message error';msg.textContent=cleanErr(e.message)}}
+  }
+    function exportCsv(){const visible=state.columns.filter(x=>x[1]);const lines=[visible.map(x=>csvCell(x[0])).join(',')];state.rows.forEach(r=>{const values=[r.bill_number||'—',name(r),r.mobile||'—',String(r.issued_at||'').replace('T',' ').slice(0,16)||'—',String(r.bill_role||'JOURNEY').replaceAll('_',' '),r.payment_status||'—',r.amount==null?'—':Number(r.amount).toFixed(2),`Dr. ${doctor(r)}`,r.status||'—',r.visit_number||'—',''];lines.push(visible.map(x=>csvCell(values[x[2]])).join(','));});const blob=new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='billing-export.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+  window.DLMBilling={async open(){document.body.classList.remove('dlm-billing-create-active','dlm-billing-create-lock');document.documentElement.classList.remove('dlm-billing-create-lock');renderNavigation('billing');A.innerHTML=`<div class="dlm-billing-page dlm-landing-page dlm-standard-landing-page">${header()}${filters()}<section class="dlm-billing-record"><div class="dlm-billing-record-head"><div><strong>Bills</strong><span><b id="blCount">0</b> records</span></div>${columns()}</div><div id="blBody"></div><div id="blPager" class="dlm-visitrecord-pager"></div></section></div>`;try{state.doctors=await DLMBillingApi.doctors();await DLMBilling.load()}catch(e){toast(cleanErr(e.message),true)}},async load(){try{state.all=await DLMBillingApi.list();apply()}catch(e){toast(cleanErr(e.message),true)}},toggleFilters(){const b=document.getElementById('blFilterBody'),x=document.getElementById('blToggleFilters');if(!b||!x)return;b.hidden=!b.hidden;x.textContent=b.hidden?'Show Filters':'Hide Filters'},search(){apply()},clear(){['blSearch','blBillId','blFrom','blTo'].forEach(id=>document.getElementById(id).value='');['blDoctor','blRole','blPayment'].forEach(id=>document.getElementById(id).value='');apply()},page(p){state.page=Math.max(0,p);render()},setPageSize(v){const n=Number(v);state.size=[10,15,20].includes(n)?n:10;state.page=0;render()},col(i,v){state.columns[i][1]=v;render()},moveColumn,sortColumn,exportCsv,toggleColumns(){const x=document.getElementById('blColumns');if(x)x.hidden=!x.hidden},async detail(id){return showBillView(id)},async view(id){return showBillView(id)},async send(id){return showBillSend(id)},async download(id){return showBillDownload(id)},async downloadFormat(id,format){return downloadBillFormat(id,format)},async sendFormat(id,channel){return sendBillFormat(id,channel)},async backFromSend(){return backFromSend()},async print(id){const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id);openBillPrintWindow(b,'a4')},async printFormat(id,mode){const b=billUi.bill?.id==id?billUi.bill:await getBillRecord(id);openBillPrintWindow(b,mode)},async shareChannel(channel){renderBillShareChannel(channel)},toggleShareRecipient,copyShareText,previewShareBill,closeDialog(){const afterCreate=billUi.mode==='CREATED';billDialogClose();if(afterCreate){billUi.mode='VIEW';DLMBilling.open()}},async continue(){billDialogClose();billUi.mode='VIEW';await DLMBilling.open()},create};
+  window.billForm=(ctx)=>DLMBilling.create(ctx||{});

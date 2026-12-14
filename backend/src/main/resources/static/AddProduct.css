@@ -1,0 +1,151 @@
+/* Add Product owns all editor presentation. No Medicine Master landing selectors. */
+#app .ap-page{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#f4f8fc;color:#173b63;font-family:inherit}
+#app .ap-header{height:auto;min-height:0;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px clamp(12px,1.2vw,22px);background:#fff;border-bottom:1px solid #dce7f0}
+#app .ap-header h1{margin:0;color:#153d70;font-size:clamp(18px,1.6vw,25px);font-weight:800;line-height:1.2}
+#app .ap-header p{margin:4px 0 0;color:#7a8da2;font-size:11px}
+#app .ap-back{height:32px;padding:0 12px;border:1px solid #cbdced;border-radius:8px;background:#fff;color:#164d80;font-family:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+#app .ap-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:10px clamp(10px,1vw,18px) 12px;overscroll-behavior:contain}
+#app .ap-form{max-width:1600px;margin:0 auto}
+#app .ap-section{margin:0 0 10px;background:#fff;border:1px solid #d8e5f0;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(25,68,105,.035)}
+#app .ap-section-title{display:flex;align-items:center;gap:9px;min-height:34px;padding:7px 12px;background:#f1f7fb;border-bottom:1px solid #dce8f1;color:#087d78;font-size:12px;font-weight:800}
+#app .ap-section-title span{width:21px;height:21px;display:grid;place-items:center;border-radius:6px;background:#078f83;color:#fff;font-size:12px}
+#app .ap-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px;padding:10px 12px}
+#app .ap-field{display:flex;flex-direction:column;gap:4px;min-width:0;color:#355879;font-size:10px;font-weight:700}
+#app .ap-field label{line-height:1.25;min-height:13px}
+#app .ap-field input:not([type=checkbox]),#app .ap-field select,#app .ap-field textarea{width:100%;min-width:0;max-width:100%;height:var(--dlm-control-height,28px)!important;min-height:var(--dlm-control-height,28px)!important;max-height:var(--dlm-control-height,28px)!important;padding:0 8px;border:1px solid #cbdced;border-radius:6px;background:#fff;color:#183e68;font-family:inherit;font-size:11px;font-weight:400;box-sizing:border-box}
+#app .ap-field textarea{height:46px!important;min-height:46px!important;max-height:46px!important;padding:7px;resize:vertical}
+#app .ap-field input[type=checkbox]{width:14px;height:14px;margin:0 5px 0 0;accent-color:#078f83;vertical-align:middle}
+#app .ap-field:has(input[type=checkbox]){justify-content:center;min-height:38px}
+#app .ap-field.full{grid-column:1/-1}
+#app .ap-field [hidden],#app .ap-form [hidden]{display:none!important}
+#app .ap-note{margin:0;padding:0 12px 9px;color:#7c8fa2;font-size:10px;line-height:1.4}
+#app .ap-actions{position:relative;bottom:auto;z-index:4;display:flex;justify-content:flex-end;gap:8px;margin:0 -1px;padding:9px 12px;background:#fff;border-top:1px solid #dce7f0}
+#app .ap-actions button{min-width:96px;height:32px;padding:0 14px;border:1px solid #cbdced;border-radius:7px;background:#fff;color:#174b7d;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
+#app .ap-actions button[type=submit]{border-color:#078f83;background:#078f83;color:#fff}
+#app .ap-actions button:disabled{opacity:.55;cursor:wait}
+#app .ap-field input:focus,#app .ap-field select:focus,#app .ap-field textarea:focus{outline:2px solid rgba(7,143,131,.15);border-color:#078f83}
+#app .ap-field label[title]{cursor:help;text-decoration:underline dotted rgba(49,88,120,.35);text-underline-offset:2px}
+#app .ap-field input:focus-visible,#app .ap-field select:focus-visible,#app .ap-field textarea:focus-visible{outline:2px solid rgba(7,143,131,.2);outline-offset:1px}
+#app .ap-image-preview{height:58px;min-height:58px;display:flex;align-items:center;justify-content:center;padding:4px;border:1px dashed #bfd2e4;border-radius:6px;background:#f8fbfe;color:#8497aa;font-size:10px;text-align:center;overflow:hidden;box-sizing:border-box}
+#app .ap-image-preview img{display:block;max-width:100%;max-height:50px;object-fit:contain}
+#app .ap-field textarea{line-height:1.4}
+@media(max-width:1050px){#app .ap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#app .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .ap-header{align-items:flex-start}}
+@media(max-width:520px){#app .ap-grid{grid-template-columns:minmax(0,1fr)}#app .ap-field.full{grid-column:auto}#app .ap-header{flex-wrap:wrap}}
+/* PR368 Medicine Master V1.0: three-column desktop form and structured pharmacy fields. */
+#app .ap-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .ap-field input[readonly]{background:#eef4f8;color:#657d94;font-weight:700;cursor:not-allowed}
+#app .ap-field small{color:#8194a8;font-size:9px;font-weight:500;line-height:1.35}
+#app .ap-repeat-row{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(85px,.8fr) minmax(90px,.9fr) minmax(100px,.9fr) 30px;gap:6px;align-items:center;margin:0 0 6px}
+#app .ap-repeat-row input,#app .ap-repeat-row select{width:100%;min-width:0;height:28px;padding:0 7px;border:1px solid #cbdced;border-radius:6px;background:#fff;color:#183e68;font-family:inherit;font-size:10px;box-sizing:border-box}
+#app .ap-repeat-row .ap-remove-row{width:28px;height:28px;border:1px solid #e2c7c7;border-radius:6px;background:#fff;color:#b84a4a;font-size:18px;cursor:pointer}
+#app .ap-add-row{height:27px;padding:0 10px;border:1px solid #bcd8e8;border-radius:6px;background:#f5fafc;color:#17618a;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer}
+#app .ap-inline-check{display:flex;align-items:center;gap:4px;font-size:9px;white-space:nowrap}
+#app .ap-inline-check input{width:13px;height:13px}
+#app .ap-image-field{gap:5px}
+#app .ap-image-field input[type=file]{height:auto!important;min-height:0!important;max-height:none!important;padding:4px;border:1px solid #d5e2ed;background:#fbfdff;font-size:10px}
+#app .ap-image-preview{height:90px;min-height:90px}
+#app .ap-image-preview img{max-height:82px;max-width:100%;object-fit:contain}
+#app .ap-image-remove{align-self:flex-start;border:0;background:transparent;color:#a44b4b;font-family:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+#app .ap-check{justify-content:center;min-height:38px}
+@media(max-width:1050px){#app .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){#app .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .ap-repeat-row{grid-template-columns:minmax(100px,1.2fr) minmax(70px,.8fr) minmax(75px,.8fr) 28px}#app .ap-repeat-row .ap-inline-check{grid-column:1/-1}}
+@media(max-width:520px){#app .ap-grid{grid-template-columns:minmax(0,1fr)}#app .ap-repeat-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#app .ap-repeat-row .ap-remove-row{grid-column:2;justify-self:end}}
+
+/* PR371: consistent professional labels and accessible field help. */
+#app .ap-field{font-size:14px;font-weight:600;gap:5px}
+#app .ap-field label{font-size:14px;font-weight:600;line-height:1.3;min-height:18px;color:#355879}
+#app .ap-field input:not([type=checkbox]),#app .ap-field select{font-size:12px}
+#app .ap-info{position:relative;display:inline-grid;place-items:center;width:15px;height:15px;margin-left:3px;border:1px solid #8ca9c2;border-radius:50%;color:#386b91;background:#f5f9fc;font-size:10px;font-weight:800;line-height:1;cursor:help;vertical-align:1px}
+#app .ap-info:focus{outline:2px solid rgba(7,143,131,.3);outline-offset:2px}
+#app .ap-info::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 8px);z-index:30;width:min(280px,70vw);padding:9px 10px;border-radius:7px;background:#173b63;color:#fff;font-size:11px;font-weight:500;line-height:1.45;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity .12s ease,transform .12s ease;pointer-events:none}
+#app .ap-info:hover::after,#app .ap-info:focus::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#app .ap-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px;margin:5px 0 10px}
+#app .ap-gallery-card{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #d8e5f0;border-radius:8px;background:#fbfdff;min-width:0}
+#app .ap-gallery-card img{width:100%;height:105px;object-fit:contain;background:#fff;border:1px solid #e4edf4;border-radius:5px}
+#app .ap-gallery-card strong{font-size:11px;color:#244d72}
+#app .ap-gallery-card small{display:block;overflow-wrap:anywhere;color:#8194a8;font-size:9px}
+#app .ap-gallery-card label{font-size:10px}
+#app .ap-gallery-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#app .ap-gallery-add select,#app .ap-gallery-add input{max-width:260px;min-width:0;height:29px;padding:4px 7px;border:1px solid #cbdced;border-radius:6px;background:#fff;color:#183e68;font:12px inherit}
+#app .ap-field.ap-check label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+@media(max-width:520px){#app .ap-field label{font-size:13px}}
+
+
+/* PR372 — Add Product visual parity with Register Customer (PR371 source of truth). */
+#app .ap-page{
+  --dlm-control-height:clamp(34px,5.6vh,50px);
+  width:100%;height:100%;min-height:0;display:grid;
+  grid-template-rows:var(--dlm-page-header) minmax(0,1fr) var(--dlm-action);
+  overflow:hidden;background:#fff;color:#203f66;font-family:inherit;
+}
+#app .ap-header{
+  height:var(--dlm-page-header);min-height:var(--dlm-page-header);max-height:var(--dlm-page-header);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:3px 8px;box-sizing:border-box;background:transparent;
+  border:0;border-bottom:1px solid #e1e8f0;border-radius:0;box-shadow:none;overflow:hidden;
+}
+#app .ap-header h1{margin:0;color:#20364f;font-size:16px;font-weight:800;line-height:1.05;white-space:nowrap}
+#app .ap-header p{display:none}
+#app .ap-back{
+  height:var(--dlm-action-button);min-height:var(--dlm-action-button);max-height:var(--dlm-action-button);
+  padding:0 10px;border:1px solid #0b877b;border-radius:7px;background:#0b877b;
+  color:#fff;font-family:inherit;font-size:9px;font-weight:800;white-space:nowrap;cursor:pointer;
+}
+#app .ap-scroll{width:100%;min-width:0;min-height:0;height:100%;overflow:auto;padding:0 var(--dlm-page-inset);box-sizing:border-box;overscroll-behavior:contain}
+#app .ap-form{width:100%;max-width:none;min-width:0;margin:0;padding:0;box-sizing:border-box}
+#app .ap-section{width:100%;min-width:0;margin:0 0 8px;border:1px solid #dbe5ef;border-radius:10px;background:#fff;box-shadow:0 3px 12px rgba(34,58,85,.045);overflow:hidden;box-sizing:border-box}
+#app .ap-section-title{height:30px;min-height:30px;display:flex;align-items:center;gap:7px;padding:3px 9px;box-sizing:border-box;background:#f5f8fc;border-bottom:1px solid #dce6ef;color:#0b6f67;font-size:10px;font-weight:900;line-height:1.1;letter-spacing:.01em}
+#app .ap-section-title span{width:24px;height:24px;min-width:24px;min-height:24px;display:grid;place-items:center;border-radius:7px;background:#0b877b;color:#fff;font-size:12px;font-weight:900;line-height:1}
+#app .ap-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;width:100%;margin:0;padding:6px 10px;box-sizing:border-box;align-items:center}
+#app .ap-field{display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0;color:#526a80;font-size:10px;font-weight:850}
+#app .ap-field label{display:block;min-height:0;margin:0 0 3px;color:#526a80;font-size:10px;font-weight:850;line-height:1.05}
+#app .ap-field input:not([type=checkbox]),#app .ap-field select,#app .ap-field textarea{
+  width:100%;min-width:0;max-width:100%;height:var(--dlm-control-height)!important;
+  min-height:var(--dlm-control-height)!important;max-height:var(--dlm-control-height)!important;
+  box-sizing:border-box;border:1px solid #cfdbe7;border-radius:6px;background:#fff;
+  color:#29445f;padding:0 8px;font-family:inherit;font-size:12px;font-weight:400;outline:none;
+}
+#app .ap-field textarea{height:var(--dlm-clinical-textarea-height,72px)!important;min-height:var(--dlm-clinical-textarea-height,72px)!important;max-height:var(--dlm-clinical-textarea-height,72px)!important;padding:7px 8px;resize:vertical;font-size:10px;line-height:1.35}
+#app .ap-field input:focus,#app .ap-field select:focus,#app .ap-field textarea:focus{border-color:#6ecbc3;box-shadow:0 0 0 2px rgba(11,135,123,.08);outline:none}
+#app .ap-field input:hover,#app .ap-field select:hover,#app .ap-field textarea:hover{border-color:#b9cddd;background:#fcfeff}
+#app .ap-field input[readonly]{background:#eef4fb;color:#526a80;font-weight:700;cursor:not-allowed}
+#app .ap-field.full{grid-column:1/-1}
+#app .ap-note{margin:0;padding:5px 10px;color:#7a8da1;font-size:9px;line-height:1.35}
+#app .ap-specification-note{padding:5px 10px 2px}
+#app .ap-actions{
+  position:relative;z-index:4;width:100%;min-width:0;min-height:var(--dlm-action);height:var(--dlm-action);
+  display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:0 4px;
+  border-top:1px solid #e1e8f0;box-sizing:border-box;background:#fff;overflow:visible;
+}
+#app .ap-actions button{height:var(--dlm-action-button);min-height:var(--dlm-action-button);max-height:var(--dlm-action-button);border-radius:7px;padding:0 14px;font-family:inherit;font-size:10px;font-weight:850;cursor:pointer;box-sizing:border-box}
+#app .ap-actions button[type=button]{background:#fff;border:1px solid #cfdbe7;color:#173d68}
+#app .ap-actions button[type=submit]{background:#0b877b;border:1px solid #0b877b;color:#fff;box-shadow:0 4px 10px rgba(11,135,123,.12)}
+#app .ap-actions button:disabled{opacity:.65;cursor:wait}
+#app .ap-info{width:13px;height:13px;margin-left:2px;border-color:#8da7bd;background:#f5f8fc;color:#386b91;font-size:9px}
+#app .ap-info::after{font-size:10px}
+#app .ap-repeat-row{gap:6px}
+#app .ap-repeat-row input,#app .ap-repeat-row select{height:var(--dlm-control-height);min-height:var(--dlm-control-height);max-height:var(--dlm-control-height);font-size:11px}
+#app .ap-gallery-card{border-color:#dbe5ef;border-radius:7px;background:#fbfdff}
+#app .ap-gallery-card strong{font-size:10px}
+#app .ap-gallery-card label{font-size:9px}
+#app .ap-gallery-add select,#app .ap-gallery-add input{font-size:10px}
+@media(max-width:900px){
+ #app .ap-page{height:100%;min-height:0;grid-template-rows:var(--dlm-page-header) minmax(0,1fr) var(--dlm-action);overflow:hidden}
+ #app .ap-scroll{height:auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+ #app .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .ap-actions{position:relative;bottom:auto;grid-row:3;flex:0 0 var(--dlm-action)}
+}
+@media(max-width:560px){
+ #app .ap-grid{grid-template-columns:minmax(0,1fr)}
+ #app .ap-field.full{grid-column:auto}
+ #app .ap-header{gap:6px}
+ #app .ap-repeat-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #app .ap-repeat-row .ap-remove-row{grid-column:2;justify-self:end}
+}
+
+/* PR374: keep the custom Therapeutic Category input beside its dropdown. */
+#app .ap-field.ap-therapeutic-category{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:4px 8px}
+#app .ap-field.ap-therapeutic-category>label{grid-column:1/-1}
+@media(max-width:760px){#app .ap-field.ap-therapeutic-category{grid-column:1/-1}}
+@media(max-width:520px){#app .ap-field.ap-therapeutic-category{grid-column:auto;grid-template-columns:minmax(0,1fr)}}

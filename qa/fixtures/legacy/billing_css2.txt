@@ -1,0 +1,1813 @@
+/* PR-118 — universal landing row/scroll contract, page-local. */
+/* PR-67 CORRECTED — Doctors & Schedules visual contract copied to Billing.
+ * Business columns, filters, API and JS remain isolated to this module.
+ */
+.dlm-billing-page.dlm-landing-page{width:100%;height:100%;min-width:0;min-height:0;box-sizing:border-box;margin:0;padding:0 .75%;display:grid;grid-template-rows:6vh auto minmax(0,1fr);row-gap:0;color:#20364f;background:#fff;border:1px solid #dbe5ef;border-radius:10px;box-shadow:0 3px 12px rgba(34,58,85,.045);overflow:hidden;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-header,.dlm-billing-page.dlm-landing-page .dlm-billing-filter,.dlm-billing-page.dlm-landing-page .dlm-billing-record{background:transparent;border:0;border-radius:0;box-shadow:none;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-header{min-width:0;width:100%;height:6vh;min-height:6vh;max-height:6vh;padding:3px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #e1e8f0;overflow:hidden;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-header h1{margin:0;font-size:16px;line-height:1.05;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-module-kicker{display:none!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-actions{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-actions button{height:29px;min-height:29px;padding:0 10px;border-radius:7px;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;background:#0b877b;color:#fff;border:1px solid #0b877b;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter{min-width:0;padding:2px 8px 3px;border-bottom:1px solid #e1e8f0;overflow:visible;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-head{min-height:19px;height:19px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-head strong{font-size:9.5px;line-height:1;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-head .small-btn{height:25px;min-height:25px;padding:0 8px;font-size:7.8px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-grid{min-width:0;display:grid;grid-template-columns:minmax(170px,1.4fr) repeat(5,minmax(100px,1fr)) auto;gap:4px;margin-top:2px;align-items:end;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-field{min-width:0;}.dlm-billing-page.dlm-landing-page .dlm-date-range{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;min-width:0;}.dlm-billing-page.dlm-landing-page .dlm-date-range input{min-width:0;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-field label{display:block;font-size:7.5px;line-height:1;white-space:nowrap;margin:0 0 1px;color:#5c7086;font-weight:750;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-field input,.dlm-billing-page.dlm-landing-page .dlm-billing-field select{width:100%;height:27px;min-height:27px;box-sizing:border-box;border:1px solid #cfdbe7;border-radius:6px;background:#fff;padding:0 7px;color:#29445f;font-size:8.5px;min-width:0;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-actions{height:27px;display:flex;align-items:center;justify-content:flex-end;gap:4px;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-filter-actions .small-btn{height:27px;min-height:27px;padding:0 8px;font-size:7.8px;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-record{min-width:0;min-height:0;width:100%;height:100%;display:grid;grid-template-rows:30px minmax(0,1fr) 30px;overflow:hidden;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-record-head{min-width:0;height:30px;min-height:30px;padding:3px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #e1e8f0;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-record-head>div:first-child{display:flex;align-items:center;gap:6px;min-width:0;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-record-head strong{font-size:11px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-record-head span{font-size:8.5px;color:#718198;}
+.dlm-billing-page.dlm-landing-page .dlm-table-toolbar{display:flex;align-items:center;gap:5px;}
+.dlm-billing-page.dlm-landing-page .dlm-table-toolbar button{height:25px;min-height:25px;padding:0 8px;font-size:8.5px;font-weight:800;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-columns-wrap{position:relative;}
+.dlm-billing-page.dlm-landing-page .dlm-columns-panel{display:none;position:absolute;right:0;top:31px;width:min(300px,calc(100vw - 28px));max-height:330px;overflow:auto;background:#fff;border:1px solid #d6e2ed;border-radius:8px;box-shadow:0 12px 28px rgba(29,54,80,.14);padding:9px;z-index:100;}
+.dlm-billing-page.dlm-landing-page .dlm-columns-panel:not([hidden]){display:block;}
+.dlm-billing-page.dlm-landing-page .dlm-columns-panel > strong{display:block;font-size:9px;color:#334c65;padding-bottom:6px;border-bottom:1px solid #edf2f7;}
+.dlm-billing-page.dlm-landing-page .dlm-columns-list{display:grid;gap:5px;margin-top:6px;}
+.dlm-billing-page.dlm-landing-page .dlm-column-row{display:grid;grid-template-columns:16px minmax(0,1fr) 50px;gap:5px;align-items:center;padding:3px 0;}
+.dlm-billing-page.dlm-landing-page .dlm-column-row > span{font-size:8.5px;color:#526a80;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-column-row input[type=checkbox]{width:13px;height:13px;margin:0;}
+.dlm-billing-page.dlm-landing-page .dlm-column-move{display:flex;gap:3px;justify-content:flex-end;}
+.dlm-billing-page.dlm-landing-page .dlm-column-move button{width:23px;height:22px;min-height:22px;padding:0;border:1px solid #ccd8e4;background:#fff;border-radius:5px;font-size:11px;line-height:1;cursor:pointer;}
+.dlm-billing-page.dlm-landing-page .dlm-column-move button:disabled{opacity:.35;cursor:not-allowed;}
+.dlm-billing-page.dlm-landing-page #blBody{min-width:0;min-height:0;width:100%;height:100%;overflow-y:hidden;overflow-x:hidden;scrollbar-gutter:auto;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:9px;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table th,.dlm-billing-page.dlm-landing-page .dlm-billing-table td{white-space:nowrap;padding:3px 6px;overflow:hidden;text-overflow:ellipsis;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table th{position:sticky;top:0;z-index:1;height:26px;background:#f5f8fc;color:#5b6f84;text-align:left;font-size:8.5px;font-weight:800;border-bottom:1px solid #d9e4ee;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table td{height:32px;border-bottom:1px solid #e7edf3;vertical-align:middle;color:#334c65;font-size:9px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table tr:last-child td{border-bottom:0;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table td b,.dlm-billing-page.dlm-landing-page .dlm-billing-table td small,.dlm-billing-page.dlm-landing-page .dlm-billing-table td button,.dlm-billing-page.dlm-landing-page .dlm-billing-table td span{font-size:9px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table td small{display:block;color:#718198;margin-top:1px;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table button{height:24px;min-height:24px;padding:0 6px;border-radius:6px;white-space:nowrap;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-purpose,.dlm-billing-page.dlm-landing-page .dlm-booking-badge,.dlm-billing-page.dlm-landing-page .dlm-billing-badge,.dlm-billing-page.dlm-landing-page .dlm-appointment-badge,.dlm-billing-page.dlm-landing-page .dlm-queue-badge{display:inline-flex;align-items:center;width:max-content;padding:2px 5px;border-radius:999px;font-size:9px!important;font-weight:800;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-empty{display:grid;place-items:center;min-height:96px;padding:16px;text-align:center;color:#718198;font-size:9px;}
+@media(max-width:1250px){.dlm-billing-page.dlm-landing-page .dlm-billing-filter-grid{grid-template-columns:minmax(160px,1.25fr) repeat(5,minmax(95px,1fr)) auto;}}
+@media(max-width:1050px){.dlm-billing-page.dlm-landing-page .dlm-billing-filter-grid{grid-template-columns:repeat(4,minmax(120px,1fr));}.dlm-billing-page.dlm-landing-page .dlm-billing-filter-actions{grid-column:4;}}
+@media(max-width:820px){.dlm-billing-page.dlm-landing-page{height:auto;min-height:0;padding-left:.75%;padding-right:.75%;overflow:visible;display:flex;flex-direction:column;}.dlm-billing-page.dlm-landing-page .dlm-billing-header{height:auto;min-height:6vh;max-height:none;flex-wrap:wrap;}.dlm-billing-page.dlm-landing-page .dlm-billing-actions{width:100%;justify-content:flex-end;}.dlm-billing-page.dlm-landing-page .dlm-billing-filter-grid{grid-template-columns:1fr;}.dlm-billing-page.dlm-landing-page .dlm-billing-filter-actions{grid-column:auto;justify-content:flex-end;}.dlm-billing-page.dlm-landing-page .dlm-billing-record{height:auto;grid-template-rows:32px minmax(220px,1fr) 30px;overflow:visible;}.dlm-billing-page.dlm-landing-page #blBody{max-height:360px;overflow:auto;}}
+
+@media(max-width:820px){.dlm-billing-page.dlm-landing-page #blBody{max-height:360px;overflow:auto;}}
+
+/* PR-114 — canonical Visit Record pagination geometry, page-local implementation. */
+.dlm-visitrecord-pager{width:100%;height:30px;min-height:30px;max-height:30px;box-sizing:border-box;position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;padding:1px 8px;border-top:1px solid #e1e8f0;overflow:visible;}
+.dlm-visitrecord-pager>span{font-size:8px;color:#718198;}
+.dlm-visitrecord-pager > div{display:flex;align-items:center;gap:4px;overflow:visible;}
+.dlm-visitrecord-pager .small-btn{height:24px;min-height:24px;min-width:24px;padding:0 6px;font-size:8px;}
+.dlm-visitrecord-pager .dlm-page-size{display:flex;align-items:center;gap:4px;margin-left:4px;flex:0 0 auto;}
+.dlm-visitrecord-pager .dlm-page-size-select{height:24px;min-height:24px;}
+
+/* PR-119 — selected-page-size row-slot fit. No typography is changed by this block. */
+#blBody.dlm-natural-overflow{overflow-y:auto!important;overflow-x:hidden!important;}
+.dlm-billing-table{height:auto!important;min-height:0;}
+.dlm-billing-table tbody tr.dlm-fit-row{height:var(--dlm-fit-row-height)!important;min-height:0!important;}
+.dlm-billing-table tbody tr.dlm-fit-row td{height:var(--dlm-fit-row-height)!important;min-height:0!important;box-sizing:border-box!important;vertical-align:middle!important;}
+.dlm-billing-table tbody{height:auto!important;min-height:0!important;}
+
+/* PR-114 — canonical Visit Record pagination controls, page-local. */
+.dlm-visitrecord-pager > div{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:4px!important;min-width:0!important;overflow:visible!important;margin-left:auto!important;}
+.dlm-page-size{display:flex!important;align-items:center!important;gap:4px!important;margin-left:4px!important;flex:0 0 auto!important;}
+.dlm-page-size label{font-size:7.5px!important;color:#718198!important;font-weight:700!important;white-space:nowrap!important;}
+.dlm-page-size-select{height:24px!important;min-height:24px!important;border:1px solid #cfdbe7!important;border-radius:6px!important;background:#fff!important;color:#173d68!important;padding:0 18px 0 6px!important;font-size:8px!important;font-weight:800!important;}
+
+/* PR-118 — page-local scrollbar owner; pagination is never the scroll container. */
+.dlm-billing-page.dlm-landing-page .dlm-billing-record{overflow:hidden!important;grid-template-rows:30px minmax(0,1fr) 30px!important;}
+.dlm-billing-page.dlm-landing-page #blBody{min-width:0!important;min-height:0!important;overflow-y:hidden!important;overflow-x:hidden!important;}
+.dlm-billing-page.dlm-landing-page #blBody.dlm-natural-overflow{overflow-y:auto!important;overflow-x:hidden!important;}
+
+
+/* PR-119 — canonical Patients pagination skin, page-local. */
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager{height:30px!important;min-height:30px!important;max-height:30px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;padding:1px 8px!important;background:#fff!important;border-top:1px solid #e1e8f0!important;box-sizing:border-box!important;overflow:visible!important;position:relative!important;z-index:20!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager>span{font-size:8px!important;color:#718198!important;white-space:nowrap!important;flex:0 0 auto!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .dlm-visitrecord-page-buttons{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:4px!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .dlm-page-size{display:flex!important;align-items:center!important;gap:4px!important;margin-left:4px!important;flex:0 0 auto!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .dlm-page-size label{font-size:7.5px!important;color:#718198!important;font-weight:700!important;white-space:nowrap!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .small-btn{height:24px!important;min-height:24px!important;min-width:24px!important;padding:0 6px!important;border:1px solid #cfdbe7!important;border-radius:6px!important;background:#fff!important;color:#173d68!important;font-size:8px!important;font-weight:800!important;line-height:1!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .small-btn.primary{background:#0b877b!important;color:#fff!important;border-color:#0b877b!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager .dlm-page-size-select{height:24px!important;min-height:24px!important;border:1px solid #cfdbe7!important;border-radius:6px!important;background:#fff!important;color:#173d68!important;padding:0 18px 0 6px!important;font-size:8px!important;font-weight:800!important;}
+
+
+/* PR-124 — fixed pagination sibling + page-size geometry. */
+.dlm-billing-page.dlm-landing-page .dlm-billing-record{height:100%!important;min-height:0!important;max-height:100%!important;display:grid!important;grid-template-rows:30px minmax(0,1fr) 30px!important;overflow:hidden!important;box-sizing:border-box!important;}
+.dlm-billing-page.dlm-landing-page #blBody{height:100%!important;min-height:0!important;max-height:none!important;overflow-y:hidden!important;overflow-x:hidden!important;box-sizing:border-box!important;}
+.dlm-billing-page.dlm-landing-page #blBody.dlm-natural-overflow{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table{height:auto!important;min-height:0!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table tbody{height:auto!important;min-height:0!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table tbody tr.dlm-fit-row{height:var(--dlm-fit-row-height)!important;min-height:0!important;box-sizing:border-box!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table tbody tr.dlm-fit-row>td{height:var(--dlm-fit-row-height)!important;min-height:0!important;box-sizing:border-box!important;vertical-align:middle!important;padding-top:0!important;padding-bottom:0!important;}
+.dlm-billing-page.dlm-landing-page .dlm-billing-table tbody tr.dlm-fit-row>td>button{height:min(24px,var(--dlm-fit-row-height))!important;min-height:0!important;max-height:var(--dlm-fit-row-height)!important;box-sizing:border-box!important;line-height:1!important;}
+.dlm-billing-page.dlm-landing-page .dlm-visitrecord-pager{height:30px!important;min-height:30px!important;max-height:30px!important;overflow:visible!important;position:relative!important;z-index:20!important;box-sizing:border-box!important;}
+
+
+/* PR-166 — finalized Create Bill UI. Page-local only; Billing landing shell is untouched. */
+.dlm-bill-create-page{width:100%;min-width:0;box-sizing:border-box;padding:0 .75%;background:#f6f9fc;color:#173d68;overflow:hidden;}
+.dlm-bill-create-shell{width:100%;min-width:0;display:flex;flex-direction:column;min-height:0;}
+.dlm-bill-create-header{height:6vh;min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 5px;border-bottom:1px solid #dbe6ef;box-sizing:border-box;background:#f8fafc;}
+.dlm-bill-create-title{display:flex;align-items:center;gap:10px;min-width:0}.dlm-bill-create-title h1{margin:0;font-size:19px;line-height:1;font-weight:850;letter-spacing:-.2px;color:#142e74;}.dlm-bill-title-icon{width:31px;height:31px;display:grid;place-items:center;border-radius:7px;background:#e5fbf8;border:1px solid #c3eee8;color:#13a993;font-size:18px;font-weight:900;}
+.dlm-create-back{height:35px;padding:0 16px;border:1px solid #cfdae7;border-radius:7px;background:#fff;color:#173d68;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.dlm-bill-form{display:flex;flex-direction:column;gap:10px;padding:8px 0 7px;min-height:0;}
+.dlm-bill-context-card,.dlm-bill-section-card{background:#fff;border:1px solid #d9e5ef;border-radius:8px;box-shadow:0 1px 4px rgba(32,68,100,.05);}
+.dlm-bill-context-card{display:grid;grid-template-columns:2.15fr 1.1fr 1.25fr 1.05fr 1.05fr 1.15fr 1.22fr;min-height:104px;overflow:hidden;}
+.dlm-patient-context{display:flex;align-items:center;gap:11px;padding:9px 12px;min-width:0;border-right:1px solid #e0e9f1;}.dlm-patient-avatar{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#e7fbf7;color:#0e9888;font-size:18px;font-weight:850;flex:0 0 auto;}.dlm-patient-context-main{min-width:0;position:relative;}.dlm-patient-name{font-size:14px;font-weight:850;color:#112f72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.dlm-patient-meta{margin-top:5px;color:#557086;font-size:9.7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dlm-bill-label{font-size:9px;color:#536b82;font-weight:800;margin-bottom:6px;line-height:1;white-space:nowrap;}.dlm-bill-patient-search{position:absolute;left:61px;right:0;top:0;opacity:.001;height:1px;pointer-events:none}.dlm-bill-patient-search input{position:absolute;}
+.dlm-context-field{padding:10px 10px;min-width:0;border-right:1px solid #e0e9f1;display:flex;flex-direction:column;justify-content:center;}.dlm-context-field:last-child{border-right:0}.dlm-vertical-choice{display:grid;gap:5px}.dlm-vertical-choice label,.dlm-horizontal-choice label,.dlm-mode-toggle label{height:25px;display:flex;align-items:center;gap:6px;border:1px solid #d3dfeb;border-radius:6px;background:#fff;color:#203e60;font-size:9.2px;font-weight:800;padding:0 7px;cursor:pointer;white-space:nowrap;}.dlm-vertical-choice label.selected,.dlm-horizontal-choice label.selected{border-color:#12ad9b;background:#effcf9}.dlm-vertical-choice input,.dlm-horizontal-choice input,.dlm-mode-toggle input{display:none}.choice-dot{width:11px;height:11px;border-radius:50%;border:2px solid #879caf;box-sizing:border-box;flex:0 0 auto}.selected .choice-dot{border:3px solid #11a994;background:#fff;box-shadow:inset 0 0 0 2px #fff}.dlm-horizontal-choice{display:grid;grid-template-columns:1fr 1fr;gap:5px}.dlm-horizontal-choice label{height:35px;justify-content:center;padding:0 5px;gap:4px}.dlm-horizontal-choice label span:nth-last-child(1){font-size:9px}.dlm-mode-toggle{display:grid;grid-template-columns:1fr 1fr;border:1px solid #ccd9e5;border-radius:24px;padding:2px;background:#fff;gap:2px}.dlm-mode-toggle label{height:30px;border:0;border-radius:18px;justify-content:center;padding:0 7px;font-size:9.3px}.dlm-mode-toggle label.selected{background:#0b907e;color:#fff;border:0}.dlm-mode-toggle .choice-dot{border-color:#b6d8d1}.dlm-mode-toggle label.selected .choice-dot{border-color:#fff;background:transparent;box-shadow:none}.dlm-compact-control{width:100%;height:33px;min-height:33px;box-sizing:border-box;border:1px solid #cddae7;border-radius:6px;background:#fff;color:#173d68;font-size:9.6px;font-weight:750;padding:0 8px;min-width:0;outline:0}.dlm-compact-control:disabled{background:#f4f7fa;color:#8394a6}.dlm-control-meta{margin-top:4px;font-size:8px;color:#77899c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.req{color:#ed3349}.dlm-create-message{min-height:0;padding:0 2px;color:#c12a3b;font-size:9.5px;font-weight:750}.dlm-create-message:empty{display:none;}
+.dlm-bill-section-card{padding:8px 11px;min-width:0}.dlm-section-heading{height:30px;display:flex;align-items:center;gap:8px;min-width:0}.dlm-section-heading h2{margin:0;font-size:13px;line-height:1;color:#16366e;font-weight:850}.dlm-section-heading em{font-size:9px;color:#76879a;font-style:normal;font-weight:650}.dlm-section-icon{width:25px;height:25px;border-radius:6px;display:grid;place-items:center;background:#edf6ff;color:#1064db;font-size:15px;font-weight:900;flex:0 0 auto}.dlm-purpose-section{padding-bottom:9px}.dlm-purpose-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:3px}.dlm-purpose-card{height:67px;border:1px solid #d4e0ea;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#fff;cursor:pointer;color:#1a376c;position:relative}.dlm-purpose-card.selected{border-color:#12ad9b;background:#f0fcfa;box-shadow:inset 0 0 0 1px #86ddd2}.dlm-purpose-card input{display:none}.dlm-purpose-card .purpose-icon{font-size:21px;line-height:1;color:#146de2}.dlm-purpose-card:nth-child(4) .purpose-icon{color:#6179e6}.dlm-purpose-card:nth-child(5) .purpose-icon{color:#ea4976}.dlm-purpose-card:nth-child(3) .purpose-icon{color:#1470dc}.dlm-purpose-card b{font-size:10px;font-weight:850;text-align:center;line-height:1.05}.dlm-purpose-card.is-procedure.selected{background:#eef7ff;border-color:#4287e9;}
+.dlm-bill-work-grid{display:grid;grid-template-columns:minmax(0,1fr) 357px;gap:10px;min-width:0;min-height:0}.dlm-bill-left-column{display:flex;flex-direction:column;gap:10px;min-width:0}.dlm-bill-right-column{display:flex;flex-direction:column;gap:10px;min-width:0}.dlm-items-card{min-width:0}.dlm-item-toolbar{margin-left:auto;display:flex;align-items:center;gap:7px;min-width:0}.dlm-item-search{position:relative;width:290px}.dlm-item-search>span{position:absolute;left:10px;top:7px;color:#57718b;font-size:13px;z-index:1}.dlm-item-search input{width:100%;height:34px;box-sizing:border-box;border:1px solid #cedbe7;border-radius:6px;padding:0 9px 0 27px;color:#29445f;font-size:9.4px;outline:0}.dlm-outline-action{height:34px;border:1px solid #3f6ef1;border-radius:6px;background:#fff;color:#1e5ee8;padding:0 12px;font-size:9.6px;font-weight:850;white-space:nowrap;cursor:pointer}.dlm-outline-action.compact{height:28px;font-size:8.8px;padding:0 9px;margin-left:auto}.dlm-item-tabs{display:grid;grid-template-columns:1fr 1.1fr 1fr 1fr;margin-top:5px;border:1px solid #d8e3ed;border-radius:7px 7px 0 0;overflow:hidden}.dlm-item-tab{height:34px;border:0;border-right:1px solid #d8e3ed;background:#f8fbfe;color:#1d3e70;font-size:9.2px;font-weight:850;cursor:pointer}.dlm-item-tab:last-child{border-right:0}.dlm-item-tab.active{background:#e9fbf8;color:#0a8d7c;box-shadow:inset 0 -2px 0 #10a992}.dlm-item-tab span{opacity:.8}.dlm-item-table-wrap{border:1px solid #d8e3ed;border-top:0;border-radius:0 0 7px 7px;overflow:hidden;min-height:150px}.dlm-item-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}.dlm-item-table th{height:27px;background:#f4f8fb;border-bottom:1px solid #d8e3ed;text-align:left;color:#5a6f84;font-size:8px;font-weight:850;padding:0 7px;white-space:nowrap}.dlm-item-table td{height:36px;border-bottom:1px solid #e5ebf1;color:#29445f;font-size:8.6px;padding:4px 7px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dlm-item-table tr:last-child td{border-bottom:0}.dlm-item-table th:nth-child(1),.dlm-item-table td:nth-child(1){width:4%}.dlm-item-table th:nth-child(2),.dlm-item-table td:nth-child(2){width:22%}.dlm-item-table th:nth-child(3),.dlm-item-table td:nth-child(3){width:13%}.dlm-item-table th:nth-child(4),.dlm-item-table td:nth-child(4){width:10%}.dlm-item-table th:nth-child(5),.dlm-item-table td:nth-child(5){width:8%}.dlm-item-table th:nth-child(6),.dlm-item-table td:nth-child(6){width:12%}.dlm-item-table th:nth-child(7),.dlm-item-table td:nth-child(7){width:10%}.dlm-item-table th:nth-child(8),.dlm-item-table td:nth-child(8){width:12%}.dlm-item-table th:nth-child(9),.dlm-item-table td:nth-child(9){width:9%}.cell-input,.cell-select{width:100%;height:28px;box-sizing:border-box;border:1px solid #d1deea;border-radius:5px;background:#fff;color:#173d68;font-size:8.6px;padding:0 5px;outline:0}.dlm-row-icon{border:0;background:transparent;font-size:13px;cursor:pointer;padding:0 4px}.dlm-row-icon.edit{color:#1d63e7}.dlm-row-icon.delete{color:#ef3346}.dlm-item-empty{height:104px;display:flex;align-items:center;justify-content:center;color:#7b8c9f;font-size:9px}.dlm-item-suggestions{position:absolute;left:0;right:0;top:36px;background:#fff;border:1px solid #cad8e4;border-radius:7px;box-shadow:0 10px 24px rgba(28,55,82,.12);z-index:30;max-height:240px;overflow:auto}.dlm-picker-row{width:100%;border:0;border-bottom:1px solid #ebf0f5;background:#fff;text-align:left;padding:9px 11px;display:flex;justify-content:space-between;gap:10px;color:#173d68;cursor:pointer}.dlm-picker-row:hover{background:#f3f9fd}.dlm-picker-row span{display:flex;flex-direction:column;gap:2px}.dlm-picker-row b{font-size:9.4px}.dlm-picker-row small{font-size:8px;color:#718198}.dlm-picker-row strong{font-size:9px}.dlm-item-picker{position:fixed;inset:0;background:rgba(16,33,55,.22);display:grid;place-items:center;z-index:200}.dlm-item-picker[hidden]{display:none}.dlm-item-picker-panel{width:min(520px,90vw);max-height:min(640px,82vh);overflow:hidden;background:#fff;border:1px solid #ccd9e5;border-radius:10px;box-shadow:0 20px 60px rgba(17,45,75,.22)}.dlm-picker-head{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #e2e9ef;color:#16366e}.dlm-picker-head b{font-size:12px}.dlm-picker-head button{border:0;background:transparent;font-size:20px;color:#718198;cursor:pointer}.dlm-picker-panel #blPickerList{overflow:auto;max-height:calc(min(640px,82vh) - 48px)}.dlm-picker-empty,.dlm-typeahead-empty{padding:16px;text-align:center;color:#718198;font-size:9px}
+.dlm-bottom-left-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}.dlm-adjust-card,.dlm-notes-card{min-height:166px}.dlm-adjust-head,.dlm-adjust-row{display:grid;grid-template-columns:32px 94px minmax(0,1fr) 105px 36px;align-items:center;gap:6px}.dlm-adjust-head{height:24px;border:1px solid #dde6ee;border-bottom:0;border-radius:6px 6px 0 0;background:#f4f8fb;color:#586e83;font-size:8px;font-weight:850;padding:0 7px;box-sizing:border-box}.dlm-adjust-row{min-height:40px;border:1px solid #e1e8ee;border-top:0;padding:4px 7px;box-sizing:border-box}.dlm-adjust-row span{font-size:8.5px}.dlm-adjust-row input,.dlm-adjust-row select{height:28px;min-width:0;border:1px solid #d0dde8;border-radius:5px;padding:0 6px;background:#fff;color:#29445f;font-size:8.4px}.dlm-adjust-empty{height:100px;display:grid;place-items:center;color:#8090a0;font-size:9px}.dlm-notes-card{position:relative}.dlm-notes-card textarea{width:100%;height:111px;box-sizing:border-box;resize:none;border:1px solid #d0dde8;border-radius:6px;padding:9px;color:#29445f;font-size:9px;outline:0}.dlm-note-count{position:absolute;right:14px;bottom:9px;color:#8796a5;font-size:8px}
+.dlm-summary-card{padding-bottom:10px}.dlm-summary-lines{display:grid;gap:0;margin-top:4px}.dlm-summary-lines>div{height:30px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6edf3;color:#173d68;font-size:10px}.dlm-summary-lines b{font-size:10px}.dlm-summary-total{height:46px;margin-top:6px;background:#eefaf7;border-radius:7px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#173d68}.dlm-summary-total span{font-size:12px;font-weight:850}.dlm-summary-total b{font-size:18px;color:#0c907d}.dlm-payment-card{min-height:243px}.dlm-payment-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 8px}.dlm-payment-grid label{display:block;color:#4d657e;font-size:8.5px;font-weight:850;margin-bottom:4px}.dlm-payment-grid input,.dlm-payment-grid select{width:100%;height:34px;box-sizing:border-box;border:1px solid #cddae6;border-radius:6px;background:#fff;color:#173d68;padding:0 8px;font-size:9px;min-width:0;outline:0}.dlm-payment-wide{grid-column:1 / -1}.dlm-balance{height:36px;margin-top:9px;border-radius:7px;background:#e9fbf7;display:flex;align-items:center;gap:7px;padding:0 9px;color:#173d68}.dlm-balance .balance-icon{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#10a68f;color:#fff;font-size:12px;font-weight:900}.dlm-balance span:nth-child(2){font-size:9.4px;font-weight:850}.dlm-balance b{margin-left:auto;font-size:14px;color:#0d927e}.dlm-bill-form-actions{height:48px;display:flex;justify-content:flex-end;align-items:center;gap:9px;padding-top:1px}.dlm-footer-btn{height:36px;border-radius:7px;padding:0 17px;border:1px solid #cfdbe7;background:#fff;font-size:9.6px;font-weight:850;cursor:pointer}.dlm-footer-btn.reset{color:#1d5ee3;border-color:#4b78e8}.dlm-footer-btn.cancel{color:#eb3b44;border-color:#eb5f69}.dlm-footer-btn.create{background:#0c8f7c;color:#fff;border-color:#0c8f7c;min-width:132px}.dlm-footer-btn:disabled{opacity:.45;cursor:not-allowed}
+.dlm-typeahead-row{width:100%;display:flex;flex-direction:column;gap:2px;border:0;border-bottom:1px solid #e5ebf0;background:#fff;text-align:left;padding:7px 9px;cursor:pointer}.dlm-typeahead-row:hover{background:#f3f9fd}.dlm-typeahead-row b{font-size:9px;color:#1a376c}.dlm-typeahead-row small{font-size:7.8px;color:#73869a}
+@media(max-width:1250px){.dlm-bill-context-card{grid-template-columns:2fr 1fr 1.15fr .95fr .95fr 1.05fr 1.1fr}.dlm-bill-work-grid{grid-template-columns:minmax(0,1fr) 330px}.dlm-purpose-card{height:61px}.dlm-item-search{width:235px}.dlm-section-heading h2{font-size:12px}.dlm-payment-card{min-height:232px}}
+@media(max-width:1080px){.dlm-bill-create-page{overflow:visible}.dlm-bill-context-card{grid-template-columns:2fr 1fr 1fr 1fr;}.dlm-context-field{min-height:78px}.dlm-patient-context{grid-column:span 2}.dlm-mode-field{grid-column:span 1}.dlm-bill-work-grid{grid-template-columns:1fr}.dlm-bill-right-column{display:grid;grid-template-columns:1fr 1fr}.dlm-bottom-left-grid{grid-template-columns:1fr 1fr}.dlm-purpose-cards{grid-template-columns:repeat(3,1fr)}.dlm-item-toolbar{width:100%}.dlm-item-search{flex:1;width:auto}}
+@media(max-width:760px){.dlm-bill-create-page{overflow:visible}.dlm-bill-create-header{height:auto;min-height:54px;flex-wrap:wrap;padding:7px 2px}.dlm-bill-context-card{grid-template-columns:1fr}.dlm-patient-context{grid-column:auto;border-right:0;border-bottom:1px solid #e0e9f1}.dlm-context-field{border-right:0;border-bottom:1px solid #e0e9f1}.dlm-purpose-cards{grid-template-columns:repeat(2,1fr)}.dlm-bill-right-column,.dlm-bottom-left-grid{display:grid;grid-template-columns:1fr}.dlm-section-heading{height:auto;min-height:30px;align-items:flex-start;flex-wrap:wrap}.dlm-item-toolbar{margin-left:0;width:100%}.dlm-item-search{width:100%}.dlm-item-table-wrap{overflow:auto}.dlm-item-table{min-width:850px}}
+/* PR-166 corrective interactions */
+.dlm-bill-patient-search{position:relative!important;left:auto!important;right:auto!important;top:auto!important;opacity:1!important;height:30px!important;margin-top:6px;pointer-events:auto!important}.dlm-bill-patient-search input{position:relative!important;width:100%;height:30px;border:1px solid #cddae6;border-radius:6px;padding:0 8px;background:#fff;color:#173d68;font-size:9px;box-sizing:border-box;outline:0}.dlm-bill-patient-search input[type=hidden]{display:none!important}.dlm-bill-typeahead{position:absolute;left:0;right:0;top:32px;z-index:80;background:#fff;border:1px solid #ccd9e5;border-radius:7px;box-shadow:0 10px 24px rgba(28,55,82,.14);overflow:hidden;max-height:220px}.dlm-journey-suggestions{position:absolute;left:0;right:0;top:58px;z-index:90;background:#fff;border:1px solid #ccd9e5;border-radius:7px;box-shadow:0 10px 24px rgba(28,55,82,.14);overflow:auto;max-height:220px}.dlm-journey-option{width:100%;display:flex;flex-direction:column;gap:2px;border:0;border-bottom:1px solid #e7edf3;background:#fff;text-align:left;padding:8px 9px;cursor:pointer;color:#173d68}.dlm-journey-option:hover{background:#f4f9fd}.dlm-journey-option b{font-size:9px}.dlm-journey-option span,.dlm-journey-option small{font-size:7.8px;color:#718198}.dlm-inline-item-option{width:100%;height:34px;display:flex;align-items:center;justify-content:space-between;gap:7px;border:0;border-bottom:1px solid #e7edf3;background:#fff;padding:0 8px;text-align:left;color:#173d68;cursor:pointer}.dlm-inline-item-option:hover{background:#f4f9fd}.dlm-inline-item-option b{font-size:8.7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dlm-inline-item-option span{font-size:7.8px;color:#718198;white-space:nowrap}.dlm-item-suggestions:empty{display:none}
+
+/* PR-166-R1 — Create Bill structural correction.
+ * Root causes found by forensic review:
+ * 1) the right column used <aside>, which inherited ApplicationCore.css fixed-sidebar rules;
+ * 2) the action bar used <footer>, which inherited application-footer rules.
+ * Both semantic elements are intentionally neutralized by switching to divs in Billing.js.
+ */
+.dlm-bill-create-page{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding:0 .75%!important;}
+.dlm-bill-create-shell{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;}
+.dlm-bill-create-header{flex:0 0 6vh!important;}
+.dlm-bill-form{flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;padding:8px 0 7px!important;}
+.dlm-bill-context-card{flex:0 0 104px!important;}
+.dlm-purpose-section{flex:0 0 auto!important;}
+.dlm-bill-work-grid{flex:1 1 auto!important;min-height:0!important;}
+.dlm-bill-left-column{min-height:0!important;}
+.dlm-items-card{flex:1 1 auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;}
+.dlm-items-card .dlm-item-tabs{flex:0 0 auto!important;}
+.dlm-items-card .dlm-item-table-wrap{flex:1 1 auto!important;min-height:120px!important;overflow:hidden!important;}
+.dlm-bill-right-column{position:static!important;inset:auto!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:10px!important;overflow:hidden!important;}
+.dlm-summary-card{flex:0 0 auto!important;}
+.dlm-payment-card{flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;}
+.dlm-bottom-left-grid{flex:0 0 166px!important;min-height:166px!important;}
+.dlm-bill-form-actions{flex:0 0 48px!important;height:48px!important;min-height:48px!important;max-height:48px!important;margin-top:auto!important;position:static!important;left:auto!important;right:auto!important;bottom:auto!important;background:transparent!important;border:0!important;}
+.dlm-bill-create-page .dlm-bill-form-actions button{position:static!important;}
+
+/* Existing Create Booking doctor typeahead visual contract reused for Billing. */
+.dlm-bill-doctor-search-wrap{position:relative!important;min-width:0!important;}
+.dlm-bill-doctor-search-wrap .dlm-compact-control{display:block!important;width:100%!important;}
+.dlm-bill-doctor-typeahead{position:absolute!important;left:0!important;right:0!important;top:38px!important;z-index:600!important;background:#fff!important;border:1px solid #cfdbe7!important;border-radius:7px!important;box-shadow:0 10px 22px rgba(29,54,80,.14)!important;padding:4px!important;max-height:240px!important;overflow:auto!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option{width:100%!important;display:flex!important;align-items:center!important;gap:7px!important;padding:7px!important;border:0!important;background:#fff!important;border-radius:6px!important;text-align:left!important;cursor:pointer!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option:hover{background:#f3f8fb!important;}
+.dlm-bill-doctor-typeahead .booking-avatar.doctor{width:27px!important;height:27px!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option b{font-size:8.5px!important;color:#23496d!important;display:block!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option small{font-size:7px!important;color:#7a8da1!important;margin-top:2px!important;display:block!important;}
+.dlm-doctor-picker-field{overflow:visible!important;}
+/* PR-166-R1 — typeahead must escape the context card without clipping. */
+.dlm-bill-context-card{position:relative!important;overflow:visible!important;z-index:50!important;}
+.dlm-purpose-section,.dlm-bill-work-grid{position:relative;z-index:1;}
+
+
+/* PR-166-R3 — locked single-container Create Bill geometry and control styling.
+ * Requirements: one content container, zero inter-card gaps, Visit Type/Mode match Bill Role,
+ * Visit/Journey ID precedes Booking ID, normal in-page action area, global application footer.
+ */
+.dlm-bill-create-page{height:100%!important;min-height:0!important;padding:0 .75%!important;background:#f6f9fc!important;overflow:hidden!important;}
+.dlm-bill-create-shell{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important;}
+.dlm-bill-create-header{height:6vh!important;min-height:48px!important;max-height:6vh!important;padding:0 5px!important;margin:0!important;background:#f8fafc!important;border-bottom:1px solid #dbe6ef!important;}
+.dlm-bill-form{height:auto!important;flex:1 1 auto!important;min-height:0!important;display:grid!important;grid-template-rows:104px 98px minmax(0,1fr) 4vh!important;gap:0!important;padding:0!important;border:1px solid #d9e5ef!important;border-radius:8px!important;background:#fff!important;box-shadow:0 1px 4px rgba(32,68,100,.05)!important;overflow:hidden!important;}
+.dlm-bill-form>.dlm-bill-context-card,.dlm-bill-form>.dlm-bill-section-card,.dlm-bill-form>.dlm-bill-work-grid,.dlm-bill-form>.dlm-create-message,.dlm-bill-form>.dlm-bill-form-actions{margin:0!important;}
+.dlm-bill-context-card{height:104px!important;min-height:104px!important;grid-template-columns:2.2fr 1.05fr 1.05fr 1fr 1fr 1.18fr 1.02fr!important;border:0!important;border-bottom:1px solid #dbe5ef!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;}
+.dlm-context-field,.dlm-patient-context{border-right:1px solid #e0e9f1!important;box-sizing:border-box!important;}
+.dlm-context-field:last-child{border-right:0!important;}
+.dlm-context-field{padding:9px 10px!important;justify-content:center!important;}
+.dlm-patient-context{padding:8px 12px!important;}
+.dlm-patient-avatar{width:50px!important;height:50px!important;}
+.dlm-bill-label{font-size:9px!important;margin-bottom:6px!important;}
+.dlm-vertical-choice{display:grid!important;grid-template-columns:1fr!important;gap:5px!important;}
+.dlm-vertical-choice label{height:28px!important;min-height:28px!important;justify-content:flex-start!important;padding:0 8px!important;font-size:9.2px!important;gap:6px!important;}
+.dlm-mode-choices label{width:100%!important;}
+.dlm-mode-toggle{display:grid!important;grid-template-columns:1fr!important;border:0!important;border-radius:0!important;padding:0!important;gap:5px!important;background:transparent!important;}
+.dlm-mode-toggle label{height:28px!important;min-height:28px!important;justify-content:flex-start!important;border:1px solid #d3dfeb!important;border-radius:6px!important;background:#fff!important;color:#203e60!important;padding:0 8px!important;font-size:9.2px!important;}
+.dlm-mode-toggle label.selected{background:#effcf9!important;color:#203e60!important;border-color:#12ad9b!important;}
+.dlm-mode-toggle label.selected .choice-dot{border-color:#11a994!important;background:#fff!important;box-shadow:inset 0 0 0 2px #fff!important;}
+.dlm-bill-form>.dlm-purpose-section{height:98px!important;min-height:98px!important;padding:7px 10px 8px!important;border:0!important;border-bottom:1px solid #dbe5ef!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;}
+.dlm-purpose-section .dlm-section-heading{height:28px!important;min-height:28px!important;}
+.dlm-purpose-cards{height:62px!important;margin-top:0!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:0!important;}
+.dlm-purpose-card{height:62px!important;border-radius:0!important;border-right:0!important;}
+.dlm-purpose-card:first-child{border-radius:6px 0 0 6px!important;}
+.dlm-purpose-card:last-child{border-right:1px solid #d4e0ea!important;border-radius:0 6px 6px 0!important;}
+.dlm-bill-work-grid{height:auto!important;min-height:0!important;grid-template-columns:minmax(0,1fr) 29%!important;gap:0!important;border-bottom:1px solid #dbe5ef!important;overflow:hidden!important;}
+.dlm-bill-left-column{display:grid!important;grid-template-rows:minmax(0,1fr) 142px!important;gap:0!important;min-width:0!important;min-height:0!important;}
+.dlm-bill-right-column{display:grid!important;grid-template-rows:190px minmax(0,1fr)!important;gap:0!important;min-width:0!important;min-height:0!important;overflow:hidden!important;border-left:1px solid #dbe5ef!important;}
+.dlm-items-card,.dlm-adjust-card,.dlm-notes-card,.dlm-summary-card,.dlm-payment-card{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;min-width:0!important;overflow:hidden!important;}
+.dlm-items-card{display:flex!important;flex-direction:column!important;min-height:0!important;padding:7px 10px 0!important;border-bottom:1px solid #dbe5ef!important;}
+.dlm-section-heading{height:30px!important;min-height:30px!important;}
+.dlm-item-toolbar{gap:6px!important;}
+.dlm-item-search{width:290px!important;}
+.dlm-item-tabs{margin-top:4px!important;border-radius:0!important;gap:0!important;}
+.dlm-item-tab{height:32px!important;}
+.dlm-item-table-wrap{min-height:0!important;flex:1 1 auto!important;border-radius:0!important;overflow:hidden!important;}
+.dlm-bottom-left-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;min-height:0!important;height:142px!important;}
+.dlm-adjust-card{border-right:1px solid #dbe5ef!important;padding:7px 10px 8px!important;}
+.dlm-notes-card{padding:7px 10px 8px!important;}
+.dlm-notes-card textarea{height:92px!important;}
+.dlm-summary-card{padding:7px 10px 8px!important;border-bottom:1px solid #dbe5ef!important;}
+.dlm-bill-right-column{grid-template-rows:200px minmax(0,1fr)!important;}
+.dlm-adjust-empty{height:72px!important;}
+.dlm-summary-lines{margin-top:2px!important;}
+.dlm-summary-lines>div{height:28px!important;}
+.dlm-summary-total{height:40px!important;margin-top:5px!important;}
+.dlm-payment-card{padding:7px 10px 8px!important;}
+.dlm-payment-grid{gap:7px 7px!important;}
+.dlm-payment-grid input,.dlm-payment-grid select{height:32px!important;}
+.dlm-balance{height:34px!important;margin-top:7px!important;}
+.dlm-create-message{position:absolute!important;left:-99999px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important;}
+.dlm-bill-form-actions{height:4vh!important;min-height:34px!important;max-height:4vh!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;padding:0 10px!important;border:0!important;background:#fff!important;}
+.dlm-bill-form-actions.v064-form-actions{border-top:0!important;padding-top:0!important;margin:0!important;position:static!important;box-shadow:none!important;}
+.dlm-bill-form-actions button{height:34px!important;min-height:34px!important;min-width:105px!important;border-radius:7px!important;font-size:9.5px!important;font-weight:850!important;padding:7px 14px!important;}
+.dlm-bill-form-actions button.primary{background:#08766d!important;border-color:#08766d!important;color:#fff!important;}
+.dlm-bill-form-actions button.secondary{background:#fff!important;border:1px solid #cfd8e3!important;color:#173d68!important;}
+.dlm-bill-form-actions button.secondary.danger{color:#b42318!important;border-color:#ef9fa6!important;background:#fff!important;}
+.dlm-bill-form-actions button:disabled{opacity:.45!important;cursor:not-allowed!important;}
+.dlm-bill-doctor-search-wrap{position:relative!important;}
+.dlm-bill-doctor-typeahead{top:35px!important;max-height:220px!important;z-index:700!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option{min-height:41px!important;}
+@media(max-width:1080px){.dlm-bill-form{height:auto!important;grid-template-rows:auto auto minmax(0,1fr) 4vh!important;overflow:visible!important;}.dlm-bill-context-card{height:auto!important;min-height:104px!important;grid-template-columns:2fr 1fr 1fr 1fr!important;}.dlm-patient-context{grid-column:span 2!important;}.dlm-bill-work-grid{grid-template-columns:1fr!important;overflow:visible!important;}.dlm-bill-right-column{border-left:0!important;border-top:1px solid #dbe5ef!important;display:grid!important;grid-template-columns:1fr 1fr!important;grid-template-rows:minmax(0,1fr)!important;}.dlm-bill-left-column{grid-template-rows:minmax(360px,1fr) 142px!important;}.dlm-items-card{min-height:360px!important;}.dlm-bill-right-column .dlm-payment-card{border-left:1px solid #dbe5ef!important;}.dlm-bill-create-page{overflow:auto!important;}.dlm-bill-create-shell{height:auto!important;}.dlm-bill-form{min-height:900px!important;}.dlm-bill-form-actions{position:static!important;}}
+@media(max-width:760px){.dlm-bill-context-card{grid-template-columns:1fr!important;}.dlm-patient-context{grid-column:auto!important;border-right:0!important;border-bottom:1px solid #dbe5ef!important;}.dlm-context-field{border-right:0!important;border-bottom:1px solid #dbe5ef!important;min-height:76px!important;}.dlm-bill-right-column{grid-template-columns:1fr!important;}.dlm-bill-right-column .dlm-payment-card{border-left:0!important;border-top:1px solid #dbe5ef!important;}.dlm-bill-form{min-height:1300px!important;}.dlm-item-search{width:100%!important;}.dlm-item-toolbar{width:100%!important;flex-wrap:wrap!important;}.dlm-purpose-cards{grid-template-columns:repeat(2,1fr)!important;height:auto!important;}.dlm-purpose-card{border-right:1px solid #d4e0ea!important;}.dlm-bottom-left-grid{grid-template-columns:1fr!important;height:auto!important;}.dlm-adjust-card{border-right:0!important;border-bottom:1px solid #dbe5ef!important;min-height:142px!important;}.dlm-notes-card{min-height:115px!important;}.dlm-bill-form-actions{height:48px!important;max-height:48px!important;}}
+
+/* PR-166-R4 — forensic corrective geometry, populated item picker, and
+ * Booking-compatible Doctor selected-owner presentation.
+ * This block supersedes the R3 fixed-height internals without touching the
+ * existing API/DB contract or the global application footer. */
+.dlm-bill-create-page{
+  height:100%!important;
+  min-height:0!important;
+  padding:0 .75%!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.dlm-bill-create-shell{
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.dlm-bill-create-header{
+  flex:0 0 var(--dlm-page-header,6vh)!important;
+  height:var(--dlm-page-header,6vh)!important;
+  min-height:48px!important;
+  max-height:none!important;
+  padding:3px 8px!important;
+  margin:0!important;
+}
+.dlm-bill-form{
+  flex:1 1 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:0!important;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid #d9e5ef!important;
+  border-radius:8px!important;
+  background:#fff!important;
+  box-shadow:0 1px 4px rgba(32,68,100,.05)!important;
+  overflow:auto!important;
+}
+.dlm-bill-context-card{
+  flex:0 0 104px!important;
+  width:100%!important;
+  height:104px!important;
+  min-height:104px!important;
+  max-height:none!important;
+  grid-template-columns:2.2fr 1.05fr 1.05fr 1fr 1fr 1.18fr 1.02fr!important;
+  gap:0!important;
+  margin:0!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+.dlm-bill-form>.dlm-purpose-section{
+  flex:0 0 98px!important;
+  width:100%!important;
+  height:98px!important;
+  min-height:98px!important;
+  max-height:none!important;
+  gap:0!important;
+  margin:0!important;
+  padding:7px 10px 8px!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:hidden!important;
+}
+.dlm-purpose-cards{gap:0!important;}
+.dlm-purpose-card{border-radius:0!important;}
+.dlm-bill-work-grid{
+  flex:0 0 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:526px!important;
+  max-height:none!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(315px,29%)!important;
+  gap:0!important;
+  margin:0!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  overflow:visible!important;
+  align-items:stretch!important;
+}
+.dlm-bill-left-column{
+  min-width:0!important;
+  min-height:526px!important;
+  height:auto!important;
+  display:grid!important;
+  grid-template-rows:minmax(360px,1fr) 166px!important;
+  gap:0!important;
+}
+.dlm-items-card{
+  min-width:0!important;
+  min-height:360px!important;
+  height:auto!important;
+  padding:7px 10px 0!important;
+  margin:0!important;
+  overflow:hidden!important;
+  border:0!important;
+  border-right:1px solid #dbe5ef!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.dlm-item-table-wrap{
+  min-height:150px!important;
+  height:auto!important;
+  flex:1 1 auto!important;
+  overflow:auto!important;
+}
+.dlm-bottom-left-grid{
+  width:100%!important;
+  height:166px!important;
+  min-height:166px!important;
+  max-height:none!important;
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:0!important;
+  margin:0!important;
+}
+.dlm-adjust-card,.dlm-notes-card{
+  height:166px!important;
+  min-height:166px!important;
+  max-height:none!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  margin:0!important;
+}
+.dlm-adjust-card{border-right:1px solid #dbe5ef!important;}
+.dlm-notes-card textarea{height:118px!important;min-height:118px!important;max-height:none!important;resize:none!important;}
+.dlm-bill-right-column{
+  position:static!important;
+  inset:auto!important;
+  width:auto!important;
+  height:auto!important;
+  min-width:0!important;
+  min-height:526px!important;
+  max-height:none!important;
+  display:grid!important;
+  grid-template-rows:auto minmax(243px,1fr)!important;
+  gap:0!important;
+  overflow:visible!important;
+  border-left:0!important;
+  border-right:0!important;
+}
+.dlm-summary-card{
+  min-height:190px!important;
+  height:auto!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  margin:0!important;
+}
+.dlm-payment-card{
+  min-height:243px!important;
+  height:auto!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  margin:0!important;
+}
+.dlm-payment-grid input,.dlm-payment-grid select{height:34px!important;min-height:34px!important;}
+.dlm-create-message{
+  flex:0 0 auto!important;
+  width:100%!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0 10px!important;
+  font-size:9px!important;
+}
+.dlm-create-message:not(:empty){min-height:20px!important;padding:3px 10px!important;color:#b42318!important;}
+.dlm-bill-form-actions{
+  flex:0 0 var(--dlm-action,4vh)!important;
+  width:100%!important;
+  height:var(--dlm-action,4vh)!important;
+  min-height:34px!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:5px 10px!important;
+  border:0!important;
+  border-top:1px solid #e1edf2!important;
+  background:#fff!important;
+  display:flex!important;
+  justify-content:flex-end!important;
+  align-items:center!important;
+  gap:7px!important;
+  position:static!important;
+  box-shadow:none!important;
+}
+.dlm-bill-form-actions button{
+  height:34px!important;
+  min-height:34px!important;
+  min-width:105px!important;
+  margin:0!important;
+  border-radius:7px!important;
+  font-size:9.5px!important;
+  font-weight:850!important;
+}
+.dlm-bill-form-actions button.secondary{
+  border:1px solid #cfd8e3!important;
+  background:#fff!important;
+  color:#173d68!important;
+}
+.dlm-bill-form-actions button.secondary.danger{
+  color:#e63d4b!important;
+  border-color:#ef9fa6!important;
+  background:#fff!important;
+}
+.dlm-bill-form-actions button.primary{
+  background:#08766d!important;
+  border:1px solid #08766d!important;
+  color:#fff!important;
+}
+
+/* Doctor owner: retain the searchable input, then switch to Booking's compact
+ * selected-owner card after a choice. The secondary code remains visible. */
+.dlm-bill-doctor-search-wrap{min-width:0!important;}
+.dlm-bill-doctor-search-wrap input.dlm-compact-control{width:100%!important;min-width:0!important;}
+.dlm-bill-doctor-selected{
+  width:100%!important;
+  min-width:0!important;
+  min-height:47px!important;
+  height:47px!important;
+  margin-top:0!important;
+  padding:5px 7px!important;
+  border:1px solid #d8e7ef!important;
+  border-radius:6px!important;
+  background:linear-gradient(90deg,#f3fafc,#f7fbff)!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:7px!important;
+  overflow:hidden!important;
+}
+.dlm-bill-doctor-selected[hidden]{display:none!important;}
+.dlm-bill-doctor-selected .booking-avatar.doctor{
+  width:30px!important;
+  height:30px!important;
+  min-width:30px!important;
+  background:#eef4ff!important;
+  color:#4366c9!important;
+}
+.dlm-bill-doctor-selected>span:nth-child(2){min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;}
+.dlm-bill-doctor-selected b,.dlm-bill-doctor-selected small{
+  display:block!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-doctor-selected b{font-size:9px!important;color:#23496d!important;}
+.dlm-bill-doctor-selected small{font-size:7.5px!important;color:#718198!important;margin-top:2px!important;}
+.dlm-doctor-change{
+  flex:0 0 auto!important;
+  height:26px!important;
+  min-height:26px!important;
+  padding:0 7px!important;
+  border:1px solid #2b80df!important;
+  border-radius:6px!important;
+  background:#fff!important;
+  color:#0871dc!important;
+  font-size:8px!important;
+  font-weight:800!important;
+  cursor:pointer!important;
+}
+.dlm-bill-doctor-typeahead{
+  top:34px!important;
+  left:0!important;
+  right:0!important;
+  z-index:700!important;
+  max-height:220px!important;
+}
+.dlm-bill-doctor-typeahead .booking-typeahead-option{min-height:41px!important;}
+
+/* The item picker always fetches current billable services on demand. */
+.dlm-picker-loading,.dlm-picker-empty{min-height:80px!important;display:grid!important;place-items:center!important;padding:18px!important;text-align:center!important;color:#718198!important;font-size:9px!important;}
+.dlm-picker-empty.error{color:#b42318!important;line-height:1.5!important;}
+.dlm-picker-empty.error small{font-size:8px!important;color:#7d8ca0!important;}
+.dlm-picker-row{min-height:54px!important;}
+
+/* Natural-width protection; no horizontal scrolling is created by the billing shell. */
+.dlm-bill-form,.dlm-bill-create-shell,.dlm-bill-work-grid,.dlm-bill-left-column,.dlm-bill-right-column,.dlm-bill-context-card,.dlm-purpose-section,.dlm-items-card,.dlm-bottom-left-grid{min-width:0!important;}
+.dlm-bill-form{overflow-x:hidden!important;}
+
+@media(max-width:1250px){
+  .dlm-bill-context-card{grid-template-columns:2fr 1fr 1.05fr .95fr .95fr 1.05fr 1.05fr!important;}
+  .dlm-bill-work-grid{grid-template-columns:minmax(0,1fr) 320px!important;}
+  .dlm-item-search{width:235px!important;}
+}
+@media(max-width:1080px){
+  .dlm-bill-create-page{overflow:auto!important;}
+  .dlm-bill-create-shell{height:auto!important;overflow:visible!important;}
+  .dlm-bill-form{overflow:visible!important;}
+  .dlm-bill-context-card{height:auto!important;min-height:104px!important;grid-template-columns:2fr 1fr 1fr 1fr!important;}
+  .dlm-patient-context{grid-column:span 2!important;}
+  .dlm-bill-work-grid{grid-template-columns:1fr!important;min-height:0!important;}
+  .dlm-bill-left-column{min-height:0!important;}
+  .dlm-bill-right-column{min-height:0!important;grid-template-rows:auto auto!important;}
+  .dlm-bottom-left-grid{height:auto!important;min-height:166px!important;}
+}
+@media(max-width:760px){
+  .dlm-bill-context-card{grid-template-columns:1fr!important;}
+  .dlm-patient-context{grid-column:auto!important;border-right:0!important;}
+  .dlm-bill-work-grid{grid-template-columns:1fr!important;}
+  .dlm-bottom-left-grid{grid-template-columns:1fr!important;height:auto!important;}
+  .dlm-adjust-card,.dlm-notes-card{height:auto!important;min-height:142px!important;}
+  .dlm-bill-right-column{grid-template-columns:1fr!important;}
+  .dlm-payment-card{min-height:243px!important;}
+}
+
+/* PR-166-R5 — locked single-container geometry, action pinning, purpose rules,
+ * linked pre-booking owner, and section-local scrolling. */
+.dlm-bill-create-page{
+  height:100%!important;
+  min-height:0!important;
+  padding:0 .75%!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.dlm-bill-create-shell{
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+}
+.dlm-bill-create-header{
+  flex:0 0 var(--dlm-page-header,6vh)!important;
+  height:var(--dlm-page-header,6vh)!important;
+  min-height:46px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  padding:0 5px!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+}
+.dlm-bill-form{
+  flex:1 1 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  display:grid!important;
+  grid-template-rows:82px minmax(0,1fr) 40px!important;
+  gap:0!important;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid #d9e5ef!important;
+  border-radius:8px!important;
+  background:#fff!important;
+  box-shadow:0 1px 4px rgba(32,68,100,.05)!important;
+  overflow:hidden!important;
+}
+.dlm-bill-form>.dlm-bill-context-card,
+.dlm-bill-form>.dlm-bill-content-grid,
+.dlm-bill-form>.dlm-bill-form-actions{min-width:0!important;margin:0!important;}
+.dlm-bill-context-card{
+  height:82px!important;
+  min-height:82px!important;
+  display:grid!important;
+  grid-template-columns:minmax(250px,1.95fr) minmax(125px,.95fr) minmax(135px,1fr) minmax(135px,1fr) minmax(125px,.95fr) minmax(175px,1.15fr) minmax(150px,1fr)!important;
+  gap:0!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+.dlm-patient-context{padding:6px 10px!important;min-width:0!important;border-right:1px solid #e0e9f1!important;gap:9px!important;}
+.dlm-patient-avatar{width:46px!important;height:46px!important;font-size:16px!important;}
+.dlm-patient-context-main{min-width:0!important;flex:1 1 auto!important;}
+.dlm-patient-name{font-size:12.5px!important;line-height:1.05!important;}
+.dlm-patient-meta{margin-top:3px!important;font-size:8.5px!important;line-height:1.1!important;}
+.dlm-context-field{height:82px!important;padding:7px 9px!important;justify-content:center!important;box-sizing:border-box!important;border-right:1px solid #e0e9f1!important;min-width:0!important;}
+.dlm-bill-label{font-size:8.5px!important;margin-bottom:4px!important;}
+.dlm-vertical-choice{gap:4px!important;}
+.dlm-vertical-choice label{height:25px!important;min-height:25px!important;max-height:25px!important;padding:0 7px!important;font-size:8.7px!important;gap:5px!important;}
+.choice-dot{width:10px!important;height:10px!important;}
+.dlm-compact-control{height:30px!important;min-height:30px!important;font-size:8.9px!important;padding:0 7px!important;border-radius:5px!important;}
+.dlm-control-meta{margin-top:3px!important;font-size:7.3px!important;}
+.dlm-bill-patient-search{position:relative!important;left:auto!important;right:auto!important;top:auto!important;opacity:1!important;height:auto!important;pointer-events:auto!important;margin-top:4px!important;}
+.dlm-bill-patient-search input{position:relative!important;}
+.dlm-bill-patient-search .dlm-compact-control{width:100%!important;}
+.dlm-bill-patient-selected{width:100%!important;min-height:29px!important;height:29px!important;margin-top:4px!important;padding:3px 5px!important;border:1px solid #d8e7ef!important;border-radius:5px!important;background:#f7fafc!important;display:flex!important;align-items:center!important;gap:5px!important;overflow:hidden!important;box-sizing:border-box!important;}
+.dlm-bill-patient-selected[hidden]{display:none!important;}
+.dlm-bill-patient-selected .booking-avatar{width:21px!important;height:21px!important;min-width:21px!important;font-size:7px!important;}
+.dlm-bill-patient-selected>span:nth-child(2){min-width:0!important;flex:1 1 auto!important;}
+.dlm-bill-patient-selected b,.dlm-bill-patient-selected small{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;line-height:1!important;}
+.dlm-bill-patient-selected b{font-size:8px!important;color:#23496d!important;}
+.dlm-bill-patient-selected small{font-size:6.8px!important;color:#718198!important;margin-top:2px!important;}
+.dlm-bill-patient-selected .dlm-doctor-change{height:22px!important;min-height:22px!important;padding:0 6px!important;font-size:7px!important;}
+.dlm-bill-doctor-search-wrap{position:relative!important;min-width:0!important;}
+.dlm-bill-doctor-search-wrap input.dlm-compact-control{height:30px!important;min-height:30px!important;width:100%!important;}
+.dlm-bill-doctor-selected{margin-top:4px!important;height:43px!important;min-height:43px!important;padding:4px 6px!important;border-radius:5px!important;box-sizing:border-box!important;gap:6px!important;}
+.dlm-bill-doctor-selected .booking-avatar.doctor{width:27px!important;height:27px!important;min-width:27px!important;}
+.dlm-bill-doctor-selected b{font-size:8px!important;}
+.dlm-bill-doctor-selected small{font-size:6.8px!important;margin-top:2px!important;}
+.dlm-owner-lock{font-size:8px!important;flex:0 0 auto!important;}
+.dlm-bill-doctor-typeahead{top:32px!important;max-height:205px!important;z-index:900!important;}
+.dlm-bill-doctor-typeahead .booking-typeahead-option{min-height:39px!important;padding:6px!important;}
+.dlm-bill-doctor-typeahead .booking-avatar{width:25px!important;height:25px!important;min-width:25px!important;}
+.dlm-mode-choices label{width:100%!important;}
+.dlm-bill-content-grid{
+  min-height:0!important;
+  height:auto!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(315px,29%)!important;
+  gap:0!important;
+  overflow:hidden!important;
+}
+.dlm-bill-main-column{
+  min-width:0!important;
+  min-height:0!important;
+  display:grid!important;
+  grid-template-rows:76px minmax(0,1fr) 104px!important;
+  gap:0!important;
+  overflow:hidden!important;
+  border-right:1px solid #dbe5ef!important;
+}
+.dlm-purpose-section{
+  height:76px!important;
+  min-height:76px!important;
+  padding:6px 10px 5px!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:hidden!important;
+}
+.dlm-purpose-section .dlm-section-heading{height:24px!important;min-height:24px!important;}
+.dlm-purpose-cards{height:48px!important;margin-top:0!important;gap:0!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;}
+.dlm-purpose-card{height:48px!important;min-height:48px!important;border-radius:0!important;border-right:0!important;gap:2px!important;}
+.dlm-purpose-card:first-child{border-radius:6px 0 0 6px!important;}
+.dlm-purpose-card:last-child{border-right:1px solid #d4e0ea!important;border-radius:0 6px 6px 0!important;}
+.dlm-purpose-card .purpose-icon{font-size:16px!important;}
+.dlm-purpose-card b{font-size:8.7px!important;line-height:1!important;}
+.dlm-purpose-card.is-locked{cursor:not-allowed!important;opacity:.78!important;}
+.dlm-purpose-card input:disabled + .purpose-icon{opacity:.8!important;}
+.dlm-items-card{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  padding:5px 10px 0!important;
+  border:0!important;
+  border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+  display:flex!important;
+  flex-direction:column!important;
+}
+.dlm-items-card .dlm-section-heading{height:31px!important;min-height:31px!important;}
+.dlm-item-toolbar{gap:6px!important;}
+.dlm-item-search{width:290px!important;}
+.dlm-item-search input{height:31px!important;font-size:8.8px!important;}
+.dlm-outline-action{height:31px!important;min-height:31px!important;font-size:8.9px!important;padding:0 11px!important;}
+.dlm-item-tabs{height:32px!important;margin-top:3px!important;border-radius:0!important;flex:0 0 32px!important;}
+.dlm-item-tab{height:31px!important;font-size:8.6px!important;}
+.dlm-item-table-wrap{
+  min-height:0!important;
+  height:auto!important;
+  flex:1 1 auto!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  scrollbar-gutter:stable!important;
+  border-radius:0!important;
+}
+.dlm-item-table{table-layout:fixed!important;}
+.dlm-item-table th{height:25px!important;font-size:7.6px!important;padding:0 6px!important;}
+.dlm-item-table td{height:34px!important;font-size:8px!important;padding:3px 6px!important;}
+.dlm-item-table td:nth-child(2){white-space:normal!important;line-height:1.05!important;}
+.dlm-item-table td:nth-child(2) b{display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
+.dlm-mandatory-item{display:block!important;margin-top:2px!important;color:#08745e!important;font-size:6.6px!important;font-weight:800!important;white-space:nowrap!important;}
+.dlm-lock-indicator{font-size:9px!important;color:#607386!important;}
+.dlm-bottom-left-grid{height:104px!important;min-height:104px!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;overflow:hidden!important;}
+.dlm-adjust-card,.dlm-notes-card{height:104px!important;min-height:104px!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;overflow:hidden!important;box-sizing:border-box!important;padding:5px 10px!important;}
+.dlm-adjust-card{border-right:1px solid #dbe5ef!important;}
+.dlm-adjust-card .dlm-section-heading,.dlm-notes-card .dlm-section-heading{height:25px!important;min-height:25px!important;}
+.dlm-adjust-head{height:20px!important;min-height:20px!important;font-size:7px!important;}
+.dlm-adjust-body{height:69px!important;max-height:69px!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable!important;}
+.dlm-adjust-row{min-height:30px!important;height:30px!important;}
+.dlm-adjust-empty{height:60px!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:7.5px!important;}
+.dlm-notes-card textarea{height:68px!important;min-height:68px!important;max-height:68px!important;resize:none!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable!important;font-size:8px!important;padding:6px!important;box-sizing:border-box!important;}
+.dlm-note-count{font-size:6.5px!important;}
+.dlm-bill-right-column{
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  display:grid!important;
+  grid-template-rows:154px minmax(0,1fr)!important;
+  gap:0!important;
+  overflow:hidden!important;
+  border:0!important;
+}
+.dlm-summary-card{height:154px!important;min-height:154px!important;padding:5px 10px!important;border:0!important;border-bottom:1px solid #dbe5ef!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;}
+.dlm-summary-card .dlm-section-heading{height:25px!important;min-height:25px!important;}
+.dlm-summary-lines{margin-top:0!important;}
+.dlm-summary-lines>div{height:25px!important;}
+.dlm-summary-total{height:35px!important;margin-top:4px!important;}
+.dlm-payment-card{min-height:0!important;height:auto!important;padding:5px 10px!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;}
+.dlm-payment-card .dlm-section-heading{height:25px!important;min-height:25px!important;}
+.dlm-payment-grid{gap:5px 7px!important;}
+.dlm-payment-grid label{font-size:7.5px!important;}
+.dlm-payment-grid input,.dlm-payment-grid select{height:29px!important;min-height:29px!important;font-size:8.2px!important;}
+.dlm-balance{height:30px!important;margin-top:5px!important;}
+.dlm-bill-form-actions{
+  height:40px!important;
+  min-height:40px!important;
+  max-height:40px!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:center!important;
+  gap:8px!important;
+  padding:3px 10px!important;
+  margin:0!important;
+  border:0!important;
+  border-top:1px solid #e1edf2!important;
+  background:#fff!important;
+  position:sticky!important;
+  bottom:0!important;
+  z-index:60!important;
+}
+.dlm-bill-form-actions.v064-form-actions{position:sticky!important;bottom:0!important;padding:3px 10px!important;border-top:1px solid #e1edf2!important;}
+.dlm-bill-action-buttons{display:flex!important;justify-content:flex-end!important;align-items:center!important;gap:7px!important;}
+.dlm-bill-form-actions button{height:34px!important;min-height:34px!important;min-width:105px!important;border-radius:7px!important;font-size:9.5px!important;font-weight:850!important;padding:7px 14px!important;}
+.dlm-create-message{display:block!important;min-width:0!important;min-height:0!important;max-height:32px!important;padding:0 4px!important;font-size:8.2px!important;font-weight:750!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:normal!important;}
+.dlm-create-message:empty{display:block!important;visibility:hidden!important;}
+.dlm-create-message.error{color:#b42318!important;}
+.dlm-create-message.success{color:#08745e!important;}
+.dlm-inline-item-error{padding:10px!important;text-align:center!important;color:#b42318!important;font-size:8px!important;line-height:1.4!important;}
+.dlm-picker-empty.error{display:flex!important;flex-direction:column!important;gap:8px!important;align-items:center!important;justify-content:center!important;}
+
+/* Context controls intentionally use the same stacked treatment for all
+ * three two-state groups: Bill Role, Visit Type and Visit Mode. */
+.dlm-role-field,.dlm-mode-field{min-width:0!important;}
+
+@media(max-width:1250px){
+  .dlm-bill-context-card{grid-template-columns:minmax(230px,1.7fr) minmax(115px,.9fr) minmax(125px,1fr) minmax(125px,1fr) minmax(120px,.9fr) minmax(155px,1.05fr) minmax(135px,.95fr)!important;}
+  .dlm-bill-right-column{grid-template-rows:148px minmax(0,1fr)!important;}
+  .dlm-summary-card{height:148px!important;min-height:148px!important;}
+  .dlm-item-search{width:250px!important;}
+}
+@media(max-height:620px) and (min-width:761px){
+  .dlm-bill-create-page{height:auto!important;min-height:100%!important;overflow:auto!important;}
+  .dlm-bill-create-shell{height:auto!important;min-height:calc(100vh - var(--dlm-nav,9vh) - var(--dlm-footer,1vh))!important;overflow:visible!important;}
+  .dlm-bill-form{height:auto!important;min-height:560px!important;overflow:visible!important;grid-template-rows:82px auto 40px!important;}
+  .dlm-bill-content-grid{overflow:visible!important;}
+  .dlm-bill-main-column{grid-template-rows:76px 310px 104px!important;}
+  .dlm-bill-right-column{grid-template-rows:154px 310px!important;overflow:visible!important;}
+  .dlm-items-card{min-height:310px!important;}
+  .dlm-item-table-wrap{min-height:180px!important;}
+}
+@media(max-width:1080px){
+  .dlm-bill-create-page{overflow:auto!important;}
+  .dlm-bill-create-shell{height:auto!important;overflow:visible!important;}
+  .dlm-bill-form{height:auto!important;overflow:visible!important;grid-template-rows:82px auto 40px!important;}
+  .dlm-bill-content-grid{grid-template-columns:1fr!important;overflow:visible!important;}
+  .dlm-bill-main-column{border-right:0!important;grid-template-rows:76px 360px 104px!important;}
+  .dlm-bill-right-column{grid-template-rows:154px auto!important;border-top:1px solid #dbe5ef!important;overflow:visible!important;}
+  .dlm-payment-card{min-height:220px!important;}
+}
+@media(max-width:760px){
+  .dlm-bill-context-card{height:auto!important;min-height:0!important;grid-template-columns:1fr!important;}
+  .dlm-context-field{height:auto!important;min-height:76px!important;border-right:0!important;border-bottom:1px solid #dbe5ef!important;}
+  .dlm-patient-context{border-right:0!important;border-bottom:1px solid #dbe5ef!important;}
+  .dlm-bill-main-column{grid-template-rows:auto 360px auto!important;}
+  .dlm-bottom-left-grid{grid-template-columns:1fr!important;height:auto!important;}
+  .dlm-adjust-card,.dlm-notes-card{height:104px!important;min-height:104px!important;border-right:0!important;border-bottom:1px solid #dbe5ef!important;}
+  .dlm-purpose-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;height:auto!important;}
+  .dlm-purpose-card{border-right:1px solid #d4e0ea!important;border-bottom:1px solid #d4e0ea!important;}
+  .dlm-bill-form-actions{height:48px!important;min-height:48px!important;max-height:48px!important;grid-template-columns:1fr!important;}
+  .dlm-create-message{display:none!important;}
+  .dlm-bill-action-buttons{width:100%!important;}
+  .dlm-bill-form-actions button{flex:1 1 0!important;min-width:0!important;}
+}
+
+
+/* PR-166-R6 — final Create Bill geometry/interaction correction.
+ * Scope: R5 baseline. No legacy shared selectors are modified outside this
+ * route. The page uses one parent flow; only Bill Items, Adjustments and the
+ * Notes textarea own local scrolling at the fit boundary. */
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]){
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:0 .75%!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-create-shell{
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-create-header{
+  flex:0 0 var(--dlm-page-header,6vh)!important;height:var(--dlm-page-header,6vh)!important;
+  min-height:42px!important;max-height:none!important;padding:3px 8px!important;margin:0!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-form{
+  flex:1 1 auto!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0!important;
+  border:1px solid #d9e5ef!important;border-radius:8px!important;background:#fff!important;
+  box-shadow:0 1px 4px rgba(32,68,100,.05)!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-context-card{
+  flex:0 0 84px!important;width:100%!important;height:84px!important;min-height:84px!important;max-height:84px!important;
+  display:grid!important;
+  grid-template-columns:2.15fr .95fr 1fr 1fr 1fr 1.28fr .90fr!important;
+  gap:0!important;border:0!important;border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;box-shadow:none!important;overflow:visible!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context{
+  min-width:0!important;padding:5px 10px!important;gap:8px!important;border-right:1px solid #e0e9f1!important;
+  display:flex!important;align-items:center!important;overflow:hidden!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-avatar{
+  width:42px!important;height:42px!important;min-width:42px!important;font-size:15px!important;
+}
+.dlm-patient-name-row{display:flex!important;align-items:center!important;gap:5px!important;min-width:0!important;}
+.dlm-patient-name-row .dlm-patient-name{min-width:0!important;flex:1 1 auto!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-context-change{
+  flex:0 0 auto!important;height:22px!important;min-height:22px!important;padding:0 7px!important;border:1px solid #2f75ff!important;
+  border-radius:6px!important;background:#fff!important;color:#1760d0!important;font-size:7px!important;font-weight:850!important;
+  cursor:pointer!important;white-space:nowrap!important;
+}
+.dlm-context-change[hidden]{display:none!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta{
+  margin-top:3px!important;font-size:7.8px!important;line-height:1.15!important;display:flex!important;flex-direction:column!important;
+  gap:1px!important;white-space:nowrap!important;overflow:hidden!important;
+}
+.dlm-patient-meta span{display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-patient-selected{display:none!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-context-field{
+  height:84px!important;min-height:84px!important;padding:6px 8px!important;box-sizing:border-box!important;justify-content:center!important;
+  border-right:1px solid #e0e9f1!important;overflow:visible!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-vertical-choice{gap:3px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-vertical-choice label{
+  height:22px!important;min-height:22px!important;max-height:22px!important;padding:0 6px!important;font-size:8.2px!important;gap:4px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .choice-dot{width:9px!important;height:9px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-compact-control{
+  height:29px!important;min-height:29px!important;font-size:8.3px!important;padding:0 7px!important;border-radius:5px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-control-meta{
+  margin-top:2px!important;font-size:6.9px!important;line-height:1!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-doctor-picker-field .dlm-bill-doctor-search-wrap{
+  min-height:0!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-selected{
+  margin-top:3px!important;height:39px!important;min-height:39px!important;padding:4px 5px!important;gap:5px!important;
+  border-radius:5px!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;overflow:hidden!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-selected .booking-avatar.doctor{
+  width:25px!important;height:25px!important;min-width:25px!important;font-size:9px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-selected b{font-size:7.8px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;display:block!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-selected small{font-size:6.4px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;display:block!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-typeahead{top:31px!important;max-height:190px!important;z-index:1200!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-content-grid{
+  flex:1 1 auto!important;width:100%!important;min-height:0!important;height:auto!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(315px,29%)!important;gap:0!important;
+  overflow:hidden!important;border:0!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-main-column{
+  min-width:0!important;min-height:0!important;height:auto!important;display:grid!important;
+  grid-template-rows:64px minmax(0,1fr) 104px!important;gap:0!important;overflow:hidden!important;border-right:1px solid #dbe5ef!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section{
+  width:100%!important;height:64px!important;min-height:64px!important;max-height:64px!important;padding:4px 9px 3px!important;
+  border:0!important;border-bottom:1px solid #dbe5ef!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section .dlm-section-heading{
+  height:21px!important;min-height:21px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-cards{
+  height:37px!important;min-height:37px!important;max-height:37px!important;margin:0!important;
+  gap:0!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card{
+  height:37px!important;min-height:37px!important;max-height:37px!important;border-radius:0!important;border-right:0!important;gap:1px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card:first-child{border-radius:5px 0 0 5px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card:last-child{border-right:1px solid #d4e0ea!important;border-radius:0 5px 5px 0!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card .purpose-icon{font-size:12px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card b{font-size:7.8px!important;line-height:1!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-items-card{
+  min-width:0!important;min-height:0!important;height:auto!important;padding:4px 9px 0!important;border:0!important;border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;box-shadow:none!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-items-card .dlm-section-heading{
+  height:29px!important;min-height:29px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-toolbar{gap:5px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-search{width:280px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-search input{
+  height:29px!important;min-height:29px!important;font-size:8.4px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-outline-action{
+  height:29px!important;min-height:29px!important;font-size:8.6px!important;padding:0 10px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-tabs{
+  height:31px!important;min-height:31px!important;flex:0 0 31px!important;margin-top:2px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-tab{
+  height:30px!important;min-height:30px!important;font-size:8.2px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-table-wrap{
+  min-height:0!important;height:auto!important;flex:1 1 auto!important;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;scrollbar-gutter:stable!important;border-radius:0!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-table th{height:24px!important;font-size:7.3px!important;padding:0 5px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-table td{height:33px!important;font-size:7.8px!important;padding:3px 5px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bottom-left-grid{
+  width:100%!important;height:104px!important;min-height:104px!important;max-height:104px!important;
+  display:grid!important;grid-template-columns:1fr 1fr!important;gap:0!important;overflow:hidden!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-adjust-card,
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-notes-card{
+  height:104px!important;min-height:104px!important;max-height:104px!important;padding:4px 9px!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;margin:0!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-adjust-card{border-right:1px solid #dbe5ef!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-adjust-card .dlm-section-heading,
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-notes-card .dlm-section-heading{
+  height:24px!important;min-height:24px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-adjust-head{
+  height:18px!important;min-height:18px!important;font-size:6.8px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-adjust-body{
+  height:72px!important;max-height:72px!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-notes-card textarea{
+  height:72px!important;min-height:72px!important;max-height:72px!important;resize:none!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-gutter:stable!important;font-size:8px!important;padding:5px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-note-count{font-size:6.2px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-right-column{
+  min-width:0!important;min-height:0!important;height:auto!important;display:grid!important;grid-template-rows:140px minmax(0,1fr)!important;
+  gap:0!important;overflow:hidden!important;border:0!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card{
+  height:140px!important;min-height:140px!important;max-height:140px!important;padding:4px 9px!important;border:0!important;border-bottom:1px solid #dbe5ef!important;
+  border-radius:0!important;box-shadow:none!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card .dlm-section-heading{
+  height:24px!important;min-height:24px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-lines>div{height:24px!important;min-height:24px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-total{
+  height:32px!important;min-height:32px!important;margin-top:3px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-card{
+  min-height:0!important;height:auto!important;padding:4px 9px!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-card .dlm-section-heading{
+  height:24px!important;min-height:24px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid{gap:4px 6px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid label{font-size:7.2px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid input,
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid select{height:28px!important;min-height:28px!important;font-size:8px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-balance{height:28px!important;min-height:28px!important;margin-top:4px!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-form-actions{
+  flex:0 0 4vh!important;width:100%!important;height:4vh!important;min-height:34px!important;max-height:38px!important;
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;
+  padding:2px 9px!important;margin:0!important;border:0!important;border-top:1px solid #e1edf2!important;
+  background:#fff!important;position:relative!important;bottom:auto!important;z-index:auto!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-action-buttons{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-form-actions button{
+  position:static!important;height:32px!important;min-height:32px!important;min-width:104px!important;border-radius:7px!important;font-size:9px!important;padding:6px 13px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-create-message:empty{display:block!important;visibility:hidden!important;}
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"]{
+  height:auto!important;min-height:100%!important;max-height:none!important;overflow:visible!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"] .dlm-bill-create-shell,
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"] .dlm-bill-form{
+  height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"] .dlm-bill-content-grid{
+  overflow:visible!important;
+}
+
+/* PR-166-R6 FINAL corrective overrides.  These are intentionally last so the
+ * active Billing route wins over older generic Create/Booking rules. */
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card{
+  height:166px!important;min-height:166px!important;max-height:166px!important;
+  padding:4px 9px!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card .dlm-summary-lines>div{
+  height:24px!important;min-height:24px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-total{
+  height:32px!important;min-height:32px!important;margin-top:3px!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-right-column{
+  grid-template-rows:166px minmax(0,1fr)!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-card{
+  min-height:0!important;overflow:hidden!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-create-message{
+  position:static!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;
+  max-width:60%!important;min-height:0!important;max-height:24px!important;display:block!important;
+  visibility:visible!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:normal!important;
+  padding:2px 10px!important;margin:0!important;box-sizing:border-box!important;font-size:8.4px!important;line-height:1.2!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-create-message:empty{
+  display:block!important;visibility:hidden!important;height:0!important;padding:0!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-form-actions{
+  position:static!important;bottom:auto!important;z-index:auto!important;box-shadow:none!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"] .dlm-create-message{
+  position:static!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;display:block!important;
+}
+.dlm-bill-create-page[data-dlm-bill-zoom="over125"] .dlm-bill-right-column{overflow:visible!important;}
+.dlm-bill-create-page .dlm-patient-context-main{min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;}
+.dlm-bill-create-page .dlm-patient-name-row .dlm-patient-name{font-size:10.6px!important;font-weight:850!important;}
+.dlm-bill-create-page .dlm-context-change{height:22px!important;min-height:22px!important;}
+.dlm-bill-create-page .dlm-bill-patient-search{display:block!important;}
+.dlm-bill-create-page .dlm-bill-patient-search[hidden]{display:none!important;}
+
+
+/* PR-166-R7 — forensic runtime/layout correction.
+ * Patient search is viewport-anchored so the dropdown is never clipped by the
+ * fixed-height context row. Top context proportions align Booking ID with the
+ * main content boundary while giving Doctor more presentation room.
+ */
+html.dlm-billing-create-lock,body.dlm-billing-create-lock{overflow:hidden!important;}
+.dlm-bill-create-page .dlm-patient-context{position:relative!important;}
+.dlm-bill-create-page .dlm-patient-meta{display:grid!important;grid-template-columns:minmax(0,1fr)!important;row-gap:2px!important;}
+.dlm-bill-create-page .dlm-bill-typeahead{position:fixed!important;z-index:3200!important;max-height:220px!important;overflow-y:auto!important;overflow-x:hidden!important;box-shadow:0 14px 30px rgba(25,52,80,.18)!important;}
+.dlm-bill-create-page .dlm-patient-result{min-height:42px!important;padding:7px 9px!important;display:flex!important;align-items:center!important;gap:7px!important;border-radius:6px!important;}
+.dlm-bill-create-page .dlm-patient-result b{font-size:8.8px!important;line-height:1.1!important;}
+.dlm-bill-create-page .dlm-patient-result small{font-size:7px!important;line-height:1.1!important;margin-top:2px!important;}
+.dlm-bill-create-page .dlm-section-heading h2{font-size:12px!important;font-weight:850!important;line-height:1!important;}
+.dlm-bill-create-page .dlm-section-heading em{font-size:8px!important;font-weight:700!important;}
+.dlm-bill-create-page .dlm-summary-lines>div{font-size:9px!important;}
+.dlm-bill-create-page .dlm-summary-lines b{font-size:9px!important;}
+.dlm-bill-create-page .dlm-summary-total span{font-size:11px!important;}
+.dlm-bill-create-page .dlm-summary-total b{font-size:17px!important;}
+.dlm-bill-create-page .dlm-bill-create-shell{min-width:0!important;}
+
+@media(min-width:1081px){
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-context-card{
+    grid-template-columns:1.75fr .90fr .95fr 1.05fr 1.15fr 1.50fr .81fr!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-avatar{
+    width:38px!important;height:38px!important;min-width:38px!important;font-size:14px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context{
+    padding:4px 8px!important;gap:7px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-name{font-size:12px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta{font-size:7.6px!important;line-height:1.15!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section{
+    height:56px!important;min-height:56px!important;max-height:56px!important;padding:3px 9px 2px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section .dlm-section-heading{
+    height:19px!important;min-height:19px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-cards{
+    height:34px!important;min-height:34px!important;max-height:34px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card{
+    height:34px!important;min-height:34px!important;max-height:34px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card .purpose-icon{font-size:11px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card b{font-size:7.5px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-main-column{
+    grid-template-rows:56px minmax(0,1fr) 104px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card{
+    height:155px!important;min-height:155px!important;max-height:155px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-right-column{
+    grid-template-rows:155px minmax(0,1fr)!important;
+  }
+}
+
+/* Keep the standard page action row geometry used by the locked create pages. */
+.dlm-bill-create-page .dlm-bill-form-actions.v064-form-actions{position:relative!important;bottom:auto!important;margin:0!important;}
+
+
+/* PR-166-R8 — final forensic corrections requested after R7 runtime test.
+ * Scope is Create Bill only.  Keep R7 as the functional baseline.
+ * - Patient column narrower; Doctor column larger and starts on the same x-line
+ *   as the Bill Summary column.
+ * - Selected Doctor uses the same compact selected-state model as Patient.
+ * - Payment Reference occupies the secondary payment row.
+ * - Journey Purpose is compressed.
+ * - The anchor-purpose view shows every permitted line for that purpose, while
+ *   the counters on the category tabs remain truthful.  Clicking a secondary
+ *   tab can still inspect that category only.
+ */
+#blDoctorSearch[hidden],#blPatientSearch[hidden]{display:none!important;}
+.dlm-bill-create-page .dlm-bill-doctor-selected{margin-top:0!important;height:34px!important;min-height:34px!important;padding:3px 6px!important;gap:6px!important;}
+.dlm-bill-create-page .dlm-bill-doctor-selected .booking-avatar.doctor{width:24px!important;height:24px!important;min-width:24px!important;font-size:8px!important;}
+.dlm-bill-create-page .dlm-bill-doctor-selected b{font-size:8px!important;line-height:1!important;}
+.dlm-bill-create-page .dlm-bill-doctor-selected small{font-size:6.6px!important;margin-top:2px!important;line-height:1!important;}
+.dlm-bill-create-page .dlm-doctor-change{height:22px!important;min-height:22px!important;font-size:7.2px!important;padding:0 6px!important;}
+.dlm-bill-create-page .dlm-owner-lock{font-size:8px!important;line-height:1!important;}
+.dlm-bill-create-page .dlm-bill-doctor-typeahead{top:31px!important;max-height:210px!important;z-index:3200!important;}
+.dlm-bill-create-page .dlm-patient-result{background:#fff!important;border:0!important;border-bottom:1px solid #e6edf3!important;}
+.dlm-bill-create-page .dlm-patient-result:last-child{border-bottom:0!important;}
+.dlm-bill-create-page .dlm-patient-result:hover{background:#f4fafc!important;}
+.dlm-bill-create-page .dlm-bill-patient-search{z-index:10!important;}
+.dlm-bill-create-page .dlm-bill-typeahead{z-index:3200!important;}
+.dlm-bill-create-page .dlm-payment-grid .dlm-payment-wide{grid-column:auto!important;}
+.dlm-bill-create-page .dlm-summary-card{position:relative!important;z-index:1!important;overflow:hidden!important;}
+.dlm-bill-create-page .dlm-payment-card{position:relative!important;z-index:1!important;overflow:hidden!important;}
+.dlm-bill-create-page .dlm-bill-content-grid,.dlm-bill-create-page .dlm-bill-main-column,.dlm-bill-create-page .dlm-bill-right-column{min-height:0!important;}
+.dlm-bill-create-page .dlm-items-card,.dlm-bill-create-page .dlm-item-table-wrap{min-height:0!important;}
+
+@media(min-width:1081px){
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-context-card{
+    grid-template-columns:19% 11% 11.5% 13% 16.5% 18.5% 10.5%!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-avatar{
+    width:36px!important;height:36px!important;min-width:36px!important;font-size:13px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context{
+    padding:4px 8px!important;gap:7px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context-main{min-width:0!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-name{font-size:11.6px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta{font-size:7.5px!important;line-height:1.1!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta span{font-size:inherit!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-search-wrap{width:100%!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-doctor-selected{width:100%!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section{
+    height:52px!important;min-height:52px!important;max-height:52px!important;padding:3px 8px 2px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section .dlm-section-heading{
+    height:18px!important;min-height:18px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-cards{
+    height:31px!important;min-height:31px!important;max-height:31px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card{
+    height:31px!important;min-height:31px!important;max-height:31px!important;gap:1px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card .purpose-icon{font-size:10px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card b{font-size:7.5px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-main-column{
+    grid-template-rows:52px minmax(0,1fr) 104px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid{grid-template-columns:1fr 1fr!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-card{overflow:hidden!important;}
+}
+
+@media(max-width:1080px){
+  .dlm-bill-create-page .dlm-bill-doctor-selected{height:39px!important;min-height:39px!important;}
+  .dlm-bill-create-page .dlm-purpose-section{height:60px!important;min-height:60px!important;}
+  .dlm-bill-create-page .dlm-purpose-cards{height:38px!important;min-height:38px!important;}
+  .dlm-bill-create-page .dlm-purpose-card{height:38px!important;min-height:38px!important;}
+}
+
+/* PR-166-R9 — Create Bill compact refinement + category-driven Add Item picker.
+ * R8 remains the functional baseline.  No backend/schema contract changes.
+ */
+.dlm-bill-create-page .dlm-bill-title-icon{display:none!important;}
+.dlm-bill-create-page .dlm-bill-create-title{gap:0!important;}
+.dlm-bill-create-page .dlm-bill-create-title h1{font-size:16px!important;line-height:1.05!important;font-weight:850!important;letter-spacing:-.15px!important;color:#16366e!important;}
+
+@media(min-width:1081px){
+  /* Patient gets the recovered width; Journey + Booking are equal; Doctor/Mode untouched. */
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-context-card{
+    grid-template-columns:21% 10.5% 10.5% 14.5% 14.5% 18.5% 10.5%!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-avatar{
+    width:34px!important;height:34px!important;min-width:34px!important;font-size:12.5px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context{
+    padding:4px 8px!important;gap:6px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-name{
+    font-size:11.8px!important;line-height:1.05!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-name-row{min-width:0!important;align-items:center!important;gap:6px!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta{
+    display:grid!important;grid-template-columns:1fr!important;gap:1px!important;margin-top:3px!important;font-size:7.45px!important;line-height:1.05!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-meta span{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-patient-context-main{min-width:0!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-context-change{
+    flex:0 0 auto!important;height:22px!important;min-height:22px!important;padding:0 6px!important;font-size:7.4px!important;
+  }
+  /* Keep Journey and Booking equal width. */
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) #blVisitId,
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) #blBookingId{width:100%!important;}
+
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section{
+    height:52px!important;min-height:52px!important;max-height:52px!important;padding:3px 8px 2px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-section .dlm-section-heading{
+    height:18px!important;min-height:18px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-cards{
+    height:31px!important;min-height:31px!important;max-height:31px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card{
+    height:31px!important;min-height:31px!important;max-height:31px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card b{
+    font-size:8px!important;line-height:1!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-purpose-card .purpose-icon{font-size:10.5px!important;}
+
+  /* Bill Items receives the space formerly occupied by the main category strip. */
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-tabs{display:none!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-items-card .dlm-section-heading{
+    height:31px!important;min-height:31px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-toolbar{
+    gap:5px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-item-search{width:280px!important;}
+
+  /* Right-side summary outer dimensions remain fixed; consume whitespace internally. */
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-card{
+    height:166px!important;min-height:166px!important;max-height:166px!important;
+    padding:4px 10px!important;box-sizing:border-box!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-lines{
+    width:100%!important;padding:0!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-lines>div{
+    height:25px!important;min-height:25px!important;width:100%!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-lines b{min-width:112px!important;text-align:right!important;}
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-summary-total{
+    width:100%!important;height:35px!important;min-height:35px!important;margin-top:4px!important;padding:0 10px!important;box-sizing:border-box!important;
+  }
+
+  /* Payment: Mode + Amount on row 1; Reference + Date on row 2. */
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid{
+    grid-template-columns:minmax(0,1.45fr) minmax(120px,.85fr)!important;
+    gap:5px 7px!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid input,
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-grid select{
+    width:100%!important;height:29px!important;min-height:29px!important;
+  }
+}
+
+/* R9 popup: category/count selection moved into Add Item dialog. */
+.dlm-picker-body{padding:9px 11px 0!important;min-height:0!important;display:flex!important;flex-direction:column!important;gap:8px!important;}
+.dlm-picker-toolbar{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;}
+.dlm-picker-search{position:relative!important;flex:1 1 auto!important;min-width:0!important;}
+.dlm-picker-search>span{position:absolute!important;left:9px!important;top:6px!important;font-size:13px!important;color:#5b728a!important;z-index:1!important;}
+.dlm-picker-search input{width:100%!important;height:31px!important;box-sizing:border-box!important;padding:0 9px 0 27px!important;border:1px solid #cfdbe7!important;border-radius:6px!important;font-size:8.8px!important;color:#29445f!important;outline:0!important;}
+.dlm-picker-selected-count{flex:0 0 auto!important;min-width:76px!important;height:31px!important;padding:0 8px!important;border:1px solid #d8e3ed!important;border-radius:6px!important;background:#f7fafc!important;display:flex!important;align-items:center!important;justify-content:center!important;color:#526a80!important;font-size:8px!important;font-weight:850!important;box-sizing:border-box!important;}
+.dlm-picker-categories{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;border:1px solid #d8e3ed!important;border-radius:7px!important;overflow:hidden!important;min-width:0!important;}
+.dlm-picker-category{height:32px!important;min-width:0!important;border:0!important;border-right:1px solid #d8e3ed!important;background:#f8fbfe!important;color:#1d3e70!important;font-size:8.4px!important;font-weight:850!important;cursor:pointer!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;padding:0 6px!important;}
+.dlm-picker-category:last-child{border-right:0!important;}
+.dlm-picker-category.active{background:#e9fbf8!important;color:#0a8d7c!important;box-shadow:inset 0 -2px 0 #10a992!important;}
+.dlm-picker-category.disabled{background:#f1f4f7!important;color:#9aa7b4!important;cursor:not-allowed!important;opacity:1!important;}
+.dlm-picker-category span{opacity:.82!important;margin-left:2px!important;}
+.dlm-picker-list{min-height:185px!important;max-height:calc(min(640px,82vh) - 165px)!important;overflow:auto!important;border:1px solid #d8e3ed!important;border-radius:7px!important;background:#fff!important;}
+.dlm-picker-item{min-height:48px!important;display:grid!important;grid-template-columns:22px minmax(0,1fr) auto auto!important;align-items:center!important;gap:7px!important;padding:6px 9px!important;border-bottom:1px solid #e8eef3!important;background:#fff!important;box-sizing:border-box!important;cursor:pointer!important;}
+.dlm-picker-item:last-child{border-bottom:0!important;}
+.dlm-picker-item:hover{background:#f5fafc!important;}
+.dlm-picker-item>input{width:14px!important;height:14px!important;margin:0!important;accent-color:#0b8d7e!important;}
+.dlm-picker-item-main{min-width:0!important;display:flex!important;flex-direction:column!important;gap:2px!important;overflow:hidden!important;}
+.dlm-picker-item-main b{font-size:8.9px!important;color:#23496d!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-picker-item-main small{font-size:7.3px!important;color:#718198!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-picker-item strong{font-size:8.6px!important;color:#173d68!important;white-space:nowrap!important;}
+.dlm-picker-item em{font-style:normal!important;font-size:7px!important;font-weight:800!important;color:#6b7e90!important;background:#eef2f5!important;border-radius:10px!important;padding:3px 6px!important;white-space:nowrap!important;}
+.dlm-picker-item.already-added{background:#f7fafc!important;cursor:default!important;}
+.dlm-picker-foot{min-height:46px!important;display:flex!important;align-items:center!important;gap:8px!important;padding:7px 11px!important;border-top:1px solid #e2e9ef!important;box-sizing:border-box!important;}
+.dlm-picker-foot>span{min-width:0!important;flex:1 1 auto!important;font-size:7.6px!important;color:#718198!important;line-height:1.25!important;}
+.dlm-picker-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:0 0 auto!important;}
+.dlm-picker-actions .small-btn{height:30px!important;min-height:30px!important;padding:0 10px!important;font-size:8px!important;}
+.dlm-picker-panel{width:min(720px,92vw)!important;max-height:min(690px,86vh)!important;display:flex!important;flex-direction:column!important;}
+.dlm-picker-panel #blPickerList{max-height:none!important;}
+.dlm-picker-loading{min-height:185px!important;display:grid!important;place-items:center!important;}
+.dlm-picker-empty.error button{margin-top:6px!important;}
+
+/* Main table: all bill lines stay visible; category tabs no longer occupy page space. */
+.dlm-bill-create-page #blItemTabs{display:none!important;}
+.dlm-bill-create-page .dlm-items-card .dlm-item-table-wrap{flex:1 1 auto!important;overflow-y:auto!important;overflow-x:hidden!important;}
+.dlm-bill-create-page .dlm-item-table td:nth-child(2) .dlm-mandatory-item{overflow:hidden!important;text-overflow:ellipsis!important;}
+
+/* Keep messages within the standard action row without forcing page growth. */
+.dlm-bill-create-page .dlm-create-message{max-width:55%!important;}
+
+@media(max-width:1080px){
+  .dlm-picker-panel{width:min(720px,94vw)!important;}
+  .dlm-picker-list{max-height:48vh!important;}
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:minmax(0,1.35fr) minmax(120px,.95fr)!important;}
+}
+@media(max-width:760px){
+  .dlm-picker-toolbar{flex-wrap:wrap!important;}
+  .dlm-picker-selected-count{margin-left:auto!important;}
+  .dlm-picker-categories{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-picker-category:nth-child(2){border-right:0!important;}
+  .dlm-picker-category:nth-child(-n+2){border-bottom:1px solid #d8e3ed!important;}
+  .dlm-picker-item{grid-template-columns:22px minmax(0,1fr) auto!important;}
+  .dlm-picker-item em{display:none!important;}
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:1fr!important;}
+}
+
+/* PR-166-R10 — corrective Create Bill context + payment controls. */
+.dlm-bill-create-page .dlm-bill-doctor-typeahead[hidden],
+.dlm-bill-create-page .dlm-journey-suggestions[hidden],
+.dlm-bill-create-page .dlm-item-suggestions[hidden]{display:none!important;}
+.dlm-bill-create-page .dlm-doctor-picker-field{justify-content:flex-start!important;overflow:visible!important;}
+.dlm-bill-create-page .dlm-doctor-picker-field>.dlm-bill-label{flex:0 0 auto!important;margin-bottom:6px!important;}
+.dlm-bill-create-page .dlm-bill-doctor-search-wrap{flex:0 0 auto!important;min-height:30px!important;}
+.dlm-bill-create-page .dlm-bill-doctor-search-wrap .dlm-compact-control{position:relative!important;z-index:1!important;}
+.dlm-bill-create-page .dlm-bill-doctor-selected{position:relative!important;z-index:1!important;margin-top:0!important;height:39px!important;min-height:39px!important;box-sizing:border-box!important;}
+.dlm-bill-create-page .dlm-doctor-picker-field:has(.dlm-bill-doctor-selected:not([hidden])) .dlm-bill-doctor-search-wrap{min-height:39px!important;}
+.dlm-bill-create-page .dlm-journey-bill-field input:disabled{background:#f5f8fb!important;color:#7b8b9d!important;cursor:not-allowed!important;}
+.dlm-bill-create-page .dlm-journey-bill-field .dlm-control-meta{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-bill-create-page .dlm-vertical-choice label:has(input:disabled){background:#f5f8fb!important;color:#7e8fa2!important;cursor:not-allowed!important;border-color:#dbe4ec!important;}
+.dlm-bill-create-page .dlm-vertical-choice label:has(input:disabled) .choice-dot{border-color:#aab8c5!important;}
+
+.dlm-payment-mode-field{min-width:0!important;}
+.dlm-payment-mode-choices{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;border:1px solid #cddae6!important;border-radius:6px!important;overflow:hidden!important;background:#fff!important;min-width:0!important;}
+.dlm-payment-mode-choices label{height:29px!important;min-width:0!important;border:0!important;border-right:1px solid #dbe5ee!important;border-radius:0!important;background:#fff!important;color:#29445f!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:0 4px!important;font-size:7.5px!important;font-weight:800!important;white-space:nowrap!important;cursor:pointer!important;box-sizing:border-box!important;}
+.dlm-payment-mode-choices label:last-child{border-right:0!important;}
+.dlm-payment-mode-choices label.selected{background:#effcf9!important;color:#08766d!important;box-shadow:inset 0 -2px 0 #11a994!important;}
+.dlm-payment-mode-choices input{display:none!important;}
+.dlm-payment-mode-choices .choice-dot{width:8px!important;height:8px!important;border-width:1.5px!important;}
+.dlm-payment-mode-choices label.selected .choice-dot{border:2px solid #11a994!important;background:#fff!important;box-shadow:inset 0 0 0 1px #fff!important;}
+.dlm-payment-mode-choices label b{font-size:7.2px!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+
+.dlm-bill-create-page .dlm-item-empty{height:auto!important;min-height:70px!important;align-items:flex-start!important;justify-content:flex-start!important;padding:18px 12px!important;box-sizing:border-box!important;font-size:8.5px!important;}
+.dlm-bill-create-page .dlm-items-card .dlm-section-heading h2{white-space:nowrap!important;}
+
+@media(min-width:1081px){
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-bill-context-card{
+    grid-template-columns:19% 11% 11.5% 9.8333% 9.8333% 9.8333% 18.5% 10.5%!important;
+  }
+  .dlm-bill-create-page[data-dlm-bill-zoom]:not([data-dlm-bill-zoom="over125"]) .dlm-payment-mode-choices label{height:29px!important;}
+}
+@media(max-width:1080px){
+  .dlm-payment-mode-choices{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+  .dlm-payment-mode-choices label:nth-child(3){border-right:0!important;}
+  .dlm-payment-mode-choices label:nth-child(-n+3){border-bottom:1px solid #dbe5ee!important;}
+  .dlm-payment-mode-choices label:nth-child(4){border-left:0!important;}
+}
+@media(max-width:760px){
+  .dlm-payment-mode-choices{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-payment-mode-choices label:nth-child(3){border-right:1px solid #dbe5ee!important;}
+  .dlm-payment-mode-choices label:nth-child(4){border-left:0!important;}
+  .dlm-payment-mode-choices label:nth-child(4){border-bottom:1px solid #dbe5ee!important;}
+  .dlm-payment-mode-choices label:nth-child(5){border-bottom:0!important;}
+  .dlm-payment-mode-choices label:nth-child(6){border-bottom:0!important;}
+}
+
+/* PR-166-R11 — payment-mode single-row fit + larger selected Doctor presentation. */
+@media(min-width:1081px){
+  .dlm-bill-create-page .dlm-payment-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    column-gap:8px!important;
+    row-gap:5px!important;
+  }
+  .dlm-bill-create-page .dlm-payment-mode-field{
+    grid-column:1 / -1!important;
+  }
+}
+.dlm-bill-create-page .dlm-payment-mode-choices{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label{
+  min-width:0!important;
+  padding:0 6px!important;
+  gap:4px!important;
+  font-size:8px!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label>span:not(.choice-dot):not(.dlm-payment-icon){display:none!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices label b{
+  font-size:8px!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  white-space:nowrap!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected{
+  height:48px!important;
+  min-height:48px!important;
+  padding:5px 8px!important;
+  gap:8px!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected .booking-avatar.doctor{
+  width:30px!important;
+  height:30px!important;
+  min-width:30px!important;
+  font-size:11px!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected b{
+  font-size:10px!important;
+  line-height:1.15!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected small{
+  font-size:7.6px!important;
+  line-height:1.15!important;
+  margin-top:3px!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+@media(max-width:1080px){
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-bill-create-page .dlm-payment-mode-field{grid-column:1 / -1!important;}
+}
+@media(max-width:760px){
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:1fr!important;}
+}
+
+/* PR-166-R12 — Bill post-create delivery and landing Actions contract. */
+.dlm-billing-row-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:4px!important;white-space:nowrap!important;}
+.dlm-billing-row-actions .small-btn{min-width:0!important;height:28px!important;padding:5px 8px!important;font-size:8.5px!important;border-radius:6px!important;}
+.dlm-billing-table td:last-child{white-space:nowrap!important;}
+
+.dlm-bill-modal-backdrop{position:fixed!important;inset:0!important;z-index:5000!important;background:rgba(15,43,72,.34)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:22px!important;box-sizing:border-box!important;}
+.dlm-bill-dialog{width:min(930px,96vw)!important;max-height:min(88vh,820px)!important;background:#fff!important;border:1px solid #cad8e5!important;border-radius:12px!important;box-shadow:0 18px 60px rgba(16,39,65,.24)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;color:#173d68!important;}
+.dlm-bill-dialog-head{min-height:64px!important;padding:12px 16px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;border-bottom:1px solid #dbe5ef!important;background:#fbfdff!important;}
+.dlm-bill-dialog-kicker{font-size:8px!important;font-weight:850!important;text-transform:uppercase!important;letter-spacing:.06em!important;color:#0a8f83!important;margin-bottom:2px!important;}
+.dlm-bill-dialog-head h2{margin:0!important;font-size:17px!important;font-weight:900!important;color:#173d68!important;}
+.dlm-bill-dialog-close{width:30px!important;height:30px!important;border:1px solid #d7e1ea!important;background:#fff!important;border-radius:7px!important;font-size:19px!important;line-height:1!important;color:#567088!important;cursor:pointer!important;}
+.dlm-bill-dialog-body{padding:14px 16px!important;overflow:auto!important;min-height:0!important;}
+.dlm-bill-dialog-footer{display:flex!important;justify-content:flex-end!important;gap:8px!important;padding:10px 16px!important;border-top:1px solid #dbe5ef!important;background:#fff!important;flex-wrap:wrap!important;}
+.dlm-bill-success{display:flex!important;align-items:center!important;gap:12px!important;border:1px solid #bde8df!important;background:#effcf9!important;padding:11px 13px!important;border-radius:9px!important;}
+.dlm-bill-success-mark{width:34px!important;height:34px!important;border-radius:50%!important;background:#0aa690!important;color:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;font-weight:900!important;font-size:19px!important;}
+.dlm-bill-success b{display:block!important;font-size:12px!important;color:#173d68!important;}
+.dlm-bill-success span{display:block!important;font-size:9px!important;color:#537088!important;margin-top:3px!important;}
+.dlm-bill-created-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin-top:10px!important;}
+.dlm-bill-created-grid>div,.dlm-bill-view-meta>div{border:1px solid #dbe5ef!important;background:#fff!important;border-radius:7px!important;padding:8px!important;min-width:0!important;}
+.dlm-bill-created-grid label,.dlm-bill-view-meta label{display:block!important;font-size:7.5px!important;color:#688096!important;text-transform:uppercase!important;letter-spacing:.04em!important;font-weight:850!important;margin-bottom:3px!important;}
+.dlm-bill-created-grid b{font-size:9.5px!important;color:#173d68!important;word-break:break-word!important;}
+.dlm-bill-dialog-note{margin:10px 0 0!important;padding:9px 10px!important;background:#f6fafc!important;border:1px solid #dbe5ef!important;border-radius:7px!important;font-size:9px!important;line-height:1.4!important;color:#597187!important;}
+.dlm-bill-view-meta{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;}
+.dlm-bill-view-meta b{display:block!important;font-size:9.8px!important;color:#173d68!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-bill-view-meta small{display:block!important;margin-top:3px!important;font-size:7.8px!important;color:#61758a!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+.dlm-bill-view-meta .accent{color:#0a8f83!important;font-size:12px!important;}
+.dlm-bill-dialog-section-title{margin:13px 0 7px!important;font-size:11px!important;font-weight:900!important;color:#173d68!important;}
+.dlm-bill-dialog-table-wrap{border:1px solid #dbe5ef!important;border-radius:7px!important;overflow:auto!important;max-height:280px!important;}
+.dlm-bill-dialog-table-wrap table{width:100%!important;border-collapse:collapse!important;font-size:8.5px!important;}
+.dlm-bill-dialog-table-wrap th,.dlm-bill-dialog-table-wrap td{padding:7px 8px!important;border-bottom:1px solid #e4ebf1!important;text-align:left!important;white-space:nowrap!important;}
+.dlm-bill-dialog-table-wrap th{background:#f4f8fb!important;color:#577087!important;font-size:7.5px!important;text-transform:uppercase!important;letter-spacing:.03em!important;}
+.dlm-bill-dialog-totals{margin:10px 0 0 auto!important;width:min(360px,100%)!important;display:grid!important;gap:3px!important;}
+.dlm-bill-dialog-totals span,.dlm-bill-dialog-totals strong{display:flex!important;justify-content:space-between!important;gap:12px!important;padding:4px 0!important;font-size:8.8px!important;color:#557089!important;}
+.dlm-bill-dialog-totals b{color:#173d68!important;}
+.dlm-bill-dialog-totals strong{border-top:2px solid #11a994!important;margin-top:3px!important;padding-top:7px!important;font-size:11px!important;color:#173d68!important;}
+.dlm-bill-dialog-totals strong b{font-size:14px!important;color:#0a8f83!important;}
+.dlm-format-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;}
+.dlm-format-grid button{min-height:90px!important;border:1px solid #cfdae5!important;background:#fff!important;border-radius:9px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;text-align:left!important;padding:12px!important;cursor:pointer!important;color:#173d68!important;}
+.dlm-format-grid button:hover{border-color:#0aa690!important;background:#f5fcfa!important;}
+.dlm-format-grid b{font-size:13px!important;}
+.dlm-format-grid span{font-size:8.5px!important;color:#688096!important;margin-top:4px!important;}
+.dlm-send-grid{display:grid!important;gap:12px!important;}
+.dlm-send-grid>div{display:grid!important;gap:5px!important;}
+.dlm-send-grid>div>label{font-size:8px!important;font-weight:850!important;color:#557089!important;text-transform:uppercase!important;letter-spacing:.03em!important;}
+.dlm-send-options{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:7px!important;}
+.dlm-send-options label{height:34px!important;border:1px solid #cfdae5!important;border-radius:7px!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:9px!important;font-weight:850!important;color:#294861!important;cursor:pointer!important;}
+.dlm-send-options label:has(input:checked){border-color:#10a792!important;background:#effcf9!important;color:#08766d!important;box-shadow:inset 0 -2px 0 #11a994!important;}
+.dlm-send-options input{display:none!important;}
+.dlm-send-grid input{height:34px!important;border:1px solid #cfdae5!important;border-radius:7px!important;padding:0 9px!important;box-sizing:border-box!important;color:#173d68!important;font-size:9px!important;outline:none!important;}
+.dlm-send-channel-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;}
+.dlm-send-channel-grid button{height:38px!important;font-size:9px!important;font-weight:850!important;}
+@media(max-width:760px){
+  .dlm-bill-modal-backdrop{padding:8px!important;align-items:flex-end!important;}
+  .dlm-bill-dialog{width:100%!important;max-height:94vh!important;border-radius:10px 10px 0 0!important;}
+  .dlm-bill-created-grid,.dlm-bill-view-meta{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-format-grid{grid-template-columns:1fr!important;}
+  .dlm-send-channel-grid{grid-template-columns:1fr!important;}
+  .dlm-send-options{grid-template-columns:1fr!important;}
+  .dlm-billing-row-actions{flex-wrap:wrap!important;}
+}
+.dlm-share-recipient-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;}
+.dlm-share-recipient-grid>div{display:grid!important;gap:5px!important;}
+@media(max-width:760px){.dlm-share-recipient-grid{grid-template-columns:1fr!important;}}
+
+/* PR-166-R13 — explicit section borders for the right-side billing cards. */
+.dlm-bill-create-page .dlm-summary-card,
+.dlm-bill-create-page .dlm-payment-card{
+  border:1px solid #d3e0ea!important;
+  box-sizing:border-box!important;
+  border-radius:7px!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)!important;
+}
+.dlm-bill-create-page .dlm-summary-card{border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;}
+.dlm-bill-create-page .dlm-payment-card{border-top-left-radius:0!important;border-top-right-radius:0!important;}
+
+/* PR-166-R13 — five payment modes, single row on desktop; no Cheque. */
+.dlm-bill-create-page .dlm-payment-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:8px!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-field{grid-column:1 / -1!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices{
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label{
+  min-width:0!important;
+  padding:0 4px!important;
+  gap:4px!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label:last-child{border-right:0!important;}
+.dlm-bill-create-page .dlm-payment-icon{
+  width:15px!important;
+  height:15px!important;
+  min-width:15px!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 15px!important;
+}
+.dlm-bill-create-page .dlm-payment-icon svg{width:15px!important;height:15px!important;display:block!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices label b{
+  min-width:0!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  white-space:nowrap!important;
+  font-size:7.6px!important;
+}
+
+/* PR-166-R13 — doctor uses the same compact person-card treatment as Patient. */
+.dlm-bill-create-page .dlm-bill-doctor-selected{
+  height:50px!important;
+  min-height:50px!important;
+  padding:5px 8px!important;
+  gap:8px!important;
+  box-sizing:border-box!important;
+  border:1px solid #dbe5ef!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  display:flex!important;
+  align-items:center!important;
+  width:100%!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected .dlm-doctor-avatar{
+  width:34px!important;
+  height:34px!important;
+  min-width:34px!important;
+  border-radius:50%!important;
+  font-size:12px!important;
+  font-weight:900!important;
+}
+.dlm-bill-create-page .dlm-doctor-selected-main{min-width:0!important;display:block!important;flex:1 1 auto!important;}
+.dlm-bill-create-page .dlm-doctor-selected-main b{
+  display:block!important;
+  font-size:10.8px!important;
+  line-height:1.12!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-create-page .dlm-doctor-selected-main small{
+  display:block!important;
+  margin-top:3px!important;
+  font-size:7.5px!important;
+  line-height:1.12!important;
+  color:#5f748a!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-create-page .dlm-doctor-change{
+  flex:0 0 auto!important;
+  height:28px!important;
+  min-height:28px!important;
+  padding:0 8px!important;
+  border:1px solid #4b78e8!important;
+  background:#fff!important;
+  color:#1d5ee3!important;
+  border-radius:6px!important;
+  font-size:7.8px!important;
+  font-weight:850!important;
+}
+.dlm-bill-create-page .dlm-owner-lock{flex:0 0 auto!important;font-size:10px!important;line-height:1!important;}
+
+@media(max-width:1080px){
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(3){border-right:0!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(-n+3){border-bottom:1px solid #dbe5ee!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(5){border-right:0!important;border-bottom:0!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(4){border-bottom:0!important;}
+}
+@media(max-width:760px){
+  .dlm-bill-create-page .dlm-payment-grid{grid-template-columns:1fr!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(2n){border-right:0!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(-n+4){border-bottom:1px solid #dbe5ee!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(5){border-bottom:0!important;border-right:0!important;}
+}
+
+.dlm-bill-create-page .dlm-bill-view-meta{grid-template-columns:repeat(5,minmax(0,1fr))!important;}
+@media(max-width:760px){.dlm-bill-create-page .dlm-bill-view-meta{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}
+
+
+/* PR-166-R16 — locked payment/doctor presentation.
+ * Bill Summary and Payment Information retain their own visible card borders.
+ * Payment Date is intentionally absent from the UI; timestamps are server generated.
+ * Payment mode remains one horizontal row on desktop with five colourful SVG icons.
+ * Doctor mirrors the Patient presentation: name, Doctor ID + Mobile only. */
+.dlm-bill-create-page .dlm-summary-card,
+.dlm-bill-create-page .dlm-payment-card{
+  border:1px solid #cfdce8!important;
+  border-radius:8px!important;
+  box-sizing:border-box!important;
+  background:#fff!important;
+}
+.dlm-bill-create-page .dlm-summary-card{overflow:hidden!important;}
+.dlm-bill-create-page .dlm-payment-card{overflow:hidden!important;}
+
+.dlm-bill-create-page .dlm-payment-mode-field{grid-column:1 / -1!important;min-width:0!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  width:100%!important;
+  min-width:0!important;
+  height:38px!important;
+  border:1px solid #d2deea!important;
+  border-radius:8px!important;
+  overflow:hidden!important;
+  background:#fff!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label{
+  min-width:0!important;
+  height:38px!important;
+  padding:0 4px!important;
+  border:0!important;
+  border-right:1px solid #e0e8ef!important;
+  border-radius:0!important;
+  background:#fff!important;
+  color:#29445f!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  font-size:8px!important;
+  line-height:1!important;
+  font-weight:850!important;
+  white-space:nowrap!important;
+  cursor:pointer!important;
+  box-sizing:border-box!important;
+  transition:background .12s ease,border-color .12s ease,transform .12s ease!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label:last-child{border-right:0!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices label:hover{background:#f7fbfd!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices label.selected{
+  background:#effcf9!important;
+  color:#08766d!important;
+  box-shadow:inset 0 -3px 0 #10aa95!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices input{display:none!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices .choice-dot{display:none!important;}
+.dlm-bill-create-page .dlm-payment-mode-choices label > .dlm-payment-icon{
+  display:inline-flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:20px!important;
+  height:20px!important;
+  min-width:20px!important;
+  flex:0 0 20px!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label > .dlm-payment-icon svg{
+  display:block!important;
+  width:20px!important;
+  height:20px!important;
+}
+.dlm-bill-create-page .dlm-payment-mode-choices label > b{
+  display:block!important;
+  min-width:0!important;
+  max-width:calc(100% - 24px)!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  font-size:8px!important;
+  line-height:1!important;
+}
+
+/* Doctor card: same structure/scale language as Patient, but only Name + Doctor ID/Mobile. */
+.dlm-bill-create-page .dlm-bill-doctor-selected{
+  height:54px!important;
+  min-height:54px!important;
+  width:100%!important;
+  padding:6px 9px!important;
+  gap:9px!important;
+  box-sizing:border-box!important;
+  border:1px solid #dbe5ef!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  display:flex!important;
+  align-items:center!important;
+}
+.dlm-bill-create-page .dlm-bill-doctor-selected .dlm-doctor-avatar{
+  width:38px!important;
+  height:38px!important;
+  min-width:38px!important;
+  border-radius:50%!important;
+  font-size:13px!important;
+  font-weight:900!important;
+}
+.dlm-bill-create-page .dlm-doctor-selected-main{
+  min-width:0!important;
+  display:block!important;
+  flex:1 1 auto!important;
+  overflow:hidden!important;
+}
+.dlm-bill-create-page .dlm-doctor-selected-main b{
+  display:block!important;
+  font-size:12px!important;
+  line-height:1.1!important;
+  font-weight:850!important;
+  color:#112f72!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-create-page .dlm-doctor-selected-main small{
+  display:block!important;
+  margin-top:4px!important;
+  font-size:8px!important;
+  line-height:1.1!important;
+  color:#557086!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+}
+.dlm-bill-create-page .dlm-doctor-change{
+  flex:0 0 auto!important;
+  height:24px!important;
+  min-height:24px!important;
+  padding:0 7px!important;
+  border:1px solid #4b78e8!important;
+  background:#fff!important;
+  color:#1d5ee3!important;
+  border-radius:6px!important;
+  font-size:7.8px!important;
+  font-weight:850!important;
+}
+.dlm-bill-create-page .dlm-owner-lock{flex:0 0 auto!important;font-size:10px!important;line-height:1!important;}
+
+@media(max-width:1080px){
+  .dlm-bill-create-page .dlm-payment-mode-choices{grid-template-columns:repeat(3,minmax(0,1fr))!important;height:auto!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label{height:36px!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(3){border-right:0!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(-n+3){border-bottom:1px solid #e0e8ef!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(5){border-right:0!important;}
+}
+@media(max-width:760px){
+  .dlm-bill-create-page .dlm-payment-mode-choices{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(2n){border-right:0!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(-n+4){border-bottom:1px solid #e0e8ef!important;}
+  .dlm-bill-create-page .dlm-payment-mode-choices label:nth-child(5){border-bottom:0!important;}
+}

@@ -1,0 +1,211 @@
+/* Inventory landing page — isolated layout and controls. */
+.pharmacy-blocked-stock.landing-page-frame{
+ box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;
+ gap:0!important;padding:0!important;overflow:hidden;overscroll-behavior:none;background:#fff!important;
+}
+.pharmacy-blocked-stock>.page-head{
+ box-sizing:border-box;display:flex;align-items:center;flex:0 0 38px;height:38px;min-height:38px;max-height:38px;
+ margin:0!important;padding:0 20px!important;overflow:hidden;border-bottom:1px solid #e1e8f0!important;background:#fff;
+}
+.pharmacy-blocked-stock>.page-head h1{
+ margin:0!important;color:#173d68!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;
+}
+.pharmacy-blocked-stock>.page-head .eyebrow,.pharmacy-blocked-stock>.page-head .muted{display:none!important}
+.pharmacy-blocked-stock .inventory-kpi-strip{
+ box-sizing:border-box;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 auto;
+ gap:0;margin:0;padding:0;min-width:0;width:100%;
+}
+.pharmacy-blocked-stock .inventory-kpi{
+ box-sizing:border-box;display:flex;align-items:center;gap:9px;min-width:0;height:48px;min-height:48px;
+ padding:0 14px;border:1px solid #d5e2ef;border-left-width:3px;border-right:0;border-radius:0;background:#fff;box-shadow:none;
+}
+.pharmacy-blocked-stock .inventory-kpi:first-child{background:#eef5ff;border-color:#d4e3f5;border-left-color:#4387d3}
+.pharmacy-blocked-stock .inventory-kpi:nth-child(2){background:#edf8f2;border-color:#d1e9dc;border-left-color:#26966e}
+.pharmacy-blocked-stock .inventory-kpi:nth-child(3){background:#fff7e9;border-color:#f0e1c5;border-left-color:#d49328}
+.pharmacy-blocked-stock .inventory-kpi-icon{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 27px;width:27px;height:27px;
+ border-radius:8px;background:#dcecff;color:#3977b7;font-size:15px;font-weight:800;
+}
+.pharmacy-blocked-stock .inventory-kpi:nth-child(2) .inventory-kpi-icon{background:#d9f0e6;color:#21815f}
+.pharmacy-blocked-stock .inventory-kpi:nth-child(3) .inventory-kpi-icon{background:#ffebc9;color:#b7791f}
+.pharmacy-blocked-stock .inventory-kpi-label{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#627b95;font-size:11px;font-weight:700;
+}
+.pharmacy-blocked-stock .inventory-kpi strong{
+ flex:0 0 auto;margin-left:auto;color:#174574;font-size:19px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.pharmacy-blocked-stock .inventory-kpi-warning .inventory-kpi-icon{background:#fff5e8;color:#b7791f}
+.pharmacy-blocked-stock .inventory-kpi-warning strong{color:#b7791f}
+.pharmacy-blocked-stock .inventory-kpi-danger .inventory-kpi-icon{background:#fff0ef;color:#c2414b}
+.pharmacy-blocked-stock .inventory-kpi-danger strong{color:#c2414b}
+.pharmacy-blocked-stock .inventory-kpi:last-child{border-right:1px solid #d5e2ef}
+.pharmacy-blocked-stock .landing-table-panel{
+ box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;width:100%;
+ margin:0!important;padding:0!important;border-top:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden;
+}
+.pharmacy-blocked-stock .landing-table-panel>.panel-head{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex:0 0 auto;flex-wrap:nowrap;
+ gap:7px;min-width:0;min-height:38px;margin:0;padding:3px 6px;border-bottom:1px solid #d6e1eb;white-space:nowrap;
+}
+.pharmacy-blocked-stock .inventory-register-title{
+ display:flex;align-items:center;gap:10px;flex:0 0 auto;min-width:max-content;
+}
+.pharmacy-blocked-stock .inventory-register-title h2{margin:0;color:#087f83;font-size:13px;line-height:1.1;font-weight:800;white-space:nowrap}
+.pharmacy-blocked-stock .inventory-register-title .muted,
+.pharmacy-blocked-stock .inventory-register-title #inventoryCount{display:inline-block;color:#718198;font-size:10px;line-height:1.1;white-space:nowrap}
+.pharmacy-blocked-stock .inventory-filter-row{
+ display:flex;align-items:center;flex:0 0 auto;gap:8px;min-width:0;margin:0 0 0 auto;padding:0;
+}
+.pharmacy-blocked-stock .inventory-filter-row .pharmacy-search{
+ position:relative;display:flex;align-items:center;flex:0 1 270px;width:270px;min-width:0;margin:0;
+}
+#app .pharmacy-blocked-stock .inventory-filter-row .pharmacy-search input{
+ box-sizing:border-box;flex:0 0 calc(100% - 18px);width:calc(100% - 18px);min-width:0;height:30px!important;min-height:30px!important;max-height:30px!important;padding:4px 8px!important;
+ border:1px solid #b7c8d8!important;border-radius:5px!important;background:#fff!important;color:#173f69!important;box-shadow:inset 0 1px 2px #173f6908;
+}
+#app .pharmacy-blocked-stock .inventory-filter-row .pharmacy-search input:focus{outline:2px solid #078b83!important;outline-offset:1px;border-color:#078b83!important;}
+.pharmacy-blocked-stock .inventory-expiry-control{
+ display:flex;align-items:center;flex:0 0 auto;flex-direction:row;gap:6px;margin:0;
+ color:#45627f;font-size:10px;font-weight:750;line-height:1.1;white-space:nowrap;
+}
+#app .pharmacy-blocked-stock .inventory-expiry-control select{
+ box-sizing:border-box;width:164px;height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 8px;
+ border:1px solid #b7c8d8!important;border-radius:5px;background:#fff;color:#173f69;font-size:11px;font-weight:700;box-shadow:inset 0 1px 2px #173f6908;
+}
+.pharmacy-blocked-stock .inventory-column-tools{
+ position:relative;display:flex;align-items:center;flex:0 0 auto;gap:6px;margin:0;white-space:nowrap;
+}
+.pharmacy-blocked-stock .inventory-column-tools>.btn{
+ box-sizing:border-box;height:30px;min-height:30px;padding:0 10px;border:1px solid #aebfd0!important;border-radius:5px!important;background:#fff!important;color:#174574!important;box-shadow:0 1px 2px #173f6910;white-space:nowrap;
+ font-size:10px;font-weight:750;line-height:1;cursor:pointer;
+}
+.pharmacy-blocked-stock .inventory-column-tools>.btn:hover{border-color:#078b83!important;background:#f3fbfa!important;color:#06766f!important;
+}
+.pharmacy-blocked-stock .inventory-column-tools>.btn:focus-visible{outline:2px solid #078b83;outline-offset:2px;
+}
+.pharmacy-blocked-stock .inventory-columns-menu{
+ position:absolute;z-index:60;min-width:190px;padding:9px 11px;border:1px solid #cbdbea;border-radius:8px;
+ background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69;
+}
+.pharmacy-blocked-stock .inventory-columns-menu{top:calc(100% + 5px);right:0;display:grid;gap:7px;max-height:260px;overflow:auto}
+.pharmacy-blocked-stock .inventory-columns-menu[hidden]{display:none}
+.pharmacy-blocked-stock .inventory-columns-menu label{display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap}
+.pharmacy-blocked-stock .inventory-columns-menu input[type="checkbox"]{
+ width:14px!important;height:14px!important;min-height:14px!important;padding:0!important;flex:0 0 14px;accent-color:#078b83;
+}
+.pharmacy-blocked-stock .inventory-filter-pop{
+ position:absolute;z-index:80;top:34px;display:grid;gap:8px;width:245px;box-sizing:border-box;padding:10px;
+ border:1px solid #cbdbea;border-radius:8px;background:#fff;box-shadow:0 8px 24px #123b5c24;color:#173f69;
+}
+.pharmacy-blocked-stock .inventory-filter-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:800}
+.pharmacy-blocked-stock .inventory-filter-pop input{box-sizing:border-box;width:100%;height:32px;min-width:0;padding:5px 8px;border:1px solid #cbdbea;border-radius:5px;color:#173f69;font:inherit}
+.pharmacy-blocked-stock .inventory-filter-actions{display:flex;justify-content:flex-end;gap:6px}
+.pharmacy-blocked-stock .inventory-filter-pop button{min-height:26px;padding:4px 10px;border:1px solid #cbdbea;border-radius:5px;background:#fff;color:#174574;font-size:10px;font-weight:700;cursor:pointer}
+.pharmacy-blocked-stock .inventory-filter-pop button[data-apply]{border-color:#078b83;background:#078b83;color:#fff}
+.pharmacy-blocked-stock .inventory-table-area{
+ position:relative;flex:1 1 auto;min-width:0;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;
+}
+.pharmacy-blocked-stock .inventory-table-area>.pharmacy-table-wrap,
+.pharmacy-blocked-stock .inventory-table-area>#inventoryTable,
+.pharmacy-blocked-stock .pharmacy-table-wrap{
+ box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:visible;overscroll-behavior:contain;scrollbar-width:none;
+}
+.pharmacy-blocked-stock .inventory-table-area::-webkit-scrollbar,
+.pharmacy-blocked-stock .inventory-table-area>.pharmacy-table-wrap::-webkit-scrollbar{display:none;width:0;height:0}
+.pharmacy-blocked-stock .pharmacy-table-wrap{min-width:1120px}
+.pharmacy-blocked-stock .inventory-table{width:100%;height:auto;min-width:0;table-layout:fixed;border-collapse:collapse}
+.pharmacy-blocked-stock .inventory-table th{
+ position:relative;box-sizing:border-box;height:32px;min-width:0;padding:5px 8px;overflow:visible;
+ font-size:11px;white-space:nowrap;text-overflow:ellipsis;
+}
+.pharmacy-blocked-stock .inventory-th-content{display:flex;align-items:center;gap:5px;min-width:0;width:100%;height:100%;white-space:nowrap}
+.pharmacy-blocked-stock .inventory-th-label{position:relative;display:block;min-width:0;overflow:visible;flex:0 1 auto;cursor:help}
+.pharmacy-blocked-stock .inventory-th-label-text{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pharmacy-blocked-stock .inventory-th-label:hover::after,
+.pharmacy-blocked-stock .inventory-th-label:focus-visible::after{content:attr(data-full-label);position:absolute;left:0;top:calc(100% + 5px);z-index:1000;width:max-content;max-width:min(260px,70vw);padding:6px 8px;border:1px solid #cbdbea;border-radius:6px;background:#173f69;color:#fff;box-shadow:0 6px 16px rgba(18,59,92,.2);font-size:11px;font-weight:700;line-height:1.25;white-space:normal;pointer-events:none}
+.pharmacy-blocked-stock .inventory-th-label:focus-visible{outline:2px solid #078b83;outline-offset:2px;border-radius:2px}
+.pharmacy-blocked-stock .inventory-th-content button{flex:0 0 16px;width:16px;height:18px;margin:0;padding:0}
+.pharmacy-blocked-stock .inventory-table tbody td{
+ box-sizing:border-box;height:var(--inventory-row-height,34px);min-width:0;padding:1px 8px;
+ overflow:hidden;font-size:11px;line-height:1;white-space:nowrap;text-overflow:ellipsis;
+}
+.pharmacy-blocked-stock .inventory-filter-trigger,.pharmacy-blocked-stock .inventory-sort-trigger{
+ display:inline-flex;align-items:center;justify-content:center;margin-left:5px;padding:2px;
+ border:0;background:transparent;color:#71879d;vertical-align:middle;cursor:pointer;
+}
+.pharmacy-blocked-stock .inventory-filter-trigger svg{width:13px;height:13px;fill:currentColor}
+.pharmacy-blocked-stock .inventory-filter-trigger:hover,
+.pharmacy-blocked-stock .inventory-filter-trigger.is-active,
+.pharmacy-blocked-stock .inventory-sort-trigger:hover{color:#078b83}
+.pharmacy-blocked-stock .inventory-table .btn{height:clamp(12px,calc(var(--inventory-row-height,34px) - 5px),25px);min-height:12px;padding:0 9px;border-radius:5px;font-size:10px;line-height:1}
+.pharmacy-blocked-stock .landing-pagination{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex:0 0 max(var(--dlm-pagination-row,26px),28px);
+ width:100%;height:max(var(--dlm-pagination-row,26px),28px);min-height:max(var(--dlm-pagination-row,26px),28px);
+ max-height:max(var(--dlm-pagination-row,26px),28px);gap:8px;margin:auto 0 0;padding:1px 8px;overflow:hidden;
+ border-top:1px solid #e1e8f0;background:#fff;color:#718198;font-size:8px;white-space:nowrap;
+}
+.pharmacy-blocked-stock .landing-pagination>div{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.pharmacy-blocked-stock .landing-pagination .btn{
+ box-sizing:border-box;width:24px;min-width:24px;height:24px;min-height:24px;padding:0 5px;
+ border:1px solid #cfdbe7;border-radius:5px;font-size:9px;line-height:1;
+}
+.pharmacy-blocked-stock .landing-pagination label{
+ display:inline-flex;align-items:center;gap:4px;margin:0;color:#718198;font-size:8px;font-weight:700;white-space:nowrap;
+}
+.pharmacy-blocked-stock .landing-pagination select{
+ box-sizing:border-box;width:62px;height:24px;min-height:24px;padding:0 17px 0 6px;
+ border:1px solid #cfdbe7;border-radius:5px;background:#fff;color:#173d68;font-size:9px;font-weight:800;
+}
+@media(max-width:1100px){
+ .pharmacy-blocked-stock .landing-table-panel>.panel-head{display:flex;flex-wrap:wrap}
+ .pharmacy-blocked-stock .inventory-filter-row{order:2;display:flex;flex:1 1 100%;margin-left:0}
+ .pharmacy-blocked-stock .inventory-column-tools{order:3;margin-left:auto}
+}
+@media(max-width:820px){.pharmacy-blocked-stock .inventory-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){
+ .pharmacy-blocked-stock .inventory-filter-row{flex-wrap:wrap;flex:1 1 100%}
+ .pharmacy-blocked-stock .inventory-filter-row .pharmacy-search{flex:1 1 100%}
+ .pharmacy-blocked-stock .inventory-expiry-control{flex:1 1 145px}
+ .pharmacy-blocked-stock .landing-pagination{flex-wrap:nowrap;padding:1px 5px}
+ .pharmacy-blocked-stock .landing-pagination select{width:54px}
+}
+@media(max-width:480px){
+ .pharmacy-blocked-stock .inventory-kpi-strip{grid-template-columns:1fr 1fr}
+ .pharmacy-blocked-stock .inventory-kpi{height:42px;min-height:42px;padding:0 7px;gap:6px}
+ .pharmacy-blocked-stock .inventory-kpi-label{font-size:9px}
+ .pharmacy-blocked-stock .inventory-kpi strong{font-size:16px}
+}
+
+
+/* Block Stock form — independent page-owned styling matching the approved Register Doctor/Customer visual treatment. */
+#app .bs-form-page{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;padding:0 var(--dlm-page-inset,1.3%);overflow:hidden;background:#fff;color:#203f66}
+#app .bs-form-page .bs-form-header{height:6.7vh;min-height:48px;max-height:60px;flex:0 0 6.7vh;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px;box-sizing:border-box;border-bottom:1px solid #d4e2ef;background:#fff}
+#app .bs-form-page .bs-form-title{min-width:0;display:flex;align-items:center}
+#app .bs-form-page .bs-form-title h1{margin:0;color:#123f7b;font-size:clamp(20px,1.4vw,25px);line-height:1.1;font-weight:850;white-space:nowrap}
+#app .bs-form-page .bs-back-action{height:36px;min-height:36px;padding:0 17px;border:1px solid #c8ddef;border-radius:8px;background:#fff;color:#143f79;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+#app .bs-form-page .bs-back-action:hover{background:#f5fbff;border-color:#a9c8e4}
+#app .bs-form-page .bs-form-main{width:100%;min-width:0;min-height:0;display:block;flex:1 1 auto;padding:16px 0;box-sizing:border-box;overflow:auto}
+#app .bs-form-page .bs-form-section{width:100%;min-width:0;border:1px solid #c9dff2;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(34,58,85,.045);overflow:visible;box-sizing:border-box}
+#app .bs-form-page .bs-section-heading{height:36px;min-height:36px;display:flex;align-items:center;gap:8px;padding:3px 10px;box-sizing:border-box;background:#f3f8fd;border-bottom:1px solid #d4e4f2;border-radius:12px 12px 0 0}
+#app .bs-form-page .bs-section-heading h2{margin:0;color:#087f78;font-size:12px;line-height:1.1;font-weight:850;letter-spacing:.01em}
+#app .bs-form-page .bs-section-icon{width:24px;height:24px;min-width:24px;min-height:24px;display:grid;place-items:center;border-radius:7px;background:#0b877b;color:#fff;font-size:12px;font-weight:900;line-height:1}
+#app .bs-form-page .bs-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px;padding:14px}
+#app .bs-form-page .bs-field{display:flex;flex-direction:column;gap:5px;min-width:0;color:#526a80}
+#app .bs-form-page .bs-field>span{display:block;margin:0;color:#132c54;font-size:11px;line-height:1.1;font-weight:800}
+#app .bs-form-page .bs-field b{color:#e53935;font-weight:800}
+#app .bs-form-page .bs-field input,#app .bs-form-page .bs-field select,#app .bs-form-page .bs-field textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid #c8ddef;border-radius:8px;background:#fff;color:#183e79;padding:0 10px;font-size:12px;outline:none}
+#app .bs-form-page .bs-field input,#app .bs-form-page .bs-field select{height:38px;min-height:38px;max-height:38px}
+#app .bs-form-page .bs-field textarea{height:58px;min-height:58px;max-height:84px;resize:vertical;padding:8px 10px}
+#app .bs-form-page .bs-field input:focus,#app .bs-form-page .bs-field select:focus,#app .bs-form-page .bs-field textarea:focus{border-color:#4e8fe6;box-shadow:0 0 0 2px rgba(78,143,230,.1);outline:none}
+#app .bs-form-page .bs-form-actions{width:100%;min-width:0;min-height:8vh;height:8vh;max-height:8vh;flex:0 0 8vh;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:0;padding:0 4px;border-top:1px solid #d4e2ef;box-sizing:border-box;background:#fff}
+#app .bs-form-page .bs-confirm-action{height:36px;min-height:36px;padding:0 18px;border:1px solid #0b877b;border-radius:8px;background:#0b877b;color:#fff;font-size:12px;font-weight:850;cursor:pointer}
+#app .bs-form-page .bs-confirm-action:hover{background:#08766d;border-color:#08766d}
+#app .bs-form-page .bs-form-message{flex:1 1 auto;min-width:0;font-size:10px;color:#b33b3b}
+@media(max-width:900px){#app .bs-form-page .bs-form-header{height:52px;min-height:52px;max-height:52px;flex-basis:52px}}
+@media(max-width:600px){#app .bs-form-page{height:auto;min-height:100%;overflow:visible}#app .bs-form-page .bs-form-header{height:auto;min-height:52px;max-height:none;flex-basis:auto}#app .bs-form-page .bs-form-title h1{font-size:20px}#app .bs-form-page .bs-fields-grid{grid-template-columns:1fr;gap:12px}#app .bs-form-page .bs-form-actions{min-height:52px;height:52px;max-height:52px;flex-basis:52px}}
+.io-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#102d4c66}
+.io-modal{box-sizing:border-box;width:min(420px,calc(100vw - 32px));padding:16px;border:1px solid #cbdbea;border-radius:10px;background:#fff;box-shadow:0 12px 36px #123b5c30;color:#24466f}
+.io-modal header,.io-modal footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.io-modal>label{display:flex;flex-direction:column;gap:5px;margin:12px 0;color:#405f7d;font-size:11px;font-weight:800}
+.io-modal input,.io-modal textarea{box-sizing:border-box;width:100%;padding:9px;border:1px solid #cbd9e7;border-radius:7px;font:inherit;color:#203b5b}
+@media(max-width:680px){#app .pharmacy-module-page.io-page:not(.landing-page-frame) .io-form-grid{grid-template-columns:1fr}#app .pharmacy-module-page.io-page:not(.landing-page-frame) .io-form-grid .wide{grid-column:auto}}

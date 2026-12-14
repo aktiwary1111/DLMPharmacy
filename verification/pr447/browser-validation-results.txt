@@ -1,0 +1,32 @@
+DLM Pharmacy — PR447 Inventory UI Browser Validation
+Date: 2026-12-10
+Browser: Chromium headless via Playwright
+Actual page code: frontend/Inventory/Inventory.js and frontend/Inventory/Inventory.css
+Full application layout: ApplicationCore.css + Pharmacy.css + core/ApplicationShell.css + Inventory.css; actual header/workspace/footer shell reproduced.
+API: deterministic local fixture responses for /inventory and /inventory/summary; no database writes.
+
+The earlier reduced-shell browser preview did not reproduce the actual application footer and workspace dimensions. It is superseded and is not evidence for pagination pinning.
+
+Full-shell pagination and row-height test:
+PASS — 1774x889, 10 rows: pagination 1px above footer; row height 61.50px (expected 61.51px).
+PASS — 1774x889, 15 rows: pagination 1px above footer; row height 41.00px (expected 41.01px).
+PASS — 1774x889, 20 rows: pagination 1px above footer; row height 30.75px (expected 30.76px).
+PASS — 1366x768, 10/15/20 rows: pagination pinned; row-height formula passed.
+PASS — 1024x768, 10/15/20 rows: pagination pinned; row-height formula passed.
+PASS — 768x1024, 10/15/20 rows: pagination pinned; row-height formula passed.
+PASS — Empty state: pagination remains 1px above footer; no artificial empty table rows.
+RESULT: 12/12 viewport/page-size combinations passed; empty-state check passed.
+
+Additional checks:
+PASS — Four summary cards equal width and retain distinct colours.
+PASS — Summary cards and register align to the same outer boundaries.
+PASS — Table fills available register width using proportional columns.
+PASS — Search, expiry, Clear filters and Columns controls each remain 36px high.
+PASS — All column labels expose their complete text through hover/focus tooltip.
+PASS — Actual Inventory.js opens filter popup and closes on outside pointer interaction.
+PASS — Actual Inventory.js closes filter popup on Escape.
+PASS — Static UI contract: 18/18 checks passed.
+PASS — node --check frontend/Inventory/Inventory.js.
+PASS — Frontend/backend Inventory.js and Inventory.css copies byte-identical.
+
+No live backend/database operations were performed; this PR changes Inventory presentation and client-side popup behavior only.

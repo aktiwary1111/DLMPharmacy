@@ -1,0 +1,17 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const root=path.resolve(__dirname,'..');
+const customers=fs.readFileSync(path.join(root,'frontend/Customers/Customers.js'),'utf8');
+const pharmacy=fs.readFileSync(path.join(root,'frontend/Pharmacy.js'),'utf8');
+const router=fs.readFileSync(path.join(root,'frontend/core/ApplicationRouter.js'),'utf8');
+const index=fs.readFileSync(path.join(root,'frontend/index.html'),'utf8');
+assert(customers.includes("action:'＋ Register Customer'"),'Customer Register action missing');
+assert(customers.includes("openRegistration({returnTo:'customers'})"),'Customer landing does not open its own registration module');
+assert(customers.includes('async function openRegistration'),'Customer registration implementation missing from Customers module');
+assert(!pharmacy.includes('window.customerForm=')&&!pharmacy.includes('function customers()'),'Legacy customer page implementation remains in Pharmacy.js');
+assert(router.includes("customers:()=>window.DLMCustomers.openLanding()"),'Core router does not own Customer route');
+for(const label of ['Customer Information','Customer type','Set Default Discount (%)','Business Name','GSTIN','PAN','Address Information','Gender','Blood group']) assert(customers.includes(label),'Missing customer field/section: '+label);
+for(const label of ['Emergency contact name','Emergency contact relationship','Emergency phone','Allergies','Existing conditions','Current medications','Credit terms','Account note']) assert(!customers.includes(label),'Clinic-specific field remains in pharmacy form: '+label);
+assert(customers.includes("dob.addEventListener('input',calcAge)")&&customers.includes("age.addEventListener('input',syncDobFromAge)"),'DOB/Age interaction missing');
+assert(customers.includes('id="individualCustomerFields"')&&customers.includes('id="businessCustomerFields"')&&customers.includes('setGroupEnabled'),'Dynamic Individual/Business field switching missing');
+assert(index.includes('/Customers/Customers.js')&&index.includes('/core/ApplicationRouter.js'),'Customer module/router not loaded by index');
+console.log('PASS: Customer module routing, registration fields, dynamic type switching and DOB/Age interaction verified.');

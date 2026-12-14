@@ -1,0 +1,158 @@
+[
+  {
+    "type": "Individual",
+    "defaults": {
+      "customerId": {
+        "value": "Generated on save",
+        "readOnly": true,
+        "required": false
+      },
+      "customerType": {
+        "value": "Individual",
+        "readOnly": null,
+        "required": true
+      },
+      "discountPct": {
+        "value": "0",
+        "readOnly": false,
+        "required": true
+      },
+      "creditBalance": {
+        "value": "0.00",
+        "readOnly": true,
+        "required": false
+      },
+      "state": {
+        "value": "Bihar",
+        "readOnly": false,
+        "required": false
+      },
+      "country": {
+        "value": "India",
+        "readOnly": false,
+        "required": true
+      },
+      "bloodGroup": {
+        "value": "Unknown",
+        "readOnly": null,
+        "required": false
+      }
+    },
+    "payload": {
+      "customerType": "Individual",
+      "firstName": "Asha",
+      "lastName": "Kumar",
+      "middleName": "",
+      "salutation": "",
+      "gender": "",
+      "bloodGroup": "Unknown",
+      "dateOfBirth": "",
+      "age": 30,
+      "businessName": null,
+      "contactPerson": null,
+      "phone": "9876543210",
+      "email": null,
+      "alternatePhone": null,
+      "gstin": null,
+      "pan": null,
+      "addressLine1": "",
+      "city": "",
+      "state": "Bihar",
+      "postalCode": "",
+      "country": "India",
+      "discountPct": 0,
+      "creditLimit": 0,
+      "openingBalance": 0,
+      "active": true,
+      "categoryCode": "RETAIL"
+    },
+    "stateAfterSubmit": {
+      "individualVisible": false,
+      "panVisible": false,
+      "businessNameVisible": false,
+      "gstinVisible": false,
+      "businessNameRequired": false,
+      "phoneRequired": false,
+      "countryList": null
+    },
+    "errors": []
+  },
+  {
+    "type": "Business",
+    "defaults": {
+      "customerId": {
+        "value": "Generated on save",
+        "readOnly": true,
+        "required": false
+      },
+      "customerType": {
+        "value": "Individual",
+        "readOnly": null,
+        "required": true
+      },
+      "discountPct": {
+        "value": "0",
+        "readOnly": false,
+        "required": true
+      },
+      "creditBalance": {
+        "value": "0.00",
+        "readOnly": true,
+        "required": false
+      },
+      "state": {
+        "value": "Bihar",
+        "readOnly": false,
+        "required": false
+      },
+      "country": {
+        "value": "India",
+        "readOnly": false,
+        "required": true
+      },
+      "bloodGroup": {
+        "value": "Unknown",
+        "readOnly": null,
+        "required": false
+      }
+    },
+    "payload": {
+      "customerType": "Business",
+      "firstName": null,
+      "lastName": null,
+      "middleName": null,
+      "salutation": null,
+      "gender": null,
+      "bloodGroup": null,
+      "dateOfBirth": null,
+      "age": null,
+      "businessName": "Asha Medicals",
+      "contactPerson": null,
+      "phone": null,
+      "email": null,
+      "alternatePhone": null,
+      "gstin": "22ABCDE1234F1Z5",
+      "pan": null,
+      "addressLine1": "",
+      "city": "",
+      "state": "Bihar",
+      "postalCode": "",
+      "country": "India",
+      "discountPct": 0,
+      "creditLimit": 0,
+      "openingBalance": 0,
+      "active": true,
+      "categoryCode": "RETAIL"
+    },
+    "stateAfterSubmit": {
+      "individualVisible": false,
+      "panVisible": false,
+      "businessNameVisible": false,
+      "gstinVisible": false,
+      "businessNameRequired": false,
+      "phoneRequired": false,
+      "countryList": null
+    },
+    "errors": []
+  }
+]

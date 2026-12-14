@@ -1,0 +1,9 @@
+UI SWAP ONLY
+
+Backend source is preserved from the last working V2-AUTH-UI-UPLOADED baseline.
+25-API contract is preserved unchanged.
+Only the frontend UI was replaced with the user-uploaded UI package:
+DLMClinicFlow-v0.9.1-PATIENTS-NAV-SINGLE-8VH-FIXED(2).zip
+
+The V2 login endpoint remains:
+POST /api/v1/auth/login

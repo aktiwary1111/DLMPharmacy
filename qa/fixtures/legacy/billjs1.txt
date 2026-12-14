@@ -1,0 +1,260 @@
+(function(){
+  function landingZoomPercent(){
+    const outer=Number(window.outerWidth||0), inner=Number(window.innerWidth||0);
+    if(outer>0&&inner>0){
+      const ratio=outer/inner;
+      if(ratio<1.05)return 100;
+      if(ratio<1.18)return 110;
+      if(ratio<1.38)return 125;
+      return Math.round(ratio*100);
+    }
+    return 100;
+  }
+  const state={all:[],rows:[],page:0,size:10,doctors:[],columns:[['Bill ID',1,0],['Patient',1,1],['Mobile',1,2],['Bill Date',1,3],['Category',1,4],['Payment',1,5],['Amount',1,6],['Doctor',1,7],['Status',1,8],['Appointment',1,9],['Visit',1,10],['Actions',1,11]]};
+  const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  const name=r=>[r.patient_first,r.patient_last].filter(Boolean).join(' ')||'—';
+  const doctor=r=>[r.doctor_first,r.doctor_last].filter(Boolean).join(' ')||'—';
+  const money=v=>v==null?'—':`₹${Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  function header(){return `<header class="dlm-billing-header"><div><div class="dlm-module-kicker">Financial operations</div><h1>Billing</h1></div><div class="dlm-billing-actions"><button class="primary" onclick="DLMBilling.create()">＋ Create Bill</button></div></header>`}
+  function field(id,label,ph,type='text'){return `<div class="dlm-billing-field"><label>${label}</label><input id="${id}" type="${type}" placeholder="${esc(ph)}"></div>`}
+  function filters(){const docs=state.doctors.map(d=>`<option value="${esc(d.id)}">Dr. ${esc([d.firstName,d.lastName].filter(Boolean).join(' '))}</option>`).join('');return `<section class="dlm-billing-filter"><div class="dlm-billing-filter-head"><strong>Filters</strong><button class="secondary small-btn" type="button" id="blToggleFilters" onclick="DLMBilling.toggleFilters()">Hide Filters</button></div><div id="blFilterBody"><div class="dlm-billing-filter-grid">${field('blSearch','Patient / Mobile / MRN','Patient name, mobile or MRN')}${field('blBillId','Bill ID','Bill number')}<div class="dlm-billing-field"><label>Doctor</label><select id="blDoctor"><option value="">All doctors</option>${docs}</select></div><div class="dlm-billing-field"><label>Bill Role</label><select id="blRole"><option value="">All roles</option><option value="JOURNEY">Journey Bill</option><option value="SUPPLEMENTARY">Supplementary Bill</option></select></div><div class="dlm-billing-field"><label>Payment Status</label><select id="blPayment"><option value="">All payments</option><option>SUCCESS</option><option>PENDING</option><option>FAILED</option></select></div><div class="dlm-billing-field dlm-date-range-field"><label>Bill Date</label><div class="dlm-date-range"><input id="blFrom" type="date" aria-label="Bill date from"><input id="blTo" type="date" aria-label="Bill date to"></div></div><div class="dlm-billing-filter-actions"><button class="primary small-btn" onclick="DLMBilling.search()"><span>✓</span>Apply Filters</button><button class="secondary small-btn" onclick="DLMBilling.clear()"><span>↺</span>Reset</button></div></div></div></section>`}
+  function columns(){return `<div class="dlm-columns-wrap"><div class="dlm-table-toolbar"><button class="secondary" onclick="DLMBilling.exportCsv()">⇩ Export</button><button class="secondary" onclick="DLMBilling.toggleColumns()">Columns ⚙</button></div><div id="blColumns" class="dlm-columns-panel" hidden><strong>Column Order &amp; Visibility</strong><div class="dlm-columns-list">${state.columns.map((x,i)=>`<div class="dlm-column-row"><input type="checkbox" ${x[1]?'checked':''} onchange="DLMBilling.col(${i},this.checked)"><span>${esc(x[0])}</span><div class="dlm-column-move"><button type="button" ${i===0?'disabled':''} onclick="DLMBilling.moveColumn(${i},-1)">↑</button><button type="button" ${i===state.columns.length-1?'disabled':''} onclick="DLMBilling.moveColumn(${i},1)">↓</button></div></div>`).join('')}</div></div></div>`}
+
+  /* PR-124 — deterministic landing-page record geometry.
+   * One transaction owns the record workspace, rows and pagination. At 100%
+   * the selected 10/15/20 rows are always fitted into the fixed workspace;
+   * no scrollbar is permitted. Above 100%, natural fit is attempted first and
+   * the records workspace becomes scrollable only after rendered geometry
+   * genuinely cannot fit. Pagination is always a fixed visible sibling. */
+  let landingFitGeneration=0;
+  let landingFitFrame=0;
+  function fitLandingRows() {
+    const generation=++landingFitGeneration;
+    const record=document.querySelector('.dlm-billing-record');
+    const body=document.querySelector('#blBody');
+    const table=body?.querySelector('.dlm-billing-table');
+    const pager=record?.querySelector('#blPager');
+    if(!record||!body||!table||!pager)return;
+
+    record.style.setProperty('height','100%','important');
+    record.style.setProperty('min-height','0','important');
+    record.style.setProperty('max-height','100%','important');
+    record.style.setProperty('overflow','hidden','important');
+    record.style.setProperty('display','grid','important');
+    record.style.setProperty('grid-template-rows','30px minmax(0,1fr) 30px','important');
+    body.style.setProperty('height','100%','important');
+    body.style.setProperty('min-height','0','important');
+    body.style.setProperty('max-height','none','important');
+    body.style.setProperty('overflow-x','hidden','important');
+    body.style.setProperty('overflow-y','hidden','important');
+    pager.style.setProperty('height','30px','important');
+    pager.style.setProperty('min-height','30px','important');
+    pager.style.setProperty('max-height','30px','important');
+    pager.style.setProperty('overflow','visible','important');
+
+    const rows=[...(table.tBodies?.[0]?.rows||[])];
+    rows.forEach(r=>{
+      r.classList.remove('dlm-fit-row');
+      r.style.removeProperty('--dlm-fit-row-height');
+      r.style.removeProperty('height');
+    });
+    body.classList.remove('dlm-natural-overflow');
+    if(!rows.length)return;
+
+    /* LOCKED RULE: pagination controls row geometry, but pagination itself is
+       not changed. The selected 10/15/20 capacity is the divisor and the
+       actual rendered records determine how many rows exist. */
+    const selectedSize=[10,15,20].includes(Number(state.size))?Number(state.size):10;
+    const zoom=typeof landingZoomPercent==='function'?landingZoomPercent():100;
+    const is100=zoom<105;
+
+    const measure=()=>{
+      if(generation!==landingFitGeneration)return null;
+      const currentBody=record.querySelector('#blBody');
+      const currentTable=currentBody?.querySelector('.dlm-billing-table');
+      const currentPager=record.querySelector('#blPager');
+      const currentRows=[...(currentTable?.tBodies?.[0]?.rows||[])];
+      if(!currentBody||!currentTable||!currentPager||!currentRows.length)return null;
+      const bodyRect=currentBody.getBoundingClientRect();
+      const tableHeadRect=currentTable.tHead?.getBoundingClientRect();
+      const pagerRect=currentPager.getBoundingClientRect();
+      const recordRect=record.getBoundingClientRect();
+      const headHeight=Math.max(0,tableHeadRect?.height||26);
+      const top=bodyRect.top+headHeight;
+      const bottom=Math.min(bodyRect.bottom,pagerRect.top,recordRect.bottom);
+      const workspace=Math.max(0,bottom-top);
+      const total=currentRows.reduce((sum,r)=>sum+(r.getBoundingClientRect().height||0),0);
+      return {body:currentBody,rows:currentRows,workspace,total,target:workspace/selectedSize};
+    };
+
+    const enableOverflow=()=>{
+      if(generation!==landingFitGeneration)return;
+      body.classList.add('dlm-natural-overflow');
+      body.style.setProperty('overflow-y','auto','important');
+      body.style.setProperty('overflow-x','hidden','important');
+    };
+
+    const m=measure();
+    if(!m||m.workspace<=0)return;
+
+    /* Exact locked formula: usable records workspace / selected pagination
+       capacity. No tolerance, compact floor, pass limit or arbitrary offset. */
+    const rowHeight=m.workspace/selectedSize;
+    m.rows.forEach(r=>{
+      r.classList.add('dlm-fit-row');
+      r.style.setProperty('--dlm-fit-row-height',`${rowHeight}px`);
+    });
+
+    requestAnimationFrame(()=>{
+      if(generation!==landingFitGeneration)return;
+      const check=measure();
+      if(!check)return;
+
+      /* 100% is an absolute no-scroll boundary. We do not manufacture a
+         scrollbar and we do not change pagination to achieve this. */
+      if(is100){
+        check.body.classList.remove('dlm-natural-overflow');
+        check.body.style.setProperty('overflow-y','hidden','important');
+        check.body.style.setProperty('overflow-x','hidden','important');
+        return;
+      }
+
+      /* Above 100%, scrolling is allowed only when the rendered rows
+         genuinely exceed the usable records workspace. */
+      if(check.total>check.workspace){
+        enableOverflow();
+      }else{
+        check.body.classList.remove('dlm-natural-overflow');
+        check.body.style.setProperty('overflow-y','hidden','important');
+        check.body.style.setProperty('overflow-x','hidden','important');
+      }
+    });
+  }
+  function scheduleLandingFit(){
+    landingFitGeneration+=1;
+    cancelAnimationFrame(landingFitFrame);
+    const generation=landingFitGeneration;
+    landingFitFrame=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(generation!==landingFitGeneration)return;
+      fitLandingRows();
+    }));
+  }
+  window.addEventListener('resize',scheduleLandingFit,{passive:true});
+  window.addEventListener('load',scheduleLandingFit,{passive:true});
+  function render(){const start=state.page*state.size,items=state.rows.slice(start,start+state.size),pages=Math.max(1,Math.ceil(state.rows.length/state.size)),visible=state.columns.filter(x=>x[1]);const rows=items.map(r=>{const cells=[`<button class="dlm-billing-link" onclick="DLMBilling.detail(${r.id})">${esc(r.bill_number||'—')}</button>`,`<span><b>${esc(name(r))}</b><small>${esc(r.mrn||'')}</small></span>`,esc(r.mobile||'—'),esc(String(r.issued_at||'').replace('T',' ').slice(0,16)||'—'),esc(String(r.bill_role||'JOURNEY').replaceAll('_',' ')),esc(r.payment_status||'—'),`<b>${money(r.amount)}</b>`,`Dr. ${esc(doctor(r))}`,`<span class="dlm-billing-badge">${esc(r.status||'—')}</span>`,r.appointment_id?`<button class="dlm-billing-link" onclick="appointmentDetails?.('${r.appointment_id}')">${esc(r.appointment_number||'Appointment')}</button>`:'—',`<button class="dlm-billing-link" onclick="journeyDetails?.('${r.appointment_id||''}')">${esc(r.visit_number||'—')}</button>`,`<button class="secondary small-btn" onclick="DLMBilling.detail(${r.id})">Open</button>`];return `<tr>${visible.map(x=>`<td data-col="${x[2]}">${cells[x[2]]}</td>`).join('')}</tr>`}).join('')||`<tr><td colspan="${Math.max(visible.length,1)}"><div class="dlm-billing-empty">No bills found</div></td></tr>`;document.getElementById('blBody').innerHTML=`<table class="dlm-billing-table"><thead><tr>${visible.map(x=>`<th>${esc(x[0])}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;document.getElementById('blCount').textContent=state.rows.length;const nums=Array.from({length:pages},(_,i)=>i).slice(0,7);document.getElementById('blPager').innerHTML=`<span>Showing ${state.rows.length?start+1:0}–${Math.min(start+state.size,state.rows.length)} of ${state.rows.length}</span><div class="vr-pager-controls"><div class="dlm-visitrecord-page-buttons"><button class="secondary small-btn" ${state.page===0?'disabled':''} onclick="DLMBilling.page(${state.page-1})">‹</button>${nums.map(i=>`<button class="${i===state.page?'primary':'secondary'} small-btn" onclick="DLMBilling.page(${i})">${i+1}</button>`).join('')}<button class="secondary small-btn" ${state.page>=pages-1?'disabled':''} onclick="DLMBilling.page(${state.page+1})">›</button></div><div class="dlm-page-size"><label for="blPageSize">Rows</label><select id="blPageSize" class="dlm-page-size-select" aria-label="Rows per page" onchange="DLMBilling.setPageSize(this.value)"><option value="10" ${state.size===10?'selected':''}>10</option><option value="15" ${state.size===15?'selected':''}>15</option><option value="20" ${state.size===20?'selected':''}>20</option></select></div></div>`;scheduleLandingFit();}
+  function apply(){const q=document.getElementById('blSearch').value.trim().toLowerCase(),id=document.getElementById('blBillId').value.trim().toLowerCase(),doctorId=document.getElementById('blDoctor').value,role=document.getElementById('blRole').value,payment=document.getElementById('blPayment').value,from=document.getElementById('blFrom').value,to=document.getElementById('blTo').value;state.rows=state.all.filter(r=>{const hay=[name(r),r.mobile,r.mrn,r.bill_number].join(' ').toLowerCase(),d=String(r.issued_at||'').slice(0,10);return(!q||hay.includes(q))&&(!id||String(r.bill_number||'').toLowerCase().includes(id))&&(!doctorId||String(r.doctor_id)===doctorId)&&(!role||String(r.bill_role||'JOURNEY')===role)&&(!payment||r.payment_status===payment)&&(!from||d>=from)&&(!to||d<=to)});state.page=0;render()}
+  async function create(ctx={}){
+    renderNavigation('billing');
+    A.innerHTML=`<div class="dlm-billing-page dlm-bill-create-page">
+      <div class="dlm-bill-create-shell">
+        <header class="dlm-bill-create-header">
+          <div class="dlm-bill-create-title"><span class="dlm-bill-title-icon">▤</span><h1>Create Bill</h1></div>
+          <button type="button" class="dlm-create-back" onclick="DLMBilling.open()">← &nbsp;Back to Billing</button>
+        </header>
+        <form id="dlmBillForm" class="dlm-bill-form" autocomplete="off">
+          <section class="dlm-bill-context-card">
+            <div class="dlm-patient-context">
+              <div class="dlm-patient-avatar" id="blPatientAvatar">—</div>
+              <div class="dlm-patient-context-main">
+                <div class="dlm-bill-label">Patient</div>
+                <div class="dlm-patient-name-row"><div class="dlm-patient-name" id="blPatientName">Select patient</div><button type="button" class="dlm-context-change" id="blPatientChange" hidden>Change</button></div>
+                <div class="dlm-patient-meta" id="blPatientMeta"><span id="blPatientMetaLine1">MRN: — &nbsp;|&nbsp; Mobile: —</span><span id="blPatientMetaLine2">Age: — &nbsp;|&nbsp; Gender: —</span></div>
+                <div class="dlm-bill-patient-search booking-search-wrap"><input id="blPatientSearch" class="dlm-compact-control" aria-label="Patient" placeholder="Search patient by name, MRN or mobile"><input type="hidden" id="blPatientId"><div id="blPatientSuggestions" class="dlm-bill-typeahead" hidden></div></div>
+                <div id="blPatientSelected" hidden></div>
+              </div>
+            </div>
+            <div class="dlm-context-field dlm-role-field">
+              <div class="dlm-bill-label">Bill Role</div>
+              <div class="dlm-vertical-choice" role="radiogroup">
+                <label class="selected"><input type="radio" name="billRole" value="JOURNEY" checked><span class="choice-dot"></span><span>Journey Bill</span></label>
+                <label><input type="radio" name="billRole" value="SUPPLEMENTARY"><span class="choice-dot"></span><span>Supplementary Bill</span></label>
+              </div>
+            </div>
+            <div class="dlm-context-field">
+              <div class="dlm-bill-label">Visit Type</div>
+              <div class="dlm-vertical-choice" role="radiogroup">
+                <label class="selected"><input type="radio" name="visitType" value="PRE_BOOKED" checked><span class="choice-dot"></span><span>▣</span><span>Pre-booked</span></label>
+                <label><input type="radio" name="visitType" value="WALK_IN"><span class="choice-dot"></span><span>♟</span><span>Walk-in</span></label>
+              </div>
+            </div>
+            <div class="dlm-context-field">
+              <label class="dlm-bill-label" for="blVisitId">Visit / Journey ID <span class="req">*</span></label>
+              <input id="blVisitId" class="dlm-compact-control dlm-journey-trigger" readonly placeholder="Visit ID">
+              <div id="blJourneySuggestions" class="dlm-journey-suggestions" hidden></div><small id="blVisitMeta" class="dlm-control-meta">—</small>
+            </div>
+            <div class="dlm-context-field">
+              <label class="dlm-bill-label" for="blBookingId">Booking ID <span class="req">*</span></label>
+              <input id="blBookingId" class="dlm-compact-control" readonly placeholder="Booking ID">
+              <small id="blBookingMeta" class="dlm-control-meta">—</small>
+            </div>
+            <div class="dlm-context-field dlm-doctor-picker-field">
+              <label class="dlm-bill-label" for="blDoctorSearch">Doctor <span class="req">*</span></label>
+              <div class="booking-search-wrap dlm-bill-doctor-search-wrap">
+                <input id="blDoctorSearch" class="dlm-compact-control" autocomplete="off" placeholder="Search doctor by name or specialty..." aria-required="true">
+                <div id="blDoctorSuggestions" class="booking-typeahead dlm-bill-doctor-typeahead" hidden></div>
+                <div id="blDoctorSelected" class="booking-selected-card dlm-bill-doctor-selected" hidden></div>
+              </div>
+              <select id="blDoctor" aria-hidden="true" tabindex="-1" hidden><option value="">Select doctor</option></select>
+            </div>
+            <div class="dlm-context-field dlm-mode-field">
+              <div class="dlm-bill-label">Visit Mode</div>
+              <div class="dlm-vertical-choice dlm-mode-choices" role="radiogroup">
+                <label class="selected"><input type="radio" name="visitMode" value="ONLINE"><span class="choice-dot"></span><span>Online</span></label>
+                <label><input type="radio" name="visitMode" value="IN_PERSON"><span class="choice-dot"></span><span>In-person</span></label>
+              </div>
+            </div>
+          </section>
+
+          <div class="dlm-bill-content-grid">
+            <div class="dlm-bill-main-column">
+              <section class="dlm-bill-section-card dlm-purpose-section">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">♧</span><h2>Journey Purpose</h2></div>
+                <div id="blPurposeCards" class="dlm-purpose-cards"></div>
+              </section>
+
+              <section class="dlm-bill-section-card dlm-items-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▣</span><h2>Bill Items</h2><div class="dlm-item-toolbar"><div class="dlm-item-search"><span>⌕</span><input id="blItemSearch" placeholder="Search item by name, code or category…"><div id="blItemSuggestions" class="dlm-item-suggestions" hidden></div></div><button type="button" class="dlm-outline-action" id="blAddItem">＋ &nbsp;Add Item</button></div></div>
+                <div id="blItemTabs" class="dlm-item-tabs"></div>
+                <div class="dlm-item-table-wrap"><table class="dlm-item-table"><thead><tr><th>#</th><th>Item / Service</th><th>Code</th><th>Rate (₹)</th><th>Qty</th><th>Discount (₹)</th><th>Tax (%)</th><th>Amount (₹)</th><th>Actions</th></tr></thead><tbody id="blItemBody"></tbody></table><div id="blItemEmpty" class="dlm-item-empty">No bill items added. Use Add Item to select a service.</div></div>
+              </section>
+
+              <div class="dlm-bottom-left-grid">
+                <section class="dlm-bill-section-card dlm-adjust-card">
+                  <div class="dlm-section-heading"><span class="dlm-section-icon">%</span><h2>Adjustments <em>(Optional)</em></h2><button type="button" class="dlm-outline-action compact" id="blAddAdjustment">＋ &nbsp;Add Adjustment</button></div>
+                  <div class="dlm-adjust-head"><span>#</span><span>Type</span><span>Description</span><span>Amount (₹)</span><span>Actions</span></div>
+                  <div id="blAdjustmentBody" class="dlm-adjust-body"></div>
+                </section>
+                <section class="dlm-bill-section-card dlm-notes-card">
+                  <div class="dlm-section-heading"><span class="dlm-section-icon">▤</span><h2>Notes <em>(Optional)</em></h2></div>
+                  <textarea id="blNotes" maxlength="500" placeholder="Add any notes about this bill …"></textarea>
+                  <div class="dlm-note-count"><span id="blNoteCount">0</span>/500</div>
+                </section>
+              </div>
+            </div>
+
+            <div class="dlm-bill-right-column">
+              <section class="dlm-bill-section-card dlm-summary-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▦</span><h2>Bill Summary</h2></div>
+                <div class="dlm-summary-lines">
+                  <div><span>Subtotal</span><b id="blSubtotal">₹0.00</b></div>
+                  <div><span>Discount (-)</span><b id="blDiscount">₹0.00</b></div>
+                  <div><span>Tax (+)</span><b id="blTax">₹0.00</b></div>
+                  <div><span>Adjustments (+/-)</span><b id="blAdjustments">₹0.00</b></div>
+                </div>
+                <div class="dlm-summary-total"><span>Total Amount (₹)</span><b id="blTotal">₹0.00</b></div>
+              </section>
+              <section class="dlm-bill-section-card dlm-payment-card">
+                <div class="dlm-section-heading"><span class="dlm-section-icon">▣</span><h2>Payment Information</h2></div>
+                <div class="dlm-payment-grid">
+                  <div><label>Payment Mode <span class="req">*</span></label><select id="blPaymentMode"><option value="CASH">▣ &nbsp; Cash</option><option value="UPI">UPI</option><option value="CREDIT_CARD">Credit Card</option><option value="DEBIT_CARD">Debit Card</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CHEQUE">Cheque</option></select></div>
+                  <div><label>Amount Received <span class="req">*</span></label><input id="blAmountReceived" type="number" min="0" step="0.01" placeholder="0.00"></div>
+                  <div class="dlm-payment-wide"><label>Reference No.</label><input id="blPaymentReference" maxlength="150" placeholder="e.g. UTR / Receipt No."></div>
+                  <div class="dlm-payment-wide"><label>Payment Date <span class="req">*</span></label><input id="blPaymentDate" readonly></div>
+                </div>
+                <div class="dlm-balance"><span class="balance-icon">✓</span><span>Balance Amount (₹)</span><b id="blBalance">0.00</b></div>
+              </section>
+            </div>
+          </div>
+
+          <div class="dlm-bill-form-actions v064-form-actions">
+            <div id="blCreateMessage" class="dlm-create-message" role="alert" aria-live="polite"></div>

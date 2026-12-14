@@ -1,0 +1,15 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const root=path.resolve(__dirname,'..');
+const landing=fs.readFileSync(path.join(root,'backend/src/main/resources/static/Customers/Customers.js'),'utf8');
+const form=landing;
+const controller=fs.readFileSync(path.join(root,'backend/src/main/java/com/dlmclinicflow/pharmacy/PharmacyMasterDataController.java'),'utf8');
+const handler=fs.readFileSync(path.join(root,'backend/src/main/java/com/dlmclinicflow/api/ApiExceptionHandler.java'),'utf8');
+assert(landing.includes("['__actions','Action']"),'Customer Action column missing');
+assert(landing.includes('customer-view-action')&&landing.includes('customer-edit-action'),'Customer View/Edit actions missing');
+assert(landing.includes('<svg viewBox="0 0 24 24"'),'SVG funnel filter icon missing');
+assert(!landing.includes('>▽</button>'),'Old triangle filter glyph still present');
+assert(form.includes("method:editing?'PUT':'POST'"),'Customer edit does not call PUT');
+assert(controller.includes('@PutMapping("/customers/{id}")'),'Customer update endpoint missing');
+assert(controller.includes('Duplicate Customer: Full Name, Mobile Number'),'Specific duplicate message missing');
+assert(handler.includes('@ExceptionHandler(ResponseStatusException.class)'),'ResponseStatusException message mapping missing');
+console.log('PR312 customer duplicate, funnel icon and action-column assertions passed.');

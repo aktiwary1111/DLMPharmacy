@@ -1,0 +1,16 @@
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const root=path.resolve(__dirname,'..');
+const js=fs.readFileSync(path.join(root,'frontend/Customers/Customers.js'),'utf8');
+const css=fs.readFileSync(path.join(root,'frontend/Customers/Customers.css'),'utf8');
+assert(js.includes("field('Customer ID','customerId','Generated on save','text',false,'readonly aria-readonly=\"true\"')"),'Customer ID must be read-only and generated on save');
+assert(js.includes("field('Credit Balance (₹)','creditBalance','0.00','text',false,'readonly aria-readonly=\"true\"')"),'Credit Balance must be read-only and initially zero');
+assert(js.includes('customer-account-summary-row'),'Customer ID, type, discount and credit balance must share the summary row');
+assert(js.includes("form.elements.customerId.value=saved.customer_code||'Generated on save'"),'Persisted server customer code must populate Customer ID');
+assert(js.includes("form.elements.creditBalance.value=Number(saved.credit_balance||0).toFixed(2)"),'Credit Balance must render as fixed two-decimal amount');
+assert(js.includes("field('PAN','pan'"),'PAN must be available in individual customer fields');
+assert(js.includes("field('Country','country','India','text',true,'list=\"pharmacyCountryOptions\""),'Country must be type-ahead with India default');
+assert(js.includes("field('State','state','Bihar')"),'State must default to Bihar');
+assert(js.includes('customer-address-line')&&js.includes('customer-address-location'),'Address must use two rows');
+assert(css.includes('.customer-account-summary-row')&&css.includes('grid-template-columns:repeat(4,minmax(0,1fr))'),'Four summary fields must share a four-column grid');
+assert(css.includes('.customer-address-location'),'Address location grid must remain aligned');
+console.log('DLM Pharmacy v14 customer account field checks passed.');

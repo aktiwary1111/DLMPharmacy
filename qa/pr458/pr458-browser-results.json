@@ -1,0 +1,26 @@
+{
+  "desktop": {
+    "viewport": "1918x877",
+    "document_scroll": "1918x877",
+    "body_scroll": "1918x877",
+    "frame_radius": "0px",
+    "card_radius": "0px",
+    "control_radius": "6px",
+    "page_errors": 0
+  },
+  "mobile": {
+    "viewport": "390x844",
+    "document_scroll": "390x844",
+    "body_scroll": "390x844",
+    "page_errors": 0
+  },
+  "checks": [
+    "desktop no page scrollbar",
+    "mobile no page scrollbar",
+    "outer frame square corners",
+    "login card square corners",
+    "form controls retain 6px radius for consistency",
+    "background and branding render",
+    "no browser page errors"
+  ]
+}

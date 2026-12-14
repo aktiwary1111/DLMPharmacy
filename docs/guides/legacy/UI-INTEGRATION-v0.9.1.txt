@@ -1,0 +1,18 @@
+DLMClinicFlow V2 — v0.9.1 UI Integration
+
+Source UI:
+DLMClinicFlow-v0.9.1-PATIENTS-NAV-NOTIFICATION-MENU-FIXED
+
+Applied:
+- Replaced the V2 frontend/static UI with the supplied v0.9.1 UI.
+- Preserved the v0.9.1 Patients/navigation/layout baseline.
+- Preserved the V2 backend, database configuration, SecurityConfig, and API-CONTRACT-25.md.
+- Login visual/UI remains from v0.9.1.
+- Login submission is wired to the already-tested V2 endpoint:
+  POST /api/v1/auth/login
+- No V2 API contract was renamed or changed.
+
+Important:
+The v0.9.1 UI contains legacy frontend calls for several older /api/... routes.
+Those are intentionally NOT rewritten here because the locked V2 25-API contract must remain unchanged.
+They will be connected to the V2 /api/v1 implementations as those APIs are implemented.

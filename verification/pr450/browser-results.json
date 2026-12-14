@@ -1,0 +1,27 @@
+{
+  "viewport_runs": 10,
+  "modules": [
+    "OpeningStock",
+    "BlockedStock"
+  ],
+  "viewports": [
+    "1774x889",
+    "1366x768",
+    "1024x768",
+    "768x1024",
+    "480x900"
+  ],
+  "checks": [
+    "four KPI cards",
+    "register table",
+    "global search and clear",
+    "column filter apply",
+    "sorting",
+    "column visibility toggle",
+    "page-size controls",
+    "Opening Stock New Entry form and Save Draft control",
+    "Blocked Stock release/dispose confirmation modal",
+    "Blocked Stock New Block form and Confirm Block control"
+  ],
+  "api_mode": "Controlled API fixtures; live Spring Boot/PostgreSQL integration not run."
+}

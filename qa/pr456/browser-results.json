@@ -1,0 +1,167 @@
+[
+  {
+    "viewport": "1796x889",
+    "pass": true,
+    "runtime_errors": [],
+    "role_summary": {
+      "text": "Pharmacist, Delivery Executive",
+      "title": "Pharmacist, Delivery Executive",
+      "expanded": "true"
+    },
+    "branch_summary": {
+      "text": "Maker (MAIN), Warehouse (WH)",
+      "title": "Maker (MAIN), Warehouse (WH)",
+      "expanded": "true"
+    },
+    "role_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "branch_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "document_width": {
+      "width": 1796,
+      "viewport": 1796
+    }
+  },
+  {
+    "viewport": "1366x768",
+    "pass": true,
+    "runtime_errors": [],
+    "role_summary": {
+      "text": "Pharmacist, Delivery Executive",
+      "title": "Pharmacist, Delivery Executive",
+      "expanded": "true"
+    },
+    "branch_summary": {
+      "text": "Maker (MAIN), Warehouse (WH)",
+      "title": "Maker (MAIN), Warehouse (WH)",
+      "expanded": "true"
+    },
+    "role_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "branch_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "document_width": {
+      "width": 1366,
+      "viewport": 1366
+    }
+  },
+  {
+    "viewport": "1024x768",
+    "pass": true,
+    "runtime_errors": [],
+    "role_summary": {
+      "text": "Pharmacist, Delivery Executive",
+      "title": "Pharmacist, Delivery Executive",
+      "expanded": "true"
+    },
+    "branch_summary": {
+      "text": "Maker (MAIN), Warehouse (WH)",
+      "title": "Maker (MAIN), Warehouse (WH)",
+      "expanded": "true"
+    },
+    "role_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "branch_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "document_width": {
+      "width": 1024,
+      "viewport": 1024
+    }
+  },
+  {
+    "viewport": "768x1024",
+    "pass": true,
+    "runtime_errors": [],
+    "role_summary": {
+      "text": "Pharmacist, Delivery Executive",
+      "title": "Pharmacist, Delivery Executive",
+      "expanded": "true"
+    },
+    "branch_summary": {
+      "text": "Maker (MAIN), Warehouse (WH)",
+      "title": "Maker (MAIN), Warehouse (WH)",
+      "expanded": "true"
+    },
+    "role_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "branch_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "document_width": {
+      "width": 768,
+      "viewport": 768
+    }
+  },
+  {
+    "viewport": "480x900",
+    "pass": true,
+    "runtime_errors": [],
+    "role_summary": {
+      "text": "Pharmacist, Delivery Executive",
+      "title": "Pharmacist, Delivery Executive",
+      "expanded": "true"
+    },
+    "branch_summary": {
+      "text": "Maker (MAIN), Warehouse (WH)",
+      "title": "Maker (MAIN), Warehouse (WH)",
+      "expanded": "true"
+    },
+    "role_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "branch_option": {
+      "rowHeight": 32,
+      "checkboxWidth": 15,
+      "checkboxHeight": 15,
+      "checkboxBeforeText": true,
+      "gap": 9
+    },
+    "document_width": {
+      "width": 480,
+      "viewport": 480
+    }
+  }
+]

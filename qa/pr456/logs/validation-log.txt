@@ -1,0 +1,826 @@
+OpeningStock 1800 errors [] body Opening Stock
+＋ New Entry
+▦
+Draft entries
+0
+▤
+Posted entries
+0
+◷
+Posted units
+0
+Opening Stock Register
+0 entries
+⌕
+Clear filters
+⚙ Columns
+Entry No.
+↑
+	
+Opening date
+↕
+	
+Batch lines
+↕
+	
+Units
+↕
+	
+Status
+↕
+	Action
+No opening stock entries found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+OpeningStock 1366 errors [] body Opening Stock
+＋ New Entry
+▦
+Draft entries
+0
+▤
+Posted entries
+0
+◷
+Posted units
+0
+Opening Stock Register
+0 entries
+⌕
+Clear filters
+⚙ Columns
+Entry No.
+↑
+	
+Opening date
+↕
+	
+Batch lines
+↕
+	
+Units
+↕
+	
+Status
+↕
+	Action
+No opening stock entries found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+OpeningStock 768 errors [] body Opening Stock
+＋ New Entry
+▦
+Draft entries
+0
+▤
+Posted entries
+0
+◷
+Posted units
+0
+Opening Stock Register
+0 entries
+⌕
+Clear filters
+⚙ Columns
+Entry No.
+↑
+	
+Opening date
+↕
+	
+Batch lines
+↕
+	
+Units
+↕
+	
+Status
+↕
+	Action
+No opening stock entries found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+OpeningStock 480 errors [] body Opening Stock
+＋ New Entry
+▦
+Draft entries
+0
+▤
+Posted entries
+0
+◷
+Posted units
+0
+Opening Stock Register
+0 entries
+⌕
+Clear filters
+⚙ Columns
+Entry No.
+↑
+	
+Opening date
+↕
+	
+Batch lines
+↕
+	
+Units
+↕
+	
+Status
+↕
+	Action
+No opening stock entries found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+BlockedStock 1800 errors [] body Blocked Stock
+＋ Block Stock
+▦
+Blocked units remaining
+0
+▤
+Open block records
+0
+◷
+Partially released
+0
+Blocked Stock Register
+0 block records
+⌕
+Clear filters
+⚙ Columns
+Block No.
+↑
+	
+Product
+↕
+	
+Batch
+↕
+	
+Blocked
+↕
+	
+Released
+↕
+	
+Disposed
+↕
+	
+Remaining
+↕
+	
+Reason
+↕
+	
+Status
+↕
+	Action
+No blocked stock records found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+BlockedStock 1366 errors [] body Blocked Stock
+＋ Block Stock
+▦
+Blocked units remaining
+0
+▤
+Open block records
+0
+◷
+Partially released
+0
+Blocked Stock Register
+0 block records
+⌕
+Clear filters
+⚙ Columns
+Block No.
+↑
+	
+Product
+↕
+	
+Batch
+↕
+	
+Blocked
+↕
+	
+Released
+↕
+	
+Disposed
+↕
+	
+Remaining
+↕
+	
+Reason
+↕
+	
+Status
+↕
+	Action
+No blocked stock records found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+BlockedStock 768 errors [] body Blocked Stock
+＋ Block Stock
+▦
+Blocked units remaining
+0
+▤
+Open block records
+0
+◷
+Partially released
+0
+Blocked Stock Register
+0 block records
+⌕
+Clear filters
+⚙ Columns
+Block No.
+↑
+	
+Product
+↕
+	
+Batch
+↕
+	
+Blocked
+↕
+	
+Released
+↕
+	
+Disposed
+↕
+	
+Remaining
+↕
+	
+Reason
+↕
+	
+Status
+↕
+	Action
+No blocked stock records found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+BlockedStock 480 errors [] body Blocked Stock
+＋ Block Stock
+▦
+Blocked units remaining
+0
+▤
+Open block records
+0
+◷
+Partially released
+0
+Blocked Stock Register
+0 block records
+⌕
+Clear filters
+⚙ Columns
+Block No.
+↑
+	
+Product
+↕
+	
+Batch
+↕
+	
+Blocked
+↕
+	
+Released
+↕
+	
+Disposed
+↕
+	
+Remaining
+↕
+	
+Reason
+↕
+	
+Status
+↕
+	Action
+No blocked stock records found.
+Showing 0 records
+‹
+1 / 1
+›
+Rows
+10
+15
+20
+[
+  {
+    "module": "OpeningStock",
+    "viewport": "1800x900",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 72,
+        "w": 1800,
+        "h": 810,
+        "right": 1800,
+        "bottom": 882
+      },
+      "header": {
+        "x": 9,
+        "y": 72,
+        "w": 1782,
+        "h": 60,
+        "right": 1791,
+        "bottom": 132
+      },
+      "main": {
+        "x": 9,
+        "y": 132,
+        "w": 1782,
+        "h": 678,
+        "right": 1791,
+        "bottom": 810
+      },
+      "section": {
+        "x": 9,
+        "y": 148,
+        "w": 1782,
+        "h": 113.09375,
+        "right": 1791,
+        "bottom": 261.09375
+      },
+      "actions": {
+        "x": 9,
+        "y": 810,
+        "w": 1782,
+        "h": 72,
+        "right": 1791,
+        "bottom": 882
+      },
+      "documentWidth": 1800,
+      "viewportWidth": 1800,
+      "heading": "New Opening Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-opening-stock",
+        "os-form-page"
+      ]
+    }
+  },
+  {
+    "module": "OpeningStock",
+    "viewport": "1366x768",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 61.4375,
+        "w": 1366,
+        "h": 691.1875,
+        "right": 1366,
+        "bottom": 752.625
+      },
+      "header": {
+        "x": 6.828125,
+        "y": 61.4375,
+        "w": 1352.34375,
+        "h": 51.453125,
+        "right": 1359.171875,
+        "bottom": 112.890625
+      },
+      "main": {
+        "x": 6.828125,
+        "y": 112.890625,
+        "w": 1352.34375,
+        "h": 578.296875,
+        "right": 1359.171875,
+        "bottom": 691.1875
+      },
+      "section": {
+        "x": 6.828125,
+        "y": 128.890625,
+        "w": 1352.34375,
+        "h": 113.09375,
+        "right": 1359.171875,
+        "bottom": 241.984375
+      },
+      "actions": {
+        "x": 6.828125,
+        "y": 691.1875,
+        "w": 1352.34375,
+        "h": 61.4375,
+        "right": 1359.171875,
+        "bottom": 752.625
+      },
+      "documentWidth": 1366,
+      "viewportWidth": 1366,
+      "heading": "New Opening Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-opening-stock",
+        "os-form-page"
+      ]
+    }
+  },
+  {
+    "module": "OpeningStock",
+    "viewport": "768x1024",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 81.90625,
+        "w": 768,
+        "h": 921.609375,
+        "right": 768,
+        "bottom": 1003.515625
+      },
+      "header": {
+        "x": 3.828125,
+        "y": 81.90625,
+        "w": 760.34375,
+        "h": 52,
+        "right": 764.171875,
+        "bottom": 133.90625
+      },
+      "main": {
+        "x": 3.828125,
+        "y": 133.90625,
+        "w": 760.34375,
+        "h": 787.703125,
+        "right": 764.171875,
+        "bottom": 921.609375
+      },
+      "section": {
+        "x": 3.828125,
+        "y": 149.90625,
+        "w": 760.34375,
+        "h": 113.09375,
+        "right": 764.171875,
+        "bottom": 263
+      },
+      "actions": {
+        "x": 3.828125,
+        "y": 921.609375,
+        "w": 760.34375,
+        "h": 81.90625,
+        "right": 764.171875,
+        "bottom": 1003.515625
+      },
+      "documentWidth": 768,
+      "viewportWidth": 768,
+      "heading": "New Opening Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-opening-stock",
+        "os-form-page"
+      ]
+    }
+  },
+  {
+    "module": "OpeningStock",
+    "viewport": "480x900",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 72,
+        "w": 480,
+        "h": 810,
+        "right": 480,
+        "bottom": 882
+      },
+      "header": {
+        "x": 2.390625,
+        "y": 72,
+        "w": 475.21875,
+        "h": 52,
+        "right": 477.609375,
+        "bottom": 124
+      },
+      "main": {
+        "x": 2.390625,
+        "y": 124,
+        "w": 475.21875,
+        "h": 706,
+        "right": 477.609375,
+        "bottom": 830
+      },
+      "section": {
+        "x": 2.390625,
+        "y": 140,
+        "w": 475.21875,
+        "h": 174.1875,
+        "right": 477.609375,
+        "bottom": 314.1875
+      },
+      "actions": {
+        "x": 2.390625,
+        "y": 830,
+        "w": 475.21875,
+        "h": 52,
+        "right": 477.609375,
+        "bottom": 882
+      },
+      "documentWidth": 480,
+      "viewportWidth": 480,
+      "heading": "New Opening Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-opening-stock",
+        "os-form-page"
+      ]
+    }
+  },
+  {
+    "module": "BlockedStock",
+    "viewport": "1800x900",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 72,
+        "w": 1800,
+        "h": 810,
+        "right": 1800,
+        "bottom": 882
+      },
+      "header": {
+        "x": 9,
+        "y": 72,
+        "w": 1782,
+        "h": 60,
+        "right": 1791,
+        "bottom": 132
+      },
+      "main": {
+        "x": 9,
+        "y": 132,
+        "w": 1782,
+        "h": 678,
+        "right": 1791,
+        "bottom": 810
+      },
+      "section": {
+        "x": 9,
+        "y": 148,
+        "w": 1782,
+        "h": 206.1875,
+        "right": 1791,
+        "bottom": 354.1875
+      },
+      "actions": {
+        "x": 9,
+        "y": 810,
+        "w": 1782,
+        "h": 72,
+        "right": 1791,
+        "bottom": 882
+      },
+      "documentWidth": 1800,
+      "viewportWidth": 1800,
+      "heading": "Block Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-blocked-stock",
+        "bs-form-page"
+      ]
+    }
+  },
+  {
+    "module": "BlockedStock",
+    "viewport": "1366x768",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 61.4375,
+        "w": 1366,
+        "h": 691.1875,
+        "right": 1366,
+        "bottom": 752.625
+      },
+      "header": {
+        "x": 6.828125,
+        "y": 61.4375,
+        "w": 1352.34375,
+        "h": 51.453125,
+        "right": 1359.171875,
+        "bottom": 112.890625
+      },
+      "main": {
+        "x": 6.828125,
+        "y": 112.890625,
+        "w": 1352.34375,
+        "h": 578.296875,
+        "right": 1359.171875,
+        "bottom": 691.1875
+      },
+      "section": {
+        "x": 6.828125,
+        "y": 128.890625,
+        "w": 1352.34375,
+        "h": 206.1875,
+        "right": 1359.171875,
+        "bottom": 335.078125
+      },
+      "actions": {
+        "x": 6.828125,
+        "y": 691.1875,
+        "w": 1352.34375,
+        "h": 61.4375,
+        "right": 1359.171875,
+        "bottom": 752.625
+      },
+      "documentWidth": 1366,
+      "viewportWidth": 1366,
+      "heading": "Block Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-blocked-stock",
+        "bs-form-page"
+      ]
+    }
+  },
+  {
+    "module": "BlockedStock",
+    "viewport": "768x1024",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 81.90625,
+        "w": 768,
+        "h": 921.609375,
+        "right": 768,
+        "bottom": 1003.515625
+      },
+      "header": {
+        "x": 3.828125,
+        "y": 81.90625,
+        "w": 760.34375,
+        "h": 52,
+        "right": 764.171875,
+        "bottom": 133.90625
+      },
+      "main": {
+        "x": 3.828125,
+        "y": 133.90625,
+        "w": 760.34375,
+        "h": 787.703125,
+        "right": 764.171875,
+        "bottom": 921.609375
+      },
+      "section": {
+        "x": 3.828125,
+        "y": 149.90625,
+        "w": 760.34375,
+        "h": 206.1875,
+        "right": 764.171875,
+        "bottom": 356.09375
+      },
+      "actions": {
+        "x": 3.828125,
+        "y": 921.609375,
+        "w": 760.34375,
+        "h": 81.90625,
+        "right": 764.171875,
+        "bottom": 1003.515625
+      },
+      "documentWidth": 768,
+      "viewportWidth": 768,
+      "heading": "Block Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-blocked-stock",
+        "bs-form-page"
+      ]
+    }
+  },
+  {
+    "module": "BlockedStock",
+    "viewport": "480x900",
+    "pass": true,
+    "runtime_errors": [],
+    "checks": true,
+    "metrics": {
+      "root": {
+        "x": 0,
+        "y": 72,
+        "w": 480,
+        "h": 810,
+        "right": 480,
+        "bottom": 882
+      },
+      "header": {
+        "x": 2.390625,
+        "y": 72,
+        "w": 475.21875,
+        "h": 52,
+        "right": 477.609375,
+        "bottom": 124
+      },
+      "main": {
+        "x": 2.390625,
+        "y": 124,
+        "w": 475.21875,
+        "h": 706,
+        "right": 477.609375,
+        "bottom": 830
+      },
+      "section": {
+        "x": 2.390625,
+        "y": 140,
+        "w": 475.21875,
+        "h": 312.375,
+        "right": 477.609375,
+        "bottom": 452.375
+      },
+      "actions": {
+        "x": 2.390625,
+        "y": 830,
+        "w": 475.21875,
+        "h": 52,
+        "right": 477.609375,
+        "bottom": 882
+      },
+      "documentWidth": 480,
+      "viewportWidth": 480,
+      "heading": "Block Stock",
+      "bodyClasses": [
+        "pharmacy-module-page",
+        "pharmacy-blocked-stock",
+        "bs-form-page"
+      ]
+    }
+  }
+]

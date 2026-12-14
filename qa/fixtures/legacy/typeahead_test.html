@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="frontend/Billing/Billing.css"><style>html,body{margin:0;width:100%;height:100%;background:#f6fbff;font-family:Arial}.shell{margin-top:140px}.dlm-bill-create-page{position:relative}.dlm-doctor-context{display:flex;align-items:center;gap:11px;padding:9px 12px;width:500px;margin-left:1200px;border:1px solid #ddd;background:#fff}.dlm-patient-avatar{width:50px;height:50px;border-radius:50%;background:#e7fbf7;display:grid;place-items:center}.dlm-patient-context-main{position:relative;min-width:0;width:260px}.dlm-bill-label{font-size:9px}.dlm-patient-name{font-size:14px;font-weight:850}.dlm-patient-meta{font-size:9px}.dlm-bill-doctor-search-wrap{position:relative!important;width:250px}.dlm-compact-control{width:100%;height:30px}.booking-typeahead{background:#fff}.booking-typeahead-option{border:0}</style></head><body><div class="shell"><div class="dlm-bill-create-page"><div class="dlm-doctor-context"><div class="dlm-patient-avatar">DR</div><div class="dlm-patient-context-main"><div class="dlm-bill-label">Doctor *</div><div class="dlm-patient-name">Select doctor</div><div class="dlm-patient-meta">Doctor ID: — | Mobile: —</div><div class="dlm-bill-doctor-search-wrap"><input id="blDoctorSearch" class="dlm-compact-control" value="docto"><div id="blDoctorSuggestions" class="booking-typeahead dlm-bill-doctor-typeahead" hidden></div></div></div></div></div></div><script>
+const doctorSearch=document.getElementById('blDoctorSearch'), doctorBox=document.getElementById('blDoctorSuggestions');
+document.body.style.overflow='auto';
+document.querySelector('.dlm-bill-create-page').style.overflow='hidden';
+doctorBox.innerHTML='<button class="booking-typeahead-option"><b>Dr. Doctor1</b><small>Doctor ID: DR-E033BBDB03 | Mobile: —</small></button>'.repeat(5);
+doctorBox.hidden=false;
+if(doctorBox.parentElement!==document.body) document.body.appendChild(doctorBox);
+doctorBox.classList.add('dlm-doctor-typeahead-portal');
+const r=doctorSearch.getBoundingClientRect();
+const sx=window.scrollX||document.documentElement.scrollLeft||0, sy=window.scrollY||document.documentElement.scrollTop||0;
+doctorBox.style.setProperty('position','absolute');
+doctorBox.style.setProperty('left',`${Math.round(r.left+sx)}px`,'important');
+doctorBox.style.setProperty('top',`${Math.round(r.bottom+sy+4)}px`,'important');
+doctorBox.style.setProperty('width',`${Math.round(r.width)}px`,'important');
+doctorBox.style.setProperty('right','auto','important');
+doctorBox.style.setProperty('z-index','2147483000','important');
+doctorBox.style.setProperty('max-height','220px','important');
+doctorBox.style.setProperty('overflow-y','auto','important');
+doctorBox.style.setProperty('overflow-x','hidden','important');
+document.body.dataset.inputLeft=r.left;document.body.dataset.inputBottom=r.bottom;document.body.dataset.boxLeft=doctorBox.getBoundingClientRect().left;document.body.dataset.boxTop=doctorBox.getBoundingClientRect().top;document.body.dataset.boxWidth=doctorBox.getBoundingClientRect().width;
+</script></body></html>

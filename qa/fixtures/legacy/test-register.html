@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>DLMClinicFlow</title>
+  <link rel="stylesheet" href="/ApplicationCore.css?v=pr67shellrestore1">
+  <link rel="stylesheet" href="/ApplicationFeatureStyles.css?v=pr81navfit1">
+  <link rel="stylesheet" href="/ApplicationLayout.css?v=pr81shell1">
+  <link rel="stylesheet" href="/PageShell.css?v=pr81a-shell1">
+  <link rel="stylesheet" href="/Patients.css?v=pr71patients1">
+  <link rel="stylesheet" href="/PatientPage.css?v=pr67patients3">
+  <link rel="stylesheet" href="/PatientRegistrationPage.css?v=pr81a-registration1">
+  <link rel="stylesheet" href="/SecurityAccessConfiguration.css?v=pr24sec1">
+  <link rel="stylesheet" href="/SecurityAccessMatrix.css?v=pr24sec1">
+  <link rel="stylesheet" href="/RegisterDoctorClean.css?v=pr66register1">
+  <link rel="stylesheet" href="/DoctorRegistrationResult.css?v=pr60result1">
+  <link rel="stylesheet" href="/DoctorsSchedules.css?v=pr67doctorsrestore3">
+<link rel="stylesheet" href="/ClinicSettingsClean.css?v=pr51masters1">
+  <link rel="stylesheet" href="/PR70ResponsiveShell.css?v=pr72responsive1">
+</head>
+<body>
+<div id="toast"></div>
+<header class="approved-header dlm-header">
+  <div class="dlm-header-row">
+    <button class="dlm-brand" type="button" onclick="go('dashboard')" aria-label="DLMClinicFlow dashboard">
+      <img class="dlm-brand-logo" src="/dlm-leaf-logo.png" alt="DLMClinicFlow logo">
+      <span class="dlm-brand-copy">
+        <strong>DLMClinic<span>Flow</span></strong>
+        <small id="dlmTagline">आपका स्वास्थ्य, हमारी प्राथमिकता</small>
+      </span>
+    </button>
+    <nav id="nav" class="dlm-main-nav" aria-label="Primary navigation"></nav>
+    <div class="dlm-header-tools">
+      <div class="dlm-account-block">
+        <button id="accountButton" class="dlm-account-button" type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false">
+          <span id="userAvatar" class="user-avatar">A</span>
+          <span class="user-copy"><b id="userName">admin</b><small id="userRole">ADMIN</small></span>
+          <span class="user-chevron">⌄</span>
+        </button>
+        <div id="accountMenu" class="dlm-account-menu" hidden></div>
+      </div>
+    </div>
+    <div class="dlm-compat-hidden" aria-hidden="true">
+      <img id="logo" alt="">
+      <span id="clinicName"></span><span id="tagline"></span>
+      <span id="headerAddress"></span><span id="headerPhone"></span><span id="headerEmail"></span><span id="headerTimings"></span>
+      <span id="headerDoctorToday"></span><span id="notificationCount"></span>
+      <div id="notificationPanel" hidden></div><span id="footTag"></span><span id="footPhone"></span>
+    </div>
+  </div>
+</header>
+<div class="app-shell dlm-shell">
+  <main>
+    <section id="app"></section>
+    <footer class="application-footer">© 2026 DLMClinicFlow. All rights reserved.</footer>
+  </main>
+</div>
+<div id="modal"></div>
+<script src="/ApplicationCore.js?v=pr23context1"></script>
+<script src="/ApplicationFeatureModules.js?v=pr49owner1"></script>
+<script src="/PageShell.js?v=pr59result1"></script>
+<script src="/BookingPage.js?v=pr17fix3"></script>
+<script src="/Patients.js?v=pr70patients2"></script>
+<script src="/PatientRegistrationPage.js?v=pr79registration1"></script>
+<script src="/SecurityAccessConfiguration.js?v=pr24sec1"></script>
+<script src="/SecurityAccessMatrix.js?v=pr24sec1"></script>
+<script src="/RegisterDoctorClean.js?v=pr66register2"></script>
+<script src="/DoctorRegistrationResult.js?v=pr59result1"></script>
+<script src="/DoctorsSchedules.js?v=pr67doctorsrestore3"></script>
+<script src="/ClinicSettingsClean.js?v=pr51masters2"></script>
+<link rel="stylesheet" href="/VisitRecord/VisitRecord.css?v=pr68landing1">
+<script src="/VisitRecord/VisitRecordApi.js?v=pr67visit1"></script>
+<script src="/VisitRecord/VisitRecord.js?v=pr68landing1"></script>
+<link rel="stylesheet" href="/Booking/Booking.css?v=pr68landing1">
+<script src="/Booking/BookingApi.js?v=pr67ux2"></script>
+<script src="/Booking/Booking.js?v=pr68landing1"></script>
+<link rel="stylesheet" href="/Billing/Billing.css?v=pr70landing1">
+<script src="/Billing/BillingApi.js?v=pr67ux2"></script>
+<script src="/Billing/Billing.js?v=pr68landing1"></script>
+<link rel="stylesheet" href="/Appointment/Appointment.css?v=pr70landing1">
+<script src="/Appointment/AppointmentApi.js?v=pr67appointment1"></script>
+<script src="/Appointment/Appointment.js?v=pr68landing1"></script>
+<link rel="stylesheet" href="/Queue/Queue.css?v=pr68landing1">
+<script src="/Queue/QueueApi.js?v=pr67queue1"></script>
+<script src="/Queue/Queue.js?v=pr68landing1"></script>
+<!-- Navigation is loaded after feature modules so it is the sole active navigation owner. -->
+<script src="/Navigation.js?v=pr67navrestore2"></script>
+<script src="/ApplicationBootstrap.js?v=pr23context1"></script>
+<script>window.addEventListener("load",()=>setTimeout(()=>window.patientForm?.({}),100));</script></body>
+</html>
