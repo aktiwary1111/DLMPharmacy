@@ -75,6 +75,10 @@ jobs:
         env:
           PGPASSWORD: pr460_test_only_password
         run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+      - name: Apply additive PR462 role-page access migration
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
       - name: Verify database safety baseline
         env:
           PGPASSWORD: pr460_test_only_password
