@@ -12,6 +12,10 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ ignoreHTTPSErrors: true });
 const page = await context.newPage();
 const failures = [];
+const secondarySessionStatus = async browserPage => browserPage.evaluate(async () => {
+  const response = await fetch('/__node2/api/v1/auth/me', { credentials: 'same-origin' });
+  return response.status;
+});
 const check = (name, fn) => fn().catch(error => { failures.push({ name, error: error.message }); throw error; });
 
 try {
@@ -133,6 +137,8 @@ try {
     return r.status;
   });
   assert.equal(secondSessionBeforeReset, 200, 'second independent session must be authenticated before reset');
+  assert.equal(await secondarySessionStatus(secondPage), 200,
+    'the same authenticated session must resolve on the second application instance through shared JDBC storage');
 
   // Use a clean browser context for the public reset page. This prevents prior
   // authenticated-app navigation/state from masking a static-resource routing defect.
@@ -153,6 +159,8 @@ try {
     const r = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
     return r.status;
   });
+  assert.equal(await secondarySessionStatus(secondPage), 401,
+    'password reset must revoke the shared session when checked on a different application instance');
   assert.equal(secondSessionAfterReset, 401, 'password reset must revoke all existing authenticated sessions');
   await secondContext.close();
 
@@ -194,6 +202,8 @@ try {
   await changePage.waitForURL('**/index.html', { timeout: 15000 });
   assert.equal(await changePage.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 200,
     'independent session must be authenticated before password change');
+  assert.equal(await secondarySessionStatus(changePage), 200,
+    'password-change test session must also be readable by the second application instance');
   const changeResult = await page.evaluate(async ({ currentPassword, nextPassword }) => {
     const csrf = await (await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' })).json();
     const response = await fetch('/api/v1/auth/change-password', {
