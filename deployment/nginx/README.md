@@ -2,7 +2,7 @@
 
 ## Required topology
 
-All Spring Boot replicas must sit behind one logical, shared edge enforcement point. The supplied Nginx OSS configuration uses shared-memory `limit_req_zone` buckets at that edge, so every application replica behind it receives the same IP-based login and password-recovery quotas. The application filter remains a per-instance emergency backstop; it is not the cluster-wide control.
+All Spring Boot replicas must sit behind one logical, shared edge enforcement point. The supplied Nginx OSS configuration uses shared-memory `limit_req_zone` buckets at that edge (10 login requests/minute and 5 password-recovery requests/minute, per client IP), so every application replica behind it receives the same quotas. The application filter remains a stricter per-instance emergency backstop (10 login and 5 recovery requests per 15-minute window); it is not the cluster-wide control.
 
 - Copy `deployment/nginx/dlm-pharmacy-edge.conf` into the Nginx `http {}` context for the two `limit_req_zone` declarations and the HTTPS/HTTP server blocks.
 - Create `/etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf` with:
