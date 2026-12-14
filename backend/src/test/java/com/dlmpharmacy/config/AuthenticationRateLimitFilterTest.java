@@ -73,6 +73,51 @@ class AuthenticationRateLimitFilterTest {
         }
     }
 
+
+    @Test
+    void separatesClientsBehindAnExplicitlyTrustedReverseProxy() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            assertNotNull(invokeForwarded(filter, "10.0.0.10", "198.51.100.21").chain().getRequest());
+            assertNotNull(invokeForwarded(filter, "10.0.0.10", "198.51.100.22").chain().getRequest());
+        }
+        assertEquals(429, invokeForwarded(filter, "10.0.0.10", "198.51.100.21").response().getStatus());
+        assertEquals(200, invokeForwarded(filter, "10.0.0.10", "198.51.100.22").response().getStatus());
+    }
+
+    @Test
+    void ignoresForwardedAddressSpoofingFromUntrustedPeers() throws Exception {
+        AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+            request.setServletPath("/api/v1/auth/login");
+            request.setRemoteAddr("192.0.2.30");
+            request.addHeader("X-Forwarded-For", "198.51.100." + (attempt + 1));
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(request, response, new MockFilterChain());
+            assertEquals(200, response.getStatus());
+        }
+        MockHttpServletRequest spoof = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        spoof.setServletPath("/api/v1/auth/login");
+        spoof.setRemoteAddr("192.0.2.30");
+        spoof.addHeader("X-Forwarded-For", "203.0.113.99");
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(spoof, blocked, new MockFilterChain());
+        assertEquals(429, blocked.getStatus(), "untrusted X-Forwarded-For must not bypass the per-client limit");
+    }
+
+    private static Invocation invokeForwarded(AuthenticationRateLimitFilter filter, String proxy, String client)
+            throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        request.setServletPath("/api/v1/auth/login");
+        request.setRemoteAddr(proxy);
+        request.addHeader("X-Forwarded-For", client);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        return new Invocation(response, chain);
+    }
+
     private static Invocation invoke(AuthenticationRateLimitFilter filter, String method, String path, String address)
             throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
