@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main, pr460-security-hardening]
   workflow_dispatch:
+    inputs:
+      staging_url:
+        description: 'Optional real staging URL (HTTP or HTTPS) for public TLS and redirect verification'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -133,6 +138,23 @@ jobs:
           sudo systemctl restart nginx
           curl -kfsS https://localhost/actuator/health
           test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
+      - name: Verify optional real staging HTTPS endpoint
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
+        env:
+          STAGING_URL: ${{ inputs.staging_url }}
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          from urllib.parse import urlparse
+          value = os.environ["STAGING_URL"].strip()
+          parsed = urlparse(value)
+          if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+              raise SystemExit("STAGING_URL must be an absolute HTTP(S) URL without embedded credentials")
+          PY
+          EFFECTIVE_URL="$(curl --silent --show-error --location --max-redirs 5 --dump-header /tmp/pr460-staging-headers.txt --output /dev/null --write-out '%{url_effective}' "$STAGING_URL")"
+          case "$EFFECTIVE_URL" in https://*) ;; *) echo "Staging endpoint did not finish on HTTPS: $EFFECTIVE_URL"; exit 1;; esac
+          grep -Eiq '^Strict-Transport-Security:' /tmp/pr460-staging-headers.txt || { echo "Missing Strict-Transport-Security header"; exit 1; }
+          echo "Public staging TLS/redirect/HSTS check passed: $EFFECTIVE_URL"
       - name: Install Playwright and PostgreSQL test client
         run: npm install --no-save playwright@1.56.1 pg@8.16.3
       - name: Install Chromium
