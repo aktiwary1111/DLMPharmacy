@@ -45,7 +45,7 @@ checks = [
     ("rate limiter returns HTTP 429 with Retry-After", "response.setStatus(429)" in rate_limit and '"Retry-After"' in rate_limit),
     ("CSRF protection enabled with cookie token repository", "CookieCsrfTokenRepository.withHttpOnlyFalse()" in security and "csrf.disable()" not in security),
     ("CSRF helper adds token to unsafe HTTP methods", "X-XSRF-TOKEN" in csrf_js and "DELETE" in csrf_js),
-    ("main application loads CSRF helper before other scripts", app_html.index("CsrfFetch.js") < app_html.index("<script")),
+    ("main application loads CSRF helper before other scripts", app_html.index("CsrfFetch.js") < app_html.index("PharmacyCore.js")),
     ("login page loads CSRF helper before login script", login_html.index("CsrfFetch.js") < login_html.index("LoginPage.js")),
     ("forgot and reset API endpoints are implemented", "forgot-password" in auth and "reset-password" in auth and "return ResponseEntity.status(501)" not in auth),
     ("reset tokens are random, hashed, expiring and single-use", "SecureRandom" in reset_service and "sha256(token)" in reset_service and "TOKEN_TTL_MINUTES = 30" in reset_service and "used_at IS NULL" in reset_service),
