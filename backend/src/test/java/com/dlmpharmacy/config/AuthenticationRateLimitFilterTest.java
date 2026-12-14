@@ -79,10 +79,10 @@ class AuthenticationRateLimitFilterTest {
         AuthenticationRateLimitFilter filter = new AuthenticationRateLimitFilter(java.util.List.of("10.0.0.10"));
         for (int attempt = 0; attempt < 10; attempt++) {
             assertNotNull(invokeForwarded(filter, "10.0.0.10", "198.51.100.21").chain().getRequest());
-            assertNotNull(invokeForwarded(filter, "10.0.0.10", "198.51.100.22").chain().getRequest());
         }
+        assertEquals(200, invokeForwarded(filter, "10.0.0.10", "198.51.100.22").response().getStatus(),
+                "a different client behind the same trusted proxy must have an independent quota");
         assertEquals(429, invokeForwarded(filter, "10.0.0.10", "198.51.100.21").response().getStatus());
-        assertEquals(200, invokeForwarded(filter, "10.0.0.10", "198.51.100.22").response().getStatus());
     }
 
     @Test
