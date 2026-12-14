@@ -95,7 +95,9 @@ jobs:
               OR to_regclass('public.platform_setup_state') IS NULL
               OR to_regclass('public.app_password_reset_tokens') IS NULL
               OR to_regclass('public.businesses') IS NULL
-              OR to_regclass('public.branches') IS NULL THEN
+              OR to_regclass('public.branches') IS NULL
+              OR to_regclass('public.spring_session') IS NULL
+              OR to_regclass('public.spring_session_attributes') IS NULL THEN
               RAISE EXCEPTION 'Required Pharmacy schema objects are missing';
             END IF;
             IF (SELECT setup_status FROM platform_setup_state WHERE singleton_id=1) <> 'NOT_CONFIGURED' THEN
