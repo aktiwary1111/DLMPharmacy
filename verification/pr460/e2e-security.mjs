@@ -1,0 +1,140 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+
+const base = process.env.BASE_URL || 'https://localhost';
+const mailpit = process.env.MAILPIT_URL || 'http://127.0.0.1:8025';
+const password = 'TestOnly!Passw0rd-460';
+const newPassword = 'ResetOnly!Passw0rd-461';
+const email = 'pr460-admin@example.invalid';
+const username = 'pr460-admin';
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ ignoreHTTPSErrors: true });
+const page = await context.newPage();
+const failures = [];
+const check = (name, fn) => fn().catch(error => { failures.push({ name, error: error.message }); throw error; });
+
+try {
+  // Bootstrap only the isolated CI database through the same one-time setup API.
+  const setup = await context.request.get(`${base}/api/v1/setup/status`);
+  assert.equal(setup.status(), 200);
+  assert.equal((await setup.json()).configured, false);
+  const csrf = await context.request.get(`${base}/api/v1/auth/csrf`);
+  assert.equal(csrf.status(), 200);
+  const csrfBody = await csrf.json();
+  const bootstrap = await context.request.post(`${base}/api/v1/setup/first-admin`, {
+    headers: { [csrfBody.headerName]: csrfBody.token },
+    data: {
+      businessName: 'PR460 Test Pharmacy', businessPhone: '+910000000001',
+      businessEmail: 'business@example.invalid', branchName: 'CI Main Branch',
+      branchPhone: '+910000000002', branchEmail: 'branch@example.invalid',
+      username, adminEmail: email, firstName: 'CI', lastName: 'Admin',
+      adminPhone: '+910000000003', password
+    }
+  });
+  assert.equal(bootstrap.status(), 200, await bootstrap.text());
+  assert.equal((await (await context.request.get(`${base}/api/v1/setup/status`)).json()).configured, true);
+
+  // Obtain an anonymous session and verify CSRF cookie issuance before login.
+  await page.goto(`${base}/login.html`);
+  await page.evaluate(() => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
+  const before = await context.cookies(base);
+  const beforeSession = before.find(c => c.name === 'JSESSIONID');
+  assert.ok(beforeSession, 'anonymous JSESSIONID should be created');
+
+  await page.locator('#username').fill(username);
+  await page.locator('#pwd').fill(password);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.waitForURL('**/index.html', { timeout: 15000 });
+  const after = await context.cookies(base);
+  const sessionCookie = after.find(c => c.name === 'JSESSIONID');
+  assert.ok(sessionCookie, 'authenticated JSESSIONID should exist');
+  assert.notEqual(sessionCookie.value, beforeSession.value, 'session id must rotate on login');
+  assert.equal(sessionCookie.secure, true, 'production session cookie must be Secure');
+  assert.equal(sessionCookie.httpOnly, true, 'production session cookie must be HttpOnly');
+  assert.match((await page.locator('body').innerText()).toLowerCase(), /dashboard|inventory|pharmacy|welcome/);
+
+  const me = await page.evaluate(async () => {
+    const r = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+    return { status: r.status, body: await r.json() };
+  });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.username, username);
+  const unauthenticatedOtherContext = await browser.newContext({ ignoreHTTPSErrors: true });
+  const unauthMe = await unauthenticatedOtherContext.request.get(`${base}/api/v1/auth/me`);
+  assert.equal(unauthMe.status(), 401);
+  await unauthenticatedOtherContext.close();
+
+  // The UI's real forgot-password flow triggers delivery to Mailpit.
+  await page.evaluate(() => fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }));
+  await page.goto(`${base}/login.html`);
+  page.once('dialog', dialog => dialog.accept(email));
+  await page.locator('#forgotPassword').click();
+  await page.getByText(/one-time reset token/i).waitFor({ timeout: 10000 });
+
+  let message = null;
+  for (let i = 0; i < 30; i++) {
+    const listResponse = await fetch(`${mailpit}/api/v1/messages`);
+    assert.equal(listResponse.status, 200);
+    const list = await listResponse.json();
+    const messages = list.messages || list.Messages || [];
+    const candidate = messages.find(m => JSON.stringify(m).toLowerCase().includes(email));
+    if (candidate) {
+      const id = candidate.ID || candidate.Id || candidate.id;
+      const detail = await (await fetch(`${mailpit}/api/v1/message/${id}`)).json();
+      message = JSON.stringify(detail);
+      break;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  assert.ok(message, 'password reset email should arrive in Mailpit');
+  const token = message.match(/\b[A-Za-z0-9_-]{43}\b/)?.[0];
+  assert.ok(token, 'email must contain the one-time 32-byte reset token');
+
+  await page.goto(`${base}/reset-password.html`);
+  await page.locator('[name="token"]').fill(token);
+  await page.locator('[name="newPassword"]').fill(newPassword);
+  await page.locator('[name="confirmPassword"]').fill(newPassword);
+  await page.locator('#resetBtn').click();
+  await page.getByText(/password reset successfully/i).waitFor({ timeout: 10000 });
+
+  // A token must be single-use.
+  const reuse = await page.evaluate(async token => {
+    const r = await fetch('/api/v1/auth/reset-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, newPassword: 'Another!Password-462' })
+    });
+    return r.status;
+  }, token);
+  assert.equal(reuse, 400, 'used reset token must be rejected');
+
+  // New password works, old password does not.
+  await page.goto(`${base}/login.html`);
+  await page.locator('#username').fill(username);
+  await page.locator('#pwd').fill(password);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.locator('#loginError').waitFor({ state: 'visible' });
+  await page.locator('#username').fill(username);
+  await page.locator('#pwd').fill(newPassword);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.waitForURL('**/index.html', { timeout: 15000 });
+
+  // Logout invalidates the authenticated session.
+  await page.evaluate(() => fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }));
+  const sessionAfterLogout = await page.evaluate(async () => (await (await fetch('/api/v1/auth/session')).json()).authenticated);
+  assert.equal(sessionAfterLogout, false);
+
+  // Production CORS rejects an unapproved browser origin.
+  const cors = await fetch(`${base}/api/v1/auth/session`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://untrusted.example.invalid',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
+    }
+  });
+  assert.equal(cors.headers.get('access-control-allow-origin'), null);
+
+  console.log('PR460 browser/security verification passed: bootstrap, login, session rotation, authenticated API, logout, SMTP delivery, reset token, single-use token, old/new password, HTTPS cookie flags, and CORS rejection.');
+} finally {
+  await browser.close();
+}
