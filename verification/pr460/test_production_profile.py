@@ -101,6 +101,7 @@ checks = [
     ("fresh local schema contains password reset table", "CREATE TABLE IF NOT EXISTS app_password_reset_tokens" in schema),
     ("reset page submits new password and confirmation", "newPassword" in reset_js and "confirmPassword" in reset_js and "reset-password" in reset_js),
     ("reset page loads CSRF helper", "CsrfFetch.js" in reset_html),
+    ("reset page loads an existing stylesheet", 'href="/ApplicationCore.css"' in reset_html),
     ("forgot password UI calls recovery API", "forgot-password" in login_js and "reset-password.html" in login_js),
 ]
 for name, passed in checks:
