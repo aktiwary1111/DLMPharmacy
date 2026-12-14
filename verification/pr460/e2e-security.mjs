@@ -129,14 +129,21 @@ try {
   });
   assert.equal(secondSessionBeforeReset, 200, 'second independent session must be authenticated before reset');
 
-  const resetPageResponse = await page.goto(`${base}/reset-password.html`);
-  assert.equal(resetPageResponse?.status(), 200, `reset page must load; url=${page.url()}`);
-  await page.locator('#resetPasswordForm input[name="token"]').waitFor({ state: 'visible', timeout: 10000 });
-  await page.locator('#resetPasswordForm input[name="token"]').fill(token);
-  await page.locator('[name="newPassword"]').fill(newPassword);
-  await page.locator('[name="confirmPassword"]').fill(newPassword);
-  await page.locator('#resetBtn').click();
-  await page.getByText(/password reset successfully/i).waitFor({ timeout: 10000 });
+  // Use a clean browser context for the public reset page. This prevents prior
+  // authenticated-app navigation/state from masking a static-resource routing defect.
+  const resetContext = await browser.newContext({ ignoreHTTPSErrors: true });
+  const resetPage = await resetContext.newPage();
+  const resetPageResponse = await resetPage.goto(`${base}/reset-password.html`);
+  assert.equal(resetPageResponse?.status(), 200, `reset page must load; url=${resetPage.url()}`);
+  const resetHtml = await resetPageResponse.text();
+  assert.ok(resetHtml.includes('id="resetPasswordForm"'), `reset page response must contain the reset form; title=${await resetPage.title()}; url=${resetPage.url()}; body=${(await resetPage.locator('body').innerText()).slice(0,500)}`);
+  await resetPage.locator('#resetPasswordForm input[name="token"]').waitFor({ state: 'visible', timeout: 10000 });
+  await resetPage.locator('#resetPasswordForm input[name="token"]').fill(token);
+  await resetPage.locator('[name="newPassword"]').fill(newPassword);
+  await resetPage.locator('[name="confirmPassword"]').fill(newPassword);
+  await resetPage.locator('#resetBtn').click();
+  await resetPage.getByText(/password reset successfully/i).waitFor({ timeout: 10000 });
+  await resetContext.close();
   const secondSessionAfterReset = await secondPage.evaluate(async () => {
     const r = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
     return r.status;
