@@ -152,6 +152,7 @@ try {
   await resetPage.locator('#resetPasswordForm input[name="token"]').fill(token);
   await resetPage.locator('[name="newPassword"]').fill(newPassword);
   await resetPage.locator('[name="confirmPassword"]').fill(newPassword);
+  await new Promise(resolve => setTimeout(resolve, 12100));
   await resetPage.locator('#resetBtn').click();
   await resetPage.getByText(/password reset successfully/i).waitFor({ timeout: 10000 });
   await resetContext.close();
@@ -165,6 +166,7 @@ try {
   await secondContext.close();
 
   // A token must be single-use.
+  await new Promise(resolve => setTimeout(resolve, 12100));
   const reuse = await page.evaluate(async token => {
     const r = await fetch('/api/v1/auth/reset-password', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
