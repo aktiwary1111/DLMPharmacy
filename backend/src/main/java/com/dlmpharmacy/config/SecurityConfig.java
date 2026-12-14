@@ -2,6 +2,7 @@ package com.dlmpharmacy.config;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -105,10 +106,16 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Origins are profile-configurable. Production supplies an explicit allowlist;
+     * local file/localhost origins are only the development default.
+     */
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${dlm.security.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*,file://*,null}")
+            List<String> allowedOriginPatterns) {
         CorsConfiguration c = new CorsConfiguration();
-        c.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", "file://*", "null"));
+        c.setAllowedOriginPatterns(allowedOriginPatterns);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("*"));
         c.setAllowCredentials(true);
