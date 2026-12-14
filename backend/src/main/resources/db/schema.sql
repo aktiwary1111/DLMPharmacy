@@ -589,6 +589,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_supplier_payment_allocations (
 
 -- role_page_permissions
 CREATE TABLE IF NOT EXISTS role_page_permissions (
+    access_level VARCHAR(12) NOT NULL DEFAULT 'NONE' CHECK (access_level IN ('NONE','VIEW','OPERATE')),
     id BIGSERIAL PRIMARY KEY,
     role_id BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
     page_id BIGINT NOT NULL REFERENCES security_pages(id) ON DELETE CASCADE,
@@ -785,6 +786,23 @@ ALTER TABLE businesses DROP COLUMN IF EXISTS code;
 ALTER TABLE businesses DROP COLUMN IF EXISTS address_line2;
 
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS account_status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE';
+
+ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS access_level VARCHAR(12) NOT NULL DEFAULT 'NONE';
+
+ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS access_level VARCHAR(12) NOT NULL DEFAULT 'NONE';
+
+DO $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'ck_role_page_permissions_access_level'
+          AND conrelid = 'role_page_permissions'::regclass
+    ) THEN
+        ALTER TABLE role_page_permissions
+            ADD CONSTRAINT ck_role_page_permissions_access_level
+            CHECK (access_level IN ('NONE','VIEW','OPERATE'));
+    END IF;
+END $;
 
 ALTER TABLE role_page_permissions ADD COLUMN IF NOT EXISTS allow_merge BOOLEAN NOT NULL DEFAULT FALSE;
 
