@@ -272,6 +272,7 @@ try {
       'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
     }
   });
+  console.log('Allowed CORS preflight status and headers:', allowedCors.status(), JSON.stringify(allowedCors.headers()));
   assert.equal(allowedCors.headers()['access-control-allow-origin'], 'https://localhost',
     'configured browser origin must receive the exact CORS allow-origin value');
 
