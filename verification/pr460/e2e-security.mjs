@@ -39,8 +39,8 @@ try {
   await page.evaluate(() => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
   const before = await context.cookies(base);
   const beforeSession = before.find(c => c.name === 'JSESSIONID');
-  // If the framework has already created an anonymous session, preserve its id for fixation comparison.
-  const anonymousSessionId = beforeSession?.value || null;
+  assert.ok(beforeSession?.value, 'pre-authentication request must establish an anonymous JSESSIONID');
+  const anonymousSessionId = beforeSession.value;
 
   await page.locator('#username').fill(username);
   await page.locator('#pwd').fill(password);
@@ -49,7 +49,7 @@ try {
   const after = await context.cookies(base);
   const sessionCookie = after.find(c => c.name === 'JSESSIONID');
   assert.ok(sessionCookie, 'authenticated JSESSIONID should exist');
-  if (anonymousSessionId) assert.notEqual(sessionCookie.value, anonymousSessionId, 'session id must rotate on login');
+  assert.notEqual(sessionCookie.value, anonymousSessionId, 'session id must rotate on login; this assertion is mandatory, never skipped');
   assert.equal(sessionCookie.sameSite, 'Strict', 'production session cookie must use SameSite=Strict');
   assert.equal(sessionCookie.secure, true, 'production session cookie must be Secure');
   assert.equal(sessionCookie.httpOnly, true, 'production session cookie must be HttpOnly');
