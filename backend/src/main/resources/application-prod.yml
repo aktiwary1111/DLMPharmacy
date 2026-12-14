@@ -26,6 +26,7 @@ dlm:
       smtp-password: ${DLM_BILL_EMAIL_SMTP_PASSWORD}
       starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}
       ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}
+      allow-insecure-smtp: ${DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP:false}
 
 server:
   # Native Tomcat RemoteIpValve validates the socket peer against this exact
