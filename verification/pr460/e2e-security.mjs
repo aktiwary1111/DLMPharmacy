@@ -161,7 +161,7 @@ try {
   assert.equal(sessionAfterLogout, false);
 
   // Production CORS rejects an unapproved browser origin.
-  const cors = await fetch(`${base}/api/v1/auth/session`, {
+  const cors = await context.request.fetch(`${base}/api/v1/auth/session`, {
     method: 'OPTIONS',
     headers: {
       Origin: 'https://untrusted.example.invalid',
@@ -169,8 +169,8 @@ try {
       'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
     }
   });
-  assert.equal(cors.headers.get('access-control-allow-origin'), null);
-  const allowedCors = await fetch(`${base}/api/v1/auth/session`, {
+  assert.equal(cors.headers()['access-control-allow-origin'], undefined);
+  const allowedCors = await context.request.fetch(`${base}/api/v1/auth/session`, {
     method: 'OPTIONS',
     headers: {
       Origin: 'https://localhost',
@@ -178,7 +178,7 @@ try {
       'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
     }
   });
-  assert.equal(allowedCors.headers.get('access-control-allow-origin'), 'https://localhost',
+  assert.equal(allowedCors.headers()['access-control-allow-origin'], 'https://localhost',
     'configured browser origin must receive the exact CORS allow-origin value');
 
   console.log('PR460 browser/security verification passed: bootstrap, login, session rotation, authenticated API, logout, SMTP delivery, reset token, single-use token, old/new password, HTTPS cookie flags, and CORS rejection.');
