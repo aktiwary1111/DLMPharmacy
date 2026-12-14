@@ -589,7 +589,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_supplier_payment_allocations (
 
 -- role_page_permissions
 CREATE TABLE IF NOT EXISTS role_page_permissions (
-    access_level VARCHAR(12) NOT NULL DEFAULT 'NONE' CHECK (access_level IN ('NONE','VIEW','OPERATE')),
+    access_level VARCHAR(12) NOT NULL DEFAULT 'NONE',
     id BIGSERIAL PRIMARY KEY,
     role_id BIGINT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
     page_id BIGINT NOT NULL REFERENCES security_pages(id) ON DELETE CASCADE,
