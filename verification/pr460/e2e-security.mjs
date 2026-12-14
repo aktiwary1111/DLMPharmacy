@@ -110,7 +110,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
   assert.ok(message, 'password reset email should arrive in Mailpit');
-  const token = message.match(/\b[A-Za-z0-9_-]{43}\b/)?.[0];
+  const token = message.match(/[A-Za-z0-9_-]{43}/)?.[0];
   assert.ok(token, 'email must contain the one-time 32-byte reset token');
 
   // Keep a second authenticated session alive while the password is reset.
