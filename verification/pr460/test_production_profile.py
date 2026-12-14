@@ -26,6 +26,7 @@ SESSION_MIGRATION = ROOT / "backend/src/main/resources/db/migrations/PR462_SHARE
 SESSION_COOKIE = ROOT / "backend/src/main/java/com/dlmpharmacy/config/ProductionSessionCookieConfig.java"
 PR_WORKFLOW = ROOT / ".github/workflows/pr460-integration-verification.yml"
 PRINCIPAL = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthenticatedPharmacyUser.java"
+EMAIL_SERVICE = ROOT / "backend/src/main/java/com/dlmpharmacy/core/BillEmailDeliveryService.java"
 
 prod = PROD.read_text(encoding="utf-8")
 security = SECURITY.read_text(encoding="utf-8")
@@ -51,6 +52,7 @@ session_migration = SESSION_MIGRATION.read_text(encoding="utf-8")
 session_cookie = SESSION_COOKIE.read_text(encoding="utf-8")
 pr_workflow = PR_WORKFLOW.read_text(encoding="utf-8")
 principal = PRINCIPAL.read_text(encoding="utf-8")
+email_service = EMAIL_SERVICE.read_text(encoding="utf-8")
 
 checks = [
     ("production DB URL is mandatory", re.search(r"url:\s*\$\{DB_URL\}\s*$", prod, re.M) is not None),
@@ -79,6 +81,7 @@ checks = [
     ("production session cookie preserves secure JSESSIONID contract", 'setCookieName("JSESSIONID")' in session_cookie and 'setUseSecureCookie(true)' in session_cookie and 'setSameSite("Strict")' in session_cookie),
     ("production SMTP host, sender and password are explicit deployment requirements", "smtp-host: ${DLM_BILL_EMAIL_SMTP_HOST}" in prod and "sender: ${DLM_BILL_EMAIL_SENDER}" in prod and "smtp-password: ${DLM_BILL_EMAIL_SMTP_PASSWORD}" in prod),
     ("production SMTP defaults to STARTTLS and keeps SSL mode explicit", "starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}" in prod and "ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}" in prod),
+    ("production SMTP forbids plaintext transport unless an explicit isolated-test override is set", "allow-insecure-smtp: ${DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP:false}" in prod and "validateProductionSmtpConfiguration" in email_service and "!smtpSsl && !smtpStartTls && !allowInsecureSmtp" in email_service),
     ("CI starts a second application replica and routes same-origin test traffic to it", "-Dserver.port=8082" in pr_workflow and "proxy_pass http://127.0.0.1:8082;" in pr_workflow),
     ("browser E2E verifies reset and password-change revocation on the second replica", "secondarySessionStatus(secondPage)" in e2e and "secondarySessionStatus(changePage)" in e2e),
     ("shared edge gateway defines common auth rate-limit zones", "limit_req_zone $binary_remote_addr zone=dlm_auth_login" in edge_nginx and "limit_req zone=dlm_auth_login" in edge_nginx),
