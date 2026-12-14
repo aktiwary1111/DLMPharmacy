@@ -91,6 +91,15 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
      */
     private String resolveClientAddress(HttpServletRequest request) {
         String peer = request.getRemoteAddr();
+        Object originalSocketPeer = request.getAttribute("org.apache.catalina.AccessLog.RemoteAddr");
+        // Tomcat's RemoteIpValve sets this attribute to the real socket peer and
+        // rewrites getRemoteAddr() only after validating the configured proxy chain.
+        // Prefer its resolved client address; never re-parse a header already consumed
+        // by the container's trusted-proxy implementation.
+        if (originalSocketPeer instanceof String socketPeer && isIpLiteral(socketPeer)
+                && isIpLiteral(peer) && !socketPeer.equals(peer)) {
+            return peer;
+        }
         if (peer == null || !isIpLiteral(peer) || !trustedProxyAddresses.contains(peer)) {
             return peer == null ? "unknown" : peer;
         }
