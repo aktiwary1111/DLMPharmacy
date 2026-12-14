@@ -1088,9 +1088,9 @@ CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_name ON medicine_catalogue (LO
 
 CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_generic ON medicine_catalogue (LOWER(generic_name));
 
-CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_external ON medicine_catalogue(catalogue_source, external_catalogue_id);
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_ingredients_catalogue ON medicine_catalogue_ingredients(catalogue_id,sort_order);
+CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_external ON medicine_catalogue(catalogue_source, external_catalogue_id);
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue_identifiers(identifier_value);
 
