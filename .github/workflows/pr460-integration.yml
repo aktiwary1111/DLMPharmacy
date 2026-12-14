@@ -1,0 +1,180 @@
+name: PR460 PostgreSQL, Browser, SMTP and HTTPS Verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [pr460-security-hardening]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr460-live-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration-browser-smtp-https:
+    name: PostgreSQL + Spring Boot + Playwright + Mailpit + HTTPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dlm_pharmacy_pr460_test
+          POSTGRES_USER: pr460_test
+          POSTGRES_PASSWORD: pr460_test_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr460_test -d dlm_pharmacy_pr460_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.27
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pharmacy_pr460_test
+      DB_USERNAME: pr460_test
+      DB_PASSWORD: pr460_test_only_password
+      DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
+      DLM_BILL_EMAIL_SMTP_PORT: 1025
+      DLM_BILL_EMAIL_SENDER: ci-reset@dlmpharmacy.test
+      DLM_BILL_EMAIL_SMTP_PASSWORD: ci-test-smtp-password
+      DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
+      DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_CORS_ALLOWED_ORIGINS: https://localhost
+      SPRING_PROFILES_ACTIVE: prod
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: verification/pr460/e2e/package-lock.json
+
+      - name: Install PostgreSQL client and OpenSSL
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client openssl
+
+      - name: Verify PostgreSQL service and create isolated schema
+        env:
+          PGPASSWORD: ${{ env.DB_PASSWORD }}
+        run: |
+          pg_isready -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_user, count(*) AS created_tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
+
+      - name: Run backend Maven verification
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
+
+      - name: Run PR459 and PR460 database safety checks
+        run: |
+          python -m pip install --quiet pyyaml
+          python verification/pr459/test_database_startup_safety.py
+          python verification/pr460/test_production_profile.py
+
+      - name: Start Spring Boot with production security profile
+        run: |
+          nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar \
+            --server.port=8081 \
+            --dlm.pharmacy.first-run-setup.enabled=true \
+            > /tmp/pr460-app.log 2>&1 &
+          echo $! > /tmp/pr460-app.pid
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8081/actuator/health >/tmp/pr460-health.json; then
+              cat /tmp/pr460-health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/pr460-app.log
+          exit 1
+
+      - name: Configure local HTTPS reverse proxy
+        run: |
+          mkdir -p /tmp/pr460-tls
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -keyout /tmp/pr460-tls/localhost.key \
+            -out /tmp/pr460-tls/localhost.crt \
+            -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+          cat > /tmp/pr460-tls/nginx.conf <<'NGINX'
+          events {}
+          http {
+            server {
+              listen 443 ssl;
+              server_name localhost;
+              ssl_certificate /etc/nginx/tls/localhost.crt;
+              ssl_certificate_key /etc/nginx/tls/localhost.key;
+              location / {
+                proxy_pass http://127.0.0.1:8081;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Host $host;
+              }
+            }
+          }
+          NGINX
+          docker run -d --name pr460-https --network host \
+            -v /tmp/pr460-tls:/etc/nginx/tls:ro \
+            -v /tmp/pr460-tls/nginx.conf:/etc/nginx/nginx.conf:ro \
+            nginx:1.27-alpine
+          for i in $(seq 1 30); do
+            if curl -k --silent --fail https://localhost/actuator/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs pr460-https
+          exit 1
+
+      - name: Install Playwright and Chromium
+        working-directory: verification/pr460/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run real browser, authentication, CSRF, recovery, SMTP and HTTPS checks
+        working-directory: verification/pr460/e2e
+        env:
+          BASE_URL: https://localhost
+          MAILPIT_API: http://127.0.0.1:8025
+          CI_ADMIN_USERNAME: pr460-ci-admin
+          CI_ADMIN_PASSWORD: "CI-Only-Admin!2026"
+        run: npm test
+
+      - name: Upload application and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr460-integration-evidence
+          path: |
+            /tmp/pr460-app.log
+            verification/pr460/e2e/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop HTTPS proxy and application
+        if: always()
+        run: |
+          docker rm -f pr460-https || true
+          if [ -f /tmp/pr460-app.pid ]; then kill "$(cat /tmp/pr460-app.pid)" || true; fi
