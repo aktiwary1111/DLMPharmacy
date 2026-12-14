@@ -1,5 +1,9 @@
 name: PR460 Integration Verification
 
+concurrency:
+  group: pr462-security-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [pr460-integration-verification]
