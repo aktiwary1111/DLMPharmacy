@@ -78,10 +78,10 @@ try {
     'authenticated application shell must display the signed-in account');
   const accessProfile = await page.evaluate(async () => {
     const r = await fetch('/api/v1/security/effective-access', { credentials: 'same-origin' });
-    return { status: r.status, body: await r.json() };
+    return { status: r.status, body: await r.text() };
   });
-  assert.equal(accessProfile.status, 200, 'authenticated user access profile must load');
-  assert.equal(accessProfile.body.username, username);
+  assert.equal(accessProfile.status, 200, `authenticated user access profile must load; response: ${accessProfile.body}`);
+  assert.equal(JSON.parse(accessProfile.body).username, username);
   const unauthenticatedOtherContext = await browser.newContext({ ignoreHTTPSErrors: true });
   const unauthMe = await unauthenticatedOtherContext.request.get(`${base}/api/v1/auth/me`);
   assert.equal(unauthMe.status(), 401);
