@@ -129,7 +129,7 @@ class AuthenticationRateLimitFilterTest {
             assertNotNull(invokeForwardedChain(filter, "10.0.0.10", "198.51.100.70, invalid-hop")
                     .chain().getRequest());
         }
-        assertEquals(429, invokeForwardedChain(filter, "10.0.0.10", "198.51.100.71")
+        assertEquals(429, invokeForwardedChain(filter, "10.0.0.10", "198.51.100.71, invalid-hop")
                 .response().getStatus(),
                 "malformed forwarded data must fall back to the same proxy peer bucket, not mint client identities");
     }
