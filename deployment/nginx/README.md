@@ -20,6 +20,10 @@ All Spring Boot replicas must sit behind one logical, shared edge enforcement po
 - Set `DLM_TRUSTED_PROXY_PATTERN` to a Java-regex alternation of those exact socket IPs, escaping dots (for example, `10\.0\.0\.10|10\.0\.0\.11`). This is consumed by Tomcat's native `RemoteIpValve`; the production profile fails startup if it is not supplied.
 - Keep Spring's production forwarded-header strategy set to `native`. Tomcat validates the socket peer against `DLM_TRUSTED_PROXY_PATTERN` before rewriting the client address. The application rate limiter uses Tomcat's resolved address only after that validation, and falls back to the raw peer for untrusted connections.
 
+## Shared session store across application replicas
+
+The production profile uses Spring Session JDBC with the same PostgreSQL database, so the `JSESSIONID` resolves to a shared session on every application replica. Apply `backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql` to an existing Pharmacy database before enabling the production profile; fresh databases also receive these tables from `db/schema.sql`. Keep all replicas pointed at the same database and do not set `spring.session.jdbc.initialize-schema` to create/overwrite production tables automatically. The application checks the persisted password hash on each authenticated request, so a password reset/change invalidates the shared session when any replica next receives it. CI verifies this against two independently started application processes.
+
 ## Multi-node edge requirement
 
 Nginx OSS shared-memory zones are shared across workers on one Nginx host, not across independent gateway pods/VMs. If the edge tier itself has multiple active nodes, do not rely on these local zones for a cluster-wide quota. Configure the cloud provider's shared WAF/API-gateway rate-based rule (aggregated by source IP) in front of every edge node, and retain the Nginx/app limits as additional layers. A deployment is not production-ready until that shared policy is attached to the public entry point and its effective policy has been tested.
