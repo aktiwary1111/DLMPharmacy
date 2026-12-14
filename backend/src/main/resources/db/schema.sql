@@ -1090,7 +1090,6 @@ CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_generic ON medicine_catalogue 
 
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_ingredients_catalogue ON medicine_catalogue_ingredients(catalogue_id,sort_order);
-CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_external ON medicine_catalogue(catalogue_source, external_catalogue_id);
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue_identifiers(identifier_value);
 
@@ -1584,3 +1583,5 @@ INSERT INTO roles(business_id,code,name,description,system_role,active)
 SELECT b.id,'OWNER','Owner','Business-wide ownership and administration',TRUE,TRUE FROM businesses b
 ON CONFLICT(business_id,code) DO UPDATE SET name='Owner',description='Business-wide ownership and administration',active=TRUE;
 
+-- External catalogue fields are introduced by the ALTER TABLE migration above.
+CREATE INDEX IF NOT EXISTS idx_medicine_catalogue_external ON medicine_catalogue(catalogue_source, external_catalogue_id);
