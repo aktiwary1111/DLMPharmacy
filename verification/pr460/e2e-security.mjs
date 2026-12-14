@@ -106,12 +106,33 @@ try {
   const token = message.match(/\b[A-Za-z0-9_-]{43}\b/)?.[0];
   assert.ok(token, 'email must contain the one-time 32-byte reset token');
 
+  // Keep a second authenticated session alive while the password is reset.
+  // The reset must revoke that independent session, not merely the browser doing the reset.
+  const secondContext = await browser.newContext({ ignoreHTTPSErrors: true });
+  const secondPage = await secondContext.newPage();
+  await secondPage.goto(`${base}/login.html`);
+  await secondPage.locator('#username').fill(username);
+  await secondPage.locator('#pwd').fill(password);
+  await secondPage.locator('#loginForm button[type="submit"]').click();
+  await secondPage.waitForURL('**/index.html', { timeout: 15000 });
+  const secondSessionBeforeReset = await secondPage.evaluate(async () => {
+    const r = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+    return r.status;
+  });
+  assert.equal(secondSessionBeforeReset, 200, 'second independent session must be authenticated before reset');
+
   await page.goto(`${base}/reset-password.html`);
   await page.locator('[name="token"]').fill(token);
   await page.locator('[name="newPassword"]').fill(newPassword);
   await page.locator('[name="confirmPassword"]').fill(newPassword);
   await page.locator('#resetBtn').click();
   await page.getByText(/password reset successfully/i).waitFor({ timeout: 10000 });
+  const secondSessionAfterReset = await secondPage.evaluate(async () => {
+    const r = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+    return r.status;
+  });
+  assert.equal(secondSessionAfterReset, 401, 'password reset must revoke all existing authenticated sessions');
+  await secondContext.close();
 
   // A token must be single-use.
   const reuse = await page.evaluate(async token => {
@@ -149,6 +170,16 @@ try {
     }
   });
   assert.equal(cors.headers.get('access-control-allow-origin'), null);
+  const allowedCors = await fetch(`${base}/api/v1/auth/session`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://localhost',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,x-xsrf-token'
+    }
+  });
+  assert.equal(allowedCors.headers.get('access-control-allow-origin'), 'https://localhost',
+    'configured browser origin must receive the exact CORS allow-origin value');
 
   console.log('PR460 browser/security verification passed: bootstrap, login, session rotation, authenticated API, logout, SMTP delivery, reset token, single-use token, old/new password, HTTPS cookie flags, and CORS rejection.');
 } finally {
