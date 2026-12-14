@@ -146,6 +146,9 @@ try {
   const resetPage = await resetContext.newPage();
   const resetPageResponse = await resetPage.goto(`${base}/reset-password.html`);
   assert.equal(resetPageResponse?.status(), 200, `reset page must load; url=${resetPage.url()}`);
+  const resetContentType = resetPageResponse.headers()['content-type'] || '';
+  console.log('Reset page response content-type:', resetContentType);
+  assert.match(resetContentType, /text\/html/i, 'reset page must be served as HTML, not plain text');
   const resetHtml = await resetPageResponse.text();
   assert.ok(resetHtml.includes('id="resetPasswordForm"'), `reset page response must contain the reset form; title=${await resetPage.title()}; url=${resetPage.url()}; body=${(await resetPage.locator('body').innerText()).slice(0,500)}`);
   assert.ok(resetHtml.includes('name="token"'), 'reset page response must include the named token input');
