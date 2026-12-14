@@ -62,6 +62,7 @@ checks = [
     ("multi-node edge requires a shared provider WAF/API gateway", "multiple active nodes" in edge_doc and "shared WAF/API-gateway" in edge_doc),
     ("CORS allowlist is injected into security configuration", "c.setAllowedOriginPatterns(allowedOriginPatterns);" in security),
     ("authentication rate limiter is registered", "addFilterBefore(authenticationRateLimitFilter" in security),
+    ("security filters are not double-registered before SecurityContext loading", security.count("registration.setEnabled(false);") == 2 and "FilterRegistrationBean<PasswordVersionSessionFilter>" in security),
     ("login endpoint has a bounded attempt limit", "? 10 : 5" in rate_limit),
     ("password recovery endpoints are throttled", '"/api/v1/auth/forgot-password"' in rate_limit and '"/api/v1/auth/reset-password"' in rate_limit),
     ("rate limiter returns HTTP 429 with Retry-After", "response.setStatus(429)" in rate_limit and '"Retry-After"' in rate_limit),
