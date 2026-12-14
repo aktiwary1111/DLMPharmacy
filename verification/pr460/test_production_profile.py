@@ -22,7 +22,7 @@ E2E = ROOT / "verification/pr460/e2e-security.mjs"
 PROXY_TESTS = ROOT / "backend/src/test/java/com/dlmpharmacy/config/AuthenticationRateLimitFilterTest.java"
 SESSION_FILTER = ROOT / "backend/src/main/java/com/dlmpharmacy/config/PasswordVersionSessionFilter.java"
 POM = ROOT / "backend/pom.xml"
-SESSION_MIGRATION = ROOT / "backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql"
+SESSION_MIGRATION = ROOT / "backend/src/main/resources/db/migration/V462_1__create_spring_session_store.sql"
 SESSION_COOKIE = ROOT / "backend/src/main/java/com/dlmpharmacy/config/ProductionSessionCookieConfig.java"
 PR_WORKFLOW = ROOT / ".github/workflows/pr460-integration-verification.yml"
 PRINCIPAL = ROOT / "backend/src/main/java/com/dlmpharmacy/auth/AuthenticatedPharmacyUser.java"
@@ -112,7 +112,11 @@ checks = [
     ("reset page loads an existing stylesheet", 'href="/ApplicationCore.css"' in reset_html),
     ("reset page has a closed HTML title element", re.search(r"<title>[^<]*</title>", reset_html, re.IGNORECASE) is not None),
     ("frontend and backend reset page copies are identical", reset_html == reset_html_static),
-    ("forgot password UI calls recovery API", "forgot-password" in login_js and "reset-password.html" in login_js),
+    ("login forgot-password link opens dedicated recovery page", "forgot-password.html" in login_html and "window.location.href = '/forgot-password.html'" in login_js),
+    ("dedicated recovery page submits to existing recovery API", "forgot-password" in (ROOT / "frontend/ForgotPasswordPage.js").read_text(encoding="utf-8") and "usernameOrEmail" in (ROOT / "frontend/ForgotPasswordPage.js").read_text(encoding="utf-8")),
+    ("frontend and backend recovery pages are byte-identical", (ROOT / "frontend/forgot-password.html").read_bytes() == (ROOT / "backend/src/main/resources/static/forgot-password.html").read_bytes()),
+    ("frontend and backend recovery scripts are byte-identical", (ROOT / "frontend/ForgotPasswordPage.js").read_bytes() == (ROOT / "backend/src/main/resources/static/ForgotPasswordPage.js").read_bytes()),
+    ("frontend and backend recovery styles are byte-identical", (ROOT / "frontend/ForgotPasswordPage.css").read_bytes() == (ROOT / "backend/src/main/resources/static/ForgotPasswordPage.css").read_bytes()),
 ]
 for name, passed in checks:
     print(f"{'PASS' if passed else 'FAIL'} | {name}")
