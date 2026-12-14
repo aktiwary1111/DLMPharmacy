@@ -74,7 +74,14 @@ try {
   assert.equal(dashboard.status, 200, 'dashboard summary API must load after login');
   assert.ok(['medicineCount','supplierCount','customerCount'].every(k => k in dashboard.body), 'dashboard summary should include its expected counters');
   await page.locator('#nav').waitFor({ state: 'visible' });
-  assert.ok((await page.locator('#nav').innerText()).trim().length > 0, 'authenticated navigation should render');
+  assert.ok((await page.locator('#userName').innerText()).trim().length > 0,
+    'authenticated application shell must display the signed-in account');
+  const accessProfile = await page.evaluate(async () => {
+    const r = await fetch('/api/v1/security/effective-access', { credentials: 'same-origin' });
+    return { status: r.status, body: await r.json() };
+  });
+  assert.equal(accessProfile.status, 200, 'authenticated user access profile must load');
+  assert.equal(accessProfile.body.username, username);
   const unauthenticatedOtherContext = await browser.newContext({ ignoreHTTPSErrors: true });
   const unauthMe = await unauthenticatedOtherContext.request.get(`${base}/api/v1/auth/me`);
   assert.equal(unauthMe.status(), 401);
