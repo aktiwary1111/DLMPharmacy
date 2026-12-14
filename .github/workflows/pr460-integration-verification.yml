@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   postgres-browser-smtp-https:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     services:
       postgres:
