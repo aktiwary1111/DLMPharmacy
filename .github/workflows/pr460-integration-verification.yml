@@ -103,7 +103,16 @@ jobs:
           SQL
       - name: Build backend
         working-directory: backend
-        run: mvn -B clean verify
+        run: |
+          # Maven Central can transiently return HTTP 429 to shared hosted runners.
+          # Retry the complete build without hiding compiler/test failures.
+          for attempt in 1 2 3; do
+            if mvn -B -Dmaven.wagon.http.retryHandler.count=5 clean verify; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
       - name: Start application with production profile and CI-only overrides
         run: |
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app.log 2>&1 &
