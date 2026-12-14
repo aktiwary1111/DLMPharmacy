@@ -20,6 +20,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import com.dlmpharmacy.core.OperationContextService;
 
@@ -36,6 +37,11 @@ public class AuthController {
                           JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder, OperationContextService operationContext, PasswordResetService passwordResetService) {
         this.authenticationManager = authenticationManager; this.securityContextRepository = securityContextRepository;
         this.jdbcTemplate = jdbcTemplate; this.passwordEncoder = passwordEncoder; this.operationContext = operationContext; this.passwordResetService = passwordResetService;
+    }
+
+    @GetMapping("/csrf")
+    public ResponseEntity<?> csrf(CsrfToken csrfToken) {
+        return ResponseEntity.ok(Map.of("headerName", csrfToken.getHeaderName(), "token", csrfToken.getToken()));
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
