@@ -11,6 +11,11 @@ spring:
   sql:
     init:
       mode: never
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: never
+      table-name: SPRING_SESSION
 
 server:
   # Native Tomcat RemoteIpValve validates the socket peer against this exact
