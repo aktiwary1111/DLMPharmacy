@@ -7,6 +7,9 @@ import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import jakarta.annotation.PostConstruct;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailAuthenticationException;
@@ -38,6 +41,30 @@ public class BillEmailDeliveryService {
     private boolean smtpStartTls;
     @Value("${dlm.bill.email.ssl:false}")
     private boolean smtpSsl;
+    @Value("${dlm.bill.email.allow-insecure-smtp:false}")
+    private boolean allowInsecureSmtp;
+
+    private final Environment environment;
+
+    public BillEmailDeliveryService(Environment environment) {
+        this.environment = environment;
+    }
+
+    @PostConstruct
+    void validateProductionSmtpConfiguration() {
+        if (!environment.acceptsProfiles(Profiles.of("prod"))) return;
+        if (smtpHost == null || smtpHost.isBlank() || smtpPort < 1 || smtpPort > 65535
+                || senderEmail == null || senderEmail.isBlank()
+                || smtpPassword == null || smtpPassword.isBlank()) {
+            throw new IllegalStateException("Production SMTP host, sender and password must be configured before startup.");
+        }
+        if (smtpSsl && smtpStartTls) {
+            throw new IllegalStateException("Production SMTP cannot enable SSL and STARTTLS simultaneously.");
+        }
+        if (!smtpSsl && !smtpStartTls && !allowInsecureSmtp) {
+            throw new IllegalStateException("Production SMTP must use STARTTLS or SSL. Plaintext is permitted only for isolated test mail servers.");
+        }
+    }
 
     public void send(String to, String subject, String text, String filename, String contentType, String base64Content) {
         String recipient = to == null ? "" : to.trim();
