@@ -172,6 +172,43 @@ try {
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 15000 });
 
+  // Password change must revoke every other session, not only the current browser.
+  const changedPassword = `${newPassword}Changed-462`;
+  const changeContext = await browser.newContext({ ignoreHTTPSErrors: true });
+  const changePage = await changeContext.newPage();
+  await changePage.goto(`${base}/login.html`);
+  await changePage.locator('#username').fill(username);
+  await changePage.locator('#pwd').fill(newPassword);
+  await changePage.locator('#loginForm button[type="submit"]').click();
+  await changePage.waitForURL('**/index.html', { timeout: 15000 });
+  assert.equal(await changePage.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 200,
+    'independent session must be authenticated before password change');
+  const changeResult = await page.evaluate(async ({ currentPassword, nextPassword }) => {
+    const csrf = await (await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' })).json();
+    const response = await fetch('/api/v1/auth/change-password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+      body: JSON.stringify({ currentPassword, newPassword: nextPassword })
+    });
+    return { status: response.status, body: await response.text() };
+  }, { currentPassword: newPassword, nextPassword: changedPassword });
+  assert.equal(changeResult.status, 200, `password change should succeed: ${changeResult.body}`);
+  assert.equal(await changePage.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 401,
+    'password change must revoke a second independently authenticated session');
+  assert.equal(await page.evaluate(async () => (await fetch('/api/v1/auth/me')).status), 401,
+    'password change must also revoke the session that performed the change on its next request');
+  await changeContext.close();
+  await page.goto(`${base}/login.html`);
+  await page.locator('#username').fill(username);
+  await page.locator('#pwd').fill(newPassword);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.locator('#loginError').waitFor({ state: 'visible' });
+  await page.locator('#username').fill(username);
+  await page.locator('#pwd').fill(changedPassword);
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.waitForURL('**/index.html', { timeout: 15000 });
+
   // Logout invalidates the authenticated session.
   await page.evaluate(() => fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' }));
   const sessionAfterLogout = await page.evaluate(async () => (await (await fetch('/api/v1/auth/session')).json()).authenticated);
