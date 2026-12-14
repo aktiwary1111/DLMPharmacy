@@ -31,10 +31,11 @@ public class AuthController {
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
     private final OperationContextService operationContext;
+    private final PasswordResetService passwordResetService;
     public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository,
-                          JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder, OperationContextService operationContext) {
+                          JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder, OperationContextService operationContext, PasswordResetService passwordResetService) {
         this.authenticationManager = authenticationManager; this.securityContextRepository = securityContextRepository;
-        this.jdbcTemplate = jdbcTemplate; this.passwordEncoder = passwordEncoder; this.operationContext = operationContext;
+        this.jdbcTemplate = jdbcTemplate; this.passwordEncoder = passwordEncoder; this.operationContext = operationContext; this.passwordResetService = passwordResetService;
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -155,12 +156,20 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists, reset instructions will be delivered."));
+        try {
+            passwordResetService.requestReset(request.usernameOrEmail());
+        } catch (Exception ex) {
+            // Keep account existence and mail delivery status private to avoid enumeration.
+            org.slf4j.LoggerFactory.getLogger(AuthController.class)
+                .warn("Password reset request could not be delivered; check configured SMTP and backend logs.");
+        }
+        return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists and has a registered email, reset instructions will be delivered."));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        return ResponseEntity.status(501).body(Map.of("message", "Password reset delivery is not enabled yet."));
+        passwordResetService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.ok(Map.of("changed", true, "message", "Password reset successfully. Sign in with your new password."));
     }
 
 
@@ -222,5 +231,5 @@ public class AuthController {
     public record ActiveBranchRequest(Long branchId) {}
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min=8,max=128) String newPassword) {}
     public record ForgotPasswordRequest(@NotBlank String usernameOrEmail) {}
-    public record ResetPasswordRequest(@NotBlank String token, @NotBlank String newPassword) {}
+    public record ResetPasswordRequest(@NotBlank String token, @NotBlank @Size(min=12,max=128) String newPassword) {}
 }
