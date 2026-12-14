@@ -11,6 +11,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -23,6 +26,12 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     private static final long WINDOW_MILLIS = Duration.ofMinutes(15).toMillis();
     private static final int MAX_TRACKED_KEYS = 20_000;
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final Set<String> trustedProxyAddresses;
+
+    public AuthenticationRateLimitFilter(@Value("${dlm.security.rate-limit.trusted-proxies:}") java.util.List<String> trustedProxies) {
+        this.trustedProxyAddresses = trustedProxies == null ? Set.of() : trustedProxies.stream()
+            .map(String::trim).filter(value -> !value.isEmpty()).collect(Collectors.toUnmodifiableSet());
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -37,7 +46,7 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = request.getServletPath();
         int limit = "/api/v1/auth/login".equals(path) ? 10 : 5;
-        String key = path + "|" + request.getRemoteAddr();
+        String key = path + "|" + resolveClientAddress(request);
         long now = System.currentTimeMillis();
         if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_KEYS) {
             windows.entrySet().removeIf(entry -> now - entry.getValue().startedAt >= WINDOW_MILLIS);
@@ -68,5 +77,25 @@ public final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /**
+     * Trust forwarded client identity only when the immediate socket peer is
+     * explicitly allowlisted. Proxies must overwrite/append X-Forwarded-For.
+     * Walking from right to left prevents a client-supplied leftmost spoof.
+     */
+    private String resolveClientAddress(HttpServletRequest request) {
+        String peer = request.getRemoteAddr();
+        if (peer == null || !trustedProxyAddresses.contains(peer)) return peer == null ? "unknown" : peer;
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded == null || forwarded.isBlank()) return peer;
+        String[] hops = forwarded.split(",");
+        String candidate = peer;
+        for (int i = hops.length - 1; i >= 0; i--) {
+            String hop = hops[i].trim();
+            if (hop.isEmpty() || hop.length() > 64 || hop.chars().anyMatch(Character::isWhitespace)) return peer;
+            candidate = hop;
+            if (!trustedProxyAddresses.contains(hop)) return hop;
+        }
+        return candidate;
+    }
     private record Window(long startedAt, AtomicInteger count) {}
 }
