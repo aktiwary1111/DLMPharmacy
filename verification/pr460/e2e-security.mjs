@@ -148,6 +148,8 @@ try {
   assert.equal(resetPageResponse?.status(), 200, `reset page must load; url=${resetPage.url()}`);
   const resetHtml = await resetPageResponse.text();
   assert.ok(resetHtml.includes('id="resetPasswordForm"'), `reset page response must contain the reset form; title=${await resetPage.title()}; url=${resetPage.url()}; body=${(await resetPage.locator('body').innerText()).slice(0,500)}`);
+  assert.ok(resetHtml.includes('name="token"'), 'reset page response must include the named token input');
+  console.log('Reset form DOM:', await resetPage.locator('#resetPasswordForm').evaluate(form => form.outerHTML));
   const resetTokenInput = resetPage.locator('#resetPasswordForm input[name="token"]');
   await resetTokenInput.waitFor({ state: 'attached', timeout: 10000 });
   console.log('Reset token input count:', await resetTokenInput.count(), 'visible:', await resetTokenInput.isVisible());
