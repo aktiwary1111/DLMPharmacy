@@ -102,10 +102,21 @@ try {
   await page.goto(`${base}/login.html`);
   await page.locator('#forgotPassword').click();
   await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
+  const forgotApiResponses = [];
+  const captureForgotResponse = async response => {
+    if (!response.url().includes('/api/v1/auth/forgot-password')) return;
+    let body = '';
+    try { body = (await response.text()).slice(0, 500); } catch (_) {}
+    forgotApiResponses.push({ status: response.status(), body });
+  };
+  page.on('response', captureForgotResponse);
   await page.locator('#forgotEmail').fill(email);
   await page.locator('#forgotSubmit').click();
-  await page.locator('#forgotFeedback.is-success').waitFor({ state: 'visible', timeout: 10000 });
-  assert.match(await page.locator('#forgotFeedback').innerText(), /if the email address is associated with an active account/i);
+  await page.locator('#forgotFeedback.is-visible').waitFor({ state: 'visible', timeout: 10000 });
+  const forgotFeedback = await page.locator('#forgotFeedback').innerText();
+  assert.match(forgotFeedback, /if the email address is associated with an active account/i,
+    `forgot-password UI did not confirm acceptance; feedback=${forgotFeedback}; API=${JSON.stringify(forgotApiResponses)}`);
+  page.off('response', captureForgotResponse);
 
   let message = null;
   for (let i = 0; i < 30; i++) {
@@ -156,10 +167,21 @@ try {
   await page.goto(`${base}/login.html`);
   await page.locator('#forgotPassword').click();
   await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
+  const forgotApiResponses = [];
+  const captureForgotResponse = async response => {
+    if (!response.url().includes('/api/v1/auth/forgot-password')) return;
+    let body = '';
+    try { body = (await response.text()).slice(0, 500); } catch (_) {}
+    forgotApiResponses.push({ status: response.status(), body });
+  };
+  page.on('response', captureForgotResponse);
   await page.locator('#forgotEmail').fill(email);
   await page.locator('#forgotSubmit').click();
-  await page.locator('#forgotFeedback.is-success').waitFor({ state: 'visible', timeout: 10000 });
-  assert.match(await page.locator('#forgotFeedback').innerText(), /if the email address is associated with an active account/i);
+  await page.locator('#forgotFeedback.is-visible').waitFor({ state: 'visible', timeout: 10000 });
+  const forgotFeedback = await page.locator('#forgotFeedback').innerText();
+  assert.match(forgotFeedback, /if the email address is associated with an active account/i,
+    `forgot-password UI did not confirm acceptance; feedback=${forgotFeedback}; API=${JSON.stringify(forgotApiResponses)}`);
+  page.off('response', captureForgotResponse);
   let replacementToken = null;
   for (let i = 0; i < 30 && !replacementToken; i++) {
     const listResponse = await fetch(`${mailpit}/api/v1/messages`);
