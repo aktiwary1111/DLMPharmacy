@@ -212,6 +212,28 @@ jobs:
           test "$first_edge_status" = "200"
           test "$second_edge_status" = "429"
           echo "Shared edge rate-limit probe passed; client-supplied X-Forwarded-For did not mint a new quota."
+      - name: Install Playwright and PostgreSQL test client
+        run: npm install --no-save playwright@1.56.1 pg@8.16.3
+      - name: Select browser executable
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          if [ -n "$CHROME_BIN" ]; then
+            echo "CHROMIUM_EXECUTABLE=$CHROME_BIN" >> "$GITHUB_ENV"
+            echo "Using runner-provided Chromium-compatible browser: $CHROME_BIN"
+          else
+            npx playwright install chromium
+          fi
+      - name: Run browser, session, CSRF, SMTP and HTTPS tests
+        env:
+          BASE_URL: https://localhost
+          MAILPIT_URL: http://127.0.0.1:8025
+          TEST_DB_URL: postgres://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
+        run: node verification/pr460/e2e-security.mjs
+      - name: Verify test database contains only synthetic CI fixture
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
       - name: Verify optional real staging HTTPS endpoint
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.staging_url != '') || vars.DLM_STAGING_HTTPS_URL != '' }}
         env:
@@ -247,28 +269,6 @@ jobs:
           # Cloudflare Quick Tunnels normally expose an HTTPS hostname only;
           # do not manufacture an HTTP URL and interpret the edge's behaviour
           # as the application's production redirect policy.
-      - name: Install Playwright and PostgreSQL test client
-        run: npm install --no-save playwright@1.56.1 pg@8.16.3
-      - name: Select browser executable
-        run: |
-          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
-          if [ -n "$CHROME_BIN" ]; then
-            echo "CHROMIUM_EXECUTABLE=$CHROME_BIN" >> "$GITHUB_ENV"
-            echo "Using runner-provided Chromium-compatible browser: $CHROME_BIN"
-          else
-            npx playwright install chromium
-          fi
-      - name: Run browser, session, CSRF, SMTP and HTTPS tests
-        env:
-          BASE_URL: https://localhost
-          MAILPIT_URL: http://127.0.0.1:8025
-          TEST_DB_URL: postgres://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
-        run: node verification/pr460/e2e-security.mjs
-      - name: Verify test database contains only synthetic CI fixture
-        env:
-          PGPASSWORD: pr460_test_only_password
-        run: |
-          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
       - name: Print application log on failure
         if: failure()
         run: |
