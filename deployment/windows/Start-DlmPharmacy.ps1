@@ -56,43 +56,32 @@ try {
     Set-Content -Path $tunnelOut -Value "" -Encoding UTF8
     Set-Content -Path $tunnelErr -Value "" -Encoding UTF8
 
-    # Keep cloudflared output in PowerShell job streams. This avoids reading
-    # redirected files while the native process holds them open.
-    $tunnelJob = Start-Job -ScriptBlock {
-        param([string]$Executable)
-        try {
-            & $Executable tunnel --no-autoupdate --url http://127.0.0.1:8081 2>&1
-            $code = $LASTEXITCODE
-            if ($code -ne 0) { Write-Output "CLOUDFLARED_EXIT_CODE=$code" }
-        }
-        catch {
-            Write-Output ("CLOUDFLARED_EXCEPTION=" + $_.Exception.Message)
-            throw
-        }
-    } -ArgumentList $cloudflared
+    # Track the native connector process directly so timeout and application exit
+    # always terminate cloudflared.exe instead of leaving an orphaned child process.
+    $tunnelProcess = Start-Process -FilePath $cloudflared `
+        -ArgumentList @("tunnel","--no-autoupdate","--url","http://127.0.0.1:8081") `
+        -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
 
     $publicOrigin = $null
-    $cloudflaredExited = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Seconds 1
-        $outputLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
-        foreach ($outputLine in $outputLines) {
-            $line = $outputLine.ToString()
-            Add-Content -Path $tunnelErr -Value $line
-            $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
-            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
+        if ($tunnelProcess.HasExited) {
+            $diagnostic = (Get-Content -Path $tunnelOut -Raw -ErrorAction SilentlyContinue) + "`n" +
+                          (Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue)
+            if (-not $diagnostic.Trim()) { $diagnostic = "cloudflared.exe exited with code $($tunnelProcess.ExitCode) and produced no diagnostic output." }
+            throw "Cloudflare Tunnel exited before issuing a public URL. $diagnostic"
         }
-        if ($publicOrigin) { break }
-        if ($tunnelJob.State -in @("Completed","Failed","Stopped")) { $cloudflaredExited = $true; break }
+        # Get-Content opens the actively written log for shared reading. Do not use
+        # [IO.File]::ReadAllText here: its exclusive read can collide with cloudflared.
+        $tunnelText = (Get-Content -Path $tunnelOut -Raw -ErrorAction SilentlyContinue) + "`n" +
+                      (Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue)
+        $urlMatch = [regex]::Match($tunnelText, "https://[a-z0-9-]+\.trycloudflare\.com")
+        if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value; break }
     }
     if (-not $publicOrigin) {
-        $remainingLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
-        foreach ($outputLine in $remainingLines) { Add-Content -Path $tunnelErr -Value $outputLine.ToString() }
-        $jobReason = $tunnelJob.ChildJobs[0].JobStateInfo.Reason
-        $diagnostic = Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue
-        if (-not $diagnostic -and $jobReason) { $diagnostic = $jobReason.Message }
-        if (-not $diagnostic) { $diagnostic = "Cloudflared produced no diagnostic output; job state: $($tunnelJob.State)." }
-        if ($cloudflaredExited) { throw "Cloudflare Tunnel exited before issuing a public URL. $diagnostic" }
+        $diagnostic = (Get-Content -Path $tunnelOut -Raw -ErrorAction SilentlyContinue) + "`n" +
+                      (Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue)
+        if (-not $diagnostic.Trim()) { $diagnostic = "cloudflared.exe produced no diagnostic output before the 60-second timeout." }
         throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. $diagnostic"
     }
     # Derived from the actual tunnel topology and the URL issued for this run.
@@ -132,6 +121,5 @@ finally {
     $env:DB_USERNAME = $null
     $env:DB_PASSWORD = $null
     $smtpPassword = $null
-    if ($tunnelJob) { Stop-Job -Job $tunnelJob -ErrorAction SilentlyContinue; Remove-Job -Job $tunnelJob -Force -ErrorAction SilentlyContinue }
-    if ($tunnelProcess -and -not $tunnelProcess.HasExited) { Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue }
+    if ($tunnelProcess -and -not $tunnelProcess.HasExited) { Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue; $tunnelProcess.WaitForExit(5000) | Out-Null }
 }
