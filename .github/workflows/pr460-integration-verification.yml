@@ -227,7 +227,7 @@ jobs:
           fi
       - name: Run browser, session, CSRF, SMTP and HTTPS tests
         env:
-          BASE_URL: https://localhost
+          BASE_URL: https://localhost:8443
           MAILPIT_URL: http://127.0.0.1:8025
           TEST_DB_URL: postgres://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
         run: node verification/pr460/e2e-security.mjs
