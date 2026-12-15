@@ -67,7 +67,7 @@ checks = [
     ("production first-run setup is disabled", re.search(r"first-run-setup:\s*\n\s+enabled:\s*false", prod) is not None),
     ("production session cookie is Secure and HttpOnly", "secure: true" in prod and "http-only: true" in prod),
     ("production session cookie SameSite is Strict", "same-site: strict" in prod),
-    ("application emits HSTS behind TLS-terminating proxies", "requestMatcher(AnyRequestMatcher.INSTANCE)" in security and ".includeSubDomains(true).maxAgeInSeconds(31_536_000)" in security),
+    ("application emits HSTS behind TLS-terminating proxies", "StaticHeadersWriter" in security and '"Strict-Transport-Security", "max-age=31536000; includeSubDomains"' in security),
     ("production CORS allowlist is mandatory", re.search(r"allowed-origins:\s*\$\{DLM_CORS_ALLOWED_ORIGINS\}", prod) is not None),
     ("production forwarded-header strategy uses native Tomcat validation", "forward-headers-strategy: native" in prod and "remoteip:" in prod),
     ("production trusted proxy regex is mandatory", re.search(r"internal-proxies:\s*\$\{DLM_TRUSTED_PROXY_PATTERN\}", prod) is not None),
