@@ -1,60 +1,78 @@
 (function () {
   'use strict';
-  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-  }[ch]));
-  const text = value => value == null || String(value).trim() === '' ? 'Not registered' : String(value);
-  function field(label, value) {
-    return '<div class="dlm-account-field"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(text(value)) + '</strong></div>';
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const value = v => v == null || String(v).trim() === '' ? 'Not registered' : String(v);
+  let profile = null;
+  const api = async (url, options = {}) => {
+    const response = await fetch(url, { credentials:'same-origin', ...options, headers:{'Accept':'application/json', ...(options.headers||{})} });
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401) { location.href='/login.html'; throw new Error('Please sign in again.'); }
+    if (!response.ok) throw new Error(body.message || body.detail || ('Request failed (' + response.status + ').'));
+    return body;
+  };
+  function syncHeader(data) {
+    const name = data.username || 'Account';
+    const role = data.roleLabel || (Array.isArray(data.roles) ? data.roles.join(', ') : 'User');
+    const branch = data.activeBranch?.name || data.activeBranch?.code || 'No active branch';
+    const initial = name.trim().charAt(0).toUpperCase() || 'U';
+    [['userName',name],['userRole',role],['userAvatar',initial],['menuUserName',name],['menuUserRole',role],['menuAvatar',initial],['menuActiveBranch','Active Branch: ' + branch],['menuCurrentBranch','Current: ' + branch]].forEach(([id,text]) => { const el=document.getElementById(id); if(el)el.textContent=text; });
   }
+  async function loadProfile() {
+    profile = await api('/api/v1/auth/me');
+    syncHeader(profile);
+    return profile;
+  }
+  function field(label, content) { return '<div class="dlm-account-field"><span>'+esc(label)+'</span><strong>'+esc(value(content))+'</strong></div>'; }
   async function openAccount() {
-    const menu = document.getElementById('accountMenu');
-    if (menu) menu.hidden = true;
-    const button = document.getElementById('accountButton');
-    if (button) button.setAttribute('aria-expanded', 'false');
-    let host = document.getElementById('dlmMyAccountHost');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'dlmMyAccountHost';
-      document.body.appendChild(host);
-    }
-    host.innerHTML = '<div class="dlm-account-backdrop"><section class="dlm-account-dialog" role="dialog" aria-modal="true" aria-labelledby="dlmAccountTitle"><div class="dlm-account-heading"><span class="dlm-account-avatar">♙</span><h2 id="dlmAccountTitle">My Account</h2><button type="button" class="dlm-account-close" aria-label="Close">×</button></div><div class="dlm-account-content"><p>Loading your account details…</p></div><div class="dlm-account-actions"><button type="button" class="dlm-account-close secondary">Close</button></div></section></div>';
-    const backdrop = host.querySelector('.dlm-account-backdrop');
-    const close = () => { host.innerHTML = ''; };
-    host.querySelectorAll('.dlm-account-close').forEach(item => item.addEventListener('click', close));
-    backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
-    const onKey = event => { if (event.key === 'Escape' && host.firstElementChild) { close(); document.removeEventListener('keydown', onKey); } };
-    document.addEventListener('keydown', onKey);
+    const menu=document.getElementById('accountMenu'), button=document.getElementById('accountButton');
+    if(menu)menu.hidden=true; if(button)button.setAttribute('aria-expanded','false');
+    let host=document.getElementById('dlmMyAccountHost');
+    if(!host){host=document.createElement('div');host.id='dlmMyAccountHost';document.body.appendChild(host);}
+    host.innerHTML='<div class="dlm-account-backdrop"><section class="dlm-account-dialog" role="dialog" aria-modal="true" aria-labelledby="dlmAccountTitle"><div class="dlm-account-heading"><span class="dlm-account-avatar" id="dlmModalAvatar">U</span><h2 id="dlmAccountTitle">My Account</h2><button type="button" class="dlm-account-close" aria-label="Close">×</button></div><div class="dlm-account-content"><p>Loading account details…</p></div><div class="dlm-account-actions"><button type="button" class="dlm-account-close secondary">Close</button></div></section></div>';
+    const backdrop=host.querySelector('.dlm-account-backdrop'), close=()=>{host.innerHTML='';};
+    host.querySelectorAll('.dlm-account-close').forEach(el=>el.addEventListener('click',close));
+    backdrop.addEventListener('click',e=>{if(e.target===backdrop)close();});
+    const onKey=e=>{if(e.key==='Escape'&&host.firstElementChild){close();document.removeEventListener('keydown',onKey);}};
+    document.addEventListener('keydown',onKey);
     try {
-      const response = await fetch('/api/v1/auth/me', { credentials: 'same-origin', headers: { 'Accept':'application/json' } });
-      if (response.status === 401) { location.href = '/login.html'; return; }
-      if (!response.ok) throw new Error('Unable to load account details (' + response.status + ').');
-      const data = await response.json();
-      const branches = Array.isArray(data.authorizedBranches) ? data.authorizedBranches : [];
-      const active = data.activeBranch || null;
-      const defaultBranch = data.defaultBranch || null;
-      const role = data.roleLabel === 'Platform Super Admin' ? data.roleLabel :
-        (Array.isArray(data.roles) ? data.roles.map(x => String(x).replace(/^ROLE_/, '').replaceAll('_',' ')).join(', ') : text(data.roleLabel));
-      const activeName = active?.name || (active ? active.code : null);
-      const defaultName = defaultBranch?.name || (defaultBranch ? defaultBranch.code : null);
-      const authorizedNames = branches.map(item => item.name || item.code).filter(Boolean).join(', ');
-      host.querySelector('.dlm-account-content').innerHTML =
-        '<section class="dlm-account-section"><h3>Account Information</h3><div class="dlm-account-grid">' +
-        field('Username', data.username) + field('Registered Email', data.email) +
-        field('Registered Mobile Number', data.mobile) + field('Role', role) +
-        field('Account Status', data.active === true && String(data.accountStatus).toUpperCase() === 'ACTIVE' ? 'Active' : 'Inactive') +
-        '</div></section>' +
-        '<section class="dlm-account-section"><h3>Branch Information</h3><div class="dlm-account-grid">' +
-        field('Active Branch', activeName) + field('Default Branch', defaultName) +
-        field('Authorized Branches', authorizedNames || 'No authorized branches') +
-        '</div></section>';
-    } catch (error) {
-      host.querySelector('.dlm-account-content').innerHTML = '<p class="dlm-account-error">' + escapeHtml(error.message || 'Unable to load account details.') + '</p>';
-    }
+      const data=await loadProfile(), branches=Array.isArray(data.authorizedBranches)?data.authorizedBranches:[];
+      const active=data.activeBranch?.name||data.activeBranch?.code||'No active branch';
+      const def=data.defaultBranch?.name||data.defaultBranch?.code||'Not set';
+      const roles= data.roleLabel || (Array.isArray(data.roles)?data.roles.map(x=>String(x).replace(/^ROLE_/,'').replaceAll('_',' ')).join(', '):'User');
+      host.querySelector('#dlmModalAvatar').textContent=(data.username||'U').trim().charAt(0).toUpperCase();
+      host.querySelector('.dlm-account-content').innerHTML=
+        '<section class="dlm-account-section"><h3>Account Information</h3><div class="dlm-account-grid">'+
+        field('Username',data.username)+field('Registered Email',data.email)+field('Registered Mobile Number',data.mobile)+field('Role',roles)+field('Account Status',data.active===true&&String(data.accountStatus).toUpperCase()==='ACTIVE'?'Active':'Inactive')+
+        '</div></section><section class="dlm-account-section"><h3>Branch Information</h3><div class="dlm-account-grid">'+
+        field('Active Branch',active)+field('Default Branch',def)+field('Authorized Branches',branches.map(b=>b.name||b.code).join(', ')||'No authorized branches')+
+        '</div></section><section class="dlm-account-section"><h3>Email Delivery</h3><p class="dlm-account-email-note">Send a real SMTP test message to this account’s registered email address.</p><div class="dlm-account-email-actions"><button type="button" id="dlmSendEmailTest" class="dlm-account-primary">Send test email</button><span id="dlmEmailTestStatus" role="status"></span></div></section>';
+      host.querySelector('#dlmSendEmailTest').addEventListener('click',async e=>{
+        const btn=e.currentTarget,status=host.querySelector('#dlmEmailTestStatus');btn.disabled=true;status.textContent='Sending…';status.className='';
+        try{const result=await api('/api/v1/auth/email-delivery-test',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});status.textContent=result.message||'SMTP accepted the message. Check inbox and spam.';status.className='success';}
+        catch(err){status.textContent=err.message;status.className='error';}
+        finally{btn.disabled=false;}
+      });
+    } catch(error) { host.querySelector('.dlm-account-content').innerHTML='<p class="dlm-account-error">'+esc(error.message||'Unable to load account details.')+'</p>'; }
     host.querySelector('.dlm-account-close')?.focus();
   }
-  document.addEventListener('DOMContentLoaded', function () {
-    document.getElementById('myAccountBtn')?.addEventListener('click', openAccount);
+  async function switchBranch() {
+    const menu=document.getElementById('accountMenu');if(menu)menu.hidden=true;
+    try {
+      const branches=await api('/api/v1/context/branches');
+      if(!Array.isArray(branches)||!branches.length)throw new Error('No active authorized branches are available.');
+      let host=document.getElementById('dlmBranchSwitchHost');if(!host){host=document.createElement('div');host.id='dlmBranchSwitchHost';document.body.appendChild(host);}
+      host.innerHTML='<div class="dlm-account-backdrop"><section class="dlm-account-dialog dlm-branch-dialog" role="dialog" aria-modal="true"><div class="dlm-account-heading"><h2>Switch Active Branch</h2><button type="button" class="dlm-branch-close">×</button></div><div class="dlm-account-content"><p>Select a branch where you have authorized access.</p><div class="dlm-branch-options">'+branches.map(b=>'<label><input type="radio" name="dlmBranch" value="'+esc(b.id)+'" '+(Number(b.id)===Number(profile?.activeBranchId)?'checked':'')+'><span><b>'+esc(b.name||b.code)+'</b><small>'+esc(b.code||'')+' · '+(b.can_operate?'Operate':'View only')+'</small></span></label>').join('')+'</div><p id="dlmBranchError" role="alert"></p><button type="button" id="dlmConfirmBranch" class="dlm-account-primary">Set Active Branch</button></div></section></div>';
+      const close=()=>host.innerHTML='';host.querySelector('.dlm-branch-close').onclick=close;host.querySelector('.dlm-account-backdrop').onclick=e=>{if(e.target===e.currentTarget)close();};
+      host.querySelector('#dlmConfirmBranch').onclick=async e=>{const selected=host.querySelector('input[name="dlmBranch"]:checked');if(!selected){host.querySelector('#dlmBranchError').textContent='Select a branch first.';return;}e.currentTarget.disabled=true;try{await api('/api/v1/auth/active-branch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({branchId:Number(selected.value)})});sessionStorage.setItem('DLM_V2_ACTIVE_BRANCH_CONFIRMED','true');location.reload();}catch(err){host.querySelector('#dlmBranchError').textContent=err.message;e.currentTarget.disabled=false;}};
+    } catch(error) { window.toast?.(error.message,true); }
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    document.getElementById('myAccountBtn')?.addEventListener('click',openAccount);
+    document.getElementById('switchBranchBtn')?.addEventListener('click',switchBranch);
+    document.getElementById('authorizedBranchesBtn')?.addEventListener('click',openAccount);
+    document.getElementById('accountSecurityBtn')?.addEventListener('click',()=>{location.href='/change-password.html';});
+    loadProfile().catch(error=>console.warn('Account header profile could not be loaded:',error.message));
+    document.addEventListener('click',e=>{const block=document.querySelector('.dlm-account-block'),menu=document.getElementById('accountMenu'),button=document.getElementById('accountButton');if(block&&!block.contains(e.target)&&menu&&!menu.hidden){menu.hidden=true;button?.setAttribute('aria-expanded','false');}});
   });
-  window.DLMMyAccount = { open: openAccount };
+  window.DLMMyAccount={open:openAccount,switchBranch:switchBranch};
 })();
