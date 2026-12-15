@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** Single-use, short-lived password reset tokens delivered only to the account email. */
 @Service
 public class PasswordResetService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PasswordResetService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 32;
     private static final long TOKEN_TTL_MINUTES = 30;
@@ -43,10 +44,10 @@ public class PasswordResetService {
             ORDER BY id LIMIT 2
             """, (rs, row) -> Map.of("id", rs.getObject("id", UUID.class),
                     "email", rs.getString("email") == null ? "" : rs.getString("email")), identifier, identifier);
-        if (accounts.size() != 1) return;
+        if (accounts.size() != 1) { log.info("Password reset not sent: account lookup did not resolve to exactly one active account."); return; }
         UUID userId = (UUID) accounts.get(0).get("id");
         String email = String.valueOf(accounts.get(0).get("email"));
-        if (email.isBlank()) return;
+        if (email.isBlank()) { log.warn("Password reset not sent: active account has no registered email address."); return; }
 
         byte[] raw = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(raw);
@@ -58,11 +59,19 @@ public class PasswordResetService {
             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
             """, userId, tokenHash, Timestamp.from(Instant.now().plusSeconds(TOKEN_TTL_MINUTES * 60)));
         // The token is sent only to the verified email already stored on the account.
-        mail.send(email, "DLM Pharmacy password reset",
-                "A password reset was requested for your DLM Pharmacy account.\n\n"
-                + "Use this one-time token in the password reset form within 30 minutes:\n"
-                + token + "\n\nIf you did not request this, ignore this email. Do not share this token.",
-                null, null, null);
+        try {
+            mail.send(email, "DLM Pharmacy password reset",
+                    "A password reset was requested for your DLM Pharmacy account.\n\n"
+                    + "Use this one-time token in the password reset form within 30 minutes:\n"
+                    + token + "\n\nIf you did not request this, ignore this email. Do not share this token.",
+                    null, null, null);
+            log.info("Password reset email handed to SMTP successfully for an active account.");
+        } catch (RuntimeException ex) {
+            Throwable root = ex; while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            String diagnostic = String.valueOf(root.getMessage()).replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[EMAIL]").replaceAll("(?i)(password|token|secret)=?[^\\s,;]+", "$1=[REDACTED]");
+            log.error("Password reset SMTP delivery failed. causeType={}, message={}", root.getClass().getSimpleName(), diagnostic);
+            throw ex;
+        }
     }
 
     @Transactional
