@@ -20,6 +20,24 @@ All Spring Boot replicas must sit behind one logical, shared edge enforcement po
 - Set `DLM_TRUSTED_PROXY_PATTERN` to a Java-regex alternation of those exact socket IPs, escaping dots (for example, `10\.0\.0\.10|10\.0\.0\.11`). This is consumed by Tomcat's native `RemoteIpValve`; the production profile fails startup if it is not supplied.
 - Keep Spring's production forwarded-header strategy set to `native`. Tomcat validates the socket peer against `DLM_TRUSTED_PROXY_PATTERN` before rewriting the client address. The application rate limiter uses Tomcat's resolved address only after that validation, and falls back to the raw peer for untrusted connections.
 
+## Browser CORS origin allowlist
+
+The application uses credentialed browser requests, so configure an explicit origin allowlist. An origin is the exact scheme, hostname, and optional port only; do not include a path, and do not use a wildcard origin.
+
+- Production must set `DLM_CORS_ALLOWED_ORIGINS` to the comma-separated exact public browser origins (for example, `https://pharmacy.example.com`). This is mandatory in `application-prod.yml`; keep it aligned with the public hostname served by the edge.
+- Local/development runs may set `DLM_SECURITY_CORS_ALLOWED_ORIGINS` to the comma-separated exact origins. The default remains limited to localhost, 127.0.0.1, file-based development, and the literal null origin.
+- For a Cloudflare Quick Tunnel test, set `DLM_SECURITY_CORS_ALLOWED_ORIGINS` to the exact current origin, such as `https://<current-name>.trycloudflare.com`, before starting Spring Boot. Quick Tunnel hostnames are temporary and can change on the next run; update the value to the newly issued hostname and restart the application. Do not commit a Quick Tunnel hostname as a default or production allowlist entry.
+- Never use `*` for credentialed CORS. Keep the allowlist restricted to origins controlled by the deployment.
+
+Example PowerShell for a local Quick Tunnel (replace the hostname with the URL printed by the running tunnel):
+
+```powershell
+$env:DLM_SECURITY_CORS_ALLOWED_ORIGINS = "http://localhost:*,http://127.0.0.1:*,file://*,null,https://your-current-name.trycloudflare.com"
+mvn spring-boot:run
+```
+
+Restart the backend after changing the environment variable; changing it in an already-running process does not update the CORS policy.
+
 ## Shared session store across application replicas
 
 The production profile uses Spring Session JDBC with the same PostgreSQL database, so the `JSESSIONID` resolves to a shared session on every application replica. Apply `backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql` to an existing Pharmacy database before enabling the production profile; fresh databases also receive these tables from `db/schema.sql`. Keep all replicas pointed at the same database and do not set `spring.session.jdbc.initialize-schema` to create/overwrite production tables automatically. The application checks the persisted password hash on each authenticated request, so a password reset/change invalidates the shared session when any replica next receives it. CI verifies this against two independently started application processes.
