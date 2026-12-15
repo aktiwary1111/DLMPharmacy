@@ -240,14 +240,29 @@ jobs:
           # reverse proxy. No user workstation, customer data, or live DB is used.
           curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
           sudo dpkg -i /tmp/cloudflared.deb
-          nohup cloudflared tunnel --no-autoupdate --no-tls-verify --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
-          echo $! > /tmp/pr460-cloudflared.pid
-          for attempt in $(seq 1 60); do
-            QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
+          touch /tmp/pr460-cloudflared.log
+          QUICK_TUNNEL_URL=""
+          # Account-less Quick Tunnel registration can transiently fail on hosted runners.
+          # Retry with HTTP/2 and IPv4 before failing the required public TLS check.
+          for tunnel_attempt in 1 2 3; do
+            : > /tmp/pr460-cloudflared.log
+            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
+            TUNNEL_PID=$!
+            echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
+            for attempt in $(seq 1 90); do
+              QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
+              if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
+              if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
+              sleep 2
+            done
             if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
-            sleep 2
+            echo "Cloudflare Quick Tunnel registration attempt $tunnel_attempt did not return a hostname."
+            cat /tmp/pr460-cloudflared.log
+            kill "$TUNNEL_PID" 2>/dev/null || true
+            wait "$TUNNEL_PID" 2>/dev/null || true
+            sleep 10
           done
-          test -n "$QUICK_TUNNEL_URL" || { cat /tmp/pr460-cloudflared.log; exit 1; }
+          test -n "$QUICK_TUNNEL_URL" || { echo "Cloudflare Quick Tunnel failed after 3 bounded registration attempts."; cat /tmp/pr460-cloudflared.log; exit 1; }
           echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
           curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
           curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
