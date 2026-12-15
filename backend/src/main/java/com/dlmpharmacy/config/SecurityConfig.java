@@ -22,6 +22,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.web.cors.CorsConfiguration;
@@ -124,12 +125,14 @@ public class SecurityConfig {
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(cors -> {})
-            .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts
+            .headers(headers -> headers
                 // TLS may terminate at Cloudflare or another trusted edge before the
-                // request reaches Tomcat over HTTP. Emit HSTS at the application too;
-                // browsers honor it only when received over HTTPS.
-                .requestMatcher(AnyRequestMatcher.INSTANCE)
-                .includeSubDomains(true).maxAgeInSeconds(31_536_000)))
+                // request reaches Tomcat over HTTP. Spring's HSTS writer suppresses
+                // the header when the origin request is not marked secure. Emit the
+                // policy unconditionally; browsers accept HSTS only from HTTPS
+                // responses, so plain-HTTP responses cannot establish the policy.
+                .addHeaderWriter(new StaticHeadersWriter(
+                    "Strict-Transport-Security", "max-age=31536000; includeSubDomains")))
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
