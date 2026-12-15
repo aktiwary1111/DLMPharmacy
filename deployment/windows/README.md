@@ -96,3 +96,7 @@ backend/src/main/resources/application.yml. Production must always set explicit
 DB_URL, DB_USERNAME, and DB_PASSWORD; remove that development default in a separate
 reviewed security change before distributing the application. Never use the development
 profile for a public deployment.
+
+## CI coverage added in PR463
+
+The integration workflow now also forces a synthetic reset token to an expired timestamp in the isolated CI database, verifies the expired token is rejected, and checks both application instance logs for the synthetic SMTP password, reset tokens, and reset-token URLs. These checks do not use the real Gmail App Password or any live Pharmacy database.
