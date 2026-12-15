@@ -250,7 +250,7 @@ jobs:
             TUNNEL_PID=$!
             echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
             for attempt in $(seq 1 90); do
-              QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
+              QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
               if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
               if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
               sleep 2
