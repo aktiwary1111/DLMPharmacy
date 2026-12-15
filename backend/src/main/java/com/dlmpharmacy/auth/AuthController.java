@@ -232,6 +232,13 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists and has a registered email, reset instructions will be delivered."));
     }
 
+    /** Sends a diagnostic message only to the authenticated user's own registered email. */
+    @PostMapping("/email-delivery-test")
+    public ResponseEntity<?> testEmailDelivery(HttpServletRequest request) {
+        passwordResetService.sendDeliveryTest(operationContext.userId(request));
+        return ResponseEntity.ok(Map.of("sent", true, "message", "The test email was accepted by the configured SMTP server. Check your registered inbox and spam folder."));
+    }
+
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordResetService.resetPassword(request.token(), request.newPassword());
