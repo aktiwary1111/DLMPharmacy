@@ -11,26 +11,43 @@ $logPath = Join-Path $logDir "backend-startup.log"
 $smtpPassword = $null
 $dbPassword = $null
 try {
-    $required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "DLM_TRUSTED_PROXY_PATTERN", "DLM_TRUSTED_PROXY_ADDRESSES", "DLM_CORS_ALLOWED_ORIGINS")
+    if (-not (Test-Path $secretPath)) { throw "Encrypted Gmail App Password file not found. Run Install-DlmPharmacyEmail.ps1 again." }
+    if (-not (Test-Path $backendDir)) { throw "Backend directory not found: $backendDir" }
+    if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) { throw "Maven is not on PATH for this Windows user." }
+
+    # Reuse the datasource defaults already maintained in application.yml.
+    # Explicit Process/User/Machine environment values take precedence.
+    $applicationYml = Join-Path $backendDir "src\main\resources\application.yml"
+    if (-not (Test-Path $applicationYml)) { throw "Datasource configuration file not found: $applicationYml" }
+    $yamlText = [System.IO.File]::ReadAllText($applicationYml, [System.Text.Encoding]::UTF8)
+    function Set-DatabaseSettingFromYamlDefault([string]$name, [string]$yamlProperty) {
+        $existing = [Environment]::GetEnvironmentVariable($name, "Process")
+        if (-not $existing) { $existing = [Environment]::GetEnvironmentVariable($name, "User") }
+        if (-not $existing) { $existing = [Environment]::GetEnvironmentVariable($name, "Machine") }
+        if ($existing) {
+            Set-Item -Path ("Env:" + $name) -Value $existing
+            return
+        }
+        $pattern = "(?m)^\s*" + [regex]::Escape($yamlProperty) + ":\s*\$\{" + [regex]::Escape($name) + ":([^}]+)\}\s*$"
+        $match = [regex]::Match($yamlText, $pattern)
+        if (-not $match.Success) {
+            throw "No $name environment value or matching default was found in application.yml."
+        }
+        Set-Item -Path ("Env:" + $name) -Value $match.Groups[1].Value.Trim()
+    }
+    Set-DatabaseSettingFromYamlDefault "DB_URL" "url"
+    Set-DatabaseSettingFromYamlDefault "DB_USERNAME" "username"
+    Set-DatabaseSettingFromYamlDefault "DB_PASSWORD" "password"
+
+    $required = @("DLM_TRUSTED_PROXY_PATTERN", "DLM_TRUSTED_PROXY_ADDRESSES", "DLM_CORS_ALLOWED_ORIGINS")
     $missing = @($required | Where-Object {
         -not [Environment]::GetEnvironmentVariable($_, "User") -and
         -not [Environment]::GetEnvironmentVariable($_, "Machine") -and
         -not [Environment]::GetEnvironmentVariable($_, "Process")
     })
     if ($missing.Count -gt 0) {
-        throw ("Missing required production environment variable names: " + ($missing -join ", ") + ". Configure them for Windows; this email installer does not create DB/proxy/CORS settings.")
+        throw ("Missing required production environment variable names: " + ($missing -join ", ") + ". Database settings now come from application.yml; only proxy/CORS settings still need deployment configuration.")
     }
-    if (-not (Test-Path $secretPath)) { throw "Encrypted Gmail App Password file not found. Run Install-DlmPharmacyEmail.ps1 again." }
-    $dbSecretPath = Join-Path $env:LOCALAPPDATA "DLMPharmacy\secrets\postgres-db-password.dpapi"
-    if (-not (Test-Path $dbSecretPath)) { throw "Encrypted PostgreSQL password file not found. Run Configure-DlmPharmacy.cmd first." }
-    if (-not (Test-Path $backendDir)) { throw "Backend directory not found: $backendDir" }
-    if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) { throw "Maven is not on PATH for this Windows user." }
-    $encryptedDbPassword = [System.IO.File]::ReadAllText($dbSecretPath, [System.Text.Encoding]::UTF8).Trim()
-    $secureDbPassword = ConvertTo-SecureString -String $encryptedDbPassword
-    $dbPassword = [System.Net.NetworkCredential]::new("", $secureDbPassword).Password
-    $env:DB_URL = [Environment]::GetEnvironmentVariable("DB_URL", "User")
-    $env:DB_USERNAME = [Environment]::GetEnvironmentVariable("DB_USERNAME", "User")
-    $env:DB_PASSWORD = $dbPassword
     $encryptedPassword = [System.IO.File]::ReadAllText($secretPath, [System.Text.Encoding]::UTF8).Trim()
     $securePassword = ConvertTo-SecureString -String $encryptedPassword
     $smtpPassword = [System.Net.NetworkCredential]::new("", $securePassword).Password
@@ -59,7 +76,8 @@ catch {
 }
 finally {
     $env:DLM_BILL_EMAIL_SMTP_PASSWORD = $null
+    $env:DB_URL = $null
+    $env:DB_USERNAME = $null
     $env:DB_PASSWORD = $null
     $smtpPassword = $null
-    $dbPassword = $null
 }
