@@ -25,7 +25,16 @@ $systemRule = New-Object System.Security.AccessControl.FileSystemAccessRule("SYS
 $acl.AddAccessRule($userRule)
 $acl.AddAccessRule($systemRule)
 Set-Acl -Path $secretDir -AclObject $acl
-Set-Acl -Path $secretPath -AclObject $acl
+
+# Apply a file-specific protected ACL rather than reusing directory inheritance flags.
+$fileAcl = Get-Acl $secretPath
+$fileAcl.SetAccessRuleProtection($true, $false)
+foreach ($rule in @($fileAcl.Access)) { [void]$fileAcl.RemoveAccessRule($rule) }
+$fileUserRule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, "FullControl", $allow)
+$fileSystemRule = New-Object System.Security.AccessControl.FileSystemAccessRule("SYSTEM", "FullControl", $allow)
+$fileAcl.AddAccessRule($fileUserRule)
+$fileAcl.AddAccessRule($fileSystemRule)
+Set-Acl -Path $secretPath -AclObject $fileAcl
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SENDER", $SenderEmail, "User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_HOST", "smtp.gmail.com", "User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_PORT", "587", "User")
