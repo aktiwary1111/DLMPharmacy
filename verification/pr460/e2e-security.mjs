@@ -1,5 +1,8 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { Client } from 'pg';
 
 const base = process.env.BASE_URL || 'https://localhost';
 const mailpit = process.env.MAILPIT_URL || 'http://127.0.0.1:8025';
@@ -120,8 +123,56 @@ try {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
   assert.ok(message, 'password reset email should arrive in Mailpit');
-  const token = message.match(/[A-Za-z0-9_-]{43}/)?.[0];
-  assert.ok(token, 'email must contain the one-time 32-byte reset token');
+  const expiredToken = message.match(/[A-Za-z0-9_-]{43}/)?.[0];
+  assert.ok(expiredToken, 'email must contain the one-time 32-byte reset token');
+
+  // Force this synthetic CI token into the past in the isolated test database.
+  // This verifies expiry logic deterministically without waiting 30 minutes.
+  const expiryDb = new Client({ connectionString: process.env.TEST_DB_URL });
+  await expiryDb.connect();
+  const expiredHash = createHash('sha256').update(expiredToken).digest('hex');
+  const expiryUpdate = await expiryDb.query(
+    "UPDATE app_password_reset_tokens SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE token_hash = $1 AND used_at IS NULL",
+    [expiredHash]
+  );
+  await expiryDb.end();
+  assert.equal(expiryUpdate.rowCount, 1, 'the reset token must be present before expiry is simulated');
+  const expiryCsrfResponse = await context.request.get(`${base}/api/v1/auth/csrf`);
+  assert.equal(expiryCsrfResponse.status(), 200);
+  const expiryCsrf = await expiryCsrfResponse.json();
+  const expiredReset = await context.request.post(`${base}/api/v1/auth/reset-password`, {
+    headers: { [expiryCsrf.headerName]: expiryCsrf.token },
+    data: { token: expiredToken, newPassword: 'Expired!Password-462' }
+  });
+  assert.equal(expiredReset.status(), 400, 'expired reset token must be rejected');
+
+  // Request a fresh token after the expiry assertion; the service invalidates
+  // prior unused tokens whenever a new reset is requested.
+  await page.goto(`${base}/login.html`);
+  await page.locator('#forgotPassword').click();
+  await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
+  await page.locator('#forgotEmail').fill(email);
+  await page.locator('#forgotSubmit').click();
+  await page.getByText(/if the email address is associated with an active account/i).waitFor({ timeout: 10000 });
+  let replacementToken = null;
+  for (let i = 0; i < 30 && !replacementToken; i++) {
+    const listResponse = await fetch(`${mailpit}/api/v1/messages`);
+    assert.equal(listResponse.status, 200);
+    const list = await listResponse.json();
+    for (const candidate of (list.messages || list.Messages || [])) {
+      const id = candidate.ID || candidate.Id || candidate.id;
+      const textResponse = await fetch(`${mailpit}/view/${id}.txt`);
+      if (!textResponse.ok) continue;
+      const candidateText = await textResponse.text();
+      const candidateToken = candidateText.match(/[A-Za-z0-9_-]{43}/)?.[0];
+      if (candidateToken && candidateToken !== expiredToken) {
+        replacementToken = candidateToken;
+        break;
+      }
+    }
+    if (!replacementToken) await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  assert.ok(replacementToken, 'a fresh reset email must arrive after the expired-token check');
 
   // Keep a second authenticated session alive while the password is reset.
   // The reset must revoke that independent session, not merely the browser doing the reset.
@@ -162,7 +213,7 @@ try {
   const resetTokenInput = resetPage.locator('#resetPasswordForm input[name="token"]');
   await resetTokenInput.waitFor({ state: 'attached', timeout: 10000 });
   console.log('Reset token input count:', await resetTokenInput.count(), 'visible:', await resetTokenInput.isVisible());
-  await resetTokenInput.fill(token);
+  await resetTokenInput.fill(replacementToken);
   await resetPage.locator('[name="newPassword"]').fill(newPassword);
   await resetPage.locator('[name="confirmPassword"]').fill(newPassword);
   await new Promise(resolve => setTimeout(resolve, 12100));
@@ -186,7 +237,7 @@ try {
       body: JSON.stringify({ token, newPassword: 'Another!Password-462' })
     });
     return r.status;
-  }, token);
+  }, replacementToken);
   assert.equal(reuse, 400, 'used reset token must be rejected');
 
   // New password works, old password does not.
@@ -278,7 +329,18 @@ try {
   assert.equal(allowedCors.headers()['access-control-allow-origin'], 'https://trusted.localhost',
     'configured browser origin must receive the exact CORS allow-origin value');
 
-  console.log('PR460 browser/security verification passed: bootstrap, login, session rotation, authenticated API, logout, SMTP delivery, reset token, single-use token, old/new password, HTTPS cookie flags, and CORS rejection.');
+  // Application logs must not contain SMTP credentials, reset tokens, or token URLs.
+  const appLogs = (await Promise.all([
+    readFile('/tmp/pr460-app.log', 'utf8').catch(() => ''),
+    readFile('/tmp/pr460-app2.log', 'utf8').catch(() => '')
+  ])).join('\n');
+  assert.ok(appLogs.length > 0, 'application logs must be available for the secrecy check');
+  assert.equal(appLogs.includes('mailpit-ci-password'), false, 'SMTP password must never appear in application logs');
+  assert.equal(appLogs.includes(expiredToken), false, 'expired reset token must never appear in application logs');
+  assert.equal(appLogs.includes(replacementToken), false, 'active reset token must never appear in application logs');
+  assert.doesNotMatch(appLogs, /reset-password(?:\.html)?\?token=[A-Za-z0-9_-]{30,}/i, 'reset token URLs must never appear in application logs');
+
+  console.log('PR463 verification passed: SMTP delivery, expired-token rejection, one-time token use, password reset, log-secret checks, session rotation/revocation, HTTPS cookie flags, and CORS rejection.');
 } finally {
   await browser.close();
 }
