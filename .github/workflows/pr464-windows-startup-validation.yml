@@ -55,9 +55,8 @@ jobs:
             'DLM_TRUSTED_PROXY_PATTERN',
             'DLM_TRUSTED_PROXY_ADDRESSES',
             'gmail-app-password.dpapi',
-            'Start-Job',
-            'Receive-Job',
-            'Stop-Job'
+            'Start-Process',
+            'Stop-Process'
           )
           foreach ($item in $required) {
             if ($startup -notlike "*$item*") { throw "Startup contract missing: $item" }
