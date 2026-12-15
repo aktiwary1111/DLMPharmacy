@@ -54,18 +54,45 @@ try {
     $tunnelOut = Join-Path $logDir "cloudflared.stdout.log"
     $tunnelErr = Join-Path $logDir "cloudflared.stderr.log"
     Remove-Item $tunnelOut,$tunnelErr -Force -ErrorAction SilentlyContinue
-    $tunnelProcess = Start-Process -FilePath $cloudflared -ArgumentList @("tunnel","--no-autoupdate","--url","http://127.0.0.1:8081") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
+    # Read redirected output asynchronously. Do not read the redirected files while
+    # cloudflared owns their handles; Windows may reject File.ReadAllText with a sharing violation.
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $cloudflared
+    $startInfo.Arguments = 'tunnel --no-autoupdate --url http://127.0.0.1:8081'
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $tunnelProcess = New-Object System.Diagnostics.Process
+    $tunnelProcess.StartInfo = $startInfo
+    $tunnelLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
+    $outputHandler = [System.Diagnostics.DataReceivedEventHandler]{
+        param($sender, $eventArgs)
+        if ($null -ne $eventArgs.Data) { $tunnelLines.Enqueue($eventArgs.Data) }
+    }
+    $errorHandler = [System.Diagnostics.DataReceivedEventHandler]{
+        param($sender, $eventArgs)
+        if ($null -ne $eventArgs.Data) { $tunnelLines.Enqueue($eventArgs.Data) }
+    }
+    $tunnelProcess.add_OutputDataReceived($outputHandler)
+    $tunnelProcess.add_ErrorDataReceived($errorHandler)
+    if (-not $tunnelProcess.Start()) { throw "Cloudflare Tunnel process could not be started." }
+    $tunnelProcess.BeginOutputReadLine()
+    $tunnelProcess.BeginErrorReadLine()
     $publicOrigin = $null
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Seconds 1
-        if ($tunnelProcess.HasExited) { throw "Cloudflare Tunnel exited before issuing a public URL. See $tunnelErr" }
-        $tunnelText = ""
-        if (Test-Path $tunnelOut) { $tunnelText += [System.IO.File]::ReadAllText($tunnelOut) }
-        if (Test-Path $tunnelErr) { $tunnelText += [System.IO.File]::ReadAllText($tunnelErr) }
-        $urlMatch = [regex]::Match($tunnelText, "https://[a-z0-9-]+\.trycloudflare\.com")
-        if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value; break }
+        if ($tunnelProcess.HasExited) { throw "Cloudflare Tunnel exited before issuing a public URL. See $tunnelErr and $tunnelOut" }
+        $line = $null
+        while ($tunnelLines.TryDequeue([ref]$line)) {
+            Add-Content -Path $tunnelOut -Value $line
+            Add-Content -Path $tunnelErr -Value $line
+            $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
+            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value; break }
+        }
+        if ($publicOrigin) { break }
     }
-    if (-not $publicOrigin) { throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr." }
+    if (-not $publicOrigin) { throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr and $tunnelOut." }
 
     # Derived from the actual tunnel topology and the URL issued for this run.
     $env:DLM_TRUSTED_PROXY_PATTERN = "127\.0\.0\.1"
