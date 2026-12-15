@@ -69,6 +69,8 @@ checks = [
     ("production session cookie SameSite is Strict", "same-site: strict" in prod),
     ("application emits HSTS behind TLS-terminating proxies", "StaticHeadersWriter" in security and '"Strict-Transport-Security", "max-age=31536000; includeSubDomains"' in security),
     ("production CORS allowlist is mandatory", re.search(r"allowed-origins:\s*\$\{DLM_CORS_ALLOWED_ORIGINS\}", prod) is not None),
+    ("local CORS allowlist is explicitly configurable without widening defaults", "DLM_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:*" in local_app and "DLM_SECURITY_CORS_ALLOWED_ORIGINS" in local_app),
+    ("deployment documents exact production/local CORS origins and ephemeral Quick Tunnel hostnames", "DLM_CORS_ALLOWED_ORIGINS" in edge_doc and "DLM_SECURITY_CORS_ALLOWED_ORIGINS" in edge_doc and "Quick Tunnel hostnames are temporary" in edge_doc and "Never use `*` for credentialed CORS" in edge_doc),
     ("production forwarded-header strategy uses native Tomcat validation", "forward-headers-strategy: native" in prod and "remoteip:" in prod),
     ("production trusted proxy regex is mandatory", re.search(r"internal-proxies:\s*\$\{DLM_TRUSTED_PROXY_PATTERN\}", prod) is not None),
     ("production application rate limiter requires explicit trusted proxy addresses", re.search(r"trusted-proxies:\s*\$\{DLM_TRUSTED_PROXY_ADDRESSES\}", prod) is not None),
