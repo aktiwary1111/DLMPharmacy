@@ -56,70 +56,48 @@ try {
     Set-Content -Path $tunnelOut -Value "" -Encoding UTF8
     Set-Content -Path $tunnelErr -Value "" -Encoding UTF8
 
-    # Capture stdout/stderr in memory and persist every line, including when
-    # cloudflared exits immediately. Never read redirected files while it owns them.
-    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-    $startInfo.FileName = $cloudflared
-    $startInfo.Arguments = 'tunnel --no-autoupdate --url http://127.0.0.1:8081'
-    $startInfo.UseShellExecute = $false
-    $startInfo.CreateNoWindow = $true
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-    $tunnelProcess = New-Object System.Diagnostics.Process
-    $tunnelProcess.StartInfo = $startInfo
-    $stdoutLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
-    $stderrLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
-    $stdoutHandler = [System.Diagnostics.DataReceivedEventHandler]{
-        param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $stdoutLines.Enqueue($eventArgs.Data) }
-    }
-    $stderrHandler = [System.Diagnostics.DataReceivedEventHandler]{
-        param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $stderrLines.Enqueue($eventArgs.Data) }
-    }
-    $tunnelProcess.add_OutputDataReceived($stdoutHandler)
-    $tunnelProcess.add_ErrorDataReceived($stderrHandler)
-    if (-not $tunnelProcess.Start()) { throw "Cloudflare Tunnel process could not be started." }
-    $tunnelProcess.BeginOutputReadLine()
-    $tunnelProcess.BeginErrorReadLine()
+    # Run cloudflared in a PowerShell background job so output is collected
+    # through PowerShell's job streams (no locked-file reads or .NET callbacks).
+    $tunnelJob = Start-Job -ScriptBlock {
+        param([string]$Executable)
+        & $Executable tunnel --no-autoupdate --url http://127.0.0.1:8081 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "cloudflared exited with code $LASTEXITCODE" }
+    } -ArgumentList $cloudflared
 
     $publicOrigin = $null
     $cloudflaredExited = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Seconds 1
-        $line = $null
-        while ($stdoutLines.TryDequeue([ref]$line)) {
-            Add-Content -Path $tunnelOut -Value $line
-            $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
-            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
-        }
-        while ($stderrLines.TryDequeue([ref]$line)) {
+        $outputLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
+        foreach ($outputLine in $outputLines) {
+            $line = $outputLine.ToString()
             Add-Content -Path $tunnelErr -Value $line
             $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
             if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
         }
         if ($publicOrigin) { break }
-        if ($tunnelProcess.HasExited) { $cloudflaredExited = $true; break }
+        if ($tunnelJob.State -in @("Completed","Failed","Stopped")) {
+            $cloudflaredExited = $true
+            break
+        }
     }
-
-    # Allow asynchronous stream handlers to deliver final buffered lines.
-    if ($tunnelProcess.HasExited) {
-        $tunnelProcess.WaitForExit()
-        Start-Sleep -Milliseconds 300
-    }
-    $line = $null
-    while ($stdoutLines.TryDequeue([ref]$line)) { Add-Content -Path $tunnelOut -Value $line }
-    while ($stderrLines.TryDequeue([ref]$line)) { Add-Content -Path $tunnelErr -Value $line }
 
     if (-not $publicOrigin) {
-        if ($cloudflaredExited -or $tunnelProcess.HasExited) {
+        $remainingLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
+        foreach ($outputLine in $remainingLines) {
+            $line = $outputLine.ToString()
+            Add-Content -Path $tunnelErr -Value $line
+        }
+        $jobReason = $tunnelJob.ChildJobs[0].JobStateInfo.Reason
+        if ($cloudflaredExited) {
             $diagnostic = (Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue)
-            if (-not $diagnostic) { $diagnostic = (Get-Content -Path $tunnelOut -Raw -ErrorAction SilentlyContinue) }
-            if (-not $diagnostic) { $diagnostic = "cloudflared exited with code $($tunnelProcess.ExitCode) without writing diagnostic output." }
+            if (-not $diagnostic -and $jobReason) { $diagnostic = $jobReason.Message }
+            if (-not $diagnostic) { $diagnostic = "cloudflared job ended in state $($tunnelJob.State) without diagnostic output." }
             throw "Cloudflare Tunnel exited before issuing a public URL. $diagnostic"
         }
-        throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr and $tunnelOut."
-    }    # Derived from the actual tunnel topology and the URL issued for this run.
+        throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr."
+    }
+    # Derived from the actual tunnel topology and the URL issued for this run.
     $env:DLM_TRUSTED_PROXY_PATTERN = "127\.0\.0\.1"
     $env:DLM_TRUSTED_PROXY_ADDRESSES = "127.0.0.1"
     $env:DLM_CORS_ALLOWED_ORIGINS = $publicOrigin
@@ -156,5 +134,6 @@ finally {
     $env:DB_USERNAME = $null
     $env:DB_PASSWORD = $null
     $smtpPassword = $null
+    if ($tunnelJob) { Stop-Job -Job $tunnelJob -ErrorAction SilentlyContinue; Remove-Job -Job $tunnelJob -Force -ErrorAction SilentlyContinue }
     if ($tunnelProcess -and -not $tunnelProcess.HasExited) { Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue }
 }
