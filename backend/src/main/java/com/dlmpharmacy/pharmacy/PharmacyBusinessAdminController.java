@@ -48,7 +48,7 @@ public class PharmacyBusinessAdminController {
   /** Creates the employee and linked login account in one database transaction. */
   @PostMapping("/employees") @Transactional
   public Map<String,Object> createEmployeeWithAccount(@RequestBody Map<String,Object> m,HttpServletRequest r){
-    admin(r); String fullName=s(m,"fullName",""); String mobile=s(m,"mobile","");
+    admin(r); long activeBranchId=context.activeBranchId(r); context.requireBranchOperate(r,activeBranchId); String fullName=s(m,"fullName",""); String mobile=s(m,"mobile","");
     if(fullName.isBlank()||mobile.isBlank())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Employee name and mobile number are required.");
     Boolean duplicate=db.queryForObject("SELECT EXISTS(SELECT 1 FROM pharmacy_staff WHERE LOWER(TRIM(full_name))=LOWER(TRIM(?)) AND mobile=? AND LOWER(COALESCE(email,''))=LOWER(COALESCE(?,'')))",Boolean.class,fullName,mobile,s(m,"email",""));
     if(Boolean.TRUE.equals(duplicate))throw new ResponseStatusException(HttpStatus.CONFLICT,"Duplicate employee: Name, Mobile Number and Email already match an existing record.");
@@ -56,7 +56,7 @@ public class PharmacyBusinessAdminController {
     Integer age=m.get("age")==null||s(m,"age","").isBlank()?null:Integer.valueOf(s(m,"age",""));
     if(dob==null&&(age==null||age<18||age>100))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a valid employee date of birth or age.");
     boolean pharmacist=Boolean.TRUE.equals(m.get("dispensingPharmacist")),delivery=Boolean.TRUE.equals(m.get("deliveryExecutive"));
-    Long employeeId=db.queryForObject("INSERT INTO pharmacy_staff(full_name,employee_id,mobile,email,is_salesperson,is_dispensing_pharmacist,is_delivery_executive,salutation,first_name,middle_name,last_name,gender,alternate_phone,date_of_birth,age,blood_group,pan,address_line1,city,state,postal_code,country) VALUES(?,NULL,?, ?,FALSE,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,fullName,mobile,s(m,"email",null),pharmacist,delivery,s(m,"salutation",null),s(m,"firstName",null),s(m,"middleName",null),s(m,"lastName",null),s(m,"gender",null),s(m,"alternatePhone",null),dob==null?null:Date.valueOf(dob),age,s(m,"bloodGroup","Unknown"),s(m,"pan",null),s(m,"addressLine1",null),s(m,"city",null),s(m,"state",null),s(m,"postalCode",null),s(m,"country","India"));
+    Long employeeId=db.queryForObject("INSERT INTO pharmacy_staff(full_name,employee_id,branch_id,mobile,email,is_salesperson,is_dispensing_pharmacist,is_delivery_executive,salutation,first_name,middle_name,last_name,gender,alternate_phone,date_of_birth,age,blood_group,pan,address_line1,city,state,postal_code,country) VALUES(?,NULL,?,?,?,FALSE,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,fullName,activeBranchId,mobile,s(m,"email",null),pharmacist,delivery,s(m,"salutation",null),s(m,"firstName",null),s(m,"middleName",null),s(m,"lastName",null),s(m,"gender",null),s(m,"alternatePhone",null),dob==null?null:Date.valueOf(dob),age,s(m,"bloodGroup","Unknown"),s(m,"pan",null),s(m,"addressLine1",null),s(m,"city",null),s(m,"state",null),s(m,"postalCode",null),s(m,"country","India"));
     String employeeCode="EMP-"+String.format(Locale.ROOT,"%06d",employeeId);db.update("UPDATE pharmacy_staff SET employee_id=? WHERE id=?",employeeCode,employeeId);
     createEmployeeLogin(employeeId,m,r);
     return db.queryForMap("SELECT e.*,u.username AS login_username,u.active AS account_active,u.last_login_at FROM pharmacy_staff e LEFT JOIN app_users u ON u.id=e.login_user_id WHERE e.id=?",employeeId);
