@@ -45,7 +45,7 @@
    <button id="accountButton" class="dlm-account-button" type="button" onclick="toggleAccountMenu()" aria-haspopup="true" aria-expanded="false">
     <span id="userAvatar" class="user-avatar">A</span><span class="user-copy"><b id="userName">admin</b><small id="userRole">PHARMACY</small></span><span class="user-chevron">⌄</span>
    </button>
-   <div id="accountMenu" class="dlm-account-menu" hidden><button type="button" id="myAccountBtn"><span>♙</span><span>My Account</span></button><button type="button" id="logoutBtn"><span>↪</span><span>Logout</span></button></div>
+   <div id="accountMenu" class="dlm-account-menu" hidden><div class="dlm-menu-identity"><span class="dlm-menu-avatar" id="menuAvatar">S</span><span><b id="menuUserName">Super Admin</b><small id="menuUserRole">Platform Super Admin</small><em id="menuActiveBranch">Active Branch: —</em></span></div><button type="button" id="myAccountBtn"><span class="dlm-menu-icon">♙</span><span>My Account</span></button><button type="button" id="switchBranchBtn"><span class="dlm-menu-icon">⌘</span><span>Switch Active Branch<small id="menuCurrentBranch">Current: —</small></span><b>›</b></button><button type="button" id="authorizedBranchesBtn"><span class="dlm-menu-icon">▦</span><span>Authorized Branches</span></button><div class="dlm-menu-divider"></div><a href="/change-password.html"><span class="dlm-menu-icon">♧</span><span>Change Password</span></a><button type="button" id="accountSecurityBtn"><span class="dlm-menu-icon">♢</span><span>Account Security</span></button><a href="mailto:support@dlmpharmacy.local"><span class="dlm-menu-icon">?</span><span>Help &amp; Support</span></a><div class="dlm-menu-divider"></div><button type="button" id="logoutBtn" class="dlm-menu-logout"><span class="dlm-menu-icon">⇥</span><span>Logout</span></button></div>
   </div></div>
   <div class="dlm-compat-hidden" aria-hidden="true"><img id="logo" alt=""><span id="clinicName"></span><span id="tagline"></span><span id="headerAddress"></span><span id="headerPhone"></span><span id="headerEmail"></span><span id="headerTimings"></span><span id="headerDoctorToday"></span><span id="notificationCount"></span><div id="notificationPanel" hidden></div><span id="footTag"></span><span id="footPhone"></span></div>
  </div>
@@ -74,5 +74,5 @@
 <script src="/BusinessProfile/BusinessProfile.js?v=PR411-ACTIVE-DOCTOR-VISUAL-PARITY"></script><script src="/GSTRegistrations/GSTRegistrations.js?v=PR414-GST-DOCTOR-PARITY-CANCEL-REINIT"></script><script src="/BranchManagement/BranchManagement.js?v=PR413-BRANCH-DOCTOR-FORM-PARITY"></script>
 <script src="/SecurityAccess.js?v=PR416-ROLE-PAGE-ACCESS"></script>
 <script src="/core/ApplicationRouter.js?v=PR416-ROLE-PAGE-ACCESS"></script>
-<script src="/core/MyAccount.js?v=PR464"></script>
+<script src="/core/MyAccount.js?v=PR464-ACCOUNT-MENU-EMAIL-TEST"></script>
 </body></html>
