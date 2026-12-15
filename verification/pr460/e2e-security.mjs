@@ -104,7 +104,8 @@ try {
   await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
   await page.locator('#forgotEmail').fill(email);
   await page.locator('#forgotSubmit').click();
-  await page.getByText(/if the email address is associated with an active account/i).waitFor({ timeout: 10000 });
+  await page.locator('#forgotFeedback.is-success').waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await page.locator('#forgotFeedback').innerText(), /if the email address is associated with an active account/i);
 
   let message = null;
   for (let i = 0; i < 30; i++) {
@@ -157,7 +158,8 @@ try {
   await page.waitForURL('**/forgot-password.html', { timeout: 10000 });
   await page.locator('#forgotEmail').fill(email);
   await page.locator('#forgotSubmit').click();
-  await page.getByText(/if the email address is associated with an active account/i).waitFor({ timeout: 10000 });
+  await page.locator('#forgotFeedback.is-success').waitFor({ state: 'visible', timeout: 10000 });
+  assert.match(await page.locator('#forgotFeedback').innerText(), /if the email address is associated with an active account/i);
   let replacementToken = null;
   for (let i = 0; i < 30 && !replacementToken; i++) {
     const listResponse = await fetch(`${mailpit}/api/v1/messages`);
