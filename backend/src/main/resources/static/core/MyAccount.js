@@ -3,8 +3,20 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const value = v => v == null || String(v).trim() === '' ? 'Not registered' : String(v);
   let profile = null;
+  const csrfToken = () => {
+    const entry = document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith('XSRF-TOKEN='));
+    if (!entry) return '';
+    const raw = entry.slice('XSRF-TOKEN='.length);
+    try { return decodeURIComponent(raw); } catch (_) { return raw; }
+  };
   const api = async (url, options = {}) => {
-    const response = await fetch(url, { credentials:'same-origin', ...options, headers:{'Accept':'application/json', ...(options.headers||{})} });
+    const method = String(options.method || 'GET').toUpperCase();
+    const headers = {'Accept':'application/json', ...(options.headers||{})};
+    if (!['GET','HEAD','OPTIONS','TRACE'].includes(method)) {
+      const token = csrfToken();
+      if (token) headers['X-XSRF-TOKEN'] = token;
+    }
+    const response = await fetch(url, { credentials:'same-origin', ...options, method, headers });
     const body = await response.json().catch(() => ({}));
     if (response.status === 401) { location.href='/login.html'; throw new Error('Please sign in again.'); }
     if (!response.ok) throw new Error(body.message || body.detail || ('Request failed (' + response.status + ').'));
