@@ -56,37 +56,44 @@ try {
     Set-Content -Path $tunnelOut -Value "" -Encoding UTF8
     Set-Content -Path $tunnelErr -Value "" -Encoding UTF8
 
-    # Read redirected logs while cloudflared is writing them. FileShare.ReadWrite
-    # avoids the sharing violation caused by File.ReadAllText on an active log.
-    function Read-SharedLog([string]$Path) {
-        if (-not (Test-Path $Path)) { return "" }
-        $stream = $null
-        $reader = $null
+    # Keep cloudflared output in PowerShell job streams. This avoids reading
+    # redirected files while the native process holds them open.
+    $tunnelJob = Start-Job -ScriptBlock {
+        param([string]$Executable)
         try {
-            $stream = [System.IO.FileStream]::new($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
-            $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8, $true)
-            return $reader.ReadToEnd()
+            & $Executable tunnel --no-autoupdate --url http://127.0.0.1:8081 2>&1
+            $code = $LASTEXITCODE
+            if ($code -ne 0) { Write-Output "CLOUDFLARED_EXIT_CODE=$code" }
         }
-        finally {
-            if ($reader) { $reader.Dispose() }
-            elseif ($stream) { $stream.Dispose() }
+        catch {
+            Write-Output ("CLOUDFLARED_EXCEPTION=" + $_.Exception.Message)
+            throw
         }
-    }
+    } -ArgumentList $cloudflared
 
-    $tunnelProcess = Start-Process -FilePath $cloudflared -ArgumentList @("tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8081") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
     $publicOrigin = $null
+    $cloudflaredExited = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Seconds 1
-        $tunnelText = (Read-SharedLog $tunnelOut) + "`n" + (Read-SharedLog $tunnelErr)
-        $urlMatch = [regex]::Match($tunnelText, "https://[a-z0-9-]+\.trycloudflare\.com")
-        if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value; break }
-        if ($tunnelProcess.HasExited) { break }
+        $outputLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
+        foreach ($outputLine in $outputLines) {
+            $line = $outputLine.ToString()
+            Add-Content -Path $tunnelErr -Value $line
+            $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
+            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
+        }
+        if ($publicOrigin) { break }
+        if ($tunnelJob.State -in @("Completed","Failed","Stopped")) { $cloudflaredExited = $true; break }
     }
     if (-not $publicOrigin) {
-        $tunnelText = (Read-SharedLog $tunnelOut) + "`n" + (Read-SharedLog $tunnelErr)
-        $exitCode = if ($tunnelProcess.HasExited) { $tunnelProcess.ExitCode } else { "still running" }
-        if (-not $tunnelText.Trim()) { $tunnelText = "Cloudflared produced no stdout or stderr. Verify cloudflared.exe can run and the network permits outbound Cloudflare connections." }
-        throw "Cloudflare Quick Tunnel did not issue a public URL within 60 seconds (process exit: $exitCode). Output: $tunnelText"
+        $remainingLines = @(Receive-Job -Job $tunnelJob -ErrorAction SilentlyContinue)
+        foreach ($outputLine in $remainingLines) { Add-Content -Path $tunnelErr -Value $outputLine.ToString() }
+        $jobReason = $tunnelJob.ChildJobs[0].JobStateInfo.Reason
+        $diagnostic = Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue
+        if (-not $diagnostic -and $jobReason) { $diagnostic = $jobReason.Message }
+        if (-not $diagnostic) { $diagnostic = "Cloudflared produced no diagnostic output; job state: $($tunnelJob.State)." }
+        if ($cloudflaredExited) { throw "Cloudflare Tunnel exited before issuing a public URL. $diagnostic" }
+        throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. $diagnostic"
     }
     # Derived from the actual tunnel topology and the URL issued for this run.
     $env:DLM_TRUSTED_PROXY_PATTERN = "127\.0\.0\.1"
@@ -125,5 +132,6 @@ finally {
     $env:DB_USERNAME = $null
     $env:DB_PASSWORD = $null
     $smtpPassword = $null
+    if ($tunnelJob) { Stop-Job -Job $tunnelJob -ErrorAction SilentlyContinue; Remove-Job -Job $tunnelJob -Force -ErrorAction SilentlyContinue }
     if ($tunnelProcess -and -not $tunnelProcess.HasExited) { Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue }
 }
