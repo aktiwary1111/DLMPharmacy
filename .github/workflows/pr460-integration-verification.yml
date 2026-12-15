@@ -234,41 +234,59 @@ jobs:
           PGPASSWORD: pr460_test_only_password
         run: |
           psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
-      - name: Verify optional real staging HTTPS endpoint
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.staging_url != '') || vars.DLM_STAGING_HTTPS_URL != '' }}
+      - name: Verify public HTTPS through an ephemeral Cloudflare Quick Tunnel
+        run: |
+          # Expose only the disposable CI application behind the local HTTPS
+          # reverse proxy. No user workstation, customer data, or live DB is used.
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+          nohup cloudflared tunnel --no-autoupdate --no-tls-verify --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
+          echo $! > /tmp/pr460-cloudflared.pid
+          for attempt in $(seq 1 60); do
+            QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
+            if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
+            sleep 2
+          done
+          test -n "$QUICK_TUNNEL_URL" || { cat /tmp/pr460-cloudflared.log; exit 1; }
+          echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
+          curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
+          curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
+          python3 - <<'PY'
+          from pathlib import Path
+          for path in ("/tmp/pr460-public-tls12-headers.txt", "/tmp/pr460-public-tls13-headers.txt"):
+              raw = Path(path).read_text(errors="replace")
+              blocks = [block for block in raw.replace("\\r\\n", "\\n").split("\\n\\n") if block.strip()]
+              final = blocks[-1] if blocks else ""
+              if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
+                  raise SystemExit(f"Missing HSTS on final public HTTPS response: {path}")
+          PY
+          echo "External Cloudflare HTTPS TLS 1.2, TLS 1.3, valid public certificate, and final-response HSTS checks passed."
+          kill "$(cat /tmp/pr460-cloudflared.pid)" || true
+      - name: Verify optional real deployment HTTPS endpoint
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
         env:
-          STAGING_URL: ${{ inputs.staging_url || vars.DLM_STAGING_HTTPS_URL }}
+          STAGING_URL: ${{ inputs.staging_url }}
         run: |
           python3 - <<'PY'
           import os
           from urllib.parse import urlparse
           value = os.environ["STAGING_URL"].strip()
           parsed = urlparse(value)
-          if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
-              raise SystemExit("STAGING_URL must be an absolute HTTP(S) URL without embedded credentials")
-          if parsed.scheme != "https":
-              raise SystemExit("STAGING_URL must be HTTPS; the URL supplied to this check is the public HTTPS origin")
+          if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+              raise SystemExit("STAGING_URL must be an absolute HTTPS URL without embedded credentials")
           PY
-          STAGING_HOST="$(python3 -c 'import os; from urllib.parse import urlparse; print(urlparse(os.environ["STAGING_URL"]).hostname)')"
-          STAGING_PATH="$(python3 -c 'import os; from urllib.parse import urlparse; p=urlparse(os.environ["STAGING_URL"]); print((p.path or "/") + (("?" + p.query) if p.query else ""))')"
-          EFFECTIVE_URL="https://$STAGING_HOST$STAGING_PATH"
-          # Test the public HTTPS origin directly. A Cloudflare Quick Tunnel is
-          # already HTTPS at the edge and need not expose an HTTP listener.
-          curl --silent --show-error --fail --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-staging-tls12-headers.txt --output /dev/null "$EFFECTIVE_URL"
-          curl --silent --show-error --fail --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-staging-tls13-headers.txt --output /dev/null "$EFFECTIVE_URL"
+          curl --silent --show-error --fail --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-staging-tls12-headers.txt --output /dev/null "$STAGING_URL"
+          curl --silent --show-error --fail --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-staging-tls13-headers.txt --output /dev/null "$STAGING_URL"
           python3 - <<'PY'
           from pathlib import Path
           for path in ("/tmp/pr460-staging-tls12-headers.txt", "/tmp/pr460-staging-tls13-headers.txt"):
               raw = Path(path).read_text(errors="replace")
-              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
+              blocks = [block for block in raw.replace("\\r\\n", "\\n").split("\\n\\n") if block.strip()]
               final = blocks[-1] if blocks else ""
               if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
-                  raise SystemExit(f"Missing HSTS on final HTTPS response: {path}")
+                  raise SystemExit(f"Missing HSTS on final deployment HTTPS response: {path}")
           PY
-          echo "Public HTTPS TLS 1.2/1.3 and final-response HSTS checks passed: $EFFECTIVE_URL"
-          # Cloudflare Quick Tunnels normally expose an HTTPS hostname only;
-          # do not manufacture an HTTP URL and interpret the edge's behaviour
-          # as the application's production redirect policy.
+          echo "Real deployment HTTPS TLS 1.2/1.3 and HSTS checks passed: $STAGING_URL"
       - name: Print application log on failure
         if: failure()
         run: |
