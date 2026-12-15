@@ -20,6 +20,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -124,6 +125,10 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(cors -> {})
             .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts
+                // TLS may terminate at Cloudflare or another trusted edge before the
+                // request reaches Tomcat over HTTP. Emit HSTS at the application too;
+                // browsers honor it only when received over HTTPS.
+                .requestMatcher(AnyRequestMatcher.INSTANCE)
                 .includeSubDomains(true).maxAgeInSeconds(31_536_000)))
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session
