@@ -53,9 +53,11 @@ try {
 
     $tunnelOut = Join-Path $logDir "cloudflared.stdout.log"
     $tunnelErr = Join-Path $logDir "cloudflared.stderr.log"
-    Remove-Item $tunnelOut,$tunnelErr -Force -ErrorAction SilentlyContinue
-    # Read redirected output asynchronously. Do not read the redirected files while
-    # cloudflared owns their handles; Windows may reject File.ReadAllText with a sharing violation.
+    Set-Content -Path $tunnelOut -Value "" -Encoding UTF8
+    Set-Content -Path $tunnelErr -Value "" -Encoding UTF8
+
+    # Capture stdout/stderr in memory and persist every line, including when
+    # cloudflared exits immediately. Never read redirected files while it owns them.
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
     $startInfo.FileName = $cloudflared
     $startInfo.Arguments = 'tunnel --no-autoupdate --url http://127.0.0.1:8081'
@@ -65,36 +67,59 @@ try {
     $startInfo.RedirectStandardError = $true
     $tunnelProcess = New-Object System.Diagnostics.Process
     $tunnelProcess.StartInfo = $startInfo
-    $tunnelLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
-    $outputHandler = [System.Diagnostics.DataReceivedEventHandler]{
+    $stdoutLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
+    $stderrLines = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
+    $stdoutHandler = [System.Diagnostics.DataReceivedEventHandler]{
         param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $tunnelLines.Enqueue($eventArgs.Data) }
+        if ($null -ne $eventArgs.Data) { $stdoutLines.Enqueue($eventArgs.Data) }
     }
-    $errorHandler = [System.Diagnostics.DataReceivedEventHandler]{
+    $stderrHandler = [System.Diagnostics.DataReceivedEventHandler]{
         param($sender, $eventArgs)
-        if ($null -ne $eventArgs.Data) { $tunnelLines.Enqueue($eventArgs.Data) }
+        if ($null -ne $eventArgs.Data) { $stderrLines.Enqueue($eventArgs.Data) }
     }
-    $tunnelProcess.add_OutputDataReceived($outputHandler)
-    $tunnelProcess.add_ErrorDataReceived($errorHandler)
+    $tunnelProcess.add_OutputDataReceived($stdoutHandler)
+    $tunnelProcess.add_ErrorDataReceived($stderrHandler)
     if (-not $tunnelProcess.Start()) { throw "Cloudflare Tunnel process could not be started." }
     $tunnelProcess.BeginOutputReadLine()
     $tunnelProcess.BeginErrorReadLine()
+
     $publicOrigin = $null
+    $cloudflaredExited = $false
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Seconds 1
-        if ($tunnelProcess.HasExited) { throw "Cloudflare Tunnel exited before issuing a public URL. See $tunnelErr and $tunnelOut" }
         $line = $null
-        while ($tunnelLines.TryDequeue([ref]$line)) {
+        while ($stdoutLines.TryDequeue([ref]$line)) {
             Add-Content -Path $tunnelOut -Value $line
+            $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
+            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
+        }
+        while ($stderrLines.TryDequeue([ref]$line)) {
             Add-Content -Path $tunnelErr -Value $line
             $urlMatch = [regex]::Match($line, "https://[a-z0-9-]+\.trycloudflare\.com")
-            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value; break }
+            if ($urlMatch.Success) { $publicOrigin = $urlMatch.Value }
         }
         if ($publicOrigin) { break }
+        if ($tunnelProcess.HasExited) { $cloudflaredExited = $true; break }
     }
-    if (-not $publicOrigin) { throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr and $tunnelOut." }
 
-    # Derived from the actual tunnel topology and the URL issued for this run.
+    # Allow asynchronous stream handlers to deliver final buffered lines.
+    if ($tunnelProcess.HasExited) {
+        $tunnelProcess.WaitForExit()
+        Start-Sleep -Milliseconds 300
+    }
+    $line = $null
+    while ($stdoutLines.TryDequeue([ref]$line)) { Add-Content -Path $tunnelOut -Value $line }
+    while ($stderrLines.TryDequeue([ref]$line)) { Add-Content -Path $tunnelErr -Value $line }
+
+    if (-not $publicOrigin) {
+        if ($cloudflaredExited -or $tunnelProcess.HasExited) {
+            $diagnostic = (Get-Content -Path $tunnelErr -Raw -ErrorAction SilentlyContinue)
+            if (-not $diagnostic) { $diagnostic = (Get-Content -Path $tunnelOut -Raw -ErrorAction SilentlyContinue) }
+            if (-not $diagnostic) { $diagnostic = "cloudflared exited with code $($tunnelProcess.ExitCode) without writing diagnostic output." }
+            throw "Cloudflare Tunnel exited before issuing a public URL. $diagnostic"
+        }
+        throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. Check $tunnelErr and $tunnelOut."
+    }    # Derived from the actual tunnel topology and the URL issued for this run.
     $env:DLM_TRUSTED_PROXY_PATTERN = "127\.0\.0\.1"
     $env:DLM_TRUSTED_PROXY_ADDRESSES = "127.0.0.1"
     $env:DLM_CORS_ALLOWED_ORIGINS = $publicOrigin
