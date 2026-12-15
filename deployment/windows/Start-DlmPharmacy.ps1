@@ -9,6 +9,7 @@ $logDir = Join-Path $env:LOCALAPPDATA "DLMPharmacy\logs"
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 $logPath = Join-Path $logDir "backend-startup.log"
 $smtpPassword = $null
+$dbPassword = $null
 try {
     $required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "DLM_TRUSTED_PROXY_PATTERN", "DLM_TRUSTED_PROXY_ADDRESSES", "DLM_CORS_ALLOWED_ORIGINS")
     $missing = @($required | Where-Object {
@@ -20,8 +21,16 @@ try {
         throw ("Missing required production environment variable names: " + ($missing -join ", ") + ". Configure them for Windows; this email installer does not create DB/proxy/CORS settings.")
     }
     if (-not (Test-Path $secretPath)) { throw "Encrypted Gmail App Password file not found. Run Install-DlmPharmacyEmail.ps1 again." }
+    $dbSecretPath = Join-Path $env:LOCALAPPDATA "DLMPharmacy\secrets\postgres-db-password.dpapi"
+    if (-not (Test-Path $dbSecretPath)) { throw "Encrypted PostgreSQL password file not found. Run Configure-DlmPharmacy.cmd first." }
     if (-not (Test-Path $backendDir)) { throw "Backend directory not found: $backendDir" }
     if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) { throw "Maven is not on PATH for this Windows user." }
+    $encryptedDbPassword = [System.IO.File]::ReadAllText($dbSecretPath, [System.Text.Encoding]::UTF8).Trim()
+    $secureDbPassword = ConvertTo-SecureString -String $encryptedDbPassword
+    $dbPassword = [System.Net.NetworkCredential]::new("", $secureDbPassword).Password
+    $env:DB_URL = [Environment]::GetEnvironmentVariable("DB_URL", "User")
+    $env:DB_USERNAME = [Environment]::GetEnvironmentVariable("DB_USERNAME", "User")
+    $env:DB_PASSWORD = $dbPassword
     $encryptedPassword = [System.IO.File]::ReadAllText($secretPath, [System.Text.Encoding]::UTF8).Trim()
     $securePassword = ConvertTo-SecureString -String $encryptedPassword
     $smtpPassword = [System.Net.NetworkCredential]::new("", $securePassword).Password
@@ -50,5 +59,7 @@ catch {
 }
 finally {
     $env:DLM_BILL_EMAIL_SMTP_PASSWORD = $null
+    $env:DB_PASSWORD = $null
     $smtpPassword = $null
+    $dbPassword = $null
 }
