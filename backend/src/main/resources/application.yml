@@ -49,6 +49,12 @@ dlm:
       starttls: ${DLM_BILL_EMAIL_SMTP_STARTTLS:true}
       ssl: ${DLM_BILL_EMAIL_SMTP_SSL:false}
 
+  security:
+    cors:
+      # Local/dev allowlist. Set DLM_SECURITY_CORS_ALLOWED_ORIGINS to the exact
+      # public origin when testing through a temporary HTTPS tunnel; never use '*'.
+      allowed-origins: "${DLM_SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,file://*,null}"
+
   pharmacy:
     uploads: ${DLM_PHARMACY_UPLOADS:${user.home}/.dlm-pharmacy/uploads}
     invoice-storage: ${DLM_PHARMACY_INVOICE_STORAGE:${user.home}/.dlm-pharmacy/invoices}
