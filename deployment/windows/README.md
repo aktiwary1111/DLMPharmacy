@@ -35,18 +35,20 @@ environment variables are absent. Explicit Process, User, or Machine environment
 override those YAML defaults. No second PostgreSQL password file or duplicate DB
 configuration is required.
 
-Only the deployment-specific values below must be configured persistently for the same
-Windows user (or machine environment) before the task runs:
+The startup wrapper automatically launches a Cloudflare Quick Tunnel to the local backend
+origin (127.0.0.1:8081), reads the temporary HTTPS hostname issued by Cloudflare, and sets
+the exact CORS allowlist for that run. It derives the trusted proxy settings from the
+loopback-only tunnel-to-backend connection; it does not trust arbitrary client IPs or
+forwarded headers. No manual proxy/CORS environment variables are needed for this
+single-laptop Quick Tunnel topology.
 
-- DLM_TRUSTED_PROXY_PATTERN, DLM_TRUSTED_PROXY_ADDRESSES
-- DLM_CORS_ALLOWED_ORIGINS
-
-The startup wrapper reads the database defaults without printing them, uses them only in
-the backend process, and clears the process environment values when the process exits.
-The installer does not change proxy trust, CORS, Cloudflare Tunnel, firewall rules, or
-database schema. It does not reset or migrate the database. If deployment-specific
-prerequisites are missing, startup stops and logs only the missing variable names. Maven
-and Java 21 must be installed and available on the scheduled task's PATH.
+The wrapper locates cloudflared.exe in PATH, the deployment\windows folder, Downloads,
+Desktop, or standard install folders. If it is elsewhere, place a copy in
+deployment\windows. Maven and Java 21 must be installed and available on the scheduled
+task's PATH. The installer does not change firewall rules or database schema and does
+not reset or migrate the database. The Quick Tunnel hostname is temporary and may change
+each time the task starts; the wrapper discovers and configures the current hostname
+automatically.
 
 The task runs when this Windows user signs in after a restart; it does not configure
 Windows automatic logon. Check task status with:
@@ -58,6 +60,7 @@ Startup log:
 %LOCALAPPDATA%\DLMPharmacy\logs\backend-startup.log
 
 The startup wrapper redacts the exact SMTP password if it appears in process output.
+Cloudflare logs are stored separately under %LOCALAPPDATA%\DLMPharmacy\logs.
 Do not enable Spring mail debug logging in production.
 
 ## Rotate the App Password
