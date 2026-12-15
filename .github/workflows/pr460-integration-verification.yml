@@ -242,35 +242,45 @@ jobs:
           sudo dpkg -i /tmp/cloudflared.deb
           touch /tmp/pr460-cloudflared.log
           QUICK_TUNNEL_URL=""
-          # Account-less Quick Tunnel registration can transiently fail on hosted runners.
-          # Retry with HTTP/2 and IPv4 before failing the required public TLS check.
+          PUBLIC_READY=""
+          # Quick Tunnel DNS and edge registration can lag behind hostname issuance.
+          # Retry the complete tunnel lifecycle, not just the first hostname lookup.
           for tunnel_attempt in 1 2 3; do
             : > /tmp/pr460-cloudflared.log
             nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
             TUNNEL_PID=$!
             echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
+            QUICK_TUNNEL_URL=""
             for attempt in $(seq 1 90); do
               QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
               if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
               if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
               sleep 2
             done
-            if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
-            echo "Cloudflare Quick Tunnel registration attempt $tunnel_attempt did not return a hostname."
-            cat /tmp/pr460-cloudflared.log
+            if [ -n "$QUICK_TUNNEL_URL" ]; then
+              echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
+              for probe in $(seq 1 90); do
+                if curl --silent --show-error --fail --connect-timeout 5 --max-time 15 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"; then
+                  PUBLIC_READY="yes"
+                  break
+                fi
+                sleep 2
+              done
+            fi
+            if [ "$PUBLIC_READY" = "yes" ]; then break; fi
+            echo "Cloudflare public endpoint was not reachable on tunnel attempt $tunnel_attempt; restarting the ephemeral tunnel."
+            tail -n 80 /tmp/pr460-cloudflared.log || true
             kill "$TUNNEL_PID" 2>/dev/null || true
             wait "$TUNNEL_PID" 2>/dev/null || true
             sleep 10
           done
-          test -n "$QUICK_TUNNEL_URL" || { echo "Cloudflare Quick Tunnel failed after 3 bounded registration attempts."; cat /tmp/pr460-cloudflared.log; exit 1; }
-          echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
-          curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
-          curl --silent --show-error --fail --retry 12 --retry-all-errors --retry-delay 5 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
+          test "$PUBLIC_READY" = "yes" || { echo "Cloudflare public HTTPS endpoint did not become reachable after 3 bounded tunnel attempts."; exit 1; }
+          curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 3 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
           python3 - <<'PY'
           from pathlib import Path
           for path in ("/tmp/pr460-public-tls12-headers.txt", "/tmp/pr460-public-tls13-headers.txt"):
               raw = Path(path).read_text(errors="replace")
-              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
+              blocks = [block for block in raw.replace("\\r\\n", "\\n").split("\\n\\n") if block.strip()]
               final = blocks[-1] if blocks else ""
               if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
                   raise SystemExit(f"Missing HSTS on final public HTTPS response: {path}")
