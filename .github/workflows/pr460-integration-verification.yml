@@ -255,7 +255,7 @@ jobs:
           from pathlib import Path
           for path in ("/tmp/pr460-public-tls12-headers.txt", "/tmp/pr460-public-tls13-headers.txt"):
               raw = Path(path).read_text(errors="replace")
-              blocks = [block for block in raw.replace("\\r\\n", "\\n").split("\\n\\n") if block.strip()]
+              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
               final = blocks[-1] if blocks else ""
               if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
                   raise SystemExit(f"Missing HSTS on final public HTTPS response: {path}")
@@ -281,7 +281,7 @@ jobs:
           from pathlib import Path
           for path in ("/tmp/pr460-staging-tls12-headers.txt", "/tmp/pr460-staging-tls13-headers.txt"):
               raw = Path(path).read_text(errors="replace")
-              blocks = [block for block in raw.replace("\\r\\n", "\\n").split("\\n\\n") if block.strip()]
+              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
               final = blocks[-1] if blocks else ""
               if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
                   raise SystemExit(f"Missing HSTS on final deployment HTTPS response: {path}")
