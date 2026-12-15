@@ -14,13 +14,9 @@ Windows user on this laptop. Re-run the installer on another Windows account or 
 
 ## One-time installation on the laptop
 
-1. Check out this branch/PR and open PowerShell as the same Windows user that will run DLM Pharmacy.
-2. From the repository root, run:
-
-   powershell
-   Set-ExecutionPolicy -Scope Process Bypass
-   .\deployment\windows\Install-DlmPharmacyEmail.ps1
-
+1. Check out this branch/PR and sign in to Windows as the same user that will run DLM Pharmacy.
+2. From File Explorer, open the repository's deployment\windows folder and double-click
+   Install-DlmPharmacyEmail.cmd. You do not need to open PowerShell or enter a command.
 3. Enter the Google App Password at the secure prompt. It is not echoed and is stored as
    a DPAPI CurrentUser-encrypted file under:
    %LOCALAPPDATA%\DLMPharmacy\secrets\gmail-app-password.dpapi
