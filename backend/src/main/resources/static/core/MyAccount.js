@@ -71,6 +71,7 @@
     document.getElementById('switchBranchBtn')?.addEventListener('click',switchBranch);
     document.getElementById('authorizedBranchesBtn')?.addEventListener('click',openAccount);
     document.getElementById('accountSecurityBtn')?.addEventListener('click',()=>{location.href='/change-password.html';});
+    document.getElementById('helpSupportBtn')?.addEventListener('click',()=>{document.getElementById('accountMenu').hidden=true;window.toast?.('For assistance, contact your DLM Pharmacy administrator.');});
     loadProfile().catch(error=>console.warn('Account header profile could not be loaded:',error.message));
     document.addEventListener('click',e=>{const block=document.querySelector('.dlm-account-block'),menu=document.getElementById('accountMenu'),button=document.getElementById('accountButton');if(block&&!block.contains(e.target)&&menu&&!menu.hidden){menu.hidden=true;button?.setAttribute('aria-expanded','false');}});
   });
