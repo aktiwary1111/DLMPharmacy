@@ -15,7 +15,7 @@ try {
     if (-not (Test-Path $backendDir)) { throw "Backend directory not found: $backendDir" }
     if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) { throw "Maven is not on PATH for this Windows user." }
 
-    # Reuse the datasource defaults already maintained in application.yml.
+    # Reuse datasource defaults already maintained in application.yml.
     # Explicit Process/User/Machine environment values take precedence.
     $applicationYml = Join-Path $backendDir "src\main\resources\application.yml"
     if (-not (Test-Path $applicationYml)) { throw "Datasource configuration file not found: $applicationYml" }
