@@ -29,19 +29,24 @@ Task Scheduler argument, or stored as a plaintext environment variable.
 
 ## Production startup prerequisites
 
-The scheduled task starts the backend with the Spring prod profile. The following
-production variables must already be configured persistently for the same Windows user
-(or machine environment) before the task runs:
+The scheduled task starts the backend with the Spring prod profile. Database settings
+are read from the existing backend/src/main/resources/application.yml defaults when their
+environment variables are absent. Explicit Process, User, or Machine environment values
+override those YAML defaults. No second PostgreSQL password file or duplicate DB
+configuration is required.
 
-- DB_URL, DB_USERNAME, DB_PASSWORD
+Only the deployment-specific values below must be configured persistently for the same
+Windows user (or machine environment) before the task runs:
+
 - DLM_TRUSTED_PROXY_PATTERN, DLM_TRUSTED_PROXY_ADDRESSES
 - DLM_CORS_ALLOWED_ORIGINS
 
-The installer intentionally does not create or change database credentials, proxy trust,
-CORS, Cloudflare Tunnel, firewall rules, or database schema. It does not reset or migrate
-the database. If prerequisites are missing, startup stops and logs only the missing
-variable names. Maven and Java 21 must be installed and available on the scheduled task's
-PATH.
+The startup wrapper reads the database defaults without printing them, uses them only in
+the backend process, and clears the process environment values when the process exits.
+The installer does not change proxy trust, CORS, Cloudflare Tunnel, firewall rules, or
+database schema. It does not reset or migrate the database. If deployment-specific
+prerequisites are missing, startup stops and logs only the missing variable names. Maven
+and Java 21 must be installed and available on the scheduled task's PATH.
 
 The task runs when this Windows user signs in after a restart; it does not configure
 Windows automatic logon. Check task status with:
@@ -87,11 +92,11 @@ This laptop run is the required real-provider acceptance test.
 
 ## Security note
 
-The repository currently has a local-development datasource password default in
-backend/src/main/resources/application.yml. Production must always set explicit
-DB_URL, DB_USERNAME, and DB_PASSWORD; remove that development default in a separate
-reviewed security change before distributing the application. Never use the development
-profile for a public deployment.
+The current Windows startup wrapper deliberately reuses the datasource defaults in
+application.yml for this laptop setup. Before exposing the application publicly or
+distributing it, replace the development datasource password with a rotated secret held
+outside source control and configure explicit production datasource environment values.
+Never use the development profile for a public deployment.
 
 ## CI coverage added in PR463
 
