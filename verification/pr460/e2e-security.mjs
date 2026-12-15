@@ -137,10 +137,14 @@ try {
   );
   await expiryDb.end();
   assert.equal(expiryUpdate.rowCount, 1, 'the reset token must be present before expiry is simulated');
-  const expiryCsrfResponse = await context.request.get(`${base}/api/v1/auth/csrf`);
+  // Run this negative-path assertion against the second app instance. The
+  // production rate limiter is intentionally per instance, and this keeps the
+  // expiry assertion independent of attempts made against node 1 earlier in
+  // the browser flow without weakening or bypassing the production filter.
+  const expiryCsrfResponse = await context.request.get(`${base}/__node2/api/v1/auth/csrf`);
   assert.equal(expiryCsrfResponse.status(), 200);
   const expiryCsrf = await expiryCsrfResponse.json();
-  const expiredReset = await context.request.post(`${base}/api/v1/auth/reset-password`, {
+  const expiredReset = await context.request.post(`${base}/__node2/api/v1/auth/reset-password`, {
     headers: { [expiryCsrf.headerName]: expiryCsrf.token },
     data: { token: expiredToken, newPassword: 'Expired!Password-462' }
   });
