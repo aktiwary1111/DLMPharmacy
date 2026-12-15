@@ -53,4 +53,4 @@ Register-ScheduledTask -TaskName $taskName -InputObject $task -Force | Out-Null
 Write-Host "Persistent Gmail SMTP saved for $SenderEmail."
 Write-Host "Secret encrypted with Windows DPAPI under $secretDir; it is not stored in Git or plaintext environment variables."
 Write-Host "Scheduled task '$taskName' will start the backend when this Windows user signs in."
-Write-Host "Configure production DB/proxy/CORS environment variables before starting the task."
+Write-Host "The startup task will discover the Cloudflare Quick Tunnel URL and configure proxy/CORS settings automatically."
