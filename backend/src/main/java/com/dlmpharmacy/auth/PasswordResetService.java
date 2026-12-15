@@ -74,6 +74,13 @@ public class PasswordResetService {
         }
     }
 
+    public void sendDeliveryTest(UUID userId) {
+        String email = jdbc.queryForObject("SELECT email FROM app_users WHERE id=? AND active=TRUE AND account_status='ACTIVE'", String.class, userId);
+        if (email == null || email.isBlank()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Your account does not have a registered email address.");
+        mail.send(email, "DLM Pharmacy email delivery test", "This is a test message from DLM Pharmacy. Gmail SMTP delivery was accepted by the configured mail server.", null, null, null);
+        log.info("Authenticated account email delivery test handed to SMTP successfully.");
+    }
+
     @Transactional
     public void resetPassword(String rawToken, String newPassword) {
         if (rawToken == null || rawToken.isBlank() || newPassword == null || newPassword.length() < 12 || newPassword.length() > 128) {
