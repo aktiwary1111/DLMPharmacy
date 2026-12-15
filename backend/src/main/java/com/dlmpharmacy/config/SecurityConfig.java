@@ -17,7 +17,6 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
@@ -60,16 +59,6 @@ public class SecurityConfig {
         }
         matchers.addAll(publicStaticResourceMatchers());
         return matchers;
-    }
-
-    /**
-     * Static frontend assets must be fetchable before login so the login page and
-     * client-side router can render. Only file-based public resources are ignored;
-     * API endpoints remain inside the authenticated SecurityFilterChain below.
-     */
-    @Bean
-    WebSecurityCustomizer staticResourceSecurity() {
-        return web -> web.ignoring().requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new));
     }
 
     @Bean
@@ -143,6 +132,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/health", "/actuator/health", "/api/v1/auth/**",
                     "/api/v1/setup/status", "/api/v1/setup/first-admin", "/api/public/branding").permitAll()
+                // Public pages/assets stay inside Spring Security's filter chain so
+                // HSTS and the other security headers are applied before login too.
                 .requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new)).permitAll()
                 .anyRequest().authenticated());
         return http.build();
