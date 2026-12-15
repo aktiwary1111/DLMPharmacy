@@ -25,7 +25,7 @@ try {
         if (-not $existing) { $existing = [Environment]::GetEnvironmentVariable($name, "User") }
         if (-not $existing) { $existing = [Environment]::GetEnvironmentVariable($name, "Machine") }
         if ($existing) { Set-Item -Path ("Env:" + $name) -Value $existing; return }
-        $placeholder = [regex]::Escape('
+        $placeholder = [regex]::Escape('$' + '{' + $name + ':') + '([^}]+)\}'
         $pattern = "(?m)^\s*" + [regex]::Escape($yamlProperty) + ":\s*" + $placeholder + "\s*$"
         $match = [regex]::Match($yamlText, $pattern)
         if (-not $match.Success) { throw "No $name environment value or matching default was found in application.yml." }
