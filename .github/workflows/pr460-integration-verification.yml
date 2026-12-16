@@ -252,10 +252,12 @@ jobs:
           QUICK_TUNNEL_URL=""
           PUBLIC_READY=""
           # Quick Tunnel DNS and edge registration can lag behind hostname issuance.
+          # Pin the origin Host header to the local Nginx vhost; the public hostname
+          # is still used for the external TLS SNI/Host verification below.
           # Retry the complete tunnel lifecycle, not just the first hostname lookup.
           for tunnel_attempt in 1 2 3; do
             : > /tmp/pr460-cloudflared.log
-            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:8443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
+            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:8443 --http-host-header localhost --loglevel debug --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
             TUNNEL_PID=$!
             echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
             QUICK_TUNNEL_URL=""
@@ -272,18 +274,31 @@ jobs:
                 # Hosted runners can have stale/system DNS failures for newly
                 # issued trycloudflare hostnames. Resolve through Cloudflare DoH
                 # and pin the returned address while preserving HTTPS SNI/Host.
-                TUNNEL_IP="$(curl --silent --show-error --fail --connect-timeout 5 --max-time 10 \
-                  --resolve cloudflare-dns.com:443:1.1.1.1 \
-                  -H 'accept: application/dns-json' \
-                  "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" \
-                  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' || true)"
-                if [ -n "$TUNNEL_IP" ] && curl --silent --show-error --fail --connect-timeout 5 --max-time 15 \
-                  --resolve "$QUICK_TUNNEL_HOST:443:$TUNNEL_IP" \
-                  --tlsv1.2 --tls-max 1.2 \
-                  --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null \
-                  "$QUICK_TUNNEL_URL/login.html"; then
-                  PUBLIC_READY="yes"
-                  break
+                TUNNEL_IP="$(getent ahostsv4 "$QUICK_TUNNEL_HOST" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+                if [ -z "$TUNNEL_IP" ]; then
+                  DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 5 --max-time 10 \
+                    --resolve cloudflare-dns.com:443:1.1.1.1 \
+                    -H 'accept: application/dns-json' \
+                    "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
+                  TUNNEL_IP="$(printf '%s' "$DNS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' 2>/dev/null || true)"
+                fi
+                if [ -n "$TUNNEL_IP" ]; then
+                  HTTP_STATUS="$(curl --silent --show-error --connect-timeout 5 --max-time 15 \
+                    --resolve "$QUICK_TUNNEL_HOST:443:$TUNNEL_IP" \
+                    --tlsv1.2 --tls-max 1.2 \
+                    --dump-header /tmp/pr460-public-tls12-headers.txt --output /tmp/pr460-public-probe-body.txt \
+                    --write-out '%{http_code}' "$QUICK_TUNNEL_URL/login.html" 2>/tmp/pr460-public-probe-error.txt || true)"
+                  if [ "$HTTP_STATUS" = "200" ]; then
+                    PUBLIC_READY="yes"
+                    break
+                  fi
+                  echo "Public probe attempt $probe returned HTTP '$HTTP_STATUS' via $TUNNEL_IP."
+                  cat /tmp/pr460-public-probe-error.txt || true
+                  head -c 1000 /tmp/pr460-public-probe-body.txt 2>/dev/null || true
+                  echo
+                else
+                  echo "Could not resolve $QUICK_TUNNEL_HOST through system DNS or Cloudflare DoH."
+                  printf '%s\\n' "$DNS_JSON" | head -c 1000 || true
                 fi
                 sleep 2
               done
