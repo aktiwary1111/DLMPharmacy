@@ -2,7 +2,10 @@
 param(
  [string]$SenderEmail="aktiwary1111@gmail.com",
  [ValidateSet("OFFLINE","ONLINE","BOTH")][string]$Mode="BOTH",
- [switch]$RotateGmailPassword
+ [switch]$RotateGmailPassword,
+ [string]$PublicHostname,
+ [string]$CloudflareTunnelName,
+ [string]$CloudflareCredentialsFile
 )
 $ErrorActionPreference="Stop"
 if(-not $env:LOCALAPPDATA){throw "LOCALAPPDATA is unavailable. Run from the target Windows account."}
@@ -51,6 +54,9 @@ $fileAcl.AddAccessRule($fileUserRule);$fileAcl.AddAccessRule($fileSystemRule);Se
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_SSL","false","User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_PASSWORD_FILE",$secretPath,"User")
 [Environment]::SetEnvironmentVariable("DLM_START_MODE",$Mode,"User")
+[Environment]::SetEnvironmentVariable("DLM_PUBLIC_HOSTNAME",$PublicHostname,"User")
+[Environment]::SetEnvironmentVariable("DLM_CLOUDFLARE_TUNNEL_NAME",$CloudflareTunnelName,"User")
+[Environment]::SetEnvironmentVariable("DLM_CLOUDFLARE_CREDENTIALS_FILE",$CloudflareCredentialsFile,"User")
 $taskName="DLM Pharmacy Backend"
 $powerShell=Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$startScript+'"'
