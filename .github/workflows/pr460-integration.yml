@@ -43,6 +43,7 @@ jobs:
           - 8025:8025
     env:
       DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pharmacy_pr460_test
+      TEST_DB_URL: postgresql://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
       DB_USERNAME: pr460_test
       DB_PASSWORD: pr460_test_only_password
       DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
