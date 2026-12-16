@@ -20,6 +20,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import com.dlmpharmacy.core.OperationContextService;
 
@@ -31,10 +33,18 @@ public class AuthController {
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
     private final OperationContextService operationContext;
+    private final PasswordResetService passwordResetService;
+    private final CsrfTokenRepository csrfTokenRepository;
     public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository securityContextRepository,
-                          JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder, OperationContextService operationContext) {
+                          JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder, OperationContextService operationContext,
+                          PasswordResetService passwordResetService, CsrfTokenRepository csrfTokenRepository) {
         this.authenticationManager = authenticationManager; this.securityContextRepository = securityContextRepository;
-        this.jdbcTemplate = jdbcTemplate; this.passwordEncoder = passwordEncoder; this.operationContext = operationContext;
+        this.jdbcTemplate = jdbcTemplate; this.passwordEncoder = passwordEncoder; this.operationContext = operationContext; this.passwordResetService = passwordResetService; this.csrfTokenRepository = csrfTokenRepository;
+    }
+
+    @GetMapping("/csrf")
+    public ResponseEntity<?> csrf(CsrfToken csrfToken) {
+        return ResponseEntity.ok(Map.of("headerName", csrfToken.getHeaderName(), "token", csrfToken.getToken()));
     }
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -66,10 +76,20 @@ public class AuthController {
         } catch (org.springframework.security.core.AuthenticationException ex) {
             return ResponseEntity.status(401).body(Map.of("message", "Incorrect username or password. Please try again."));
         }
+        // Rotate any pre-authentication session identifier before persisting the
+        // authenticated SecurityContext. changeSessionId preserves legitimate
+        // anonymous-session attributes while preventing session fixation.
+        httpRequest.getSession(true);
+        httpRequest.changeSessionId();
+
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
+
+        // Authentication is a trust-boundary transition. Discard the anonymous
+        // CSRF token; the browser obtains a fresh token for the authenticated session.
+        csrfTokenRepository.saveToken(null, httpRequest, httpResponse);
         UUID userId = authenticatedUserId(authentication);
         jdbcTemplate.update("UPDATE app_users SET last_login_at=CURRENT_TIMESTAMP WHERE id=?", userId);
         List<String> roles = authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority).sorted().toList();
@@ -110,8 +130,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(HttpServletRequest request) {
-        SecurityContextHolder.clearContext(); HttpSession session = request.getSession(false); if (session != null) session.invalidate();
+    public ResponseEntity<?> logout(HttpServletRequest request, HttpServletResponse response) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
+        if (session != null) session.invalidate();
+        csrfTokenRepository.saveToken(null, request, response);
         return ResponseEntity.ok(Map.of("loggedOut", true));
     }
 
@@ -155,12 +178,20 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists, reset instructions will be delivered."));
+        try {
+            passwordResetService.requestReset(request.usernameOrEmail());
+        } catch (Exception ex) {
+            // Keep account existence and mail delivery status private to avoid enumeration.
+            org.slf4j.LoggerFactory.getLogger(AuthController.class)
+                .warn("Password reset request could not be delivered; check configured SMTP and backend logs.");
+        }
+        return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists and has a registered email, reset instructions will be delivered."));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        return ResponseEntity.status(501).body(Map.of("message", "Password reset delivery is not enabled yet."));
+        passwordResetService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.ok(Map.of("changed", true, "message", "Password reset successfully. Sign in with your new password."));
     }
 
 
@@ -222,5 +253,5 @@ public class AuthController {
     public record ActiveBranchRequest(Long branchId) {}
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min=8,max=128) String newPassword) {}
     public record ForgotPasswordRequest(@NotBlank String usernameOrEmail) {}
-    public record ResetPasswordRequest(@NotBlank String token, @NotBlank String newPassword) {}
+    public record ResetPasswordRequest(@NotBlank String token, @NotBlank @Size(min=12,max=128) String newPassword) {}
 }

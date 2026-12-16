@@ -2,6 +2,7 @@ package com.dlmpharmacy.config;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -11,6 +12,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -47,7 +52,7 @@ public class SecurityConfig {
         List<RequestMatcher> matchers = new ArrayList<>();
         for (String path : List.of(
             "/", "/index.html", "/login", "/login.html", "/setup.html",
-            "/change-password.html"
+            "/change-password.html", "/reset-password.html"
         )) {
             matchers.add(new AntPathRequestMatcher(path));
         }
@@ -89,9 +94,22 @@ public class SecurityConfig {
     }
 
     @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookiePath("/");
+        repository.setHeaderName("X-XSRF-TOKEN");
+        return repository;
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                             SecurityContextRepository securityContextRepository) throws Exception {
-        http.csrf(csrf -> csrf.disable())
+                                             SecurityContextRepository securityContextRepository,
+                                             CsrfTokenRepository csrfTokenRepository,
+                                             AuthenticationRateLimitFilter authenticationRateLimitFilter) throws Exception {
+        http.addFilterBefore(authenticationRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(csrfTokenRepository)
+                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(cors -> {})
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session
@@ -105,10 +123,16 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Origins are profile-configurable. Production supplies an explicit allowlist;
+     * local file/localhost origins are only the development default.
+     */
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${dlm.security.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*,file://*,null}")
+            List<String> allowedOriginPatterns) {
         CorsConfiguration c = new CorsConfiguration();
-        c.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*", "file://*", "null"));
+        c.setAllowedOriginPatterns(allowedOriginPatterns);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("*"));
         c.setAllowCredentials(true);

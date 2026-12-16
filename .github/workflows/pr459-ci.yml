@@ -1,10 +1,10 @@
-name: PR459 Backend and Safety CI
+name: PR459/PR460 Backend and Safety CI
 
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [pr459-approved]
+    branches: [pr459-approved, pr460-security-hardening]
   workflow_dispatch:
 
 permissions:
@@ -45,3 +45,5 @@ jobs:
           python-version: '3.12'
       - name: Run PR459 startup safety verification
         run: python verification/pr459/test_database_startup_safety.py
+      - name: Run PR460 production profile verification
+        run: python verification/pr460/test_production_profile.py
