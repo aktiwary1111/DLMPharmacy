@@ -47,3 +47,5 @@ jobs:
         run: python verification/pr459/test_database_startup_safety.py
       - name: Run PR460 production profile verification
         run: python verification/pr460/test_production_profile.py
+      - name: Run PR466 Windows startup mode and database guard verification
+        run: python verification/pr466/test_windows_startup_modes.py
