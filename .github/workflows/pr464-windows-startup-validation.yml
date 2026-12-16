@@ -4,9 +4,10 @@ on:
   push:
     branches:
       - pr464-my-account-employee-api-permissions
+      - pr466-employee-branch-rls-integration-tests
   pull_request:
     branches:
-      - pr463-windows-persistent-gmail-smtp
+      - main
   workflow_dispatch:
 
 permissions:
