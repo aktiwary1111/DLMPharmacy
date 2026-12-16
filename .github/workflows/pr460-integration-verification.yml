@@ -282,18 +282,22 @@ jobs:
             exit 1
           }
 
+          # localhost.run requires an SSH key and reports the assigned URL from
+          # its forced command; keep that command enabled (do not use ssh -N).
+          ssh-keygen -q -t ed25519 -N "" -f /tmp/pr460-localhost-run-key
           : > /tmp/pr460-localhost-run.log
-          nohup ssh -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes \
+          nohup ssh -T -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=/tmp/pr460-localhost-run-known-hosts \
+            -o IdentitiesOnly=yes -i /tmp/pr460-localhost-run-key \
             -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-            -o ConnectTimeout=15 -R 80:127.0.0.1:8085 localhost.run \
+            -o ConnectTimeout=15 -R 80:127.0.0.1:8085 nokey@localhost.run \
             >/tmp/pr460-localhost-run.log 2>&1 &
           TUNNEL_PID=$!
           echo "$TUNNEL_PID" > /tmp/pr460-localhost-run.pid
 
           PUBLIC_TUNNEL_URL=""
           for attempt in $(seq 1 60); do
-            PUBLIC_TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.localhost\.run' /tmp/pr460-localhost-run.log | head -n 1 || true)"
+            PUBLIC_TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.(localhost\.run|lhr\.life)' /tmp/pr460-localhost-run.log | head -n 1 || true)"
             if [ -n "$PUBLIC_TUNNEL_URL" ]; then break; fi
             if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
               echo "SSH tunnel process exited before publishing a URL."
