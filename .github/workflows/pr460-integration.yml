@@ -69,8 +69,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: verification/pr460/e2e/package-lock.json
 
       - name: Install PostgreSQL client and OpenSSL
         run: sudo apt-get update && sudo apt-get install -y postgresql-client openssl
