@@ -9,6 +9,8 @@ Push-Location $backend
 try { & mvn -B -ntp clean verify; if ($LASTEXITCODE -ne 0) { throw 'Maven verification failed.' } } finally { Pop-Location }
 $jar = Get-ChildItem (Join-Path $backend 'target') -Filter '*.jar' | Where-Object { $_.Name -notmatch 'original|sources|javadoc|tests' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $jar) { throw 'Executable Spring Boot JAR was not produced.' }
+$installerJar = Join-Path $backend 'target\dlm-pharmacy-backend.jar'
+Copy-Item $jar.FullName $installerJar -Force
 $stage = Join-Path $env:TEMP ('DLMPharmacy-' + [guid]::NewGuid().ToString('N'))
 $dist = Join-Path $stage 'DLM-Pharmacy'
 try {
