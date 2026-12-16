@@ -270,18 +270,25 @@ jobs:
             if [ -n "$QUICK_TUNNEL_URL" ]; then
               echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
               QUICK_TUNNEL_HOST="${QUICK_TUNNEL_URL#https://}"
-              # Resolve once. A DNS request inside every probe multiplied its
-              # timeout by 90 and could leave the hosted runner apparently hung.
-              TUNNEL_IP="$(getent ahostsv4 "$QUICK_TUNNEL_HOST" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+              # Quick Tunnel DNS can be published after cloudflared announces the URL.
+              # Poll for propagation instead of treating the initial NXDOMAIN as final.
+              TUNNEL_IP=""
+              DNS_JSON=""
+              for dns_attempt in $(seq 1 30); do
+                TUNNEL_IP="$(getent ahostsv4 "$QUICK_TUNNEL_HOST" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
+                if [ -z "$TUNNEL_IP" ]; then
+                  DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 2 --max-time 4 \
+                    --resolve cloudflare-dns.com:443:1.1.1.1 \
+                    -H 'accept: application/dns-json' \
+                    "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
+                  TUNNEL_IP="$(printf '%s' "$DNS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' 2>/dev/null || true)"
+                fi
+                if [ -n "$TUNNEL_IP" ]; then break; fi
+                echo "Tunnel DNS not published yet (attempt $dns_attempt/30): $QUICK_TUNNEL_HOST"
+                sleep 2
+              done
               if [ -z "$TUNNEL_IP" ]; then
-                DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 2 --max-time 4 \
-                  --resolve cloudflare-dns.com:443:1.1.1.1 \
-                  -H 'accept: application/dns-json' \
-                  "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
-                TUNNEL_IP="$(printf '%s' "$DNS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' 2>/dev/null || true)"
-              fi
-              if [ -z "$TUNNEL_IP" ]; then
-                echo "Could not resolve $QUICK_TUNNEL_HOST through system DNS or Cloudflare DoH."
+                echo "Could not resolve $QUICK_TUNNEL_HOST after 30 DNS propagation checks."
                 printf '%s\\n' "$DNS_JSON" | head -c 1000 || true
               else
                 echo "Resolved public tunnel host $QUICK_TUNNEL_HOST to $TUNNEL_IP."
