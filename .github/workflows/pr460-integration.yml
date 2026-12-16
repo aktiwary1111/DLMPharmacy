@@ -149,21 +149,21 @@ jobs:
           exit 1
 
       - name: Install Playwright and Chromium
-        working-directory: verification/pr460/e2e
+        working-directory: verification/pr460
         run: |
-          # This E2E directory intentionally has no lockfile; install the pinned
-          # Playwright version directly instead of using npm ci.
-          npm install --no-save --no-package-lock playwright@1.56.0
+          # Install test-only Node dependencies beside e2e-security.mjs so Node's
+          # module resolver can find both packages from the actual test file.
+          npm install --no-save --no-package-lock playwright@1.56.0 pg@8.16.3
           npx playwright install --with-deps chromium
 
       - name: Run real browser, authentication, CSRF, recovery, SMTP and HTTPS checks
-        working-directory: verification/pr460/e2e
+        working-directory: verification/pr460
         env:
           BASE_URL: https://localhost:8443
           MAILPIT_API: http://127.0.0.1:8025
           CI_ADMIN_USERNAME: pr460-ci-admin
           CI_ADMIN_PASSWORD: "CI-Only-Admin!2026"
-        run: npm test
+        run: node e2e-security.mjs
 
       - name: Upload application and browser evidence
         if: always()
