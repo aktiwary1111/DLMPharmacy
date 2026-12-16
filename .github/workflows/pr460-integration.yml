@@ -104,11 +104,18 @@ jobs:
           for i in $(seq 1 90); do
             if curl --silent --fail http://127.0.0.1:8081/actuator/health >/tmp/pr460-health.json; then
               cat /tmp/pr460-health.json
-              exit 0
+              break
             fi
             sleep 2
           done
-          cat /tmp/pr460-app.log
+          curl --silent --fail http://127.0.0.1:8081/actuator/health >/dev/null || { cat /tmp/pr460-app.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app2.log 2>&1 &
+          echo $! > /tmp/pr460-app2.pid
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8082/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/pr460-app2.log
           exit 1
 
       - name: Configure local HTTPS reverse proxy
