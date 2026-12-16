@@ -165,11 +165,11 @@ public class BillEmailDeliveryService {
             throw new AppApiException(HttpStatus.BAD_GATEWAY,
                     "Email authentication failed. Verify DLM_BILL_EMAIL_SENDER and use the SMTP provider's app password, then restart the backend.");
         } catch (MailException e) {
-            log.error("Bill email SMTP delivery failed via host {}:{}", smtpHost, smtpPort, e);
+            log.error("Bill email SMTP delivery failed via host {}:{} ({})", smtpHost, smtpPort, e.getClass().getSimpleName());
             throw new AppApiException(HttpStatus.BAD_GATEWAY,
                     "Email delivery failed. Check SMTP host, port, sender credentials, and network access in the backend logs.");
         } catch (Exception e) {
-            log.error("Unexpected bill email delivery failure", e);
+            log.error("Unexpected bill email delivery failure ({})", e.getClass().getSimpleName());
             throw new AppApiException(HttpStatus.BAD_GATEWAY, "Email delivery failed. Check the backend logs for the SMTP error.");
         }
     }

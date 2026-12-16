@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [pr460-integration-verification]
+    branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
   pull_request:
-    branches: [main, pr460-security-hardening]
+    branches: [main, pr460-security-hardening, pr460-integration-verification]
   workflow_dispatch:
     inputs:
       staging_url:
@@ -51,7 +51,7 @@ jobs:
       DB_PASSWORD: pr460_test_only_password
       SPRING_PROFILES_ACTIVE: prod
       DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
-      DLM_CORS_ALLOWED_ORIGINS: https://localhost,https://trusted.localhost
+      DLM_CORS_ALLOWED_ORIGINS: https://localhost:8443,https://trusted.localhost
       DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
       DLM_TRUSTED_PROXY_PATTERN: 127\.0\.0\.1
       DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
@@ -180,6 +180,8 @@ jobs:
           from pathlib import Path
           config = Path("deployment/nginx/dlm-pharmacy-edge.conf").read_text()
           config = config.replace("pharmacy.example.com", "localhost")
+          config = config.replace("listen 443 ssl http2;", "listen 8443 ssl http2;")
+          config = config.replace("listen 80;", "listen 8080;")
           config = config.replace("/etc/letsencrypt/live/localhost/fullchain.pem", "/etc/ssl/certs/pr460.crt")
           config = config.replace("/etc/letsencrypt/live/localhost/privkey.pem", "/etc/ssl/private/pr460.key")
           probe = """    location ^~ /__node2/ {
@@ -202,13 +204,13 @@ jobs:
           sudo nginx -t
           sudo nginx -s quit || true
           sudo nginx
-          curl -kfsS https://localhost/actuator/health
-          curl -kfsS --tlsv1.2 --tls-max 1.2 https://localhost/actuator/health >/dev/null
-          curl -kfsS --tlsv1.3 --tls-max 1.3 https://localhost/actuator/health >/dev/null
-          curl -kfsSI https://localhost/actuator/health | grep -Eiq '^Strict-Transport-Security:'
-          test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
-          first_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.1' https://localhost/__edge-rate-limit-probe)"
-          second_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.2' https://localhost/__edge-rate-limit-probe)"
+          curl -kfsS https://localhost:8443/actuator/health
+          curl -kfsS --tlsv1.2 --tls-max 1.2 https://localhost:8443/actuator/health >/dev/null
+          curl -kfsS --tlsv1.3 --tls-max 1.3 https://localhost:8443/actuator/health >/dev/null
+          curl -kfsSI https://localhost:8443/actuator/health | grep -Eiq '^Strict-Transport-Security:'
+          test "$(curl -sSI http://localhost:8080/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
+          first_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.1' https://localhost:8443/__edge-rate-limit-probe)"
+          second_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.2' https://localhost:8443/__edge-rate-limit-probe)"
           test "$first_edge_status" = "200"
           test "$second_edge_status" = "429"
           echo "Shared edge rate-limit probe passed; client-supplied X-Forwarded-For did not mint a new quota."
@@ -225,7 +227,7 @@ jobs:
           fi
       - name: Run browser, session, CSRF, SMTP and HTTPS tests
         env:
-          BASE_URL: https://localhost
+          BASE_URL: https://localhost:8443
           MAILPIT_URL: http://127.0.0.1:8025
           TEST_DB_URL: postgres://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
         run: node verification/pr460/e2e-security.mjs
@@ -247,7 +249,7 @@ jobs:
           # Retry the complete tunnel lifecycle, not just the first hostname lookup.
           for tunnel_attempt in 1 2 3; do
             : > /tmp/pr460-cloudflared.log
-            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
+            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:8443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
             TUNNEL_PID=$!
             echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
             QUICK_TUNNEL_URL=""
