@@ -15,6 +15,7 @@ GRANT pr466_employee_rls_test TO pr460_test;
 GRANT USAGE ON SCHEMA public TO pr466_employee_rls_test;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pharmacy_staff TO pr466_employee_rls_test;
 GRANT SELECT ON businesses, branches, app_users, user_branch_access TO pr466_employee_rls_test;
+GRANT UPDATE (can_operate) ON user_branch_access TO pr466_employee_rls_test;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pr466_employee_rls_test;
 
 INSERT INTO businesses(id,name,phone,email)
