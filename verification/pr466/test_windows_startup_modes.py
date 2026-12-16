@@ -13,6 +13,8 @@ checks = [
  ("BOTH continues locally on tunnel failure", 'BOTH mode continuing locally' in START),
  ("tunnel targets one local HTTPS backend", '"https://127.0.0.1:8081"' in START),
  ("temporary public URL discovered dynamically", r'trycloudflare\.com' in START and '$publicOrigin' in START),
+ ("owned hostname uses a named Cloudflare tunnel", 'DLM_PUBLIC_HOSTNAME' in START and 'DLM_CLOUDFLARE_TUNNEL_NAME' in START and 'credentials-file:' in START),
+ ("custom hostname is persisted by installer", '$PublicHostname' in INSTALL and 'DLM_CLOUDFLARE_CREDENTIALS_FILE' in INSTALL),
  ("local and remote origins both allowed", '$env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"' in START),
  ("local certificate generated and trusted for current user", 'keytool.Source -genkeypair' in START and r'Cert:\CurrentUser\Root' in START),
  ("local keystore password DPAPI protected", 'local-https-keystore-password.dpapi' in START and 'ConvertFrom-SecureString' in START),
