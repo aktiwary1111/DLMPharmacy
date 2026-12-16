@@ -58,6 +58,7 @@ public class PharmacyPageAccessInterceptor implements HandlerInterceptor {
             ? List.of("GST_REGISTRATIONS", "BRANCH_MANAGEMENT") : List.of("GST_REGISTRATIONS");
         if (p.contains("/business-admin/branches")) return read
             ? List.of("BRANCH_MANAGEMENT", "GST_REGISTRATIONS", "USER_MANAGEMENT") : List.of("BRANCH_MANAGEMENT");
+        if (p.contains("/business-admin/employees")) return List.of("EMPLOYEES");
         if (p.contains("/business-admin/admin-users")) return List.of("USER_MANAGEMENT");
         if (p.contains("/purchase-returns") || (p.contains("/suppliers/") && (p.endsWith("/ledger") || p.endsWith("/payments")))) return List.of("PURCHASE_RETURNS");
         if (p.contains("/purchases")) return read ? List.of("PURCHASE_INVOICES", "PURCHASE_RETURNS") : List.of("PURCHASE_INVOICES");

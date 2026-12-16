@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
+    branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp, pr464-my-account-employee-api-permissions]
   pull_request:
-    branches: [main, pr460-security-hardening, pr460-integration-verification]
+    branches: [main, pr460-security-hardening, pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
   workflow_dispatch:
     inputs:
       staging_url:

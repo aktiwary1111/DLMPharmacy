@@ -156,8 +156,25 @@ public class AuthController {
         HttpSession session = request.getSession(false);
         Object active = session == null ? null : session.getAttribute(OperationContextService.ACTIVE_BRANCH_SESSION_KEY);
         Map<String,Object> result = new java.util.LinkedHashMap<>();
+        Map<String,Object> account = jdbcTemplate.queryForMap(
+            "SELECT email, phone, active, account_status FROM app_users WHERE id=?", userId);
+        List<Map<String,Object>> branches = operationContext.authorizedBranches(request);
+        Map<String,Object> defaultBranch = branches.stream()
+            .filter(branch -> Boolean.TRUE.equals(branch.get("is_default"))).findFirst().orElse(null);
+        Map<String,Object> activeBranch = null;
+        if (active instanceof Number branchId) {
+            activeBranch = branches.stream()
+                .filter(branch -> ((Number) branch.get("id")).longValue() == branchId.longValue())
+                .findFirst().orElse(null);
+        }
+        boolean platformSuperAdmin = operationContext.isPlatformSuperAdmin(request);
         result.put("id", userId); result.put("username", authentication.getName()); result.put("roles", roles);
+        result.put("email", account.get("email")); result.put("mobile", account.get("phone"));
+        result.put("active", account.get("active")); result.put("accountStatus", account.get("account_status"));
+        result.put("roleLabel", platformSuperAdmin ? "Platform Super Admin" : roles);
         result.put("businessId", operationContext.businessId(request)); result.put("activeBranchId", active);
+        result.put("activeBranch", activeBranch); result.put("defaultBranch", defaultBranch);
+        result.put("authorizedBranches", branches);
         result.put("reportingOnly", Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT reporting_only FROM app_users WHERE id=?", Boolean.class, userId)));
         return ResponseEntity.ok(result);
     }
@@ -213,6 +230,13 @@ public class AuthController {
                 .warn("Password reset request could not be delivered; check configured SMTP and backend logs.");
         }
         return ResponseEntity.ok(Map.of("accepted", true, "message", "If the account exists and has a registered email, reset instructions will be delivered."));
+    }
+
+    /** Sends a diagnostic message only to the authenticated user's own registered email. */
+    @PostMapping("/email-delivery-test")
+    public ResponseEntity<?> testEmailDelivery(HttpServletRequest request) {
+        passwordResetService.sendDeliveryTest(operationContext.userId(request));
+        return ResponseEntity.ok(Map.of("sent", true, "message", "The test email was accepted by the configured SMTP server. Check your registered inbox and spam folder."));
     }
 
     @PostMapping("/reset-password")
