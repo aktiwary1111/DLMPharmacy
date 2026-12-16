@@ -151,7 +151,9 @@ jobs:
       - name: Install Playwright and Chromium
         working-directory: verification/pr460/e2e
         run: |
-          npm ci
+          # This E2E directory intentionally has no lockfile; install the pinned
+          # Playwright version directly instead of using npm ci.
+          npm install --no-save --no-package-lock playwright@1.56.0
           npx playwright install --with-deps chromium
 
       - name: Run real browser, authentication, CSRF, recovery, SMTP and HTTPS checks
