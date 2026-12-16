@@ -121,6 +121,7 @@ jobs:
         run: |
           python3 verification/pr460/test_production_profile.py
           python3 verification/pr459/test_database_startup_safety.py
+          python3 verification/pr466/test_windows_startup_modes.py
       - name: Configure resilient Maven Central mirror
         run: |
           mkdir -p "$HOME/.m2"
