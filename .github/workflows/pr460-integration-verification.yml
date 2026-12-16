@@ -267,8 +267,21 @@ jobs:
             done
             if [ -n "$QUICK_TUNNEL_URL" ]; then
               echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
+              QUICK_TUNNEL_HOST="${QUICK_TUNNEL_URL#https://}"
               for probe in $(seq 1 90); do
-                if curl --silent --show-error --fail --connect-timeout 5 --max-time 15 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"; then
+                # Hosted runners can have stale/system DNS failures for newly
+                # issued trycloudflare hostnames. Resolve through Cloudflare DoH
+                # and pin the returned address while preserving HTTPS SNI/Host.
+                TUNNEL_IP="$(curl --silent --show-error --fail --connect-timeout 5 --max-time 10 \
+                  --resolve cloudflare-dns.com:443:1.1.1.1 \
+                  -H 'accept: application/dns-json' \
+                  "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" \
+                  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' || true)"
+                if [ -n "$TUNNEL_IP" ] && curl --silent --show-error --fail --connect-timeout 5 --max-time 15 \
+                  --resolve "$QUICK_TUNNEL_HOST:443:$TUNNEL_IP" \
+                  --tlsv1.2 --tls-max 1.2 \
+                  --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null \
+                  "$QUICK_TUNNEL_URL/login.html"; then
                   PUBLIC_READY="yes"
                   break
                 fi
