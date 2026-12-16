@@ -41,7 +41,9 @@ function Get-OrCreateLocalHttpsCertificate {
 }
 try {
   if(-not (Test-Path $backendDir)){throw "Backend directory not found: $backendDir"}
-  if(-not (Get-Command mvn -ErrorAction SilentlyContinue)){throw "Maven is not on PATH for this Windows user."}
+  $packagedJar=Join-Path $backendDir "dlm-pharmacy-backend.jar"
+  $usePackagedJar=Test-Path $packagedJar
+  if($usePackagedJar){if(-not (Get-Command java -ErrorAction SilentlyContinue)){throw "Java 21 runtime is required."}} elseif(-not (Get-Command mvn -ErrorAction SilentlyContinue)){throw "Maven is not on PATH and no packaged backend JAR was found."}
   $dbUrl=Get-UserSetting "DB_URL";$dbUser=Get-UserSetting "DB_USERNAME";$dbPassword=Get-UserSetting "DB_PASSWORD"
   if(-not $dbUrl -or -not $dbUser -or -not $dbPassword){throw "DB_URL, DB_USERNAME and DB_PASSWORD must be explicitly configured in Windows User or Machine environment variables. Startup stopped before connecting to PostgreSQL."}
   if($dbUrl -notmatch '^jdbc:postgresql://'){throw "DB_URL must be an explicit PostgreSQL JDBC URL."}
@@ -119,7 +121,7 @@ try {
   $env:DLM_BILL_EMAIL_SMTP_PASSWORD=$smtpPassword
   if(-not $env:DLM_BILL_EMAIL_SENDER){throw "DLM_BILL_EMAIL_SENDER is not configured for this Windows user."}
   Set-Location $backendDir
-  & mvn -Dspring-boot.run.profiles=prod spring-boot:run 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}
+  if($usePackagedJar){& java -jar $packagedJar --spring.profiles.active=prod 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}} else {& mvn -Dspring-boot.run.profiles=prod spring-boot:run 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}}
   if($LASTEXITCODE -ne 0){throw "Maven/Spring Boot exited with code $LASTEXITCODE. See startup log."}
 } catch {
   $message=$_.Exception.Message;foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$message=$message.Replace($secret,"[REDACTED]")}}
