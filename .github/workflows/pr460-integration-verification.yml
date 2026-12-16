@@ -269,12 +269,29 @@ jobs:
             done
             if [ -n "$QUICK_TUNNEL_URL" ]; then
               echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
+              # cloudflared prints the URL before the edge connector is registered.
+              # Do not query DNS (and negative-cache NXDOMAIN) until registration.
+              TUNNEL_REGISTERED=""
+              for registration_attempt in $(seq 1 30); do
+                if grep -q "Registered tunnel connection" /tmp/pr460-cloudflared.log; then
+                  TUNNEL_REGISTERED="yes"
+                  break
+                fi
+                if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              if [ "$TUNNEL_REGISTERED" != "yes" ]; then
+                echo "cloudflared did not register an edge connection before the bounded deadline."
+                tail -n 100 /tmp/pr460-cloudflared.log || true
+              else
+                sleep 8
+              fi
               QUICK_TUNNEL_HOST="${QUICK_TUNNEL_URL#https://}"
               # Quick Tunnel DNS can be published after cloudflared announces the URL.
               # Poll for propagation instead of treating the initial NXDOMAIN as final.
               TUNNEL_IP=""
               DNS_JSON=""
-              for dns_attempt in $(seq 1 30); do
+              for dns_attempt in $(seq 1 60); do
                 TUNNEL_IP="$(getent ahostsv4 "$QUICK_TUNNEL_HOST" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
                 if [ -z "$TUNNEL_IP" ]; then
                   DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 2 --max-time 4 \
@@ -290,7 +307,7 @@ jobs:
                   fi
                 fi
                 if [ -n "$TUNNEL_IP" ]; then break; fi
-                echo "Tunnel DNS not published yet (attempt $dns_attempt/30): $QUICK_TUNNEL_HOST"
+                echo "Tunnel DNS not published yet (attempt $dns_attempt/60): $QUICK_TUNNEL_HOST"
                 sleep 2
               done
               if [ -z "$TUNNEL_IP" ]; then
