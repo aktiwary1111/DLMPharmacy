@@ -113,6 +113,10 @@ jobs:
             END IF;
           END $$;
           SQL
+      - name: Verify employee branch isolation with real PostgreSQL RLS
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f verification/pr466/test_employee_branch_rls.sql
       - name: Verify production security configuration contracts
         run: |
           python3 verification/pr460/test_production_profile.py
