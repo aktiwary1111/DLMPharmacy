@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet("OFFLINE","ONLINE")][string]$Mode = $(if ($env:DLM_START_MODE) {$env:DLM_START_MODE} else {"OFFLINE"}))
+param([ValidateSet("OFFLINE","ONLINE","BOTH")][string]$Mode = $(if ($env:DLM_START_MODE) {$env:DLM_START_MODE} else {"BOTH"}))
 $ErrorActionPreference="Stop"
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $backendDir=Join-Path $repoRoot "backend"
@@ -58,28 +58,46 @@ try {
   $env:DLM_BILL_EMAIL_SMTP_HOST="smtp.gmail.com";$env:DLM_BILL_EMAIL_SMTP_PORT="587";$env:DLM_BILL_EMAIL_SMTP_STARTTLS="true";$env:DLM_BILL_EMAIL_SMTP_SSL="false"
   $env:DLM_TRUSTED_PROXY_PATTERN="(?!)";$env:DLM_TRUSTED_PROXY_ADDRESSES=""
   $localOrigins="https://localhost:8081,https://127.0.0.1:8081"
-  if($Mode -eq "ONLINE"){
-    $cloudflared=Get-Command cloudflared.exe -ErrorAction SilentlyContinue
-    if(-not $cloudflared){$cloudflared=Get-Command cloudflared -ErrorAction SilentlyContinue}
-    $candidates=@((Join-Path $PSScriptRoot "cloudflared.exe"),(Join-Path $HOME "Downloads\cloudflared.exe"),(Join-Path $HOME "Desktop\cloudflared.exe"),(Join-Path $env:ProgramFiles "cloudflared\cloudflared.exe"),(Join-Path $env:LOCALAPPDATA "cloudflared\cloudflared.exe")) | Where-Object {$_ -and (Test-Path $_)}
-    $cloudflaredPath=if($cloudflared){$cloudflared.Source}elseif($candidates.Count){$candidates[0]}else{$null}
-    if(-not $cloudflaredPath){throw "ONLINE mode requires cloudflared.exe. OFFLINE mode does not."}
-    $tunnelOut=Join-Path $logDir "cloudflared.stdout.log";$tunnelErr=Join-Path $logDir "cloudflared.stderr.log"
-    Set-Content $tunnelOut "" -Encoding UTF8;Set-Content $tunnelErr "" -Encoding UTF8
-    $tunnelProcess=Start-Process -FilePath $cloudflaredPath -ArgumentList @("tunnel","--no-autoupdate","--url","https://127.0.0.1:8081","--no-tls-verify") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
-    $publicOrigin=$null
-    for($attempt=0;$attempt -lt 60;$attempt++){
-      Start-Sleep -Seconds 1
-      if($tunnelProcess.HasExited){$diagnostic=(Get-Content $tunnelOut -Raw -ErrorAction SilentlyContinue)+[Environment]::NewLine+(Get-Content $tunnelErr -Raw -ErrorAction SilentlyContinue);throw "Cloudflare tunnel exited before issuing a URL. $diagnostic"}
-      $output=(Get-Content $tunnelOut -Raw -ErrorAction SilentlyContinue)+[Environment]::NewLine+(Get-Content $tunnelErr -Raw -ErrorAction SilentlyContinue)
-      $match=[regex]::Match($output,"https://[a-z0-9-]+\.trycloudflare\.com")
-      if($match.Success){$publicOrigin=$match.Value;break}
+  $publicOrigin=$null
+  if($Mode -ne "OFFLINE"){
+    try {
+      $cloudflared=Get-Command cloudflared.exe -ErrorAction SilentlyContinue
+      if(-not $cloudflared){$cloudflared=Get-Command cloudflared -ErrorAction SilentlyContinue}
+      $candidates=@((Join-Path $PSScriptRoot "cloudflared.exe"),(Join-Path $HOME "Downloads\cloudflared.exe"),(Join-Path $HOME "Desktop\cloudflared.exe"),(Join-Path $env:ProgramFiles "cloudflared\cloudflared.exe"),(Join-Path $env:LOCALAPPDATA "cloudflared\cloudflared.exe")) | Where-Object {$_ -and (Test-Path $_)}
+      $cloudflaredPath=if($cloudflared){$cloudflared.Source}elseif($candidates.Count){$candidates[0]}else{$null}
+      if(-not $cloudflaredPath){throw "cloudflared.exe was not found."}
+      $tunnelOut=Join-Path $logDir "cloudflared.stdout.log";$tunnelErr=Join-Path $logDir "cloudflared.stderr.log"
+      Set-Content $tunnelOut "" -Encoding UTF8;Set-Content $tunnelErr "" -Encoding UTF8
+      $tunnelProcess=Start-Process -FilePath $cloudflaredPath -ArgumentList @("tunnel","--no-autoupdate","--url","https://127.0.0.1:8081","--no-tls-verify") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
+      for($attempt=0;$attempt -lt 60;$attempt++){
+        Start-Sleep -Seconds 1
+        if($tunnelProcess.HasExited){throw "Cloudflare tunnel exited before issuing a URL."}
+        $output=(Get-Content $tunnelOut -Raw -ErrorAction SilentlyContinue)+[Environment]::NewLine+(Get-Content $tunnelErr -Raw -ErrorAction SilentlyContinue)
+        $match=[regex]::Match($output,"https://[a-z0-9-]+\.trycloudflare\.com")
+        if($match.Success){$publicOrigin=$match.Value;break}
+      }
+      if(-not $publicOrigin){throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds."}
+      $env:DLM_TRUSTED_PROXY_PATTERN="127\.0\.0\.1";$env:DLM_TRUSTED_PROXY_ADDRESSES="127.0.0.1"
+      "[$(Get-Date -Format o)] $Mode mode. Public HTTPS origin: $publicOrigin" | Add-Content $logPath
+      Write-Host "DLM Pharmacy remote URL: $publicOrigin"
+    } catch {
+      if($tunnelProcess -and -not $tunnelProcess.HasExited){Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue;$tunnelProcess=$null}
+      if($Mode -eq "ONLINE"){throw "ONLINE mode could not establish its required Cloudflare tunnel. $($_.Exception.Message)"}
+      $diagnostic=$_.Exception.Message
+      "[$(Get-Date -Format o)] WARNING: BOTH mode continuing locally; remote tunnel unavailable: $diagnostic" | Add-Content $logPath
+      Write-Warning "Remote access is unavailable; local DLM Pharmacy will still start. $diagnostic"
     }
-    if(-not $publicOrigin){throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds. See tunnel logs."}
-    $env:DLM_TRUSTED_PROXY_PATTERN="127\.0\.0\.1";$env:DLM_TRUSTED_PROXY_ADDRESSES="127.0.0.1";$env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"
-    "[$(Get-Date -Format o)] ONLINE mode. Public HTTPS origin: $publicOrigin" | Add-Content $logPath
-    Write-Host "DLM Pharmacy ONLINE URL: $publicOrigin"
-  } else {$env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins;"[$(Get-Date -Format o)] OFFLINE mode. Local HTTPS: https://localhost:8081 (no tunnel started)." | Add-Content $logPath;Write-Host "DLM Pharmacy OFFLINE URL: https://localhost:8081"}
+  }
+  if($publicOrigin){
+    $env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"
+    Write-Host "DLM Pharmacy BOTH mode: local https://localhost:8081 and remote $publicOrigin"
+  } else {
+    $env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins
+    if($Mode -eq "OFFLINE"){
+      "[$(Get-Date -Format o)] OFFLINE mode. Local HTTPS: https://localhost:8081 (no tunnel started)." | Add-Content $logPath
+      Write-Host "DLM Pharmacy OFFLINE URL: https://localhost:8081"
+    } else { Write-Host "DLM Pharmacy BOTH mode: local https://localhost:8081 (remote tunnel unavailable)" }
+  }
   $smtpSecretPath=Get-UserSetting "DLM_BILL_EMAIL_SMTP_PASSWORD_FILE"
   if(-not $smtpSecretPath){$smtpSecretPath=Join-Path $secretDir "gmail-app-password.dpapi"}
   if(-not (Test-Path $smtpSecretPath)){throw "Encrypted Gmail App Password not found. Run Install-DlmPharmacyEmail.cmd first."}
