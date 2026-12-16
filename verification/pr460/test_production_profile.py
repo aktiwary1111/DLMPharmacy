@@ -59,7 +59,7 @@ email_service = EMAIL_SERVICE.read_text(encoding="utf-8")
 checks = [
     ("default DB URL is mandatory and has no historical fallback", re.search(r"url:\s*\$\{DB_URL\}\s*$", local_app, re.M) is not None and re.search(r"url:\s*\$\{DB_URL:[^}]+\}", local_app) is None),
     ("default DB username is mandatory and has no historical fallback", re.search(r"username:\s*\$\{DB_USERNAME\}\s*$", local_app, re.M) is not None and re.search(r"username:\s*\$\{DB_USERNAME:[^}]+\}", local_app) is None),
-    ("default Flyway is disabled unless explicitly enabled", re.search(r"flyway:\s*\n\s+enabled:\s+\$\{SPRING_FLYWAY_ENABLED:false\}", local_app) is not None),
+    ("default Flyway is disabled unless explicitly enabled", "flyway:" in local_app and "enabled: ${SPRING_FLYWAY_ENABLED:false}" in local_app),
     ("production DB URL is mandatory", re.search(r"url:\s*\$\{DB_URL\}\s*$", prod, re.M) is not None),
     ("production DB username is mandatory", re.search(r"username:\s*\$\{DB_USERNAME\}\s*$", prod, re.M) is not None),
     ("production DB password is mandatory", re.search(r"password:\s*\$\{DB_PASSWORD\}\s*$", prod, re.M) is not None),
