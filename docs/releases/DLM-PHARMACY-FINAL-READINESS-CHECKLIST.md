@@ -17,17 +17,17 @@ Status meanings:
 | CI-01 | Real PostgreSQL employee branch RLS integration tests | PASS | PR466 PostgreSQL integration workflow passed on the prior head; rerun on latest head. |
 | CI-02 | Backend, security, browser, CSRF, session, SMTP/Mailpit and HTTPS CI | PASS | Runs 49910325271 and 49910325265 reported all required job steps successful; verify latest head again. |
 | CI-03 | Windows package build | PASS | Run 49910325280 passed; rerun after source changes. |
-| CI-04 | Database startup safety contract tests | IN PROGRESS | Added checks for required DB_URL, DB_USERNAME, DB_PASSWORD and Flyway OFF defaults; latest commit must pass. |
+| CI-04 | Database startup safety contract tests | PASS | Run 49912711345 passed the database startup safety checks on commit ad234fe; rerun on final head. |
 | CI-05 | Required workflows all green on final PR head | PENDING | No skipped required checks; inspect latest run jobs and artifacts. |
 
 ## B. Database identity, migration and data safety
 
 | ID | Acceptance item | Status | Evidence / next action |
 |---|---|---|---|
-| DB-01 | Remove historical datasource URL fallback | IN PROGRESS | application.yml changed to require DB_URL; verify latest CI and source. |
-| DB-02 | Remove historical datasource username fallback | IN PROGRESS | application.yml changed to require DB_USERNAME; verify latest CI and source. |
-| DB-03 | Require DB_PASSWORD and fail startup if missing | IN PROGRESS | Existing explicit placeholder retained; verify with startup contract tests. |
-| DB-04 | Flyway disabled by default | IN PROGRESS | application.yml uses SPRING_FLYWAY_ENABLED:false; production launcher requires explicit migration opt-in. |
+| DB-01 | Remove historical datasource URL fallback | PASS | application.yml changed to require DB_URL; verify latest CI and source. |
+| DB-02 | Remove historical datasource username fallback | PASS | application.yml changed to require DB_USERNAME; verify latest CI and source. |
+| DB-03 | Require DB_PASSWORD and fail startup if missing | PASS | Existing explicit placeholder retained; verify with startup contract tests. |
+| DB-04 | Flyway disabled by default | PASS | application.yml uses SPRING_FLYWAY_ENABLED:false; production launcher requires explicit migration opt-in. |
 | DB-05 | Validate exact database identity before any migration | PENDING | Implement fail-closed expected host/port/database validation before migration can run. |
 | DB-06 | Verify migration opt-in is scoped and removed after use | PENDING | Test launcher behavior, approval parsing and cleanup. |
 | DB-07 | Audit all startup/bootstrap/reset scripts for destructive SQL | PENDING | Confirm normal startup cannot invoke bootstrap and no populated DB can be reset. |
