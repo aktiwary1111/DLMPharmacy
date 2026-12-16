@@ -56,25 +56,7 @@
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12s3.4-6 9.8-6 9.8 6 9.8 6-3.4 6-9.8 6-9.8-6-9.8-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>';
   });
 
-  byId('forgotPassword').addEventListener('click', async () => {
-    const email = window.prompt('Enter the email address registered to your DLM Pharmacy account:');
-    if (!email || !email.trim()) return;
-    helpText.textContent = 'Requesting password reset…';
-    helpText.classList.add('emphasis');
-    try {
-      const response = await fetch('/api/v1/auth/forgot-password', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usernameOrEmail: email.trim() })
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || 'Unable to submit the reset request.');
-      helpText.textContent = 'If this email belongs to an active account and email delivery is configured, a one-time reset token will arrive shortly. Open the reset password page and enter that token.';
-      let link = byId('openResetPassword');
-      if (!link) { link = document.createElement('a'); link.id = 'openResetPassword'; link.href = '/reset-password.html'; link.textContent = 'Open reset password page'; link.className = 'login-setup-link'; helpText.insertAdjacentElement('afterend', link); }
-    } catch (error) {
-      helpText.textContent = error.message || 'Unable to submit the reset request. Please contact your administrator.';
-    }
-  });
+  byId('forgotPassword').addEventListener('click', () => { window.location.href = '/forgot-password.html'; });
 
   loginForm.addEventListener('submit', async event => {
     event.preventDefault();

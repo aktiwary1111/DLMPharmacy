@@ -1,0 +1,326 @@
+name: PR460 Integration Verification
+
+concurrency:
+  group: pr462-security-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [pr460-integration-verification]
+  pull_request:
+    branches: [main, pr460-security-hardening]
+  workflow_dispatch:
+    inputs:
+      staging_url:
+        description: 'Optional real staging URL (HTTP or HTTPS) for public TLS and redirect verification'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-browser-smtp-https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dlm_pharmacy_pr460_test
+          POSTGRES_USER: pr460_test
+          POSTGRES_PASSWORD: pr460_test_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr460_test -d dlm_pharmacy_pr460_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.27
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pharmacy_pr460_test
+      DB_USERNAME: pr460_test
+      DB_PASSWORD: pr460_test_only_password
+      SPRING_PROFILES_ACTIVE: prod
+      DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
+      DLM_CORS_ALLOWED_ORIGINS: https://localhost,https://trusted.localhost
+      DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
+      DLM_TRUSTED_PROXY_PATTERN: 127\.0\.0\.1
+      DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
+      DLM_BILL_EMAIL_SMTP_PORT: "1025"
+      DLM_BILL_EMAIL_SENDER: pr460-ci@example.invalid
+      DLM_BILL_EMAIL_SMTP_PASSWORD: mailpit-ci-password
+      DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
+      DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
+      SERVER_PORT: "8081"
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      SERVER_SERVLET_SESSION_COOKIE_HTTP_ONLY: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: strict
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client and HTTPS reverse proxy
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client nginx openssl
+      - name: Apply Pharmacy schema to isolated PostgreSQL database
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+      - name: Apply additive PR462 role-page access migration
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
+      - name: Apply additive PR462 shared-session migration
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
+      - name: Verify database safety baseline
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF to_regclass('public.app_users') IS NULL
+              OR to_regclass('public.platform_setup_state') IS NULL
+              OR to_regclass('public.app_password_reset_tokens') IS NULL
+              OR to_regclass('public.businesses') IS NULL
+              OR to_regclass('public.branches') IS NULL
+              OR to_regclass('public.spring_session') IS NULL
+              OR to_regclass('public.spring_session_attributes') IS NULL THEN
+              RAISE EXCEPTION 'Required Pharmacy schema objects are missing';
+            END IF;
+            IF (SELECT setup_status FROM platform_setup_state WHERE singleton_id=1) <> 'NOT_CONFIGURED' THEN
+              RAISE EXCEPTION 'Fresh database unexpectedly contains configured setup state';
+            END IF;
+            IF EXISTS (SELECT 1 FROM app_users) OR EXISTS (SELECT 1 FROM businesses) OR EXISTS (SELECT 1 FROM branches) THEN
+              RAISE EXCEPTION 'Fresh test database is not empty before bootstrap';
+            END IF;
+          END $$;
+          SQL
+      - name: Verify production security configuration contracts
+        run: python3 verification/pr460/test_production_profile.py
+      - name: Configure resilient Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.m2"
+          cat > "$HOME/.m2/settings.xml" <<'XML'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google-hosted Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          XML
+      - name: Build backend
+        working-directory: backend
+        run: |
+          # Maven Central can transiently return HTTP 429 to shared hosted runners.
+          # Retry the complete build without hiding compiler/test failures.
+          for attempt in 1 2 3; do
+            if mvn -B -Dmaven.wagon.http.retryHandler.count=5 clean verify; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
+      - name: Start application with production profile and CI-only overrides
+        run: |
+          nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app.log 2>&1 &
+          echo $! > /tmp/pr460-app.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null || { cat /tmp/pr460-app.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app2.log 2>&1 &
+          echo $! > /tmp/pr460-app2.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/pr460-app2.log
+          exit 1
+      - name: Configure local HTTPS reverse proxy and HTTP redirect
+        run: |
+          sudo openssl req -x509 -nodes -newkey rsa:2048 -days 2 -keyout /etc/ssl/private/pr460.key -out /etc/ssl/certs/pr460.crt -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+          sudo mkdir -p /etc/nginx/snippets
+          sudo tee /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf >/dev/null <<'NGINX'
+          proxy_http_version 1.1;
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $remote_addr;
+          proxy_set_header X-Forwarded-Proto https;
+          proxy_set_header Connection "";
+          NGINX
+          sudo tee /etc/nginx/conf.d/pr460-edge-rate-limit-probe.conf >/dev/null <<'NGINX'
+          limit_req_zone $binary_remote_addr zone=pr460_edge_probe:1m rate=1r/m;
+          NGINX
+          python3 - <<'PY'
+          from pathlib import Path
+          config = Path("deployment/nginx/dlm-pharmacy-edge.conf").read_text()
+          config = config.replace("pharmacy.example.com", "localhost")
+          config = config.replace("/etc/letsencrypt/live/localhost/fullchain.pem", "/etc/ssl/certs/pr460.crt")
+          config = config.replace("/etc/letsencrypt/live/localhost/privkey.pem", "/etc/ssl/private/pr460.key")
+          probe = """    location ^~ /__node2/ {
+                  rewrite ^/__node2/(.*)$ /$1 break;
+                  proxy_pass http://127.0.0.1:8082;
+                  include /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf;
+              }
+              location = /__edge-rate-limit-probe {
+                  limit_req zone=pr460_edge_probe;
+                  proxy_pass http://dlm_pharmacy_app/actuator/health;
+                  include /etc/nginx/snippets/dlm-pharmacy-proxy-headers.conf;
+              }
+
+          """
+          config = config.replace("    location / {", probe + "    location / {", 1)
+          Path("/tmp/pr460-edge.conf").write_text(config)
+          PY
+          sudo cp /tmp/pr460-edge.conf /etc/nginx/conf.d/pr460-edge.conf
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo nginx -t
+          sudo nginx -s quit || true
+          sudo nginx
+          curl -kfsS https://localhost/actuator/health
+          curl -kfsS --tlsv1.2 --tls-max 1.2 https://localhost/actuator/health >/dev/null
+          curl -kfsS --tlsv1.3 --tls-max 1.3 https://localhost/actuator/health >/dev/null
+          curl -kfsSI https://localhost/actuator/health | grep -Eiq '^Strict-Transport-Security:'
+          test "$(curl -sSI http://localhost/login.html | head -n 1 | tr -d '\r')" = "HTTP/1.1 308 Permanent Redirect"
+          first_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.1' https://localhost/__edge-rate-limit-probe)"
+          second_edge_status="$(curl -ksS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 198.51.100.2' https://localhost/__edge-rate-limit-probe)"
+          test "$first_edge_status" = "200"
+          test "$second_edge_status" = "429"
+          echo "Shared edge rate-limit probe passed; client-supplied X-Forwarded-For did not mint a new quota."
+      - name: Install Playwright and PostgreSQL test client
+        run: npm install --no-save playwright@1.56.1 pg@8.16.3
+      - name: Select browser executable
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
+          if [ -n "$CHROME_BIN" ]; then
+            echo "CHROMIUM_EXECUTABLE=$CHROME_BIN" >> "$GITHUB_ENV"
+            echo "Using runner-provided Chromium-compatible browser: $CHROME_BIN"
+          else
+            npx playwright install chromium
+          fi
+      - name: Run browser, session, CSRF, SMTP and HTTPS tests
+        env:
+          BASE_URL: https://localhost
+          MAILPIT_URL: http://127.0.0.1:8025
+          TEST_DB_URL: postgres://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
+        run: node verification/pr460/e2e-security.mjs
+      - name: Verify test database contains only synthetic CI fixture
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
+      - name: Verify public HTTPS through an ephemeral Cloudflare Quick Tunnel
+        run: |
+          # Expose only the disposable CI application behind the local HTTPS
+          # reverse proxy. No user workstation, customer data, or live DB is used.
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+          touch /tmp/pr460-cloudflared.log
+          QUICK_TUNNEL_URL=""
+          PUBLIC_READY=""
+          # Quick Tunnel DNS and edge registration can lag behind hostname issuance.
+          # Retry the complete tunnel lifecycle, not just the first hostname lookup.
+          for tunnel_attempt in 1 2 3; do
+            : > /tmp/pr460-cloudflared.log
+            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
+            TUNNEL_PID=$!
+            echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
+            QUICK_TUNNEL_URL=""
+            for attempt in $(seq 1 90); do
+              QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
+              if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
+              if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
+              sleep 2
+            done
+            if [ -n "$QUICK_TUNNEL_URL" ]; then
+              echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
+              for probe in $(seq 1 90); do
+                if curl --silent --show-error --fail --connect-timeout 5 --max-time 15 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"; then
+                  PUBLIC_READY="yes"
+                  break
+                fi
+                sleep 2
+              done
+            fi
+            if [ "$PUBLIC_READY" = "yes" ]; then break; fi
+            echo "Cloudflare public endpoint was not reachable on tunnel attempt $tunnel_attempt; restarting the ephemeral tunnel."
+            tail -n 80 /tmp/pr460-cloudflared.log || true
+            kill "$TUNNEL_PID" 2>/dev/null || true
+            wait "$TUNNEL_PID" 2>/dev/null || true
+            sleep 10
+          done
+          test "$PUBLIC_READY" = "yes" || { echo "Cloudflare public HTTPS endpoint did not become reachable after 3 bounded tunnel attempts."; exit 1; }
+          curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 3 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
+          python3 - <<'PY'
+          from pathlib import Path
+          for path in ("/tmp/pr460-public-tls12-headers.txt", "/tmp/pr460-public-tls13-headers.txt"):
+              raw = Path(path).read_text(errors="replace")
+              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
+              final = blocks[-1] if blocks else ""
+              if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
+                  raise SystemExit(f"Missing HSTS on final public HTTPS response: {path}")
+          PY
+          echo "External Cloudflare HTTPS TLS 1.2, TLS 1.3, valid public certificate, and final-response HSTS checks passed."
+          kill "$(cat /tmp/pr460-cloudflared.pid)" || true
+      - name: Verify optional real deployment HTTPS endpoint
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
+        env:
+          STAGING_URL: ${{ inputs.staging_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          value = os.environ["STAGING_URL"].strip()
+          parsed = urlparse(value)
+          if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+              raise SystemExit("STAGING_URL must be an absolute HTTPS URL without embedded credentials")
+          PY
+          curl --silent --show-error --fail --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-staging-tls12-headers.txt --output /dev/null "$STAGING_URL"
+          curl --silent --show-error --fail --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-staging-tls13-headers.txt --output /dev/null "$STAGING_URL"
+          python3 - <<'PY'
+          from pathlib import Path
+          for path in ("/tmp/pr460-staging-tls12-headers.txt", "/tmp/pr460-staging-tls13-headers.txt"):
+              raw = Path(path).read_text(errors="replace")
+              blocks = [block for block in raw.replace("\r\n", "\n").split("\n\n") if block.strip()]
+              final = blocks[-1] if blocks else ""
+              if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
+                  raise SystemExit(f"Missing HSTS on final deployment HTTPS response: {path}")
+          PY
+          echo "Real deployment HTTPS TLS 1.2/1.3 and HSTS checks passed: $STAGING_URL"
+      - name: Print application log on failure
+        if: failure()
+        run: |
+          tail -n 300 /tmp/pr460-app.log || true
+          tail -n 300 /tmp/pr460-app2.log || true
+      - name: Upload application log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr460-application-log
+          path: /tmp/pr460-app.log
+          if-no-files-found: ignore

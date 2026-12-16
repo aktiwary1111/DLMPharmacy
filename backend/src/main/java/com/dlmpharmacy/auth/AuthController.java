@@ -43,7 +43,10 @@ public class AuthController {
     }
 
     @GetMapping("/csrf")
-    public ResponseEntity<?> csrf(CsrfToken csrfToken) {
+    public ResponseEntity<?> csrf(CsrfToken csrfToken, HttpServletRequest request) {
+        // Establish a real anonymous session before login so the browser can
+        // verify that the session identifier is rotated at authentication.
+        request.getSession(true);
         return ResponseEntity.ok(Map.of("headerName", csrfToken.getHeaderName(), "token", csrfToken.getToken()));
     }
 
@@ -167,12 +170,36 @@ public class AuthController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) return ResponseEntity.status(401).body(Map.of("message", "Not authenticated"));
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequest request,
+                                             Authentication authentication,
+                                             HttpServletRequest httpRequest,
+                                             HttpServletResponse httpResponse) {
+        if (authentication == null || !authentication.isAuthenticated())
+            return ResponseEntity.status(401).body(Map.of("message", "Not authenticated"));
         UUID userId = authenticatedUserId(authentication);
         String currentHash = jdbcTemplate.queryForObject("SELECT password_hash FROM app_users WHERE id=?", String.class, userId);
-        if (!passwordEncoder.matches(request.currentPassword(), currentHash)) return ResponseEntity.badRequest().body(Map.of("message", "Current password is incorrect"));
-        jdbcTemplate.update("UPDATE app_users SET password_hash=?, password_change_required=FALSE, updated_at=CURRENT_TIMESTAMP WHERE id=?", passwordEncoder.encode(request.newPassword()), userId);
+        if (!passwordEncoder.matches(request.currentPassword(), currentHash))
+            return ResponseEntity.badRequest().body(Map.of("message", "Current password is incorrect"));
+
+        String updatedHash = passwordEncoder.encode(request.newPassword());
+        jdbcTemplate.update("UPDATE app_users SET password_hash=?, password_change_required=FALSE, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                updatedHash, userId);
+
+        // Preserve only the session that performed the password change by
+        // refreshing its immutable principal with the new password version.
+        // Every other session retains the old hash and is revoked by
+        // PasswordVersionSessionFilter on its next request, across all replicas.
+        if (!(authentication.getPrincipal() instanceof AuthenticatedPharmacyUser user))
+            throw new org.springframework.security.authentication.AuthenticationCredentialsNotFoundException(
+                    "Authenticated identity is unavailable");
+        AuthenticatedPharmacyUser updatedUser = new AuthenticatedPharmacyUser(
+                user.id(), user.username(), updatedHash, user.active(), user.accountStatus(), user.authorities());
+        Authentication updatedAuthentication = UsernamePasswordAuthenticationToken.authenticated(
+                updatedUser, null, updatedUser.getAuthorities());
+        SecurityContext updatedContext = SecurityContextHolder.createEmptyContext();
+        updatedContext.setAuthentication(updatedAuthentication);
+        SecurityContextHolder.setContext(updatedContext);
+        securityContextRepository.saveContext(updatedContext, httpRequest, httpResponse);
         return ResponseEntity.ok(Map.of("changed", true));
     }
 
