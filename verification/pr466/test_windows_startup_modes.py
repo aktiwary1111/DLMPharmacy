@@ -1,33 +1,36 @@
 from pathlib import Path
-
 ROOT = Path(__file__).resolve().parents[2]
 START = (ROOT / "deployment/windows/Start-DlmPharmacy.ps1").read_text(encoding="utf-8")
 INSTALL = (ROOT / "deployment/windows/Install-DlmPharmacyEmail.ps1").read_text(encoding="utf-8")
+CMD = (ROOT / "deployment/windows/Install-DlmPharmacyEmail.cmd").read_text(encoding="utf-8")
 PROD = (ROOT / "backend/src/main/resources/application-prod.yml").read_text(encoding="utf-8")
 DOC = (ROOT / "deployment/windows/README.md").read_text(encoding="utf-8")
-
 checks = [
-    ("OFFLINE is the default startup mode", 'else {"OFFLINE"}' in START),
-    ("startup accepts only OFFLINE or ONLINE", 'ValidateSet("OFFLINE","ONLINE")' in START),
-    ("OFFLINE mode does not require or start cloudflared", 'if($Mode -eq "ONLINE")' in START and 'Write-Host "DLM Pharmacy OFFLINE URL' in START),
-    ("ONLINE mode requires cloudflared explicitly", 'ONLINE mode requires cloudflared.exe' in START),
-    ("ONLINE tunnel origin uses local HTTPS", '"https://127.0.0.1:8081"' in START),
-    ("public origin is discovered dynamically", r'trycloudflare\.com' in START and '$publicOrigin' in START),
-    ("local HTTPS certificate is generated and trusted per Windows user", 'keytool.Source -genkeypair' in START and 'Cert:\\CurrentUser\\Root' in START),
-    ("local HTTPS keystore password is DPAPI protected", 'local-https-keystore-password.dpapi' in START and 'ConvertFrom-SecureString' in START),
-    ("startup refuses implicit database URL, username or password defaults", 'DB_URL, DB_USERNAME and DB_PASSWORD must be explicitly configured' in START),
-    ("startup never resets, drops or seeds a database", not any(token in START.lower() for token in ("drop database", "truncate table", "delete from", "reset database"))),
-    ("Flyway is disabled unless explicit migration approval exists", 'DLM_ALLOW_DATABASE_MIGRATIONS' in START and '$env:SPRING_FLYWAY_ENABLED="false"' in START and '$env:SPRING_FLYWAY_ENABLED="true"' in START),
-    ("startup logs migration scripts for separate review", 'Review migration files and approve separately' in START),
-    ("SMTP secret remains DPAPI encrypted", 'gmail-app-password.dpapi' in START and 'ConvertTo-SecureString' in START),
-    ("scheduled task persists selected startup mode", 'SetEnvironmentVariable("DLM_START_MODE", $Mode, "User")' in INSTALL),
-    ("installer defaults scheduled task to OFFLINE", '[string]$Mode = "OFFLINE"' in INSTALL),
-    ("production profile makes Flyway opt-in", 'enabled: ${SPRING_FLYWAY_ENABLED:false}' in PROD),
-    ("production profile supports local HTTPS keystore", 'enabled: ${SERVER_SSL_ENABLED:false}' in PROD and 'key-store: ${SERVER_SSL_KEY_STORE:}' in PROD),
-    ("secure session cookie settings remain enforced", 'secure: true' in PROD and 'http-only: true' in PROD and 'same-site: strict' in PROD),
-    ("documentation explains mode switching and migration guard", "OFFLINE mode" in DOC and "ONLINE mode" in DOC and "DLM_ALLOW_DATABASE_MIGRATIONS" in DOC),
+ ("BOTH is default startup mode", 'else {"BOTH"}' in START),
+ ("startup accepts all three modes", 'ValidateSet("OFFLINE","ONLINE","BOTH")' in START),
+ ("OFFLINE skips tunnel startup", 'if($Mode -ne "OFFLINE")' in START),
+ ("ONLINE requires tunnel success", '$Mode -eq "ONLINE"' in START and 'ONLINE mode could not establish its required Cloudflare tunnel' in START),
+ ("BOTH continues locally on tunnel failure", 'BOTH mode continuing locally' in START),
+ ("tunnel targets one local HTTPS backend", '"https://127.0.0.1:8081"' in START),
+ ("temporary public URL discovered dynamically", r'trycloudflare\.com' in START and '$publicOrigin' in START),
+ ("local and remote origins both allowed", '$env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"' in START),
+ ("local certificate generated and trusted for current user", 'keytool.Source -genkeypair' in START and 'Cert:\CurrentUser\Root' in START),
+ ("local keystore password DPAPI protected", 'local-https-keystore-password.dpapi' in START and 'ConvertFrom-SecureString' in START),
+ ("explicit DB credentials required", 'DB_URL, DB_USERNAME and DB_PASSWORD must be explicitly configured' in START),
+ ("no destructive DB commands", not any(x in START.lower() for x in ("drop database","truncate table","delete from","reset database"))),
+ ("Flyway requires explicit approval", 'DLM_ALLOW_DATABASE_MIGRATIONS' in START and '$env:SPRING_FLYWAY_ENABLED="false"' in START and '$env:SPRING_FLYWAY_ENABLED="true"' in START),
+ ("SMTP secret DPAPI protected", 'gmail-app-password.dpapi' in START and 'ConvertTo-SecureString' in START),
+ ("installer has interactive mode menu", 'DLM Pharmacy startup mode' in INSTALL and 'Select 1, 2, or 3' in INSTALL),
+ ("installer menu defaults to BOTH", 'default: 1' in INSTALL and '$Mode="BOTH"' in INSTALL),
+ ("installer persists mode", 'SetEnvironmentVariable("DLM_START_MODE",$Mode,"User")' in INSTALL),
+ ("installer preserves Gmail secret unless rotated", 'RotateGmailPassword' in INSTALL and 'Existing DPAPI-encrypted Gmail App Password retained' in INSTALL),
+ ("CMD invokes installer", 'Install-DlmPharmacyEmail.ps1' in CMD),
+ ("Flyway remains opt-in in prod profile", 'enabled: \${SPRING_FLYWAY_ENABLED:false}' in PROD),
+ ("production profile supports local HTTPS", 'enabled: \${SERVER_SSL_ENABLED:false}' in PROD and 'key-store: \${SERVER_SSL_KEY_STORE:}' in PROD),
+ ("secure session cookie settings remain", 'secure: true' in PROD and 'http-only: true' in PROD and 'same-site: strict' in PROD),
+ ("docs describe same backend/database and migration guard", "same backend" in DOC and "same configured PostgreSQL database" in DOC and "DLM_ALLOW_DATABASE_MIGRATIONS" in DOC),
 ]
 for name, passed in checks:
-    print(f"{'PASS' if passed else 'FAIL'} | {name}")
+ print(f"{'PASS' if passed else 'FAIL'} | {name}")
 print(f"RESULT: {sum(ok for _, ok in checks)}/{len(checks)} checks passed")
 raise SystemExit(0 if all(ok for _, ok in checks) else 1)
