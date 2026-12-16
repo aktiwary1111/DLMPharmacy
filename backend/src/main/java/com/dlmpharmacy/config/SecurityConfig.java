@@ -13,19 +13,22 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 @Configuration
 public class SecurityConfig {
@@ -52,22 +55,12 @@ public class SecurityConfig {
         List<RequestMatcher> matchers = new ArrayList<>();
         for (String path : List.of(
             "/", "/index.html", "/login", "/login.html", "/setup.html",
-            "/change-password.html", "/reset-password.html"
+            "/change-password.html", "/reset-password.html", "/forgot-password.html"
         )) {
             matchers.add(new AntPathRequestMatcher(path));
         }
         matchers.addAll(publicStaticResourceMatchers());
         return matchers;
-    }
-
-    /**
-     * Static frontend assets must be fetchable before login so the login page and
-     * client-side router can render. Only file-based public resources are ignored;
-     * API endpoints remain inside the authenticated SecurityFilterChain below.
-     */
-    @Bean
-    WebSecurityCustomizer staticResourceSecurity() {
-        return web -> web.ignoring().requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new));
     }
 
     @Bean
@@ -101,16 +94,45 @@ public class SecurityConfig {
         return repository;
     }
 
+    // These OncePerRequestFilters belong only inside Spring Security's chain.
+    // Servlet auto-registration would execute them before SecurityContext loading
+    // and mark them already-filtered, silently skipping the security-chain pass.
+    @Bean
+    FilterRegistrationBean<AuthenticationRateLimitFilter> authenticationRateLimitServletRegistration(
+            AuthenticationRateLimitFilter filter) {
+        FilterRegistrationBean<AuthenticationRateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    FilterRegistrationBean<PasswordVersionSessionFilter> passwordVersionSessionServletRegistration(
+            PasswordVersionSessionFilter filter) {
+        FilterRegistrationBean<PasswordVersionSessionFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                              SecurityContextRepository securityContextRepository,
                                              CsrfTokenRepository csrfTokenRepository,
-                                             AuthenticationRateLimitFilter authenticationRateLimitFilter) throws Exception {
+                                             AuthenticationRateLimitFilter authenticationRateLimitFilter,
+                                             PasswordVersionSessionFilter passwordVersionSessionFilter) throws Exception {
         http.addFilterBefore(authenticationRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(passwordVersionSessionFilter, SecurityContextHolderFilter.class)
             .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(cors -> {})
+            .headers(headers -> headers
+                // TLS may terminate at Cloudflare or another trusted edge before the
+                // request reaches Tomcat over HTTP. Spring's HSTS writer suppresses
+                // the header when the origin request is not marked secure. Emit the
+                // policy unconditionally; browsers accept HSTS only from HTTPS
+                // responses, so plain-HTTP responses cannot establish the policy.
+                .addHeaderWriter(new StaticHeadersWriter(
+                    "Strict-Transport-Security", "max-age=31536000; includeSubDomains")))
             .securityContext(context -> context.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
@@ -118,6 +140,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/health", "/actuator/health", "/api/v1/auth/**",
                     "/api/v1/setup/status", "/api/v1/setup/first-admin", "/api/public/branding").permitAll()
+                // Public pages/assets stay inside Spring Security's filter chain so
+                // HSTS and the other security headers are applied before login too.
                 .requestMatchers(publicShellMatchers().toArray(RequestMatcher[]::new)).permitAll()
                 .anyRequest().authenticated());
         return http.build();
