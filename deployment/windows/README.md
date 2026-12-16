@@ -1,106 +1,124 @@
-# Windows laptop deployment — persistent Gmail SMTP
+# Windows laptop deployment — OFFLINE and ONLINE modes
 
-This setup keeps the Gmail App Password outside the repository and outside plaintext
-Windows environment variables. Windows DPAPI encrypts the password for the installing
-Windows user on this laptop. Re-run the installer on another Windows account or machine.
+DLM Pharmacy runs on this Windows laptop and uses the configured PostgreSQL database.
+The application is local in both modes; ONLINE mode adds an optional public HTTPS tunnel.
+The scheduled task uses the mode saved by the installer.
 
-## Configured sender
+## One-time setup
 
-- Sender: aktiwary1111@gmail.com
-- SMTP host: smtp.gmail.com
-- Port: 587
-- STARTTLS: enabled
-- Implicit SSL: disabled
-
-## One-time installation on the laptop
-
-1. Check out this branch/PR and sign in to Windows as the same user that will run DLM Pharmacy.
-2. From File Explorer, open the repository's deployment\windows folder and double-click
-   Install-DlmPharmacyEmail.cmd. You do not need to open PowerShell or enter a command.
-3. Enter the Google App Password at the secure prompt. It is not echoed and is stored as
-   a DPAPI CurrentUser-encrypted file under:
+1. Check out the approved branch and sign in as the Windows user who will run the app.
+2. Configure these Windows **User** environment variables with the connection details for the intended Pharmacy database:
+   - DB_URL (full jdbc:postgresql:// URL)
+   - DB_USERNAME
+   - DB_PASSWORD
+3. Do not use the historical application.yml database defaults. Startup refuses to continue if any of the three explicit values is missing.
+4. Run Install-DlmPharmacyEmail.cmd and enter the Gmail App Password at the secure prompt.
+   The installer stores it as a Windows DPAPI CurrentUser-encrypted file under:
    %LOCALAPPDATA%\DLMPharmacy\secrets\gmail-app-password.dpapi
-4. The installer restricts the secret directory ACL to that Windows user and LocalSystem,
-   persists only non-secret SMTP metadata in the user's environment, and registers the
-   "DLM Pharmacy Backend" scheduled task to start at that user's logon.
+5. The installer registers the "DLM Pharmacy Backend" scheduled task for the current Windows user.
+   It defaults to OFFLINE mode. The secret directory is ACL-restricted to that user and SYSTEM.
 
-The App Password must never be committed, pasted into chat, put in YAML, passed as a
-Task Scheduler argument, or stored as a plaintext environment variable.
+The Gmail App Password must never be committed, pasted into chat, placed in YAML, passed
+as a Task Scheduler argument, or stored as a plaintext environment variable.
 
-## Production startup prerequisites
+## OFFLINE mode (default)
 
-The scheduled task starts the backend with the Spring prod profile. Database settings
-are read from the existing backend/src/main/resources/application.yml defaults when their
-environment variables are absent. Explicit Process, User, or Machine environment values
-override those YAML defaults. No second PostgreSQL password file or duplicate DB
-configuration is required.
+OFFLINE mode:
+- Starts the backend with HTTPS at https://localhost:8081.
+- Does not start Cloudflare, ngrok, localhost.run, or another tunnel.
+- Does not publish a public URL.
+- Keeps the database on the configured PostgreSQL endpoint.
+- Retains production authentication, CSRF, secure HttpOnly SameSite=Strict session cookies,
+  CORS allowlisting and branch-level authorization.
 
-The startup wrapper automatically launches a Cloudflare Quick Tunnel to the local backend
-origin (127.0.0.1:8081), reads the temporary HTTPS hostname issued by Cloudflare, and sets
-the exact CORS allowlist for that run. It derives the trusted proxy settings from the
-loopback-only tunnel-to-backend connection; it does not trust arbitrary client IPs or
-forwarded headers. No manual proxy/CORS environment variables are needed for this
-single-laptop Quick Tunnel topology.
+The first startup creates a localhost certificate using Java keytool, stores its PKCS12
+keystore and DPAPI-encrypted keystore password under %LOCALAPPDATA%\DLMPharmacy\secrets,
+and adds the certificate to the current Windows user's Trusted Root store. This is a
+device-local certificate for localhost/127.0.0.1, not a publicly trusted certificate.
+Use https://localhost:8081 in the browser. Do not share the local certificate or keystore.
 
-The wrapper locates cloudflared.exe in PATH, the deployment\windows folder, Downloads,
-Desktop, or standard install folders. If it is elsewhere, place a copy in
-deployment\windows. Maven and Java 21 must be installed and available on the scheduled
-task's PATH. The installer does not change firewall rules or database schema and does
-not reset or migrate the database. The Quick Tunnel hostname is temporary and may change
-each time the task starts; the wrapper discovers and configures the current hostname
-automatically.
+## ONLINE mode (optional)
 
-The task runs when this Windows user signs in after a restart; it does not configure
-Windows automatic logon. Check task status with:
+ONLINE mode starts a Cloudflare Quick Tunnel to the local HTTPS backend and prints the
+temporary public HTTPS URL. It dynamically adds that exact URL to the CORS allowlist.
+Cloudflare is not required for OFFLINE mode.
 
-   powershell
-   Get-ScheduledTask -TaskName "DLM Pharmacy Backend" | Get-ScheduledTaskInfo
+Quick Tunnel URLs are temporary and can change at every start. The app is reachable remotely
+only while this laptop is powered on, awake, connected to the internet, and the backend and
+tunnel are running. A public tunnel is not a substitute for authentication or authorization.
+The origin connection uses the local self-signed certificate; cloudflared is configured to
+skip origin certificate verification for this loopback-only connection. Public TLS is
+terminated at Cloudflare.
+
+## Select or switch modes
+
+To install/update the scheduled task in OFFLINE mode (the default), run from PowerShell:
+
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode OFFLINE
+
+For ONLINE mode:
+
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode ONLINE
+
+The installer securely prompts for the Gmail App Password again and updates the scheduled
+task and selected mode. Sign out and back in, or restart the task, to apply the selection.
+The task runs at this Windows user's logon; Windows automatic logon is not configured.
+
+Task status:
+
+    Get-ScheduledTask -TaskName "DLM Pharmacy Backend" | Get-ScheduledTaskInfo
 
 Startup log:
 %LOCALAPPDATA%\DLMPharmacy\logs\backend-startup.log
 
-The startup wrapper redacts the exact SMTP password if it appears in process output.
-Cloudflare logs are stored separately under %LOCALAPPDATA%\DLMPharmacy\logs.
-Do not enable Spring mail debug logging in production.
+Cloudflare stdout/stderr logs are stored separately in the same logs directory.
 
-## Rotate the App Password
+## Database safety — mandatory
 
-Run the installer again and enter the newly generated Google App Password. The encrypted
-file is replaced and the scheduled task definition is refreshed. Restart the task after
-rotation:
+Normal Windows startup requires explicit DB_URL, DB_USERNAME and DB_PASSWORD. It never
+falls back to the old database URL or username in application.yml.
 
-   powershell
-   Stop-ScheduledTask -TaskName "DLM Pharmacy Backend" -ErrorAction SilentlyContinue
-   Start-ScheduledTask -TaskName "DLM Pharmacy Backend"
+Flyway is DISABLED by default for this Windows deployment. Startup lists the migration
+scripts present in backend/src/main/resources/db/migration for review and does not apply
+them. This is intentionally fail-closed: the existing database must already have the
+schema expected by this application, including the shared Spring Session tables.
 
-## Required release verification
+Do not set DLM_ALLOW_DATABASE_MIGRATIONS unless all of the following have happened:
+1. Confirm DB_URL points to the intended database and not a live or unrelated database.
+2. Review each migration against the actual schema and Flyway history.
+3. Take and verify a restorable backup.
+4. Explicitly approve the migration operation.
 
-Do not mark email production-ready until all checks below pass on the laptop using the
-real Gmail account and a real recipient mailbox:
+Only then set the Windows User variable DLM_ALLOW_DATABASE_MIGRATIONS=true and restart.
+Remove that variable immediately after the approved migration. Never reset, drop, truncate,
+or seed a populated database. If the schema is not ready while migrations are disabled,
+stop and resolve the migration plan separately; do not bypass this guard.
 
-1. Start the scheduled task and confirm the backend reaches healthy startup.
-2. Use the Forgot Password screen for a test account whose registered email you control;
-   confirm the message arrives in Inbox (check Spam only if absent).
-3. Confirm the reset link/token works once, then a second use is rejected.
-4. Confirm an expired token is rejected (the application currently uses a 30-minute
-   token lifetime).
-5. Complete a password reset, log in with the new password, and confirm the old password
-   no longer works.
-6. Inspect application logs for SMTP credentials, raw reset tokens, and reset URLs. None
-   may appear. Do not share mailbox contents, passwords, or tokens in issue comments.
+Important: the startup script enumerates available migration files; it does not independently
+prove which are pending in your database. Pending/applied status must be checked against
+that database's Flyway history before approval. No laptop database is touched by CI.
 
-PR462 CI previously exercised the reset-token lifecycle and SMTP delivery against Mailpit,
-an isolated test SMTP server. That is not proof of delivery through this real Gmail account.
-This laptop run is the required real-provider acceptance test.
+## Gmail and recovery
 
-## Security note
+Gmail SMTP uses smtp.gmail.com:587 with STARTTLS. The App Password remains DPAPI-encrypted
+at rest and is decrypted only for the backend process. Email delivery requires internet
+connectivity even in OFFLINE application mode. With no internet, local application functions
+can still work but email cannot be delivered until connectivity returns.
 
-The current Windows startup wrapper deliberately reuses the datasource defaults in
-application.yml for this laptop setup. Before exposing the application publicly or
-distributing it, replace the development datasource password with a rotated secret held
-outside source control and configure explicit production datasource environment values.
-Never use the development profile for a public deployment.
+To rotate the Gmail App Password, rerun the installer and enter the new password. The
+encrypted file is replaced and the scheduled task is refreshed.
 
-## CI coverage added in PR463
+## Required laptop acceptance checks
 
-The integration workflow now also forces a synthetic reset token to an expired timestamp in the isolated CI database, verifies the expired token is rejected, and checks both application instance logs for the synthetic SMTP password, reset tokens, and reset-token URLs. These checks do not use the real Gmail App Password or any live Pharmacy database.
+Do not call the deployment production-ready until these checks pass on the laptop:
+1. Start OFFLINE mode and confirm https://localhost:8081 loads without a certificate warning.
+2. Confirm login, branch switching, session persistence, CSRF-protected writes and logout.
+3. Confirm the configured PostgreSQL database and schema are the intended ones.
+4. Confirm startup did not run Flyway unless a separately approved migration was intended.
+5. Start ONLINE mode and verify the printed URL from an external network/device.
+6. Confirm remote login and branch isolation; stop the task and confirm the public URL stops working.
+7. Send a real password-reset or test email to a mailbox you control and confirm delivery.
+8. Inspect logs for passwords, reset tokens and sensitive URLs. None may appear.
+
+CI uses synthetic PostgreSQL fixtures and Mailpit. CI success does not prove laptop database
+safety, real Gmail delivery, local certificate trust, or remote access from your network.
