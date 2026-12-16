@@ -4,6 +4,7 @@ START = (ROOT / "deployment/windows/Start-DlmPharmacy.ps1").read_text(encoding="
 INSTALL = (ROOT / "deployment/windows/Install-DlmPharmacyEmail.ps1").read_text(encoding="utf-8")
 CMD = (ROOT / "deployment/windows/Install-DlmPharmacyEmail.cmd").read_text(encoding="utf-8")
 PROD = (ROOT / "backend/src/main/resources/application-prod.yml").read_text(encoding="utf-8")
+APP = (ROOT / "backend/src/main/resources/application.yml").read_text(encoding="utf-8")
 DOC = (ROOT / "deployment/windows/README.md").read_text(encoding="utf-8")
 checks = [
  ("BOTH is default startup mode", 'else {"BOTH"}' in START),
@@ -28,6 +29,9 @@ checks = [
  ("installer preserves Gmail secret unless rotated", 'RotateGmailPassword' in INSTALL and 'Existing DPAPI-encrypted Gmail App Password retained' in INSTALL),
  ("CMD invokes installer", 'Install-DlmPharmacyEmail.ps1' in CMD),
  ("Flyway remains opt-in in prod profile", 'enabled: ${SPRING_FLYWAY_ENABLED:false}' in PROD),
+ ("default datasource requires explicit DB_URL, DB_USERNAME and DB_PASSWORD", all(x in APP for x in ("url: ${DB_URL}", "username: ${DB_USERNAME}", "password: ${DB_PASSWORD}"))),
+ ("default datasource has no historical PR416 URL or username fallback", "dlm_pharmacy_pr416" not in APP and "dlmclinicflow_pr17_app" not in APP),
+ ("default Flyway is disabled unless explicitly approved", "enabled: ${SPRING_FLYWAY_ENABLED:false}" in APP),
  ("production profile supports local HTTPS", 'enabled: ${SERVER_SSL_ENABLED:false}' in PROD and 'key-store: ${SERVER_SSL_KEY_STORE:}' in PROD),
  ("secure session cookie settings remain", 'secure: true' in PROD and 'http-only: true' in PROD and 'same-site: strict' in PROD),
  ("docs describe same backend/database and migration guard", "same backend" in DOC and "same configured PostgreSQL database" in DOC and "DLM_ALLOW_DATABASE_MIGRATIONS" in DOC),
