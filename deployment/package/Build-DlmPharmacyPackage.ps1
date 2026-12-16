@@ -1,5 +1,5 @@
-$ErrorActionPreference = 'Stop'
 param([string]$Version = '1.0.0', [string]$OutputDirectory = (Join-Path $PSScriptRoot 'artifacts'))
+$ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $backend = Join-Path $root 'backend'
 if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) { throw 'Maven is required on the build machine.' }
