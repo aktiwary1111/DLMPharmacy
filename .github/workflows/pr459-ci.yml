@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [pr459-approved, pr460-security-hardening]
+    branches: [pr459-approved, pr460-security-hardening, pr466-employee-branch-rls-integration-tests]
   workflow_dispatch:
 
 permissions:
