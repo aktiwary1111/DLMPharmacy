@@ -25,6 +25,10 @@ mvn spring-boot:run
 
 Open `http://localhost:8081`. For a new PR416 database, follow `docs/releases/pr-history/PR416-RESET-AND-START.md` and complete the one-time Platform Super Admin setup before sign-in.
 
+## Production deployment
+
+See [PRODUCTION-DEPLOYMENT.md](docs/deployment/PRODUCTION-DEPLOYMENT.md) for the production profile, required secrets, HTTPS, database migration, backup/restore, monitoring, and release gates. Production credentials must be injected by the deployment platform secret manager; never hardcode them in YAML or commit them.
+
 ## Engineering rules
 
 - Every page owns its JavaScript, CSS, state, events, validation and API interactions. Shared code belongs in application core only when genuinely application-wide.
