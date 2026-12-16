@@ -67,16 +67,29 @@ try {
       $cloudflaredPath=if($cloudflared){$cloudflared.Source}elseif($candidates.Count){$candidates[0]}else{$null}
       if(-not $cloudflaredPath){throw "cloudflared.exe was not found."}
       $tunnelOut=Join-Path $logDir "cloudflared.stdout.log";$tunnelErr=Join-Path $logDir "cloudflared.stderr.log"
+      $customHostname=Get-UserSetting "DLM_PUBLIC_HOSTNAME";$namedTunnel=Get-UserSetting "DLM_CLOUDFLARE_TUNNEL_NAME";$credentialsFile=Get-UserSetting "DLM_CLOUDFLARE_CREDENTIALS_FILE"
       Set-Content $tunnelOut "" -Encoding UTF8;Set-Content $tunnelErr "" -Encoding UTF8
-      $tunnelProcess=Start-Process -FilePath $cloudflaredPath -ArgumentList @("tunnel","--no-autoupdate","--url","https://127.0.0.1:8081","--no-tls-verify") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
-      for($attempt=0;$attempt -lt 60;$attempt++){
-        Start-Sleep -Seconds 1
-        if($tunnelProcess.HasExited){throw "Cloudflare tunnel exited before issuing a URL."}
-        $output=(Get-Content $tunnelOut -Raw -ErrorAction SilentlyContinue)+[Environment]::NewLine+(Get-Content $tunnelErr -Raw -ErrorAction SilentlyContinue)
-        $match=[regex]::Match($output,"https://[a-z0-9-]+\.trycloudflare\.com")
-        if($match.Success){$publicOrigin=$match.Value;break}
+      if($customHostname){
+        if($customHostname -notmatch "^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"){throw "DLM_PUBLIC_HOSTNAME must be a fully-qualified DNS hostname."}
+        if(-not $namedTunnel -or -not $credentialsFile -or -not (Test-Path $credentialsFile)){throw "Custom hostname requires DLM_CLOUDFLARE_TUNNEL_NAME and DLM_CLOUDFLARE_CREDENTIALS_FILE."}
+        $tunnelConfig=Join-Path $secretDir "cloudflared-config.yml"
+        $configLines=@("tunnel: $namedTunnel","credentials-file: `"$credentialsFile`"","ingress:","  - hostname: $customHostname","    service: https://127.0.0.1:8081","    originRequest:","      noTLSVerify: true","  - service: http_status:404")
+        Set-Content -Path $tunnelConfig -Value $configLines -Encoding UTF8
+        $tunnelProcess=Start-Process -FilePath $cloudflaredPath -ArgumentList @("tunnel","--no-autoupdate","--config",$tunnelConfig,"run",$namedTunnel) -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
+        Start-Sleep -Seconds 2
+        if($tunnelProcess.HasExited){throw "Cloudflare named tunnel exited. Check tunnel name, credentials and DNS route."}
+        $publicOrigin="https://$customHostname"
+      } else {
+        $tunnelProcess=Start-Process -FilePath $cloudflaredPath -ArgumentList @("tunnel","--no-autoupdate","--url","https://127.0.0.1:8081","--no-tls-verify") -PassThru -WindowStyle Hidden -RedirectStandardOutput $tunnelOut -RedirectStandardError $tunnelErr
+        for($attempt=0;$attempt -lt 60;$attempt++){
+          Start-Sleep -Seconds 1
+          if($tunnelProcess.HasExited){throw "Cloudflare tunnel exited before issuing a URL."}
+          $output=(Get-Content $tunnelOut -Raw -ErrorAction SilentlyContinue)+[Environment]::NewLine+(Get-Content $tunnelErr -Raw -ErrorAction SilentlyContinue)
+          $match=[regex]::Match($output,"https://[a-z0-9-]+\.trycloudflare\.com")
+          if($match.Success){$publicOrigin=$match.Value;break}
+        }
+        if(-not $publicOrigin){throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds."}
       }
-      if(-not $publicOrigin){throw "Cloudflare Quick Tunnel did not issue a URL within 60 seconds."}
       $env:DLM_TRUSTED_PROXY_PATTERN="127\.0\.0\.1";$env:DLM_TRUSTED_PROXY_ADDRESSES="127.0.0.1"
       "[$(Get-Date -Format o)] $Mode mode. Public HTTPS origin: $publicOrigin" | Add-Content $logPath
       Write-Host "DLM Pharmacy remote URL: $publicOrigin"
