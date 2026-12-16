@@ -83,7 +83,7 @@ checks = [
     ("shared session schema is additive and idempotent", "CREATE TABLE IF NOT EXISTS spring_session (" in session_migration and "CREATE TABLE IF NOT EXISTS spring_session_attributes" in session_migration),
     ("fresh schema includes shared session tables", "CREATE TABLE IF NOT EXISTS spring_session (" in schema and "CREATE TABLE IF NOT EXISTS spring_session_attributes" in schema),
     ("CI applies the additive shared-session migration before app startup", "PR462_SHARED_SESSION_STORE.sql" in pr_workflow),
-    ("CI verifies public TLS 1.2/1.3 and HSTS through an ephemeral SSH HTTPS tunnel", "localhost.run" in pr_workflow and "-R 80:127.0.0.1:8085 localhost.run" in pr_workflow and "--tls-max 1.2" in pr_workflow and "--tls-max 1.3" in pr_workflow and "strict-transport-security:" in pr_workflow.lower()),
+    ("CI verifies public TLS 1.2/1.3 and HSTS through an ephemeral SSH HTTPS tunnel", "localhost.run" in pr_workflow and "-R 80:127.0.0.1:8085 nokey@localhost.run" in pr_workflow and "--tls-max 1.2" in pr_workflow and "--tls-max 1.3" in pr_workflow and "strict-transport-security:" in pr_workflow.lower()),
     ("real deployment HTTPS check is manual-input-only and does not reuse stale repository variables", "inputs.staging_url" in pr_workflow and "vars.DLM_STAGING_HTTPS_URL" not in pr_workflow),
     ("production JSESSIONID cookie name is explicit", "name: JSESSIONID" in prod),
     ("authenticated principal is serializable for JDBC session storage", "implements UserDetails, java.io.Serializable" in principal),
