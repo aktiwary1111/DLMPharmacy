@@ -278,10 +278,16 @@ jobs:
                 TUNNEL_IP="$(getent ahostsv4 "$QUICK_TUNNEL_HOST" 2>/dev/null | awk 'NR==1 {print $1}' || true)"
                 if [ -z "$TUNNEL_IP" ]; then
                   DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 2 --max-time 4 \
-                    --resolve cloudflare-dns.com:443:1.1.1.1 \
-                    -H 'accept: application/dns-json' \
-                    "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
+                    --resolve dns.google:443:8.8.8.8 \
+                    "https://dns.google/resolve?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
                   TUNNEL_IP="$(printf '%s' "$DNS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' 2>/dev/null || true)"
+                  if [ -z "$TUNNEL_IP" ]; then
+                    DNS_JSON="$(curl --silent --show-error --fail --connect-timeout 2 --max-time 4 \
+                      --resolve cloudflare-dns.com:443:1.1.1.1 \
+                      -H 'accept: application/dns-json' \
+                      "https://cloudflare-dns.com/dns-query?name=$QUICK_TUNNEL_HOST&type=A" 2>&1 || true)"
+                    TUNNEL_IP="$(printf '%s' "$DNS_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next((a["data"] for a in d.get("Answer",[]) if a.get("type")==1), ""))' 2>/dev/null || true)"
+                  fi
                 fi
                 if [ -n "$TUNNEL_IP" ]; then break; fi
                 echo "Tunnel DNS not published yet (attempt $dns_attempt/30): $QUICK_TUNNEL_HOST"
