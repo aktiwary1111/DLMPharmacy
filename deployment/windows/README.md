@@ -33,6 +33,24 @@ Never commit, paste into chat, put in YAML, or store the Gmail App Password in p
 The laptop must remain powered on and awake for remote access. Remote users still require
 normal authentication, branch authorization, CSRF protection and session controls.
 
+## Your own hostname (optional)
+
+The default BOTH mode uses a temporary trycloudflare.com URL. When you own a domain, use
+a Cloudflare-managed DNS zone and a named Cloudflare Tunnel for a stable hostname. You will
+not need to change the backend code or database connection.
+
+1. Add your domain to Cloudflare and activate its DNS/nameservers.
+2. Create a named tunnel in Cloudflare Zero Trust and download its credentials JSON to this laptop.
+3. Route the hostname (for example pharmacy.example.com) to that named tunnel using the Cloudflare DNS route command or dashboard. Do not expose port 8081 directly.
+4. Run the installer with the hostname, tunnel name and credentials-file path:
+
+       .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode BOTH -PublicHostname "pharmacy.example.com" -CloudflareTunnelName "dlm-pharmacy" -CloudflareCredentialsFile "$env:USERPROFILE\.cloudflared\TUNNEL-UUID.json"
+
+The startup script then uses the named tunnel and adds the exact https:// hostname to CORS.
+If no custom hostname is supplied, BOTH continues using a temporary Quick Tunnel URL.
+If the named tunnel is misconfigured, BOTH keeps local HTTPS available and logs the remote failure.
+Keep the tunnel credentials JSON private; never commit it.
+
 ## OFFLINE mode
 
 Starts local HTTPS at https://localhost:8081. Does not start Cloudflare or publish a URL.
