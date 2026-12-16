@@ -134,6 +134,15 @@ jobs:
               server_name localhost;
               ssl_certificate /etc/nginx/tls/localhost.crt;
               ssl_certificate_key /etc/nginx/tls/localhost.key;
+              location ^~ /__node2/ {
+                rewrite ^/__node2/(.*)$ /$1 break;
+                proxy_pass http://127.0.0.1:8082;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Host $host;
+              }
               location / {
                 proxy_pass http://127.0.0.1:8081;
                 proxy_http_version 1.1;
@@ -189,3 +198,4 @@ jobs:
         run: |
           docker rm -f pr460-https || true
           if [ -f /tmp/pr460-app.pid ]; then kill "$(cat /tmp/pr460-app.pid)" || true; fi
+          if [ -f /tmp/pr460-app2.pid ]; then kill "$(cat /tmp/pr460-app2.pid)" || true; fi
