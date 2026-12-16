@@ -51,7 +51,10 @@ jobs:
       DLM_BILL_EMAIL_SMTP_PASSWORD: ci-test-smtp-password
       DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
       DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
       DLM_CORS_ALLOWED_ORIGINS: https://localhost
+      DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
+      DLM_TRUSTED_PROXY_PATTERN: 127\\.0\\.0\\.1
       SPRING_PROFILES_ACTIVE: prod
     steps:
       - name: Check out PR source
@@ -69,8 +72,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: verification/pr460/e2e/package-lock.json
 
       - name: Install PostgreSQL client and OpenSSL
         run: sudo apt-get update && sudo apt-get install -y postgresql-client openssl
@@ -80,8 +81,8 @@ jobs:
           PGPASSWORD: ${{ env.DB_PASSWORD }}
         run: |
           pg_isready -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_user, count(*) AS created_tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
+          psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+          psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_user, count(*) AS created_tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 
       - name: Run backend Maven verification
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify

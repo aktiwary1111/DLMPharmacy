@@ -92,7 +92,7 @@ public class PharmacyBusinessAdminController {
   /** Updates employee identity and linked role/branch access atomically. */
   @PutMapping("/employees/{employeeId}") @Transactional
   public Map<String,Object> updateEmployeeWithAccount(@PathVariable long employeeId,@RequestBody Map<String,Object> m,HttpServletRequest r){
-    admin(r);long business=businessScopeId(r);
+    admin(r);long activeBranchId=context.activeBranchId(r);context.requireBranchOperate(r,activeBranchId);long business=businessScopeId(r);
     Map<String,Object> employee;
     try{employee=db.queryForMap("SELECT e.id,e.login_user_id FROM pharmacy_staff e LEFT JOIN app_users u ON u.id=e.login_user_id WHERE e.id=? AND (u.business_id=? OR (u.id IS NULL AND ?=TRUE))",employeeId,business,context.isPlatformSuperAdmin(r));}catch(org.springframework.dao.EmptyResultDataAccessException ex){throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Employee not found in this business.");}
     Object rawRoles=m.get("roleCodes"),rawBranches=m.get("branchIds");
@@ -112,7 +112,7 @@ public class PharmacyBusinessAdminController {
 
   @PutMapping("/employees/{employeeId}/password-reset") @Transactional
   public Map<String,Object> resetEmployeePassword(@PathVariable long employeeId,@RequestBody Map<String,Object> m,HttpServletRequest r){
-    admin(r); String password=s(m,"temporaryPassword",""); if(password.length()<12)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Temporary password must contain at least 12 characters.");
+    admin(r); long activeBranchId=context.activeBranchId(r); context.requireBranchOperate(r,activeBranchId); String password=s(m,"temporaryPassword",""); if(password.length()<12)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Temporary password must contain at least 12 characters.");
     int changed=db.update("UPDATE app_users u SET password_hash=?,password_change_required=TRUE,updated_at=CURRENT_TIMESTAMP FROM pharmacy_staff e WHERE e.id=? AND e.login_user_id=u.id AND u.business_id=?",passwords.encode(password),employeeId,businessScopeId(r));
     if(changed!=1)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Employee login account not found."); return Map.of("reset",true,"passwordChangeRequired",true);
   }
