@@ -23,7 +23,7 @@ backend_start = BACKEND_START.read_text(encoding="utf-8")
 
 check("normal datasource password is mandatory environment injection", re.search(r"password:\s*\$\{DB_PASSWORD\}\s*$", app, re.M) is not None and re.search(r"password:\s*\$\{DB_PASSWORD:", app) is None)
 check("normal datasource URL requires explicit DB_URL with no historical fallback", re.search(r"url:\s*\$\{DB_URL\}\s*$", app, re.M) is not None and re.search(r"url:\s*\$\{DB_URL:[^}]+\}", app) is None)
-check("normal datasource username requires explicit DB_USERNAME with no historical fallback", re.search(r"username:\\s*\\$\\{DB_USERNAME\\}\\s*$", app, re.M) is not None and re.search(r"username:\\s*\\$\\{DB_USERNAME:[^}]+\\}", app) is None)
+check("normal datasource username requires explicit DB_USERNAME with no historical fallback", re.search(r"username:\s*\$\{DB_USERNAME\}\s*$", app, re.M) is not None and re.search(r"username:\s*\$\{DB_USERNAME:[^}]+\}", app) is None)
 check("Flyway is disabled by default unless explicitly enabled for an approved migration", re.search(r"flyway:\s*\n\s+enabled:\s+\$\{SPRING_FLYWAY_ENABLED:false\}", app) is not None)
 check("normal datasource contains no committed password fallback", re.search(r"password:\s*[^\n]*\$\{DB_PASSWORD:[^}]+\}", app) is None)
 check("normal SQL initialization is disabled", re.search(r"sql:\s*\n\s+init:\s*\n\s+mode:\s*never", app) is not None and "schema-locations:" not in app)
