@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([string]$SenderEmail = "aktiwary1111@gmail.com")
+param(
+    [string]$SenderEmail = "aktiwary1111@gmail.com",
+    [ValidateSet("OFFLINE","ONLINE")]
+    [string]$Mode = "OFFLINE"
+)
 $ErrorActionPreference = "Stop"
 if (-not $env:LOCALAPPDATA) { throw "LOCALAPPDATA is unavailable. Run from the target Windows account." }
 if ($SenderEmail -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { throw "Invalid sender email." }
@@ -22,18 +26,14 @@ $propagation = [System.Security.AccessControl.PropagationFlags]::None
 $allow = [System.Security.AccessControl.AccessControlType]::Allow
 $userRule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, "FullControl", $inheritance, $propagation, $allow)
 $systemRule = New-Object System.Security.AccessControl.FileSystemAccessRule("SYSTEM", "FullControl", $inheritance, $propagation, $allow)
-$acl.AddAccessRule($userRule)
-$acl.AddAccessRule($systemRule)
+$acl.AddAccessRule($userRule); $acl.AddAccessRule($systemRule)
 Set-Acl -Path $secretDir -AclObject $acl
-
-# Apply a file-specific protected ACL rather than reusing directory inheritance flags.
 $fileAcl = Get-Acl $secretPath
 $fileAcl.SetAccessRuleProtection($true, $false)
 foreach ($rule in @($fileAcl.Access)) { [void]$fileAcl.RemoveAccessRule($rule) }
 $fileUserRule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, "FullControl", $allow)
 $fileSystemRule = New-Object System.Security.AccessControl.FileSystemAccessRule("SYSTEM", "FullControl", $allow)
-$fileAcl.AddAccessRule($fileUserRule)
-$fileAcl.AddAccessRule($fileSystemRule)
+$fileAcl.AddAccessRule($fileUserRule); $fileAcl.AddAccessRule($fileSystemRule)
 Set-Acl -Path $secretPath -AclObject $fileAcl
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SENDER", $SenderEmail, "User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_HOST", "smtp.gmail.com", "User")
@@ -41,6 +41,7 @@ Set-Acl -Path $secretPath -AclObject $fileAcl
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_STARTTLS", "true", "User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_SSL", "false", "User")
 [Environment]::SetEnvironmentVariable("DLM_BILL_EMAIL_SMTP_PASSWORD_FILE", $secretPath, "User")
+[Environment]::SetEnvironmentVariable("DLM_START_MODE", $Mode, "User")
 $taskName = "DLM Pharmacy Backend"
 $powerShell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 $arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $startScript + '"'
@@ -50,7 +51,6 @@ $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 2) -ExecutionTimeLimit ([TimeSpan]::Zero)
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings
 Register-ScheduledTask -TaskName $taskName -InputObject $task -Force | Out-Null
-Write-Host "Persistent Gmail SMTP saved for $SenderEmail."
-Write-Host "Secret encrypted with Windows DPAPI under $secretDir; it is not stored in Git or plaintext environment variables."
-Write-Host "Scheduled task '$taskName' will start the backend when this Windows user signs in."
-Write-Host "The startup task will discover the Cloudflare Quick Tunnel URL and configure proxy/CORS settings automatically."
+Write-Host "Gmail App Password encrypted with Windows DPAPI; no password is stored in Git or plaintext environment variables."
+Write-Host "Scheduled task '$taskName' will start in $Mode mode at this Windows user's logon."
+Write-Host "Switch modes by rerunning this installer with -Mode OFFLINE or -Mode ONLINE."
