@@ -93,11 +93,17 @@ public class BranchDatabaseContextFilter extends OncePerRequestFilter {
         }
     }
 
-    private boolean isBranchlessEndpoint(String path) {
+    static boolean isBranchlessEndpoint(String path) {
         return path.startsWith("/api/v1/auth/")
             || path.startsWith("/api/v1/setup/")
             || path.equals("/api/v1/context/branches")
-            || path.startsWith("/api/v1/pharmacy/business-admin/")
+            || path.equals("/api/v1/pharmacy/business-admin/business")
+            || path.equals("/api/v1/pharmacy/business-admin/branches")
+            || path.startsWith("/api/v1/pharmacy/business-admin/branches/")
+            || path.equals("/api/v1/pharmacy/business-admin/gst")
+            || path.startsWith("/api/v1/pharmacy/business-admin/gst/")
+            || path.equals("/api/v1/pharmacy/business-admin/admin-users")
+            || path.startsWith("/api/v1/pharmacy/business-admin/admin-users/")
             || path.equals("/api/v1/health")
             || path.equals("/api/public/branding");
     }

@@ -114,7 +114,9 @@ jobs:
           END $$;
           SQL
       - name: Verify production security configuration contracts
-        run: python3 verification/pr460/test_production_profile.py
+        run: |
+          python3 verification/pr460/test_production_profile.py
+          python3 verification/pr459/test_database_startup_safety.py
       - name: Configure resilient Maven Central mirror
         run: |
           mkdir -p "$HOME/.m2"

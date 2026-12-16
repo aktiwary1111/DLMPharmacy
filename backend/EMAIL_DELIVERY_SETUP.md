@@ -1,48 +1,31 @@
-# DLM Pharmacy email delivery
+# DLMClinicFlow bill email delivery setup — PR-179
 
-## Windows laptop deployment
+## SMTP settings
 
-For the persistent Windows laptop deployment, use the DPAPI-protected setup in
-[deployment/windows/README.md](../deployment/windows/README.md).
+SMTP configuration is read from environment-backed Spring properties in `src/main/resources/application.yml`. Credentials are not stored in Java source, YAML, the database, or the browser.
 
-The one-time installer:
-- asks for the Gmail App Password without echoing it;
-- encrypts it with Windows DPAPI for the current Windows user;
-- stores the encrypted secret outside the repository;
-- persists only non-secret SMTP metadata; and
-- registers the backend to start at that user's Windows logon.
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `DLM_BILL_EMAIL_SMTP_HOST` | `smtp.gmail.com` | SMTP server |
+| `DLM_BILL_EMAIL_SMTP_PORT` | `587` | SMTP port |
+| `DLM_BILL_EMAIL_SENDER` | `krishnanand37@gmail.com` | Sender account |
+| `DLM_BILL_EMAIL_SMTP_PASSWORD` | *(empty; required)* | SMTP/Gmail App Password |
+| `DLM_BILL_EMAIL_SMTP_STARTTLS` | `true` | Enable STARTTLS |
+| `DLM_BILL_EMAIL_SMTP_SSL` | `false` | Enable implicit SSL instead, if supported by provider |
 
-Configured Gmail sender: aktiwary1111@gmail.com
-SMTP host: smtp.gmail.com
-SMTP port: 587
-STARTTLS: true
-Implicit SSL: false
+## Local setup on Windows PowerShell
 
-Do not set the real App Password in a plaintext PowerShell command, application YAML,
-the database, source control, Task Scheduler arguments, or chat. Do not enable JavaMail
-debug logging in production.
+Use the sender account's **Google App Password**, not the normal account password. Set it in the same terminal used to start Spring Boot:
 
-## Spring environment contract
+```powershell
+$env:DLM_BILL_EMAIL_SMTP_PASSWORD = "YOUR_GMAIL_APP_PASSWORD"
+$env:DLM_BILL_EMAIL_SENDER = "your-sender@gmail.com"
+cd backend
+mvn spring-boot:run
+```
 
-The backend reads these environment-backed Spring properties:
+The environment variable is not committed. If Spring Boot is started from an IDE, configure the variables in that run configuration instead. Restart the backend after changing configuration.
 
-| Variable | Purpose |
-|---|---|
-| DLM_BILL_EMAIL_SMTP_HOST | SMTP host |
-| DLM_BILL_EMAIL_SMTP_PORT | SMTP port |
-| DLM_BILL_EMAIL_SENDER | Sender account |
-| DLM_BILL_EMAIL_SMTP_PASSWORD | SMTP/Gmail App Password; process environment only |
-| DLM_BILL_EMAIL_SMTP_STARTTLS | Enable STARTTLS |
-| DLM_BILL_EMAIL_SMTP_SSL | Enable implicit SSL |
+When the password is absent, the email endpoint returns HTTP 503 with an explicit setup message. Once configured, delivery failures return an explicit error instead of a success toast. Email with PDF/JPG attaches the generated file; Text sends only the message body.
 
-For non-Windows deployments, supply the password from the platform's secret manager and
-inject it only into the backend process at runtime. Never commit a real secret.
-
-## Production acceptance
-
-A successful build or Mailpit CI test does not prove delivery through Gmail. Before
-marking email production-ready, test a real forgot-password email to a controlled mailbox,
-confirm the 30-minute token expiry and single-use behavior, complete a password reset,
-verify the old password is rejected, and inspect backend logs for SMTP credentials,
-reset tokens, or reset-token URLs. See the Windows deployment README for the full
-laptop acceptance checklist.
+**Do not put a real app password into source files or commit it to Git.** For shared/production use, prefer the deployment's secret manager.
