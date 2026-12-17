@@ -170,7 +170,8 @@ try {
     } else { Write-Host "DLM Pharmacy BOTH mode: local/LAN HTTPS available; remote tunnel unavailable" }
   }
   $hostCert=New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($https.Certificate)
-  Write-Host "LAN certificate: $($https.Certificate) (SHA-1 thumbprint: $($hostCert.Thumbprint)). Verify this thumbprint out-of-band before workstation trust."
+  $certSha256=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($hostCert.RawData)).Replace("-","")
+  Write-Host "LAN certificate: $($https.Certificate) (SHA-256: $certSha256). Verify this fingerprint out-of-band before workstation trust."
   if($publicOrigin){
     # The Quick Tunnel hostname is known only after the first healthy backend starts.
     # Restart the same backend process once with the exact remote CORS origin; never run two instances concurrently.
