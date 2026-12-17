@@ -47,6 +47,20 @@ require("-- PR468 WP1 F-058–F-080 + F-080A:" in schema,
 require("CREATE TABLE IF NOT EXISTS dlm_schema_migrations" in schema
         and "VALUES ('PR468', 'APPLIED')" in schema,
         "fresh-install schema records PR468 as applied for the startup readiness gate")
+
+migration_utility = (ROOT / "scripts/Apply-PR468-Migration.ps1").read_text()
+require("has_schema_privilege(current_user,'public','USAGE')" in migration_utility
+        and "has_schema_privilege(current_user,'public','CREATE')" in migration_utility,
+        "migration utility preflights schema USAGE and CREATE privileges")
+require("pg_get_userbyid(c.relowner)=current_user" in migration_utility
+        and "must own public.pharmacy_medicines" in migration_utility,
+        "migration utility requires ownership of the altered medicine table or superuser")
+require("has_table_privilege(current_user,'public.pharmacy_staff','REFERENCES')" in migration_utility
+        and "has_table_privilege(current_user,'public.medicine_catalogue_ingredients','SELECT')" in migration_utility,
+        "migration utility preflights referenced-table and catalogue-read privileges")
+require("if ($id.Count -ne 8" in migration_utility
+        and "if ($LASTEXITCODE -ne 0)" in migration_utility,
+        "migration utility validates complete privilege preflight response and psql exit status")
 require("branch_available_quantity" in controller and "pharmacy_stock_blocks" in controller,
         "substitute stock quantity is branch-RLS scoped and subtracts active blocked quantities")
 
