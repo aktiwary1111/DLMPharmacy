@@ -1,11 +1,13 @@
 # DLM Pharmacy — Locked Requirements & Feature Completion Checklist
 
+> **Authoritative source:** [DLM Pharmacy — Locked Product Requirements & Delivery Checklist](DLM_Pharmacy_Locked_Requirements_and_Checklist.md). This short document is retained as a navigation summary only. The detailed Markdown file is the single source of truth for the complete Feature ID register, product-area checklists, architecture, API catalogue, data model, decisions and readiness gates. The 17 product areas were approved on 2026-12-18; individual Feature IDs remain Pending until separately selected and approved.
+
 **Status:** Approved product scope baseline (product-owner approval: 2026-12-18). The 17 product areas are approved as the DLM Pharmacy scope; individual features still require explicit selection, acceptance criteria, validation evidence, and user acceptance before being marked complete.
 **Purpose:** Keep delivery focused on the agreed DLM Pharmacy product. Work through the checklist one approved feature at a time; do not add unrelated scope.
 
 ## 1. Requirement lock rules
 
-1. This document is the project scope baseline. The 17 product areas below define the planned product boundary.
+1. The detailed linked Markdown document is the project scope baseline; this short file is a navigation summary only. The 17 product areas below define the planned product boundary.
 2. A listed item is not automatically approved for implementation. Record an explicit decision: **Approved**, **Deferred**, or **Rejected**.
 3. Implement only the next feature or cohesive slice explicitly selected and approved by the product owner.
 4. Do not silently add, remove, reinterpret, split, or combine requirements. Preserve Feature IDs and traceability.
