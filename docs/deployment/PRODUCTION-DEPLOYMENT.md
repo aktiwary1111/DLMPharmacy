@@ -109,3 +109,6 @@ DLM Pharmacy has exactly two managed database environments: **DEVELOPMENT** and 
 
 The PR468 medicine-family/variant and F-134 migration remains additive and must preserve medicine, batch, purchase, sales, stock, ledger and audit data.
 
+
+- The historical `scripts/pr416-reset-create-database.sql` file is retired and replaced by a fail-closed exception; it no longer drops or creates any database. Do not execute it as a provisioning step.
+- The development reset helper requires dedicated local reset-admin credentials separate from the application role. Never inject production secrets into development scripts.
