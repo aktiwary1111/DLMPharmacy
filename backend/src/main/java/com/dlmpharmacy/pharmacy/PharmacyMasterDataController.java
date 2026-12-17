@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -443,6 +444,101 @@ public class PharmacyMasterDataController {
         return name.trim().replaceFirst("(?i)^(mr\\.?|mrs\\.?|ms\\.?|miss|dr\\.?|prof\\.?|master|smt\\.?)\\s*", "")
             .toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
+
+    // PR468 WP1: normalized dosage-form and strength reference masters.
+    @GetMapping("/medicine-masters/dosage-forms")
+    public List<Map<String,Object>> dosageFormMaster() {
+        return db.queryForList("SELECT id,form_code,form_name FROM medicine_dosage_forms WHERE active=TRUE ORDER BY form_name");
+    }
+    @GetMapping("/medicine-masters/strengths")
+    public List<Map<String,Object>> strengthMaster() {
+        return db.queryForList("SELECT id,strength_code,display_name FROM medicine_strengths WHERE active=TRUE ORDER BY display_name");
+    }
+    @GetMapping("/medicine-masters/families")
+    public List<Map<String,Object>> medicineFamilies(@RequestParam(required=false) String q) {
+        String term=q==null?"":q.trim();
+        return db.queryForList("SELECT id,family_name,brand_name,manufacturer,generic_name,active_ingredient_signature FROM medicine_families WHERE active=TRUE AND (?='' OR family_name ILIKE '%'||?||'%' OR COALESCE(brand_name,'') ILIKE '%'||?||'%') ORDER BY family_name LIMIT 300",term,term,term);
+    }
+
+    private long requireDispensingPharmacist(Principal principal) {
+        if(principal==null || principal.getName()==null || principal.getName().isBlank())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"An authenticated dispensing pharmacist must approve this alternative.");
+        List<Map<String,Object>> staff=db.queryForList(
+            "SELECT s.id FROM pharmacy_staff s JOIN app_users u ON u.id=s.login_user_id WHERE u.username=? AND u.active=TRUE AND s.active=TRUE AND s.is_dispensing_pharmacist=TRUE",
+            principal.getName());
+        if(staff.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only an authenticated dispensing pharmacist can approve medicine alternatives.");
+        return ((Number)staff.get(0).get("id")).longValue();
+    }
+
+    private String activeCompositionSignature(long medicineId) {
+        List<Map<String,Object>> rows=db.queryForList(
+            "SELECT lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')) AS ingredient_name, " +
+            "COALESCE(i.strength_value::text,'') AS strength_value, lower(COALESCE(i.strength_unit_code,'')) AS strength_unit " +
+            "FROM pharmacy_medicines m JOIN medicine_catalogue_ingredients i ON i.catalogue_id=m.catalogue_id " +
+            "WHERE m.id=? AND i.ingredient_role='ACTIVE' ORDER BY 1,2,3",medicineId);
+        if(rows.isEmpty()) return null;
+        return rows.stream().map(r->r.get("ingredient_name")+"|"+r.get("strength_value")+"|"+r.get("strength_unit"))
+            .collect(java.util.stream.Collectors.joining(";"));
+    }
+
+    @GetMapping("/medicines/{id}/substitutes")
+    public List<Map<String,Object>> medicineSubstitutes(@PathVariable long id) {
+        if(!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=?",id))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Medicine not found");
+        return db.queryForList(
+            "SELECT l.id AS link_id,l.substitute_type,l.approval_status,l.reason,l.active,l.created_at,l.approved_at,"+
+            "m.id AS medicine_id,m.medicine_name,m.brand_name,m.generic_name,m.strength,m.dosage_form,m.sku,m.active AS medicine_active,"+
+            "COALESCE((SELECT SUM(b.quantity_on_hand) FROM pharmacy_stock_batches b WHERE b.medicine_id=m.id AND b.expiry_date>CURRENT_DATE),0) AS available_quantity "+
+            "FROM medicine_substitute_links l JOIN pharmacy_medicines m ON m.id=l.substitute_medicine_id "+
+            "WHERE l.medicine_id=? ORDER BY l.substitute_type,m.medicine_name",id);
+    }
+
+    @PostMapping("/medicines/{id}/substitutes") @Transactional
+    public Map<String,Object> createMedicineSubstitute(@PathVariable long id,@RequestBody Map<String,Object> r) {
+        long target;
+        try { target=Long.parseLong(required(r,"substituteMedicineId")); }
+        catch(NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"substituteMedicineId must be a valid medicine ID"); }
+        if(id==target) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A medicine cannot be linked as its own substitute.");
+        if(!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=? AND active=TRUE",id) ||
+           !exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=? AND active=TRUE",target))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Both source and substitute medicines must exist and be active.");
+        String type=defaultValue(r,"substituteType","SAME_COMPOSITION").trim().toUpperCase(java.util.Locale.ROOT);
+        if(!List.of("SAME_COMPOSITION","THERAPEUTIC_ALTERNATIVE").contains(type))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported substitute type.");
+        if(type.equals("SAME_COMPOSITION")) {
+            String sourceSignature=activeCompositionSignature(id), targetSignature=activeCompositionSignature(target);
+            if(sourceSignature==null || targetSignature==null || !sourceSignature.equals(targetSignature))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Same-composition mapping requires matching structured active ingredients and strengths. Use Therapeutic Alternative for a different composition.");
+            Map<String,Object> a=db.queryForMap("SELECT lower(COALESCE(dosage_form,'')) AS form,lower(COALESCE(route_of_administration,'')) AS route FROM pharmacy_medicines WHERE id=?",id);
+            Map<String,Object> b=db.queryForMap("SELECT lower(COALESCE(dosage_form,'')) AS form,lower(COALESCE(route_of_administration,'')) AS route FROM pharmacy_medicines WHERE id=?",target);
+            if(!java.util.Objects.equals(a.get("form"),b.get("form")) || !java.util.Objects.equals(a.get("route"),b.get("route")))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Same-composition mapping also requires the same dosage form and route.");
+        }
+        if(exists("SELECT COUNT(*) FROM medicine_substitute_links WHERE medicine_id=? AND substitute_medicine_id=?",id,target))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"This substitute relationship already exists.");
+        long linkId=insert("INSERT INTO medicine_substitute_links(medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,created_by_staff_id) VALUES(?,?,?,'PENDING',?,NULL) RETURNING id",
+            id,target,type,value(r,"reason"));
+        db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,'CREATED',?::jsonb)",
+            linkId,"{\"medicineId\":"+id+",\"substituteMedicineId\":"+target+",\"substituteType\":\""+type+"\"}");
+        return db.queryForMap("SELECT id AS link_id,medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,active,created_at FROM medicine_substitute_links WHERE id=?",linkId);
+    }
+
+    @PutMapping("/medicines/{id}/substitutes/{linkId}/approval") @Transactional
+    public Map<String,Object> approveMedicineSubstitute(@PathVariable long id,@PathVariable long linkId,
+            @RequestBody Map<String,Object> r,Principal principal) {
+        long pharmacistId=requireDispensingPharmacist(principal);
+        String decision=defaultValue(r,"decision","APPROVE").trim().toUpperCase(java.util.Locale.ROOT);
+        if(!List.of("APPROVE","REJECT").contains(decision))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be APPROVE or REJECT.");
+        int changed=db.update("UPDATE medicine_substitute_links SET approval_status=?,approved_by_staff_id=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND medicine_id=? AND substitute_type='THERAPEUTIC_ALTERNATIVE' AND approval_status='PENDING' AND active=TRUE",
+            decision.equals("APPROVE")?"APPROVED":"REJECTED",pharmacistId,linkId,id);
+        if(changed==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Only a pending therapeutic alternative for this medicine can be approved or rejected.");
+        db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,?,?::jsonb)",
+            linkId,decision.equals("APPROVE")?"PHARMACIST_APPROVED":"PHARMACIST_REJECTED",
+            "{\"sourceMedicineId\":"+id+",\"pharmacistStaffId\":"+pharmacistId+"}");
+        return db.queryForMap("SELECT id AS link_id,medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,active,approved_by_staff_id,approved_at FROM medicine_substitute_links WHERE id=?",linkId);
+    }
+
     private long insert(String sql,Object... args) { return db.queryForObject(sql,Long.class,args); }
     private boolean exists(String sql,Object... args) { return db.queryForObject(sql,Long.class,args) > 0L; }
     private static String required(Map<String,Object> r,String key) { String v=value(r,key); if(v==null||v.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,key+" is required"); return v; }
