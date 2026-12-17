@@ -44,6 +44,9 @@ require("DROP TABLE" not in migration.upper() and "TRUNCATE " not in migration.u
         "migration contains no destructive table/data operation")
 require("-- PR468 WP1 F-058–F-080 + F-080A:" in schema,
         "fresh-install schema mirrors the PR468 additions")
+require("CREATE TABLE IF NOT EXISTS dlm_schema_migrations" in schema
+        and "VALUES ('PR468', 'APPLIED')" in schema,
+        "fresh-install schema records PR468 as applied for the startup readiness gate")
 require("branch_available_quantity" in controller and "pharmacy_stock_blocks" in controller,
         "substitute stock quantity is branch-RLS scoped and subtracts active blocked quantities")
 
