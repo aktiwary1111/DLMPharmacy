@@ -69,3 +69,8 @@ PR468 combines WP1 F-058–F-080 (medicine family, variant, normalized dosage-fo
 - the owner tests the branch in the real local development environment and explicitly accepts it.
 
 The development reset policy is an architectural enablement only; it does not grant permission to run a reset during PR468 acceptance.
+
+
+### Legacy reset utility retirement
+
+`scripts/pr416-reset-create-database.sql` is retired and contains only a fail-closed exception; it performs no database changes. The guarded PowerShell reset helper requires dedicated development reset-admin credentials distinct from application credentials, a loopback endpoint, explicit dev flags, exact allowlisting and typed confirmation. Production credentials and production database names are rejected. The reset helper is never called by application startup or CI.
