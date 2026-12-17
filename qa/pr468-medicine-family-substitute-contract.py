@@ -44,7 +44,7 @@ require("DROP TABLE" not in migration.upper() and "TRUNCATE " not in migration.u
         "migration contains no destructive table/data operation")
 require("-- PR468 WP1 + F-134:" in schema,
         "fresh-install schema mirrors the PR468 additions")
-require("available_quantity" not in controller,
-        "API does not expose an unscoped stock aggregate as branch availability")
+require("branch_available_quantity" in controller and "pharmacy_stock_blocks" in controller,
+        "substitute stock quantity is branch-RLS scoped and subtracts active blocked quantities")
 
 print("PR468 static contract checks passed. PostgreSQL/API/browser acceptance is still required.")
