@@ -1630,7 +1630,7 @@ CREATE TABLE IF NOT EXISTS spring_session_attributes (
         FOREIGN KEY (session_primary_id) REFERENCES spring_session(primary_id) ON DELETE CASCADE
 );
 
--- PR468 WP1 + F-134: schema additions mirrored from the guarded migration.
+-- PR468 WP1 F-058–F-080 + F-080A: schema additions mirrored from the guarded migration.
 DO $pr468_preflight$
 BEGIN
   IF to_regclass('public.pharmacy_medicines') IS NULL
@@ -1641,7 +1641,7 @@ BEGIN
 END
 $pr468_preflight$;
 
--- PR468 WP1 + F-134: additive medicine family/variant masters and substitute relationships.
+-- PR468 WP1 F-058–F-080 + F-080A: additive medicine family/variant masters and substitute relationships.
 -- Safe for populated databases: no DROP, TRUNCATE, DELETE, destructive rewrite or stock mutation.
 -- Run only through the approved migration process after backup and on a verified schema version.
 
