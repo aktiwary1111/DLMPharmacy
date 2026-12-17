@@ -550,7 +550,7 @@ public class PharmacyMasterDataController {
         String decision=defaultValue(r,"decision","APPROVE").trim().toUpperCase(java.util.Locale.ROOT);
         if(!List.of("APPROVE","REJECT").contains(decision))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be APPROVE or REJECT.");
-        int changed=db.update("UPDATE medicine_substitute_links SET approval_status=?,approved_by_staff_id=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND medicine_id=? AND substitute_type='THERAPEUTIC_ALTERNATIVE' AND approval_status='PENDING' AND active=TRUE",
+        int changed=db.update("UPDATE medicine_substitute_links SET approval_status=?,approved_by_staff_id=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND medicine_id=? AND approval_status='PENDING' AND active=TRUE",
             decision.equals("APPROVE")?"APPROVED":"REJECTED",pharmacistId,linkId,id);
         if(changed==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Only a pending therapeutic alternative for this medicine can be approved or rejected.");
         db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,?,?::jsonb)",
