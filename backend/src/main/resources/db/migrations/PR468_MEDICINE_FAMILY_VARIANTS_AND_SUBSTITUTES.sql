@@ -8,7 +8,7 @@ BEGIN
 END
 $pr468_preflight$;
 
--- PR468 WP1 + F-134: additive medicine family/variant masters and substitute relationships.
+-- PR468 WP1 F-058–F-080 + F-080A: additive medicine family/variant masters and substitute relationships.
 -- Safe for populated databases: no DROP, TRUNCATE, DELETE, destructive rewrite or stock mutation.
 -- Run only through the approved migration process after backup and on a verified schema version.
 
