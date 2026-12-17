@@ -1,6 +1,6 @@
 # DLM Pharmacy — Locked Requirements & Feature Completion Checklist
 
-**Status:** Proposed baseline. Product-owner approval is required to freeze this scope.
+**Status:** Approved product scope baseline (product-owner approval: 2026-12-18). The 17 product areas are approved as the DLM Pharmacy scope; individual features still require explicit selection, acceptance criteria, validation evidence, and user acceptance before being marked complete.
 **Purpose:** Keep delivery focused on the agreed DLM Pharmacy product. Work through the checklist one approved feature at a time; do not add unrelated scope.
 
 ## 1. Requirement lock rules
