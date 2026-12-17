@@ -18,21 +18,30 @@ if (-not $secure -or $secure.Length -eq 0) { throw 'Password required.' }
 $ptr = [IntPtr]::Zero; $plain = $null; $had = Test-Path Env:PGPASSWORD; $old = $env:PGPASSWORD
 try {
   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr); $env:PGPASSWORD = $plain; $env:PGCONNECT_TIMEOUT = '10'
-  $identity = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc "SELECT current_database()||'|'||current_user||'|'||has_schema_privilege(current_user,'public','USAGE')||'|'||has_schema_privilege(current_user,'public','CREATE')||'|'||COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user),false)||'|'||COALESCE((SELECT pg_get_userbyid(c.relowner)=current_user FROM pg_class c WHERE c.oid=to_regclass('public.pharmacy_medicines')),false)||'|'||COALESCE(has_table_privilege(current_user,'public.pharmacy_staff','REFERENCES'),false)||'|'||COALESCE(has_table_privilege(current_user,'public.medicine_catalogue_ingredients','SELECT'),false);"
+  # Read one explicit psql row and parse fields independently. Do not concatenate SQL booleans
+  # into a text expression: that made the previous preflight sensitive to output formatting.
+  $identityRows = @(& psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c "SELECT current_database(), current_user, has_schema_privilege(current_user,'public','USAGE'), has_schema_privilege(current_user,'public','CREATE'), COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user),false), COALESCE((SELECT pg_get_userbyid(c.relowner)=current_user FROM pg_class c WHERE c.oid=to_regclass('public.pharmacy_medicines')),false), COALESCE(has_table_privilege(current_user,'public.pharmacy_staff','REFERENCES'),false), COALESCE(has_table_privilege(current_user,'public.medicine_catalogue_ingredients','SELECT'),false);")
   if ($LASTEXITCODE -ne 0) { throw 'Connection failed. No migration applied.' }
-  $id = "$identity".Trim().Split('|')
-  if ($id.Count -ne 8 -or $id[0] -cne $dbName) { throw 'Connected database identity mismatch.' }
-  $isSuper = $id[4] -eq 't'
-  if ($id[2] -ne 't') { throw 'Role lacks USAGE on public schema.' }
-  if ($id[3] -ne 't' -and -not $isSuper) { throw 'Role lacks CREATE on public schema; no migration applied.' }
-  if ($id[5] -ne 't' -and -not $isSuper) { throw 'Migration role must own public.pharmacy_medicines (or be a PostgreSQL superuser) to ALTER it; no migration applied.' }
-  if ($id[6] -ne 't' -and -not $isSuper) { throw 'Migration role lacks REFERENCES privilege on public.pharmacy_staff; no migration applied.' }
-  if ($id[7] -ne 't' -and -not $isSuper) { throw 'Migration role lacks SELECT privilege on public.medicine_catalogue_ingredients; no migration applied.' }
+  $identityRows = @($identityRows | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+  if ($identityRows.Count -ne 1) { throw "Could not parse exactly one database identity row (received $($identityRows.Count)). No migration applied." }
+  $id = @($identityRows[0].Split('|') | ForEach-Object { $_.Trim().ToLowerInvariant() })
+  if ($id.Count -ne 8 -or $id[0] -cne $dbName.ToLowerInvariant()) { throw 'Connected database identity mismatch. No migration applied.' }
+  Write-Host ("Preflight identity: database={0}; role={1}; schema_usage={2}; schema_create={3}; superuser={4}; owns_pharmacy_medicines={5}; references_pharmacy_staff={6}; reads_medicine_catalogue_ingredients={7}" -f $id[0],$id[1],$id[2],$id[3],$id[4],$id[5],$id[6],$id[7]) -ForegroundColor DarkCyan
+  $isSuper = $id[4] -in @('t','true','1')
+  $hasUsage = $id[2] -in @('t','true','1')
+  $hasCreate = $id[3] -in @('t','true','1')
+  $ownsMedicines = $id[5] -in @('t','true','1')
+  $canReferenceStaff = $id[6] -in @('t','true','1')
+  $canReadIngredients = $id[7] -in @('t','true','1')
+  if (-not $hasUsage) { throw 'Migration role lacks USAGE on public schema; no migration applied.' }
+  if (-not $hasCreate -and -not $isSuper) { throw 'Role lacks CREATE on public schema; no migration applied.' }
+  if (-not $ownsMedicines -and -not $isSuper) { throw 'Migration role must own public.pharmacy_medicines (or be a PostgreSQL superuser) to ALTER it; no migration applied.' }
+  if (-not $canReferenceStaff -and -not $isSuper) { throw 'Migration role lacks REFERENCES privilege on public.pharmacy_staff; no migration applied.' }
+  if (-not $canReadIngredients -and -not $isSuper) { throw 'Migration role lacks SELECT privilege on public.medicine_catalogue_ingredients; no migration applied.' }
   $preflight = "DO `$`$ BEGIN IF to_regclass('public.pharmacy_medicines') IS NULL OR to_regclass('public.pharmacy_staff') IS NULL OR to_regclass('public.medicine_catalogue_ingredients') IS NULL THEN RAISE EXCEPTION 'Required legacy Pharmacy tables are missing'; END IF; IF to_regclass('public.medicine_families') IS NOT NULL OR to_regclass('public.medicine_substitute_links') IS NOT NULL OR to_regclass('public.medicine_dosage_forms') IS NOT NULL OR to_regclass('public.medicine_strengths') IS NOT NULL THEN RAISE EXCEPTION 'One or more PR468 objects already exist; inspect migration state manually'; END IF; END `$`$;"
   & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c $preflight; if ($LASTEXITCODE -ne 0) { throw 'Schema preflight failed.' }
   $counts = "SELECT 'pharmacy_medicines='||(SELECT count(*) FROM pharmacy_medicines)||';pharmacy_stock_batches='||(SELECT count(*) FROM pharmacy_stock_batches)||';pharmacy_sales='||(SELECT count(*) FROM pharmacy_sales)||';pharmacy_purchase_invoices='||(SELECT count(*) FROM pharmacy_purchase_invoices)||';pharmacy_stock_ledger='||(SELECT count(*) FROM pharmacy_stock_ledger)||';pharmacy_supplier_ledger='||(SELECT count(*) FROM pharmacy_supplier_ledger)||';pharmacy_sale_lines='||(SELECT count(*) FROM pharmacy_sale_lines)||';pharmacy_purchase_lines='||(SELECT count(*) FROM pharmacy_purchase_lines);"
   $before = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc $counts; if ($LASTEXITCODE -ne 0) { throw 'Could not read protected record counts.' }
-  $backupRoot = Join-Path $Root 'backups/pr468'; New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
   $backupPath = Read-Host 'Enter backup destination on a BitLocker-encrypted drive (example D:\DLMBackups)'
   if ([string]::IsNullOrWhiteSpace($backupPath)) { throw 'Encrypted backup destination is required.' }
   $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($backupPath)).TrimEnd('\').TrimEnd(':')
