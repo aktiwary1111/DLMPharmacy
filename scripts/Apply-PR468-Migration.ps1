@@ -18,9 +18,16 @@ if (-not $secure -or $secure.Length -eq 0) { throw 'Password required.' }
 $ptr = [IntPtr]::Zero; $plain = $null; $had = Test-Path Env:PGPASSWORD; $old = $env:PGPASSWORD
 try {
   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr); $env:PGPASSWORD = $plain; $env:PGCONNECT_TIMEOUT = '10'
-  $identity = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc "SELECT current_database()||'|'||current_user||'|'||has_schema_privilege(current_user,'public','CREATE');"
+  $identity = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc "SELECT current_database()||'|'||current_user||'|'||has_schema_privilege(current_user,'public','USAGE')||'|'||has_schema_privilege(current_user,'public','CREATE')||'|'||COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user),false)||'|'||COALESCE((SELECT pg_get_userbyid(c.relowner)=current_user FROM pg_class c WHERE c.oid=to_regclass('public.pharmacy_medicines')),false)||'|'||COALESCE(has_table_privilege(current_user,'public.pharmacy_staff','REFERENCES'),false)||'|'||COALESCE(has_table_privilege(current_user,'public.medicine_catalogue_ingredients','SELECT'),false);"
   if ($LASTEXITCODE -ne 0) { throw 'Connection failed. No migration applied.' }
-  $id = "$identity".Trim().Split('|'); if ($id.Count -ne 3 -or $id[0] -cne $dbName) { throw 'Connected database identity mismatch.' }; if ($id[2] -ne 't') { throw 'Role lacks CREATE on public schema.' }
+  $id = "$identity".Trim().Split('|')
+  if ($id.Count -ne 8 -or $id[0] -cne $dbName) { throw 'Connected database identity mismatch.' }
+  $isSuper = $id[4] -eq 't'
+  if ($id[2] -ne 't') { throw 'Role lacks USAGE on public schema.' }
+  if ($id[3] -ne 't' -and -not $isSuper) { throw 'Role lacks CREATE on public schema; no migration applied.' }
+  if ($id[5] -ne 't' -and -not $isSuper) { throw 'Migration role must own public.pharmacy_medicines (or be a PostgreSQL superuser) to ALTER it; no migration applied.' }
+  if ($id[6] -ne 't' -and -not $isSuper) { throw 'Migration role lacks REFERENCES privilege on public.pharmacy_staff; no migration applied.' }
+  if ($id[7] -ne 't' -and -not $isSuper) { throw 'Migration role lacks SELECT privilege on public.medicine_catalogue_ingredients; no migration applied.' }
   $preflight = "DO `$`$ BEGIN IF to_regclass('public.pharmacy_medicines') IS NULL OR to_regclass('public.pharmacy_staff') IS NULL OR to_regclass('public.medicine_catalogue_ingredients') IS NULL THEN RAISE EXCEPTION 'Required legacy Pharmacy tables are missing'; END IF; IF to_regclass('public.medicine_families') IS NOT NULL OR to_regclass('public.medicine_substitute_links') IS NOT NULL OR to_regclass('public.medicine_dosage_forms') IS NOT NULL OR to_regclass('public.medicine_strengths') IS NOT NULL THEN RAISE EXCEPTION 'One or more PR468 objects already exist; inspect migration state manually'; END IF; END `$`$;"
   & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c $preflight; if ($LASTEXITCODE -ne 0) { throw 'Schema preflight failed.' }
   $counts = "SELECT 'pharmacy_medicines='||(SELECT count(*) FROM pharmacy_medicines)||';pharmacy_stock_batches='||(SELECT count(*) FROM pharmacy_stock_batches)||';pharmacy_sales='||(SELECT count(*) FROM pharmacy_sales)||';pharmacy_purchase_invoices='||(SELECT count(*) FROM pharmacy_purchase_invoices)||';pharmacy_stock_ledger='||(SELECT count(*) FROM pharmacy_stock_ledger)||';pharmacy_supplier_ledger='||(SELECT count(*) FROM pharmacy_supplier_ledger)||';pharmacy_sale_lines='||(SELECT count(*) FROM pharmacy_sale_lines)||';pharmacy_purchase_lines='||(SELECT count(*) FROM pharmacy_purchase_lines);"
