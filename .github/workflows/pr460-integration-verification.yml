@@ -9,6 +9,23 @@ on:
     branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp, pr464-my-account-employee-api-permissions, pr466-employee-branch-rls-integration-tests]
   pull_request:
     branches: [main, pr460-security-hardening, pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
+    # Keep the full end-to-end security suite on security/session/deployment changes.
+    # Feature PRs use their focused workflows instead of paying for browser + SMTP + public HTTPS.
+    paths:
+      - '.github/workflows/pr460-integration-verification.yml'
+      - 'verification/pr459/**'
+      - 'verification/pr460/**'
+      - 'verification/pr466/**'
+      - 'backend/src/main/java/**/*Security*'
+      - 'backend/src/main/java/**/*Auth*'
+      - 'backend/src/main/java/**/*Password*'
+      - 'backend/src/main/java/**/*Session*'
+      - 'backend/src/main/resources/application*.yml'
+      - 'backend/src/main/resources/static/login*'
+      - 'backend/src/main/resources/static/forgot-password*'
+      - 'backend/src/main/resources/static/reset-password*'
+      - 'backend/src/main/resources/db/migrations/PR462_*'
+      - 'deployment/nginx/**'
   workflow_dispatch:
     inputs:
       staging_url:
