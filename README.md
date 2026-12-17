@@ -12,7 +12,12 @@ See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md) for the source, QA, verificatio
 - `qa/` — PR-scoped regression tests and evidence.
 - `verification/` — release verification utilities.
 - `docs/releases/` — implementation and release reports.
+- `docs/requirements/` — canonical detailed product requirements, Feature ID register and delivery controls.
 - `templates/` — reusable templates.
+
+## Locked product requirements
+
+The canonical product requirements, complete Feature ID register, architecture, API catalogue, data model and delivery/readiness controls are in [DLM_Pharmacy_Locked_Requirements_and_Checklist.md](docs/requirements/DLM_Pharmacy_Locked_Requirements_and_Checklist.md). The [short requirements summary](docs/requirements/DLM-PHARMACY-LOCKED-REQUIREMENTS.md) is retained for navigation only. The 17 product areas were approved on 2026-12-18; individual Feature IDs still require explicit selection and approval. Each PR must identify its Feature IDs and provide end-to-end acceptance evidence.
 
 ## Run locally
 
