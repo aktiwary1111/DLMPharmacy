@@ -160,10 +160,15 @@ public class PharmacyMasterDataController {
     private void syncMedicineFamily(long medicineId) {
         Map<String,Object> m=db.queryForMap("SELECT medicine_name,brand_name,manufacturer,generic_name,active_ingredient_details,dosage_form,strength FROM pharmacy_medicines WHERE id=?",medicineId);
         String familyName=defaultValue(m,"brand_name",String.valueOf(m.get("medicine_name")));
-        String brand=value(m,"brand_name"), manufacturer=value(m,"manufacturer"), generic=value(m,"generic_name"), composition=value(m,"active_ingredient_details");
+        String brand=value(m,"brand_name"), manufacturer=value(m,"manufacturer"), generic=value(m,"generic_name");
+        String fallbackComposition=(generic==null||generic.isBlank())?String.valueOf(m.get("medicine_name")):generic;
+        String composition=db.queryForObject(
+            "SELECT COALESCE(string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g'))),?) "+
+            "FROM pharmacy_medicines p LEFT JOIN medicine_catalogue_ingredients i ON i.catalogue_id=p.catalogue_id AND i.ingredient_role='ACTIVE' WHERE p.id=?",
+            String.class,fallbackComposition,medicineId);
         Long familyId=insert("INSERT INTO medicine_families(family_key,brand_name,manufacturer,generic_name,active_ingredient_signature,family_name) "+
             "VALUES(md5(lower(concat_ws('|',coalesce(nullif(trim(?),''),trim(?)),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?) "+
-            "ON CONFLICT(family_key) DO UPDATE SET family_name=EXCLUDED.family_name,updated_at=CURRENT_TIMESTAMP RETURNING id",
+            "ON CONFLICT(family_key) DO UPDATE SET family_name=EXCLUDED.family_name,active_ingredient_signature=EXCLUDED.active_ingredient_signature,updated_at=CURRENT_TIMESTAMP RETURNING id",
             brand,m.get("medicine_name"),manufacturer,generic,composition,brand,manufacturer,generic,composition,familyName);
         String form=value(m,"dosage_form");
         Long formId=null;
