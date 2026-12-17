@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root 'backend'
 $mvn = Get-Command mvn.cmd -ErrorAction SilentlyContinue
 if (-not $mvn) { $mvn = Get-Command mvn -ErrorAction SilentlyContinue }
