@@ -48,7 +48,7 @@ The reset helper operates only on the configured development database. It does n
 
 Development resets may destroy development fixtures and test transactions by design. Preserve regression scenarios as version-controlled synthetic test data. Production customer, billing, payment, inventory, purchase, batch, stock-ledger and accounting records must never be deleted or rewritten as a side effect of schema migration.
 
-The PR468 medicine family/variant and F-134 substitute migration remains additive. It must not be replaced with a destructive schema reset. Family, variant, substitute, branch-availability, pricing and audit behavior remain independent; no stock, batch cost, MRP, PTR, PTS or historical transaction is consolidated by a migration.
+The PR468 medicine family/variant and F-080A substitute migration remains additive. It must not be replaced with a destructive schema reset. Family, variant, substitute, branch-availability, pricing and audit behavior remain independent; no stock, batch cost, MRP, PTR, PTS or historical transaction is consolidated by a migration.
 
 ## Runtime topology
 
@@ -61,7 +61,7 @@ The PR468 medicine family/variant and F-134 substitute migration remains additiv
 
 ## PR468 release/acceptance gates
 
-PR468 combines WP1 F-058–F-080 (medicine family, variant, normalized dosage-form/strength masters and catalogue) with F-134 (medicine substitute and alternative mapping). It remains open and unmerged until:
+PR468 combines WP1 F-058–F-080 (medicine family, variant, normalized dosage-form/strength masters and catalogue) with F-080A (medicine substitute and alternative mapping). It remains open and unmerged until:
 - disposable PostgreSQL migration checks pass, including idempotence and representative legacy records;
 - API authorization, pharmacist approval/audit, branch isolation and usable-stock tests pass;
 - browser/POS substitution behavior and final dispensing-time stock re-check are covered;
