@@ -124,10 +124,7 @@ CREATE TABLE IF NOT EXISTS medicine_substitute_links (
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CHECK (medicine_id <> substitute_medicine_id),
-  CHECK (
-    (substitute_type='SAME_COMPOSITION' AND approval_status='APPROVED')
-    OR substitute_type='THERAPEUTIC_ALTERNATIVE'
-  ),
+  CHECK (substitute_type IN ('SAME_COMPOSITION','THERAPEUTIC_ALTERNATIVE')),
   CHECK (
     (approval_status='APPROVED' AND approved_by_staff_id IS NOT NULL AND approved_at IS NOT NULL)
     OR approval_status<>'APPROVED'
