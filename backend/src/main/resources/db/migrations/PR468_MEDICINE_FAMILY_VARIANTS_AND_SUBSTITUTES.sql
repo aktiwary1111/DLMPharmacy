@@ -173,3 +173,14 @@ CREATE INDEX IF NOT EXISTS idx_medicine_substitute_reverse
 
 -- No substitute relationship is inferred or auto-created from composition text.
 -- Pharmacist confirmation is required even for same-composition suggestions.
+
+
+-- Record successful PR468 schema installation for the application startup release gate.
+CREATE TABLE IF NOT EXISTS dlm_schema_migrations (
+  version VARCHAR(40) PRIMARY KEY,
+  status VARCHAR(16) NOT NULL CHECK (status IN ('APPLIED')),
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO dlm_schema_migrations(version, status)
+VALUES ('PR468', 'APPLIED')
+ON CONFLICT (version) DO UPDATE SET status = EXCLUDED.status;
