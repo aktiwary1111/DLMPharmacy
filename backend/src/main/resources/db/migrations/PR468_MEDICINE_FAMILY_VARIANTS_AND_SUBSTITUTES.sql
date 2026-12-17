@@ -81,7 +81,7 @@ ON CONFLICT(normalized_name) DO NOTHING;
 WITH source AS (
   SELECT m.*,
     COALESCE(
-      (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')))
+      (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\s+',' ','g')))
        FROM medicine_catalogue_ingredients i
        WHERE i.catalogue_id=m.catalogue_id AND i.ingredient_role='ACTIVE'),
       NULLIF(lower(trim(m.generic_name)),''),
@@ -116,7 +116,7 @@ WITH source AS (
       coalesce(trim(m.manufacturer),''),
       coalesce(trim(m.generic_name),''),
       COALESCE(
-        (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')))
+        (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\s+',' ','g')))
          FROM medicine_catalogue_ingredients i
          WHERE i.catalogue_id=m.catalogue_id AND i.ingredient_role='ACTIVE'),
         NULLIF(lower(trim(m.generic_name)),''),
