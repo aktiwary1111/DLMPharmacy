@@ -218,7 +218,9 @@ Copy this block for each Feature ID being worked:
 A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, external HTTPS, populated-database compatibility, backup/restore and production acceptance require explicit evidence. Indian pharmacy, GST, privacy, Legal Metrology, tax-retention and state-specific requirements depend on the actual business profile and must be reviewed against current official requirements and qualified professionals.
 
 
-## 9. Approved PR468 implementation slice — WP1 and F-134
+## 9. Approved PR468 implementation slice — WP1 (F-058–F-080) and F-080A
+
+**Feature-ID correction (18 December 2026):** F-134 remains reserved for **Supplier name** in the canonical master feature register. Medicine Substitute & Alternative Mapping is tracked as **F-080A**, an extension adjacent to the medicine catalogue range. This correction changes traceability only; it does not alter the approved functional scope.
 
 **Decision:** Approved by product owner for implementation in PR468.  
 **Implementation status:** In progress; do not mark complete until disposable-DB integration tests, browser tests and real-environment acceptance pass.
@@ -251,7 +253,7 @@ A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, ex
 
 **Family rules approved:** Brand identity is part of the family key; different brands (for example, Dolo and Crocin) remain separate families even when composition and strength match. Manufacturer and active composition also participate in family identity. Strength, dosage form and pack configuration identify variants/SKUs; pack configurations remain independently saleable only when separately stocked or barcode-tracked. Batch remains authoritative for purchase cost, MRP, PTR and PTS. Catalogue default selling price remains optional; branch/business pricing policy controls permitted selling discounts.
 
-### F-134 — Medicine Substitute & Alternative Mapping
+### F-080A — Medicine Substitute & Alternative Mapping
 
 - [ ] A medicine can link to one or more alternative products without merging family, SKU, stock, batch, price or tax identity.
 - [ ] Same-composition links are a distinct type; ingredient/strength/form/route compatibility must be explicitly validated and pharmacist-confirmed. Text similarity alone must never create an approved link.
