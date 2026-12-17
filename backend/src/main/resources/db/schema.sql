@@ -1631,6 +1631,16 @@ CREATE TABLE IF NOT EXISTS spring_session_attributes (
 );
 
 -- PR468 WP1 + F-134: schema additions mirrored from the guarded migration.
+DO $pr468_preflight$
+BEGIN
+  IF to_regclass('public.pharmacy_medicines') IS NULL
+     OR to_regclass('public.pharmacy_staff') IS NULL
+     OR to_regclass('public.medicine_catalogue_ingredients') IS NULL THEN
+    RAISE EXCEPTION 'PR468 migration preflight failed: expected PR416/medicine-master tables are missing; no changes applied';
+  END IF;
+END
+$pr468_preflight$;
+
 -- PR468 WP1 + F-134: additive medicine family/variant masters and substitute relationships.
 -- Safe for populated databases: no DROP, TRUNCATE, DELETE, destructive rewrite or stock mutation.
 -- Run only through the approved migration process after backup and on a verified schema version.
