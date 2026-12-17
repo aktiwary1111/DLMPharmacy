@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static contract checks for PR468 WP1 and F-134.
+"""Static contract checks for PR468 WP1 F-058–F-080 and F-080A.
 
 These checks do not replace PostgreSQL integration, authenticated API or browser tests.
 """
@@ -42,7 +42,7 @@ require("medicine_family_name" in master and "Medicine family" in master,
         "medicine catalogue exposes family identity")
 require("DROP TABLE" not in migration.upper() and "TRUNCATE " not in migration.upper() and not re.search(r"\bDELETE\s+FROM\b", migration, re.I),
         "migration contains no destructive table/data operation")
-require("-- PR468 WP1 + F-134:" in schema,
+require("-- PR468 WP1 F-058–F-080 + F-080A:" in schema,
         "fresh-install schema mirrors the PR468 additions")
 require("branch_available_quantity" in controller and "pharmacy_stock_blocks" in controller,
         "substitute stock quantity is branch-RLS scoped and subtracts active blocked quantities")
