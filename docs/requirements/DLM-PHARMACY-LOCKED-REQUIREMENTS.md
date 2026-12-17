@@ -257,14 +257,15 @@ A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, ex
 - [ ] Same-composition links are a distinct type; ingredient/strength/form/route compatibility must be explicitly validated and pharmacist-confirmed. Text similarity alone must never create an approved link.
 - [ ] Therapeutic alternatives may be manually linked despite different compositions, but begin **PENDING** and cannot be used until a dispensing pharmacist approves them.
 - [ ] Rejected/inactive links are not offered.
-- [ ] Availability is evaluated against the current authenticated branch at time of dispensing; no cross-branch stock leakage.
+- [x] Substitute editor availability is calculated from the current authenticated branch's RLS-filtered stock batches, excluding expired and blocked quantities; it is informational only.
+- [ ] Billing/POS substitute suggestions and final dispensing-time stock re-check are implemented; no cross-branch stock leakage.
 - [ ] Dispensing must re-check product active status, available stock, expiry/quarantine/recall, prescription and restricted-drug controls.
 - [ ] A substitution event must preserve original medicine, dispensed medicine, relationship type, reason, actor/approver and timestamp in an immutable audit trail.
 - [ ] No automatic substitution or automatic stock/pricing consolidation.
 
 **Explicit exclusions from PR468:** automatic therapeutic equivalence inference; automatic dispensing without pharmacist approval; clinical dose conversion; changes to historical sales/purchase/batch data; bulk catalogue import; full regulatory certification.
 
-**Verified model limitation:** the current `pharmacy_stock_batches` table has no `branch_id`. Therefore PR468 deliberately does not display a stock-availability quantity or claim branch-specific availability. Billing/POS substitute suggestions, dispensing-time branch stock checks, and immutable substitution events remain blocked until the inventory model provides authenticated branch ownership. Do not use an unscoped stock sum as a substitute for branch availability.
+**Branch stock handling:** PR416 adds `branch_id` and row-level security to `pharmacy_stock_batches` and `pharmacy_stock_blocks`, with branch context set from the authenticated session. PR468's substitute-list query runs transactionally and reports only branch-visible usable on-hand quantity after expiry and active stock-block deductions. It must fail closed when branch context is absent. Billing/POS substitute suggestions, a final dispensing-time stock re-check and immutable substitution events remain separate acceptance work; the editor's displayed quantity is informational and is never a reservation.
 
 ### PR468 release gates
 
