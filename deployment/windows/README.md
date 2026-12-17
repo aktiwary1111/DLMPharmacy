@@ -98,7 +98,7 @@ generated; changing the configured SAN set creates a separate certificate rather
 overwriting an existing keystore. The startup log prints the certificate path.
 
 On each authorized workstation, transfer only the exported .cer file through a trusted,
-authenticated channel, verify its SHA-256 thumbprint with the host administrator, then run
+authenticated channel, verify the SHA-256 fingerprint printed in the host startup log with the host administrator, then run
 PowerShell as the intended workstation user:
 
     Import-Certificate -FilePath "C:\secure-transfer\dlm-pharmacy-local-https-<SAN-HASH>.cer" -CertStoreLocation Cert:\CurrentUser\Root
