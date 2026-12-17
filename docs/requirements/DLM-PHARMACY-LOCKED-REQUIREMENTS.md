@@ -216,3 +216,59 @@ Copy this block for each Feature ID being worked:
 ## 8. Audit and regulatory limitations
 
 A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, external HTTPS, populated-database compatibility, backup/restore and production acceptance require explicit evidence. Indian pharmacy, GST, privacy, Legal Metrology, tax-retention and state-specific requirements depend on the actual business profile and must be reviewed against current official requirements and qualified professionals.
+
+
+## 9. Approved PR468 implementation slice — WP1 and F-134
+
+**Decision:** Approved by product owner for implementation in PR468.  
+**Implementation status:** In progress; do not mark complete until disposable-DB integration tests, browser tests and real-environment acceptance pass.
+
+### WP1 — Medicine family, variant and catalogue (F-058–F-080)
+
+- [ ] F-058 Medicine name — verify and retain.
+- [ ] F-059 Generic name — verify and retain.
+- [ ] F-060 Brand name — verify and retain.
+- [ ] F-061 Active ingredients / composition — normalized active-ingredient signature; preserve ingredient rows.
+- [ ] F-062 Strength — normalized strength reference master; preserve display text.
+- [ ] F-063 Dosage form — normalized dosage-form reference master; preserve display text.
+- [ ] F-064 Manufacturer — retain manufacturer master and family identity.
+- [ ] F-065 Marketer — retain.
+- [ ] F-066 Category/subcategory — retain current category data; hierarchy remains separately scoped.
+- [ ] F-067 Therapeutic class — retain.
+- [ ] F-068 Prescription-required flag — retain.
+- [ ] F-069 Drug schedule — retain.
+- [ ] F-070 Controlled-medicine flag — retain.
+- [ ] F-071 HSN — retain.
+- [ ] F-072 GST classification — retain existing transaction safeguards.
+- [ ] F-073 Barcode — retain identifier validation and uniqueness.
+- [ ] F-074 SKU — each independently stocked variant retains its own SKU.
+- [ ] F-075 GTIN/UPC — retain package-level identifiers.
+- [ ] F-076 Product image — retain.
+- [ ] F-077 Storage instructions — retain.
+- [ ] F-078 Cold-chain requirement — retain.
+- [ ] F-079 Product description — retain.
+- [ ] F-080 Active/inactive lifecycle — deactivation must not delete historical transactions.
+
+**Family rules approved:** Brand identity is part of the family key; different brands (for example, Dolo and Crocin) remain separate families even when composition and strength match. Manufacturer and active composition also participate in family identity. Strength, dosage form and pack configuration identify variants/SKUs; pack configurations remain independently saleable only when separately stocked or barcode-tracked. Batch remains authoritative for purchase cost, MRP, PTR and PTS. Catalogue default selling price remains optional; branch/business pricing policy controls permitted selling discounts.
+
+### F-134 — Medicine Substitute & Alternative Mapping
+
+- [ ] A medicine can link to one or more alternative products without merging family, SKU, stock, batch, price or tax identity.
+- [ ] Same-composition links are a distinct type; ingredient/strength/form/route compatibility must be explicitly validated and pharmacist-confirmed. Text similarity alone must never create an approved link.
+- [ ] Therapeutic alternatives may be manually linked despite different compositions, but begin **PENDING** and cannot be used until a dispensing pharmacist approves them.
+- [ ] Rejected/inactive links are not offered.
+- [ ] Availability is evaluated against the current authenticated branch at time of dispensing; no cross-branch stock leakage.
+- [ ] Dispensing must re-check product active status, available stock, expiry/quarantine/recall, prescription and restricted-drug controls.
+- [ ] A substitution event must preserve original medicine, dispensed medicine, relationship type, reason, actor/approver and timestamp in an immutable audit trail.
+- [ ] No automatic substitution or automatic stock/pricing consolidation.
+
+**Explicit exclusions from PR468:** automatic therapeutic equivalence inference; automatic dispensing without pharmacist approval; clinical dose conversion; changes to historical sales/purchase/batch data; bulk catalogue import; full regulatory certification.
+
+### PR468 release gates
+
+- [ ] Guarded additive migration tested against a disposable database containing representative legacy medicines and transactions.
+- [ ] PostgreSQL integration tests cover family separation, variant identity, constraints, pending/approved/rejected alternative states, and cross-branch availability isolation.
+- [ ] Browser tests cover creating/editing variants and managing both substitute types.
+- [ ] Existing medicine master, purchase, billing, stock, returns and reporting regression suites pass.
+- [ ] Real-environment test on the user's installation passes after backup and migration review.
+- [ ] Product owner reviews the evidence and explicitly approves merge. PR468 remains unmerged until then.
