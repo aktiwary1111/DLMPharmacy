@@ -12,7 +12,12 @@ See [PROJECT-STRUCTURE.md](PROJECT-STRUCTURE.md) for the source, QA, verificatio
 - `qa/` — PR-scoped regression tests and evidence.
 - `verification/` — release verification utilities.
 - `docs/releases/` — implementation and release reports.
+- `docs/requirements/` — locked product requirements, feature checklist and scope change-control rules.
 - `templates/` — reusable templates.
+
+## Locked product requirements
+
+The canonical scope baseline and one-feature-at-a-time delivery checklist are in [DLM-PHARMACY-LOCKED-REQUIREMENTS.md](docs/requirements/DLM-PHARMACY-LOCKED-REQUIREMENTS.md). Product scope changes require explicit approval. Each PR must identify the Feature IDs it implements and provide end-to-end acceptance evidence.
 
 ## Run locally
 
