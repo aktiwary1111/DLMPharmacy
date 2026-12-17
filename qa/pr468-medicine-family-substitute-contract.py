@@ -61,7 +61,7 @@ require("$env:SPRING_PROFILES_ACTIVE -cne 'dev'" in dev_reset
         and "$env:DLM_DATABASE_ENV -cne 'development'" in dev_reset
         and "$env:DLM_ALLOW_DEVELOPMENT_DB_RESET -cne 'true'" in dev_reset,
         "development reset requires explicit dev profile, environment label and opt-in")
-require("127\\\\.0\\\\.0\\\\.1" in dev_reset
+require("^jdbc:postgresql://(localhost|127" in dev_reset
         and "DLM_DEVELOPMENT_DB_ALLOWLIST" in dev_reset
         and "production-like" in dev_reset.lower(),
         "development reset is loopback-only, exact-allowlisted and rejects production-like names")
