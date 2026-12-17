@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param([ValidateSet("OFFLINE","ONLINE","BOTH")][string]$Mode = $(if ($env:DLM_START_MODE) {$env:DLM_START_MODE} else {"BOTH"}))
 $ErrorActionPreference="Stop"
+Import-Module (Join-Path $PSScriptRoot "DlmStartupMode.psm1") -Force
+$modePolicy=Get-DlmStartupModePolicy -Mode $Mode
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $backendDir=Join-Path $repoRoot "backend"
 $logDir=Join-Path $env:LOCALAPPDATA "DLMPharmacy\logs"
@@ -103,7 +105,7 @@ try {
   }
   if(-not $ready){throw "Backend did not become healthy at https://127.0.0.1:8081/actuator/health within 120 seconds. No remote tunnel was started."}
   "[$(Get-Date -Format o)] Backend health confirmed; startup mode $Mode." | Add-Content $logPath
-  if($Mode -ne "OFFLINE"){
+  if($modePolicy.StartTunnel){
     try {
       $cloudflared=Get-Command cloudflared.exe -ErrorAction SilentlyContinue
       if(-not $cloudflared){$cloudflared=Get-Command cloudflared -ErrorAction SilentlyContinue}
@@ -139,7 +141,7 @@ try {
       Write-Host "DLM Pharmacy remote URL: $publicOrigin"
     } catch {
       if($tunnelProcess -and -not $tunnelProcess.HasExited){Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue;$tunnelProcess=$null}
-      if($Mode -eq "ONLINE"){throw "ONLINE mode could not establish its required Cloudflare tunnel. $($_.Exception.Message)"}
+      if($modePolicy.FailOnTunnelFailure){throw "ONLINE mode could not establish its required Cloudflare tunnel. $($_.Exception.Message)"}
       $diagnostic=$_.Exception.Message
       "[$(Get-Date -Format o)] WARNING: BOTH mode continuing locally; remote tunnel unavailable: $diagnostic" | Add-Content $logPath
       Write-Warning "Remote access is unavailable; local DLM Pharmacy will still start. $diagnostic"
