@@ -264,6 +264,8 @@ A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, ex
 
 **Explicit exclusions from PR468:** automatic therapeutic equivalence inference; automatic dispensing without pharmacist approval; clinical dose conversion; changes to historical sales/purchase/batch data; bulk catalogue import; full regulatory certification.
 
+**Verified model limitation:** the current `pharmacy_stock_batches` table has no `branch_id`. Therefore PR468 deliberately does not display a stock-availability quantity or claim branch-specific availability. Billing/POS substitute suggestions, dispensing-time branch stock checks, and immutable substitution events remain blocked until the inventory model provides authenticated branch ownership. Do not use an unscoped stock sum as a substitute for branch availability.
+
 ### PR468 release gates
 
 - [ ] Guarded additive migration tested against a disposable database containing representative legacy medicines and transactions.
