@@ -73,6 +73,26 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f qa/pr468_medicine_family_migration_test.sql
 
+  migration-utility-validation:
+    name: PR468 Windows migration utility syntax and safety contract
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell utility without executing it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/Apply-PR468-Migration.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+          $script = Get-Content 'scripts/Apply-PR468-Migration.ps1' -Raw
+          foreach ($required in @('pg_dump','pg_restore','Get-BitLockerVolume','APPLY PR468 TO','-1','pharmacy_stock_batches','pharmacy_sales','pharmacy_purchase_invoices')) {
+            if (-not $script.Contains($required)) { throw "Missing migration safety contract: $required" }
+          }
+          foreach ($forbidden in @('DROP DATABASE','TRUNCATE TABLE','DELETE FROM','reset-development-database.ps1')) {
+            if ($script.Contains($forbidden)) { throw "Forbidden destructive operation found: $forbidden" }
+          }
+
   backend-maven:
     name: Backend Maven verification (Java 21)
     runs-on: ubuntu-latest
