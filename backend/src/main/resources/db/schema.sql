@@ -1709,36 +1709,59 @@ WHERE NULLIF(trim(strength),'') IS NOT NULL
 GROUP BY lower(regexp_replace(trim(strength),'\s+',' ','g'))
 ON CONFLICT(normalized_name) DO NOTHING;
 
--- Brand + manufacturer + active composition identify a family. Strength, dosage form and pack
--- remain variant attributes. When brand is absent, product name is used to avoid unsafe grouping.
+-- Brand + manufacturer + active ingredient names identify a family.
+-- Ingredient strengths are deliberately excluded: they define variants within that family.
+WITH source AS (
+  SELECT m.*,
+    COALESCE(
+      (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')))
+       FROM medicine_catalogue_ingredients i
+       WHERE i.catalogue_id=m.catalogue_id AND i.ingredient_role='ACTIVE'),
+      NULLIF(lower(trim(m.generic_name)),''),
+      lower(trim(m.medicine_name))
+    ) AS family_composition_signature
+  FROM pharmacy_medicines m
+), family_rows AS (
+  SELECT
+    md5(lower(concat_ws('|',
+      coalesce(nullif(trim(brand_name),''),trim(medicine_name)),
+      coalesce(trim(manufacturer),''),
+      coalesce(trim(generic_name),''),
+      family_composition_signature
+    ))) AS family_key,
+    max(nullif(trim(brand_name),'')) AS brand_name,
+    max(nullif(trim(manufacturer),'')) AS manufacturer,
+    max(nullif(trim(generic_name),'')) AS generic_name,
+    max(family_composition_signature) AS active_ingredient_signature,
+    coalesce(max(nullif(trim(brand_name),'')),max(trim(medicine_name))) AS family_name
+  FROM source
+  GROUP BY 1
+)
 INSERT INTO medicine_families(family_key,brand_name,manufacturer,generic_name,active_ingredient_signature,family_name)
-SELECT md5(lower(concat_ws('|',
-         coalesce(nullif(trim(brand_name),''),trim(medicine_name)),
-         coalesce(trim(manufacturer),''),
-         coalesce(trim(generic_name),''),
-         coalesce(trim(active_ingredient_details),'')))),
-       max(nullif(trim(brand_name),'')),
-       max(nullif(trim(manufacturer),'')),
-       max(nullif(trim(generic_name),'')),
-       max(nullif(trim(active_ingredient_details),'')),
-       coalesce(max(nullif(trim(brand_name),'')),max(trim(medicine_name)))
-FROM pharmacy_medicines
-GROUP BY md5(lower(concat_ws('|',
-         coalesce(nullif(trim(brand_name),''),trim(medicine_name)),
-         coalesce(trim(manufacturer),''),
-         coalesce(trim(generic_name),''),
-         coalesce(trim(active_ingredient_details),''))))
+SELECT family_key,brand_name,manufacturer,generic_name,active_ingredient_signature,family_name
+FROM family_rows
 ON CONFLICT(family_key) DO NOTHING;
 
+WITH source AS (
+  SELECT m.id,
+    md5(lower(concat_ws('|',
+      coalesce(nullif(trim(m.brand_name),''),trim(m.medicine_name)),
+      coalesce(trim(m.manufacturer),''),
+      coalesce(trim(m.generic_name),''),
+      COALESCE(
+        (SELECT string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')))
+         FROM medicine_catalogue_ingredients i
+         WHERE i.catalogue_id=m.catalogue_id AND i.ingredient_role='ACTIVE'),
+        NULLIF(lower(trim(m.generic_name)),''),
+        lower(trim(m.medicine_name))
+      )
+    ))) AS family_key
+  FROM pharmacy_medicines m
+)
 UPDATE pharmacy_medicines m
 SET medicine_family_id=f.id
-FROM medicine_families f
-WHERE m.medicine_family_id IS NULL
-  AND f.family_key=md5(lower(concat_ws('|',
-       coalesce(nullif(trim(m.brand_name),''),trim(m.medicine_name)),
-       coalesce(trim(m.manufacturer),''),
-       coalesce(trim(m.generic_name),''),
-       coalesce(trim(m.active_ingredient_details),''))));
+FROM source s JOIN medicine_families f ON f.family_key=s.family_key
+WHERE m.id=s.id AND m.medicine_family_id IS NULL;
 
 UPDATE pharmacy_medicines m
 SET dosage_form_id=f.id
