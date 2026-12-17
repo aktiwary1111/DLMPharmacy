@@ -507,13 +507,14 @@ public class PharmacyMasterDataController {
             .collect(java.util.stream.Collectors.joining(";"));
     }
 
-    @GetMapping("/medicines/{id}/substitutes")
+    @GetMapping("/medicines/{id}/substitutes") @Transactional(readOnly=true)
     public List<Map<String,Object>> medicineSubstitutes(@PathVariable long id) {
         if(!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=?",id))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Medicine not found");
         return db.queryForList(
             "SELECT l.id AS link_id,l.substitute_type,l.approval_status,l.reason,l.active,l.created_at,l.approved_at,"+
-            "m.id AS medicine_id,m.medicine_name,m.brand_name,m.generic_name,m.strength,m.dosage_form,m.sku,m.active AS medicine_active "+
+            "m.id AS medicine_id,m.medicine_name,m.brand_name,m.generic_name,m.strength,m.dosage_form,m.sku,m.active AS medicine_active,"+
+            "COALESCE((SELECT SUM(GREATEST(b.quantity_on_hand-COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id AND sb.status IN ('BLOCKED','PARTIALLY_RELEASED','PARTIALLY_DISPOSED')),0),0)) FROM pharmacy_stock_batches b WHERE b.medicine_id=m.id AND b.expiry_date>CURRENT_DATE),0) AS branch_available_quantity "+
             "FROM medicine_substitute_links l JOIN pharmacy_medicines m ON m.id=l.substitute_medicine_id "+
             "WHERE l.medicine_id=? ORDER BY l.substitute_type,m.medicine_name",id);
     }
