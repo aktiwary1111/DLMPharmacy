@@ -36,8 +36,16 @@ public class PharmacySchemaReadinessGate implements ApplicationRunner {
             }
         }
 
+        Boolean migrationRegistryExists = jdbc.queryForObject(
+            "SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public.dlm_schema_migrations");
+        if (!Boolean.TRUE.equals(migrationRegistryExists)) {
+            throw new IllegalStateException(
+                "DATABASE UPGRADE REQUIRED: PR468 migration registry public.dlm_schema_migrations is missing. "
+                + "Application startup is blocked. No automatic migration or database reset was attempted.");
+        }
+
         Integer version = jdbc.queryForObject(
-            "SELECT count(*) FROM dlm_schema_migrations WHERE version = ? AND status = 'APPLIED'",
+            "SELECT count(*) FROM public.dlm_schema_migrations WHERE version = ? AND status = 'APPLIED'",
             Integer.class, "PR468");
         if (version == null || version != 1) {
             throw new IllegalStateException(
