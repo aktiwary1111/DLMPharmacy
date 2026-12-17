@@ -109,6 +109,14 @@ Do not disable browser certificate validation. LAN access is limited to the conf
 SANs and corresponding exact HTTPS CORS origins; do not expose port 8081 directly to the
 public internet.
 
+If Windows Defender Firewall blocks workstation access, create a private-network-only rule
+on the host after confirming the network is trusted:
+
+    New-NetFirewallRule -DisplayName "DLM Pharmacy LAN HTTPS" -Direction Inbound -Protocol TCP -LocalPort 8081 -Profile Private -RemoteAddress LocalSubnet -Action Allow
+
+Do not enable this rule for Public profiles or expose TCP 8081 through router port forwarding.
+
+
 ## Database safety
 
 Flyway is disabled by default. Startup lists migration scripts but does not apply them.
