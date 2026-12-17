@@ -84,6 +84,8 @@ jobs:
         run: |
           pg_isready -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test
           psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+          psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM dlm_schema_migrations WHERE version='PR468' AND status='APPLIED') OR to_regclass('public.medicine_families') IS NULL OR to_regclass('public.medicine_substitute_links') IS NULL THEN RAISE EXCEPTION 'PR468 schema readiness verification failed'; END IF; END \$\$;"
           psql -h 127.0.0.1 -p 5432 -U "$DB_USERNAME" -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT current_database(), current_user, count(*) AS created_tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 
       - name: Run backend Maven verification
