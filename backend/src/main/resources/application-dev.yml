@@ -1,0 +1,17 @@
+# Explicit DEVELOPMENT profile. It never creates/resets the database at startup.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  sql:
+    init:
+      mode: never
+  flyway:
+    enabled: ${SPRING_FLYWAY_ENABLED:false}
+dlm:
+  database:
+    environment: development
