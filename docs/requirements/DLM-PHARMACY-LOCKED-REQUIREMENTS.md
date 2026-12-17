@@ -267,6 +267,16 @@ A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, ex
 
 **Branch stock handling:** PR416 adds `branch_id` and row-level security to `pharmacy_stock_batches` and `pharmacy_stock_blocks`, with branch context set from the authenticated session. PR468's substitute-list query runs transactionally and reports only branch-visible usable on-hand quantity after expiry and active stock-block deductions. It must fail closed when branch context is absent. Billing/POS substitute suggestions, a final dispensing-time stock re-check and immutable substitution events remain separate acceptance work; the editor's displayed quantity is informational and is never a reservation.
 
+**PR468 API contract (implemented in this branch):**
+- `GET /api/v1/pharmacy/medicine-masters/dosage-forms` — active normalized dosage-form references.
+- `GET /api/v1/pharmacy/medicine-masters/strengths` — active normalized strength references.
+- `GET /api/v1/pharmacy/medicine-masters/families?q=` — searchable family catalogue.
+- `GET /api/v1/pharmacy/medicines/{id}/substitutes` — linked medicines, relationship type, approval state and authenticated-branch usable on-hand quantity.
+- `POST /api/v1/pharmacy/medicines/{id}/substitutes` — creates a pending relationship; therapeutic alternatives require a reason.
+- `PUT /api/v1/pharmacy/medicines/{id}/substitutes/{linkId}/approval` — accepts APPROVE/REJECT and derives the approving staff member from the authenticated principal; only active dispensing pharmacists can approve/reject.
+
+**Approval rules:** all links start PENDING. Same-composition creation requires structured active ingredient names and strengths to match, plus matching dosage form and route. Therapeutic alternatives may differ in composition but require a reason and authenticated dispensing-pharmacist approval. The API does not infer therapeutic equivalence.
+
 ### PR468 release gates
 
 - [ ] Guarded additive migration tested against a disposable database containing representative legacy medicines and transactions.
