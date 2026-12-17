@@ -87,7 +87,7 @@ try {
   $env:DLM_BILL_EMAIL_SENDER=Get-UserSetting "DLM_BILL_EMAIL_SENDER"
   $env:DLM_BILL_EMAIL_SMTP_HOST="smtp.gmail.com";$env:DLM_BILL_EMAIL_SMTP_PORT="587";$env:DLM_BILL_EMAIL_SMTP_STARTTLS="true";$env:DLM_BILL_EMAIL_SMTP_SSL="false"
   $env:DLM_TRUSTED_PROXY_PATTERN="(?!)";$env:DLM_TRUSTED_PROXY_ADDRESSES=""
-  $lanOrigins=@($https.DnsNames | ForEach-Object {"https://$($_):8081"})+@($https.IpAddresses | ForEach-Object {"https://$($_):8081"}); $localOrigins=(@("https://localhost:8081","https://127.0.0.1:8081")+$lanOrigins | Select-Object -Unique) -join ","
+  $lanOrigins=@($https.DnsNames | ForEach-Object {"https://$($_):8081"})+@($https.IpAddresses | ForEach-Object {$parsedIp=[Net.IPAddress]::Parse($_);$hostValue=if($parsedIp.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetworkV6){"[$_]"}else{$_};"https://$($hostValue):8081"}); $localOrigins=(@("https://localhost:8081","https://127.0.0.1:8081")+$lanOrigins | Select-Object -Unique) -join ","
   $publicOrigin=$null
   $env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins
   $smtpSecretPath=Get-UserSetting "DLM_BILL_EMAIL_SMTP_PASSWORD_FILE"
