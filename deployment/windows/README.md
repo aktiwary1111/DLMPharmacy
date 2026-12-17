@@ -1,106 +1,118 @@
-# Windows laptop deployment — persistent Gmail SMTP
+# Windows laptop deployment — BOTH, OFFLINE and ONLINE modes
 
-This setup keeps the Gmail App Password outside the repository and outside plaintext
-Windows environment variables. Windows DPAPI encrypts the password for the installing
-Windows user on this laptop. Re-run the installer on another Windows account or machine.
+DLM Pharmacy runs as one backend process connected to one configured PostgreSQL database.
+BOTH mode is the default: a laptop user can use local HTTPS while another authorized user
+connects through the temporary Cloudflare HTTPS URL. Both are network paths to the same
+application and database, not separate deployments.
 
-## Configured sender
+## Setup
 
-- Sender: aktiwary1111@gmail.com
-- SMTP host: smtp.gmail.com
-- Port: 587
-- STARTTLS: enabled
-- Implicit SSL: disabled
+1. Configure Windows User environment variables DB_URL, DB_USERNAME and DB_PASSWORD for
+   the intended Pharmacy PostgreSQL database.
+2. Double-click Install-DlmPharmacyEmail.cmd and select a mode. BOTH is the default.
+   On first setup enter the Gmail App Password at the secure prompt. It is stored as a
+   Windows DPAPI CurrentUser-encrypted file under %LOCALAPPDATA%\DLMPharmacy\secrets.
+3. The installer registers the DLM Pharmacy Backend scheduled task. Re-running it changes
+   the mode without re-entering Gmail credentials. Use -RotateGmailPassword to replace it.
+4. Startup refuses to proceed without explicit database credentials; it never falls back
+   to historical application.yml database defaults.
 
-## One-time installation on the laptop
+Never commit, paste into chat, put in YAML, or store the Gmail App Password in plaintext.
 
-1. Check out this branch/PR and sign in to Windows as the same user that will run DLM Pharmacy.
-2. From File Explorer, open the repository's deployment\windows folder and double-click
-   Install-DlmPharmacyEmail.cmd. You do not need to open PowerShell or enter a command.
-3. Enter the Google App Password at the secure prompt. It is not echoed and is stored as
-   a DPAPI CurrentUser-encrypted file under:
-   %LOCALAPPDATA%\DLMPharmacy\secrets\gmail-app-password.dpapi
-4. The installer restricts the secret directory ACL to that Windows user and LocalSystem,
-   persists only non-secret SMTP metadata in the user's environment, and registers the
-   "DLM Pharmacy Backend" scheduled task to start at that user's logon.
+## BOTH mode (default)
 
-The App Password must never be committed, pasted into chat, put in YAML, passed as a
-Task Scheduler argument, or stored as a plaintext environment variable.
+- Starts the backend once at https://localhost:8081.
+- Attempts a Cloudflare Quick Tunnel to that same backend and prints the temporary public URL.
+- Allows local and remote authorized users to work concurrently against the same backend
+  and same configured PostgreSQL database.
+- Adds both local browser origins and the exact temporary public origin to CORS.
+- If cloudflared is missing or tunnel startup fails, the backend still starts locally.
+- If the tunnel later exits or internet is lost, local access continues; remote access does not.
+  Restart the scheduled task to establish a new temporary URL.
 
-## Production startup prerequisites
+The laptop must remain powered on and awake for remote access. Remote users still require
+normal authentication, branch authorization, CSRF protection and session controls.
 
-The scheduled task starts the backend with the Spring prod profile. Database settings
-are read from the existing backend/src/main/resources/application.yml defaults when their
-environment variables are absent. Explicit Process, User, or Machine environment values
-override those YAML defaults. No second PostgreSQL password file or duplicate DB
-configuration is required.
+## Your own hostname (optional)
 
-The startup wrapper automatically launches a Cloudflare Quick Tunnel to the local backend
-origin (127.0.0.1:8081), reads the temporary HTTPS hostname issued by Cloudflare, and sets
-the exact CORS allowlist for that run. It derives the trusted proxy settings from the
-loopback-only tunnel-to-backend connection; it does not trust arbitrary client IPs or
-forwarded headers. No manual proxy/CORS environment variables are needed for this
-single-laptop Quick Tunnel topology.
+The default BOTH mode uses a temporary trycloudflare.com URL. When you own a domain, use
+a Cloudflare-managed DNS zone and a named Cloudflare Tunnel for a stable hostname. You will
+not need to change the backend code or database connection.
 
-The wrapper locates cloudflared.exe in PATH, the deployment\windows folder, Downloads,
-Desktop, or standard install folders. If it is elsewhere, place a copy in
-deployment\windows. Maven and Java 21 must be installed and available on the scheduled
-task's PATH. The installer does not change firewall rules or database schema and does
-not reset or migrate the database. The Quick Tunnel hostname is temporary and may change
-each time the task starts; the wrapper discovers and configures the current hostname
-automatically.
+1. Add your domain to Cloudflare and activate its DNS/nameservers.
+2. Create a named tunnel in Cloudflare Zero Trust and download its credentials JSON to this laptop.
+3. Route the hostname (for example pharmacy.example.com) to that named tunnel using the Cloudflare DNS route command or dashboard. Do not expose port 8081 directly.
+4. Run the installer with the hostname, tunnel name and credentials-file path:
 
-The task runs when this Windows user signs in after a restart; it does not configure
-Windows automatic logon. Check task status with:
+       .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode BOTH -PublicHostname "pharmacy.example.com" -CloudflareTunnelName "dlm-pharmacy" -CloudflareCredentialsFile "$env:USERPROFILE\.cloudflared\TUNNEL-UUID.json"
 
-   powershell
-   Get-ScheduledTask -TaskName "DLM Pharmacy Backend" | Get-ScheduledTaskInfo
+The startup script then uses the named tunnel and adds the exact https:// hostname to CORS.
+If no custom hostname is supplied, BOTH continues using a temporary Quick Tunnel URL.
+If the named tunnel is misconfigured, BOTH keeps local HTTPS available and logs the remote failure.
+Keep the tunnel credentials JSON private; never commit it.
 
-Startup log:
-%LOCALAPPDATA%\DLMPharmacy\logs\backend-startup.log
+## OFFLINE mode
 
-The startup wrapper redacts the exact SMTP password if it appears in process output.
-Cloudflare logs are stored separately under %LOCALAPPDATA%\DLMPharmacy\logs.
-Do not enable Spring mail debug logging in production.
+Starts local HTTPS at https://localhost:8081. Does not start Cloudflare or publish a URL.
 
-## Rotate the App Password
+## ONLINE mode
 
-Run the installer again and enter the newly generated Google App Password. The encrypted
-file is replaced and the scheduled task definition is refreshed. Restart the task after
-rotation:
+Requires Cloudflare Quick Tunnel to start successfully. The local HTTPS address also remains
+available. ONLINE does not create a second backend or database.
 
-   powershell
-   Stop-ScheduledTask -TaskName "DLM Pharmacy Backend" -ErrorAction SilentlyContinue
-   Start-ScheduledTask -TaskName "DLM Pharmacy Backend"
+## Select or switch modes
 
-## Required release verification
+Double-click deployment\windows\Install-DlmPharmacyEmail.cmd and select:
+1. BOTH (recommended/default)
+2. OFFLINE
+3. ONLINE
 
-Do not mark email production-ready until all checks below pass on the laptop using the
-real Gmail account and a real recipient mailbox:
+PowerShell alternatives:
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode BOTH
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode OFFLINE
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode ONLINE
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode BOTH -RotateGmailPassword
 
-1. Start the scheduled task and confirm the backend reaches healthy startup.
-2. Use the Forgot Password screen for a test account whose registered email you control;
-   confirm the message arrives in Inbox (check Spam only if absent).
-3. Confirm the reset link/token works once, then a second use is rejected.
-4. Confirm an expired token is rejected (the application currently uses a 30-minute
-   token lifetime).
-5. Complete a password reset, log in with the new password, and confirm the old password
-   no longer works.
-6. Inspect application logs for SMTP credentials, raw reset tokens, and reset URLs. None
-   may appear. Do not share mailbox contents, passwords, or tokens in issue comments.
+The selected mode is saved for this Windows user and used by the scheduled task at logon.
+Restart the task or sign out and back in to apply a changed selection.
 
-PR462 CI previously exercised the reset-token lifecycle and SMTP delivery against Mailpit,
-an isolated test SMTP server. That is not proof of delivery through this real Gmail account.
-This laptop run is the required real-provider acceptance test.
+Task status:
+    Get-ScheduledTask -TaskName "DLM Pharmacy Backend" | Get-ScheduledTaskInfo
 
-## Security note
+Logs: %LOCALAPPDATA%\DLMPharmacy\logs\backend-startup.log and cloudflared stdout/stderr logs.
 
-The current Windows startup wrapper deliberately reuses the datasource defaults in
-application.yml for this laptop setup. Before exposing the application publicly or
-distributing it, replace the development datasource password with a rotated secret held
-outside source control and configure explicit production datasource environment values.
-Never use the development profile for a public deployment.
+## Local HTTPS certificate
 
-## CI coverage added in PR463
+First startup creates a localhost certificate using Java keytool, stores its PKCS12 keystore
+and DPAPI-encrypted password under %LOCALAPPDATA%\DLMPharmacy\secrets, and adds the
+certificate to the current Windows user's Trusted Root store. This certificate is local
+to localhost/127.0.0.1 and is not publicly trusted. Do not share it or its keystore.
 
-The integration workflow now also forces a synthetic reset token to an expired timestamp in the isolated CI database, verifies the expired token is rejected, and checks both application instance logs for the synthetic SMTP password, reset tokens, and reset-token URLs. These checks do not use the real Gmail App Password or any live Pharmacy database.
+## Database safety
+
+Flyway is disabled by default. Startup lists migration scripts but does not apply them.
+The existing database must already have the schema expected by the application, including
+Spring Session tables. Do not set DLM_ALLOW_DATABASE_MIGRATIONS unless DB_URL is confirmed,
+migrations and Flyway history are reviewed, a restorable backup is verified, and migration
+is explicitly approved. Remove the setting after the approved migration. Never reset, drop,
+truncate or seed a populated database. CI uses only synthetic ephemeral PostgreSQL.
+
+## Gmail
+
+Gmail SMTP uses smtp.gmail.com:587 with STARTTLS. The App Password is DPAPI-encrypted at rest
+and decrypted only for the backend process. Email delivery requires internet even in OFFLINE
+application mode; other local app functions can continue without internet.
+
+## Laptop acceptance checks
+
+Do not call deployment production-ready until:
+1. BOTH starts and local HTTPS loads without a certificate warning.
+2. A temporary public URL is printed and verified from an external device/network.
+3. Separate authorized users sign in locally and remotely and branch isolation is verified.
+4. Login, branch switching, sessions, CSRF writes and logout pass.
+5. The intended database/schema is confirmed and Flyway did not run unless approved.
+6. Stopping the task makes the public URL unavailable.
+7. A real Gmail test email is delivered.
+8. Logs contain no passwords, reset tokens or sensitive values.
+
+CI does not prove laptop database safety, Gmail delivery, certificate trust or external access.

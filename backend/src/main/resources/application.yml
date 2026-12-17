@@ -9,17 +9,16 @@ spring:
   session:
     store-type: none
   flyway:
-    enabled: true
+    # Fail closed: migrations are opt-in for every profile, not just prod.
+    enabled: ${SPRING_FLYWAY_ENABLED:false}
     locations: classpath:db/migration
     validate-on-migrate: true
-    # Existing local Pharmacy databases predate Flyway history. Baseline them at 1,
-    # then apply the additive PR462 session-store migration without touching business data.
     baseline-on-migrate: true
     baseline-version: 1
   datasource:
-    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/dlm_pharmacy_pr416}
-    username: ${DB_USERNAME:dlmclinicflow_pr17_app}
-    # Inject through the process environment or deployment secret manager.
+    # No historical/local database fallback. Every runtime must name its target explicitly.
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 10

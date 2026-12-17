@@ -4,9 +4,10 @@ on:
   push:
     branches:
       - pr464-my-account-employee-api-permissions
+      - pr466-employee-branch-rls-integration-tests
   pull_request:
     branches:
-      - pr463-windows-persistent-gmail-smtp
+      - main
   workflow_dispatch:
 
 permissions:
@@ -50,7 +51,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $startup = Get-Content 'deployment/windows/Start-DlmPharmacy.ps1' -Raw
           $required = @(
-            'SPRING_PROFILES_ACTIVE = "prod"',
+            'SPRING_PROFILES_ACTIVE="prod"',
             'DLM_CORS_ALLOWED_ORIGINS',
             'DLM_TRUSTED_PROXY_PATTERN',
             'DLM_TRUSTED_PROXY_ADDRESSES',

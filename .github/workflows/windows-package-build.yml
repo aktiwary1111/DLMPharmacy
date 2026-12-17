@@ -1,0 +1,82 @@
+name: DLM Pharmacy Windows package build
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version
+        required: true
+        default: 1.0.0
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'deployment/package/**'
+      - 'deployment/windows/**'
+      - '.github/workflows/windows-package-build.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build ZIP
+        shell: pwsh
+        run: |
+          $v = '${{ inputs.version }}'
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = '1.0.${{ github.run_number }}' }
+          .\deployment\package\Build-DlmPharmacyPackage.ps1 -Version $v
+      - name: Compile Setup.exe
+        shell: pwsh
+        run: |
+          $v = '${{ inputs.version }}'
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = '1.0.${{ github.run_number }}' }
+          iscc "/DAppVersion=$v" .\deployment\package\DLM-Pharmacy-Setup.iss
+      - name: Verify artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '${{ inputs.version }}'
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = '1.0.${{ github.run_number }}' }
+
+          $artifactDir = '.\deployment\package\artifacts'
+          $zip = Get-ChildItem "$artifactDir\DLM-Pharmacy-$v-Windows.zip" -File | Select-Object -First 1
+          if (-not $zip) { throw "ZIP missing for version $v" }
+
+          $entries = & tar -tf $zip.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP is invalid' }
+          if (-not ($entries -match '^backend/dlm-pharmacy-backend\.jar$')) { throw 'Backend JAR missing from ZIP' }
+          foreach ($bad in @('(^|/)\.env($|/)','(^|/)\.git/','\.sql$','\.dump$','\.backup$','gmail-app-password','cloudflare.*json','invoice','uploads')) {
+            if ($entries -match $bad) { throw "Forbidden package entry: $bad" }
+          }
+
+          $setup = Join-Path $artifactDir "DLM-Pharmacy-Setup-$v.exe"
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Setup.exe missing: $setup" }
+
+          $checksum = Join-Path $artifactDir "DLM-Pharmacy-$v-Windows.zip.sha256"
+          if (-not (Test-Path -LiteralPath $checksum -PathType Leaf)) { throw "ZIP SHA-256 file missing: $checksum" }
+          $expectedHash = ((Get-Content -LiteralPath $checksum -Raw).Trim() -split '\s+')[0].ToUpperInvariant()
+          $actualHash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($expectedHash -ne $actualHash) { throw 'ZIP SHA-256 verification failed' }
+
+          Write-Host "Verified ZIP: $($zip.FullName)"
+          Write-Host "Verified Setup: $setup"
+          Write-Host "Verified SHA-256: $actualHash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DLM-Pharmacy-Windows-Installers
+          path: |
+            deployment/package/artifacts/*.zip
+            deployment/package/artifacts/*.sha256
+            deployment/package/artifacts/*.exe
+          if-no-files-found: error
+          retention-days: 30

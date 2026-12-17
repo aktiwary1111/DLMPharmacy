@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [pr459-approved, pr460-security-hardening]
+    branches: [pr459-approved, pr460-security-hardening, pr466-employee-branch-rls-integration-tests]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,33 @@ jobs:
       - name: Run Maven verification
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
 
+  pr466-windows-startup-parse:
+    name: PR466 Windows PowerShell startup script validation
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Parse Windows startup and installer scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "deployment/windows/Start-DlmPharmacy.ps1",
+            "deployment/windows/Install-DlmPharmacyEmail.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$file : $($_.Message) at line $($_.Extent.StartLineNumber)" }
+              exit 1
+            }
+            Write-Host "PASS | PowerShell syntax: $file"
+          }
+
   pr459-startup-safety:
     name: PR459 database startup safety checks
     runs-on: ubuntu-latest
@@ -47,3 +74,5 @@ jobs:
         run: python verification/pr459/test_database_startup_safety.py
       - name: Run PR460 production profile verification
         run: python verification/pr460/test_production_profile.py
+      - name: Run PR466 Windows startup mode and database guard verification
+        run: python verification/pr466/test_windows_startup_modes.py

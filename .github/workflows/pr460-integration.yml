@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [pr460-security-hardening]
+    branches: [pr460-security-hardening, pr466-employee-branch-rls-integration-tests]
   workflow_dispatch:
 
 permissions:
@@ -17,11 +17,11 @@ concurrency:
 jobs:
   integration-browser-smtp-https:
     name: PostgreSQL + Spring Boot + Playwright + Mailpit + HTTPS
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_DB: dlm_pharmacy_pr460_test
           POSTGRES_USER: pr460_test
@@ -34,7 +34,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       mailpit:
-        image: axllent/mailpit:v1.27
+        image: ghcr.io/axllent/mailpit:v1.27
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: "1"
           MP_SMTP_AUTH_ALLOW_INSECURE: "1"
@@ -43,6 +43,7 @@ jobs:
           - 8025:8025
     env:
       DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pharmacy_pr460_test
+      TEST_DB_URL: postgresql://pr460_test:pr460_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr460_test
       DB_USERNAME: pr460_test
       DB_PASSWORD: pr460_test_only_password
       DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
@@ -52,7 +53,8 @@ jobs:
       DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
       DLM_BILL_EMAIL_SMTP_SSL: "false"
       DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
-      DLM_CORS_ALLOWED_ORIGINS: https://localhost
+      # Include the explicit trusted origin exercised by the browser CORS allowlist test.
+      DLM_CORS_ALLOWED_ORIGINS: https://localhost:8443,https://trusted.localhost
       DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
       DLM_TRUSTED_PROXY_PATTERN: 127\\.0\\.0\\.1
       SPRING_PROFILES_ACTIVE: prod
@@ -103,11 +105,18 @@ jobs:
           for i in $(seq 1 90); do
             if curl --silent --fail http://127.0.0.1:8081/actuator/health >/tmp/pr460-health.json; then
               cat /tmp/pr460-health.json
-              exit 0
+              break
             fi
             sleep 2
           done
-          cat /tmp/pr460-app.log
+          curl --silent --fail http://127.0.0.1:8081/actuator/health >/dev/null || { cat /tmp/pr460-app.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr460-app2.log 2>&1 &
+          echo $! > /tmp/pr460-app2.pid
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8082/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/pr460-app2.log
           exit 1
 
       - name: Configure local HTTPS reverse proxy
@@ -122,10 +131,19 @@ jobs:
           events {}
           http {
             server {
-              listen 443 ssl;
+              listen 8443 ssl;
               server_name localhost;
               ssl_certificate /etc/nginx/tls/localhost.crt;
               ssl_certificate_key /etc/nginx/tls/localhost.key;
+              location ^~ /__node2/ {
+                rewrite ^/__node2/(.*)$ /$1 break;
+                proxy_pass http://127.0.0.1:8082;
+                proxy_http_version 1.1;
+                proxy_set_header Host $host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Host $host;
+              }
               location / {
                 proxy_pass http://127.0.0.1:8081;
                 proxy_http_version 1.1;
@@ -140,28 +158,30 @@ jobs:
           docker run -d --name pr460-https --network host \
             -v /tmp/pr460-tls:/etc/nginx/tls:ro \
             -v /tmp/pr460-tls/nginx.conf:/etc/nginx/nginx.conf:ro \
-            nginx:1.27-alpine
+            mirror.gcr.io/library/nginx:1.27-alpine
           for i in $(seq 1 30); do
-            if curl -k --silent --fail https://localhost/actuator/health >/dev/null; then exit 0; fi
+            if curl -k --silent --fail https://localhost:8443/actuator/health >/dev/null; then exit 0; fi
             sleep 1
           done
           docker logs pr460-https
           exit 1
 
       - name: Install Playwright and Chromium
-        working-directory: verification/pr460/e2e
+        working-directory: verification/pr460
         run: |
-          npm ci
+          # Install test-only Node dependencies beside e2e-security.mjs so Node's
+          # module resolver can find both packages from the actual test file.
+          npm install --no-save --no-package-lock playwright@1.56.0 pg@8.16.3
           npx playwright install --with-deps chromium
 
       - name: Run real browser, authentication, CSRF, recovery, SMTP and HTTPS checks
-        working-directory: verification/pr460/e2e
+        working-directory: verification/pr460
         env:
-          BASE_URL: https://localhost
+          BASE_URL: https://localhost:8443
           MAILPIT_API: http://127.0.0.1:8025
           CI_ADMIN_USERNAME: pr460-ci-admin
           CI_ADMIN_PASSWORD: "CI-Only-Admin!2026"
-        run: npm test
+        run: node e2e-security.mjs
 
       - name: Upload application and browser evidence
         if: always()
@@ -179,3 +199,4 @@ jobs:
         run: |
           docker rm -f pr460-https || true
           if [ -f /tmp/pr460-app.pid ]; then kill "$(cat /tmp/pr460-app.pid)" || true; fi
+          if [ -f /tmp/pr460-app2.pid ]; then kill "$(cat /tmp/pr460-app2.pid)" || true; fi

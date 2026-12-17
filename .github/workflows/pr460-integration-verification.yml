@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp, pr464-my-account-employee-api-permissions]
+    branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp, pr464-my-account-employee-api-permissions, pr466-employee-branch-rls-integration-tests]
   pull_request:
     branches: [main, pr460-security-hardening, pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_DB: dlm_pharmacy_pr460_test
           POSTGRES_USER: pr460_test
@@ -38,7 +38,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       mailpit:
-        image: axllent/mailpit:v1.27
+        image: ghcr.io/axllent/mailpit:v1.27
         env:
           MP_SMTP_AUTH_ACCEPT_ANY: "1"
           MP_SMTP_AUTH_ALLOW_INSECURE: "1"
@@ -113,10 +113,15 @@ jobs:
             END IF;
           END $$;
           SQL
+      - name: Verify employee branch isolation with real PostgreSQL RLS
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f verification/pr466/test_employee_branch_rls.sql
       - name: Verify production security configuration contracts
         run: |
           python3 verification/pr460/test_production_profile.py
           python3 verification/pr459/test_database_startup_safety.py
+          python3 verification/pr466/test_windows_startup_modes.py
       - name: Configure resilient Maven Central mirror
         run: |
           mkdir -p "$HOME/.m2"
@@ -238,48 +243,101 @@ jobs:
           PGPASSWORD: pr460_test_only_password
         run: |
           psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "SELECT setup_status FROM platform_setup_state WHERE singleton_id=1"
-      - name: Verify public HTTPS through an ephemeral Cloudflare Quick Tunnel
+      - name: Verify public HTTPS through an ephemeral localhost.run tunnel
         run: |
-          # Expose only the disposable CI application behind the local HTTPS
-          # reverse proxy. No user workstation, customer data, or live DB is used.
-          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
-          sudo dpkg -i /tmp/cloudflared.deb
-          touch /tmp/pr460-cloudflared.log
-          QUICK_TUNNEL_URL=""
-          PUBLIC_READY=""
-          # Quick Tunnel DNS and edge registration can lag behind hostname issuance.
-          # Retry the complete tunnel lifecycle, not just the first hostname lookup.
-          for tunnel_attempt in 1 2 3; do
-            : > /tmp/pr460-cloudflared.log
-            nohup cloudflared tunnel --no-autoupdate --no-tls-verify --protocol http2 --edge-ip-version 4 --url https://127.0.0.1:8443 --loglevel info --logfile /tmp/pr460-cloudflared.log >/dev/null 2>&1 &
-            TUNNEL_PID=$!
-            echo "$TUNNEL_PID" > /tmp/pr460-cloudflared.pid
-            QUICK_TUNNEL_URL=""
-            for attempt in $(seq 1 90); do
-              QUICK_TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/pr460-cloudflared.log | head -n 1 || true)"
-              if [ -n "$QUICK_TUNNEL_URL" ]; then break; fi
-              if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
-              sleep 2
-            done
-            if [ -n "$QUICK_TUNNEL_URL" ]; then
-              echo "Ephemeral CI Quick Tunnel URL: $QUICK_TUNNEL_URL"
-              for probe in $(seq 1 90); do
-                if curl --silent --show-error --fail --connect-timeout 5 --max-time 15 --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"; then
-                  PUBLIC_READY="yes"
-                  break
-                fi
-                sleep 2
-              done
+          # Use an independent HTTPS tunnel provider because Cloudflare Quick Tunnel
+          # issued hostnames on this runner but its edge returned NXDOMAIN/HTTP 530.
+          # localhost.run terminates public HTTPS and forwards through this SSH tunnel.
+          # Only the disposable CI application and synthetic PostgreSQL fixtures are exposed.
+          sudo apt-get install -y openssh-client
+          sudo tee /etc/nginx/conf.d/pr460-public-tunnel-origin.conf >/dev/null <<'NGINX'
+          server {
+              listen 127.0.0.1:8085;
+              server_name _;
+              location / {
+                  proxy_pass https://127.0.0.1:8443;
+                  proxy_ssl_verify off;
+                  proxy_set_header Host localhost;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $remote_addr;
+                  proxy_set_header X-Forwarded-Proto https;
+                  proxy_set_header X-Forwarded-Host $http_host;
+                  proxy_set_header X-Forwarded-Port 443;
+              }
+          }
+          NGINX
+          sudo nginx -t
+          sudo nginx -s reload
+          curl -fsS http://127.0.0.1:8085/actuator/health >/dev/null || {
+            echo "Loopback public-tunnel origin proxy failed."
+            exit 1
+          }
+
+          # Pin localhost.run's published ED25519 host key; do not use trust-on-first-use.
+          ssh-keyscan -T 10 -t ed25519 localhost.run 2>/dev/null > /tmp/pr460-localhost-run-known-hosts
+          test -s /tmp/pr460-localhost-run-known-hosts
+          SSH_HOST_FINGERPRINT="$(ssh-keygen -lf /tmp/pr460-localhost-run-known-hosts -E sha256 | awk '{print $2}' | head -n 1)"
+          EXPECTED_SSH_HOST_FINGERPRINT="SHA256:pG6qrBxubYfWa1Zadu/V0NUgjEDiBds/7e2xzte/QNM"
+          test "$SSH_HOST_FINGERPRINT" = "$EXPECTED_SSH_HOST_FINGERPRINT" || {
+            echo "localhost.run SSH host-key fingerprint mismatch: $SSH_HOST_FINGERPRINT"
+            exit 1
+          }
+
+          # localhost.run requires an SSH key and reports the assigned URL from
+          # its forced command; keep that command enabled (do not use ssh -N).
+          ssh-keygen -q -t ed25519 -N "" -f /tmp/pr460-localhost-run-key
+          : > /tmp/pr460-localhost-run.log
+          nohup ssh -T -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=/tmp/pr460-localhost-run-known-hosts \
+            -o IdentitiesOnly=yes -i /tmp/pr460-localhost-run-key \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+            -o ConnectTimeout=15 -R 80:127.0.0.1:8085 nokey@localhost.run \
+            >/tmp/pr460-localhost-run.log 2>&1 &
+          TUNNEL_PID=$!
+          echo "$TUNNEL_PID" > /tmp/pr460-localhost-run.pid
+
+          PUBLIC_TUNNEL_URL=""
+          for attempt in $(seq 1 60); do
+            PUBLIC_TUNNEL_URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.(localhost\.run|lhr\.life)' /tmp/pr460-localhost-run.log | head -n 1 || true)"
+            if [ -n "$PUBLIC_TUNNEL_URL" ]; then break; fi
+            if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+              echo "SSH tunnel process exited before publishing a URL."
+              cat /tmp/pr460-localhost-run.log
+              exit 1
             fi
-            if [ "$PUBLIC_READY" = "yes" ]; then break; fi
-            echo "Cloudflare public endpoint was not reachable on tunnel attempt $tunnel_attempt; restarting the ephemeral tunnel."
-            tail -n 80 /tmp/pr460-cloudflared.log || true
-            kill "$TUNNEL_PID" 2>/dev/null || true
-            wait "$TUNNEL_PID" 2>/dev/null || true
-            sleep 10
+            sleep 2
           done
-          test "$PUBLIC_READY" = "yes" || { echo "Cloudflare public HTTPS endpoint did not become reachable after 3 bounded tunnel attempts."; exit 1; }
-          curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 3 --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt --output /dev/null "$QUICK_TUNNEL_URL/login.html"
+          test -n "$PUBLIC_TUNNEL_URL" || {
+            echo "localhost.run did not publish a public URL within the bounded wait."
+            cat /tmp/pr460-localhost-run.log
+            exit 1
+          }
+          echo "Ephemeral public HTTPS URL: $PUBLIC_TUNNEL_URL"
+
+          PUBLIC_READY=""
+          for attempt in $(seq 1 30); do
+            HTTP_STATUS="$(curl --silent --show-error --connect-timeout 5 --max-time 15 \
+              --tlsv1.2 --tls-max 1.2 --dump-header /tmp/pr460-public-tls12-headers.txt \
+              --output /tmp/pr460-public-probe-body.txt --write-out '%{http_code}' \
+              "$PUBLIC_TUNNEL_URL/login.html" 2>/tmp/pr460-public-probe-error.txt || true)"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              PUBLIC_READY="yes"
+              break
+            fi
+            echo "Public HTTPS probe $attempt/30 returned HTTP '$HTTP_STATUS'."
+            cat /tmp/pr460-public-probe-error.txt || true
+            sleep 2
+          done
+          test "$PUBLIC_READY" = "yes" || {
+            echo "Public HTTPS endpoint did not become reachable."
+            cat /tmp/pr460-localhost-run.log
+            cat /tmp/pr460-public-probe-error.txt || true
+            exit 1
+          }
+
+          curl --silent --show-error --fail --retry 5 --retry-all-errors --retry-delay 3 \
+            --tlsv1.3 --tls-max 1.3 --dump-header /tmp/pr460-public-tls13-headers.txt \
+            --output /dev/null "$PUBLIC_TUNNEL_URL/login.html"
           python3 - <<'PY'
           from pathlib import Path
           for path in ("/tmp/pr460-public-tls12-headers.txt", "/tmp/pr460-public-tls13-headers.txt"):
@@ -289,8 +347,9 @@ jobs:
               if not any(line.lower().startswith("strict-transport-security:") for line in final.splitlines()):
                   raise SystemExit(f"Missing HSTS on final public HTTPS response: {path}")
           PY
-          echo "External Cloudflare HTTPS TLS 1.2, TLS 1.3, valid public certificate, and final-response HSTS checks passed."
-          kill "$(cat /tmp/pr460-cloudflared.pid)" || true
+          echo "External public HTTPS TLS 1.2, TLS 1.3, valid public certificate, and final-response HSTS checks passed."
+          kill "$(cat /tmp/pr460-localhost-run.pid)" 2>/dev/null || true
+          wait "$(cat /tmp/pr460-localhost-run.pid)" 2>/dev/null || true
       - name: Verify optional real deployment HTTPS endpoint
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.staging_url != '' }}
         env:
