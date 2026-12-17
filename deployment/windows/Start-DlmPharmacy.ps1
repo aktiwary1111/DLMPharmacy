@@ -17,22 +17,24 @@ function Get-OrCreateLocalHttpsCertificate {
   $keytool=Get-Command keytool.exe -ErrorAction SilentlyContinue
   if(-not $keytool){$keytool=Get-Command keytool -ErrorAction SilentlyContinue}
   if(-not $keytool){throw "Java keytool is required for local HTTPS. Install Java 21 and ensure keytool is on PATH."}
-  $keystore=Join-Path $secretDir "dlm-pharmacy-local-https.p12"
-  $passwordFile=Join-Path $secretDir "local-https-keystore-password.dpapi"
-  $certificate=Join-Path $secretDir "dlm-pharmacy-local-https.cer"
+  $keystore=$null;$passwordFile=$null;$certificate=$null
   $dnsNames=@("localhost")
   $ipAddresses=@("127.0.0.1","::1")
-  foreach($name in @(Get-UserSetting "DLM_LAN_DNS_NAMES" -split "," | ForEach-Object {$_.Trim()} | Where-Object {$_})) {
+  foreach($name in @((Get-UserSetting "DLM_LAN_DNS_NAMES") -split "," | ForEach-Object {$_.Trim()} | Where-Object {$_})) {
     if($name -notmatch "^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$"){throw "Invalid DLM_LAN_DNS_NAMES entry: $name"}
     if($name -notin $dnsNames){$dnsNames += $name}
   }
-  foreach($ip in @(Get-UserSetting "DLM_LAN_IPS" -split "," | ForEach-Object {$_.Trim()} | Where-Object {$_})) {
+  foreach($ip in @((Get-UserSetting "DLM_LAN_IPS") -split "," | ForEach-Object {$_.Trim()} | Where-Object {$_})) {
     $parsed=$null
     if(-not [Net.IPAddress]::TryParse($ip,[ref]$parsed)){throw "Invalid DLM_LAN_IPS entry: $ip"}
     if($ip -notin $ipAddresses){$ipAddresses += $ip}
   }
   $sanParts=@($dnsNames | ForEach-Object {"dns:"+$_})+@($ipAddresses | ForEach-Object {"ip:"+$_})
   $san="SAN="+($sanParts -join ",")
+  $sanBytes=[Text.Encoding]::UTF8.GetBytes($san);$sanHash=[Security.Cryptography.SHA256]::Create().ComputeHash($sanBytes);$sanKey=([BitConverter]::ToString($sanHash).Replace("-","").Substring(0,12).ToLowerInvariant())
+  $keystore=Join-Path $secretDir "dlm-pharmacy-local-https-$sanKey.p12"
+  $passwordFile=Join-Path $secretDir "local-https-keystore-password-$sanKey.dpapi"
+  $certificate=Join-Path $secretDir "dlm-pharmacy-local-https-$sanKey.cer"
   if(-not (Test-Path $keystore)){
     $bytes=New-Object byte[] 32
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
