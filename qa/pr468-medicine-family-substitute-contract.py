@@ -48,3 +48,30 @@ require("branch_available_quantity" in controller and "pharmacy_stock_blocks" in
         "substitute stock quantity is branch-RLS scoped and subtracts active blocked quantities")
 
 print("PR468 static contract checks passed. PostgreSQL/API/browser acceptance is still required.")
+
+# Reset-tool safety contract: the historical SQL entry point is fail-closed,
+# and the only reset path is an explicit local-development PowerShell tool.
+retired_reset_sql = (ROOT / "scripts/pr416-reset-create-database.sql").read_text()
+dev_reset = (ROOT / "scripts/reset-development-database.ps1").read_text()
+require("RAISE EXCEPTION" in retired_reset_sql.upper()
+        and "DROP DATABASE" not in retired_reset_sql.upper()
+        and "CREATE DATABASE" not in retired_reset_sql.upper(),
+        "legacy PR416 SQL reset entry point is retired and cannot mutate a database")
+require("$env:SPRING_PROFILES_ACTIVE -cne 'dev'" in dev_reset
+        and "$env:DLM_DATABASE_ENV -cne 'development'" in dev_reset
+        and "$env:DLM_ALLOW_DEVELOPMENT_DB_RESET -cne 'true'" in dev_reset,
+        "development reset requires explicit dev profile, environment label and opt-in")
+require("127\\\\.0\\\\.0\\\\.1" in dev_reset
+        and "DLM_DEVELOPMENT_DB_ALLOWLIST" in dev_reset
+        and "production-like" in dev_reset.lower(),
+        "development reset is loopback-only, exact-allowlisted and rejects production-like names")
+require("DLM_DEV_RESET_DB_USERNAME" in dev_reset
+        and "DLM_DEV_RESET_DB_PASSWORD" in dev_reset
+        and "DLM_DEV_RESET_DB_OWNER" in dev_reset
+        and "reset-admin role must be distinct" in dev_reset,
+        "development reset uses dedicated reset-admin credentials separate from application credentials")
+require("Read-Host" in dev_reset and "Typed database confirmation did not match" in dev_reset,
+        "development reset requires typed exact database confirmation")
+require("DROP DATABASE" in dev_reset and "CREATE DATABASE" in dev_reset
+        and dev_reset.count("& $psql.Source -X -v ON_ERROR_STOP=1 -c") >= 3,
+        "development reset executes separate guarded PostgreSQL commands outside a transaction")
