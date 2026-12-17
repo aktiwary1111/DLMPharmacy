@@ -509,7 +509,7 @@ public class PharmacyMasterDataController {
         return db.queryForList(
             "SELECT l.id AS link_id,l.substitute_type,l.approval_status,l.reason,l.active,l.created_at,l.approved_at,"+
             "m.id AS medicine_id,m.medicine_name,m.brand_name,m.generic_name,m.strength,m.dosage_form,m.sku,m.active AS medicine_active,"+
-            "COALESCE((SELECT SUM(b.quantity_on_hand) FROM pharmacy_stock_batches b WHERE b.medicine_id=m.id AND b.expiry_date>CURRENT_DATE),0) AS available_quantity "+
+            "m.active AS medicine_active "+
             "FROM medicine_substitute_links l JOIN pharmacy_medicines m ON m.id=l.substitute_medicine_id "+
             "WHERE l.medicine_id=? ORDER BY l.substitute_type,m.medicine_name",id);
     }
