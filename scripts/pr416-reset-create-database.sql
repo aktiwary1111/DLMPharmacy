@@ -1,6 +1,6 @@
 -- RETIRED: this file intentionally performs no database operation.
--- The former DROP DATABASE / CREATE DATABASE statements were unsafe because
--- this SQL file had no environment checks, allowlist or interactive confirmation.
+-- The former destructive statements were unsafe because this SQL file had
+-- no environment checks, allowlist or interactive confirmation.
 -- Do not restore destructive SQL here.
 -- For an explicitly approved DEVELOPMENT reset, use:
 --   scripts/reset-development-database.ps1
