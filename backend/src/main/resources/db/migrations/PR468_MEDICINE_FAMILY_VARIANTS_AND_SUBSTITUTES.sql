@@ -49,21 +49,21 @@ CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_strength
 
 -- Seed normalized reference masters from existing catalogue values without changing source text.
 INSERT INTO medicine_dosage_forms(form_code,form_name,normalized_name)
-SELECT 'FORM-' || md5(lower(regexp_replace(trim(dosage_form),'\\s+',' ','g'))),
+SELECT 'FORM-' || md5(lower(regexp_replace(trim(dosage_form),'\s+',' ','g'))),
        min(trim(dosage_form)),
-       lower(regexp_replace(trim(dosage_form),'\\s+',' ','g'))
+       lower(regexp_replace(trim(dosage_form),'\s+',' ','g'))
 FROM pharmacy_medicines
 WHERE NULLIF(trim(dosage_form),'') IS NOT NULL
-GROUP BY lower(regexp_replace(trim(dosage_form),'\\s+',' ','g'))
+GROUP BY lower(regexp_replace(trim(dosage_form),'\s+',' ','g'))
 ON CONFLICT(normalized_name) DO NOTHING;
 
 INSERT INTO medicine_strengths(strength_code,display_name,normalized_name)
-SELECT 'STR-' || md5(lower(regexp_replace(trim(strength),'\\s+',' ','g'))),
+SELECT 'STR-' || md5(lower(regexp_replace(trim(strength),'\s+',' ','g'))),
        min(trim(strength)),
-       lower(regexp_replace(trim(strength),'\\s+',' ','g'))
+       lower(regexp_replace(trim(strength),'\s+',' ','g'))
 FROM pharmacy_medicines
 WHERE NULLIF(trim(strength),'') IS NOT NULL
-GROUP BY lower(regexp_replace(trim(strength),'\\s+',' ','g'))
+GROUP BY lower(regexp_replace(trim(strength),'\s+',' ','g'))
 ON CONFLICT(normalized_name) DO NOTHING;
 
 -- Brand + manufacturer + active composition identify a family. Strength, dosage form and pack
@@ -101,13 +101,13 @@ UPDATE pharmacy_medicines m
 SET dosage_form_id=f.id
 FROM medicine_dosage_forms f
 WHERE m.dosage_form_id IS NULL
-  AND f.normalized_name=lower(regexp_replace(trim(m.dosage_form),'\\s+',' ','g'));
+  AND f.normalized_name=lower(regexp_replace(trim(m.dosage_form),'\s+',' ','g'));
 
 UPDATE pharmacy_medicines m
 SET strength_id=s.id
 FROM medicine_strengths s
 WHERE m.strength_id IS NULL
-  AND s.normalized_name=lower(regexp_replace(trim(m.strength),'\\s+',' ','g'));
+  AND s.normalized_name=lower(regexp_replace(trim(m.strength),'\s+',' ','g'));
 
 CREATE TABLE IF NOT EXISTS medicine_substitute_links (
   id BIGSERIAL PRIMARY KEY,
