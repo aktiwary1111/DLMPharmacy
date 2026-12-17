@@ -486,6 +486,14 @@ public class PharmacyMasterDataController {
         return db.queryForList("SELECT id,family_name,brand_name,manufacturer,generic_name,active_ingredient_signature FROM medicine_families WHERE active=TRUE AND (?='' OR family_name ILIKE '%'||?||'%' OR COALESCE(brand_name,'') ILIKE '%'||?||'%') ORDER BY family_name LIMIT 300",term,term,term);
     }
 
+    private Long currentStaffActor(Principal principal) {
+        if(principal==null || principal.getName()==null || principal.getName().isBlank()) return null;
+        List<Map<String,Object>> rows=db.queryForList(
+            "SELECT s.id FROM pharmacy_staff s JOIN app_users u ON u.id=s.login_user_id WHERE u.username=? AND u.active=TRUE AND s.active=TRUE",
+            principal.getName());
+        return rows.isEmpty()?null:((Number)rows.get(0).get("id")).longValue();
+    }
+
     private long requireDispensingPharmacist(Principal principal) {
         if(principal==null || principal.getName()==null || principal.getName().isBlank())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"An authenticated dispensing pharmacist must approve this alternative.");
@@ -520,7 +528,7 @@ public class PharmacyMasterDataController {
     }
 
     @PostMapping("/medicines/{id}/substitutes") @Transactional
-    public Map<String,Object> createMedicineSubstitute(@PathVariable long id,@RequestBody Map<String,Object> r) {
+    public Map<String,Object> createMedicineSubstitute(@PathVariable long id,@RequestBody Map<String,Object> r,Principal principal) {
         long target;
         try { target=Long.parseLong(required(r,"substituteMedicineId")); }
         catch(NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"substituteMedicineId must be a valid medicine ID"); }
@@ -544,8 +552,9 @@ public class PharmacyMasterDataController {
         }
         if(exists("SELECT COUNT(*) FROM medicine_substitute_links WHERE medicine_id=? AND substitute_medicine_id=?",id,target))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"This substitute relationship already exists.");
-        long linkId=insert("INSERT INTO medicine_substitute_links(medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,created_by_staff_id) VALUES(?,?,?,'PENDING',?,NULL) RETURNING id",
-            id,target,type,value(r,"reason"));
+        Long actorStaffId=currentStaffActor(principal);
+        long linkId=insert("INSERT INTO medicine_substitute_links(medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,created_by_staff_id) VALUES(?,?,?,'PENDING',?,?) RETURNING id",
+            id,target,type,value(r,"reason"),actorStaffId);
         db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,'CREATED',?::jsonb)",
             linkId,"{\"medicineId\":"+id+",\"substituteMedicineId\":"+target+",\"substituteType\":\""+type+"\"}");
         return db.queryForMap("SELECT id AS link_id,medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,active,created_at FROM medicine_substitute_links WHERE id=?",linkId);
