@@ -1,11 +1,13 @@
 # DLM Pharmacy — Locked Requirements & Feature Completion Checklist
 
-**Status:** Proposed baseline. Product-owner approval is required to freeze this scope.
+> **Authoritative source:** [DLM Pharmacy — Locked Product Requirements & Delivery Checklist](DLM_Pharmacy_Locked_Requirements_and_Checklist.md). This short document is retained as a navigation summary only. The detailed Markdown file is the single source of truth for the complete Feature ID register, product-area checklists, architecture, API catalogue, data model, decisions and readiness gates. The 17 product areas were approved on 2026-12-18; individual Feature IDs remain Pending until separately selected and approved.
+
+**Status:** Approved product scope baseline (product-owner approval: 2026-12-18). The 17 product areas are approved as the DLM Pharmacy scope; individual features still require explicit selection, acceptance criteria, validation evidence, and user acceptance before being marked complete.
 **Purpose:** Keep delivery focused on the agreed DLM Pharmacy product. Work through the checklist one approved feature at a time; do not add unrelated scope.
 
 ## 1. Requirement lock rules
 
-1. This document is the project scope baseline. The 17 product areas below define the planned product boundary.
+1. The detailed linked Markdown document is the project scope baseline; this short file is a navigation summary only. The 17 product areas below define the planned product boundary.
 2. A listed item is not automatically approved for implementation. Record an explicit decision: **Approved**, **Deferred**, or **Rejected**.
 3. Implement only the next feature or cohesive slice explicitly selected and approved by the product owner.
 4. Do not silently add, remove, reinterpret, split, or combine requirements. Preserve Feature IDs and traceability.
@@ -216,74 +218,3 @@ Copy this block for each Feature ID being worked:
 ## 8. Audit and regulatory limitations
 
 A source audit is not proof of runtime behaviour. Browser, laptop, live SMTP, external HTTPS, populated-database compatibility, backup/restore and production acceptance require explicit evidence. Indian pharmacy, GST, privacy, Legal Metrology, tax-retention and state-specific requirements depend on the actual business profile and must be reviewed against current official requirements and qualified professionals.
-
-
-## 9. Approved PR468 implementation slice — WP1 (F-058–F-080) and F-080A
-
-**Feature-ID correction (18 December 2026):** F-134 remains reserved for **Supplier name** in the canonical master feature register. Medicine Substitute & Alternative Mapping is tracked as **F-080A**, an extension adjacent to the medicine catalogue range. This correction changes traceability only; it does not alter the approved functional scope.
-
-**Decision:** Approved by product owner for implementation in PR468.  
-**Implementation status:** In progress; do not mark complete until disposable-DB integration tests, browser tests and real-environment acceptance pass.
-
-### WP1 — Medicine family, variant and catalogue (F-058–F-080)
-
-- [ ] F-058 Medicine name — verify and retain.
-- [ ] F-059 Generic name — verify and retain.
-- [ ] F-060 Brand name — verify and retain.
-- [ ] F-061 Active ingredients / composition — normalized active-ingredient signature; preserve ingredient rows.
-- [ ] F-062 Strength — normalized strength reference master; preserve display text.
-- [ ] F-063 Dosage form — normalized dosage-form reference master; preserve display text.
-- [ ] F-064 Manufacturer — retain manufacturer master and family identity.
-- [ ] F-065 Marketer — retain.
-- [ ] F-066 Category/subcategory — retain current category data; hierarchy remains separately scoped.
-- [ ] F-067 Therapeutic class — retain.
-- [ ] F-068 Prescription-required flag — retain.
-- [ ] F-069 Drug schedule — retain.
-- [ ] F-070 Controlled-medicine flag — retain.
-- [ ] F-071 HSN — retain.
-- [ ] F-072 GST classification — retain existing transaction safeguards.
-- [ ] F-073 Barcode — retain identifier validation and uniqueness.
-- [ ] F-074 SKU — each independently stocked variant retains its own SKU.
-- [ ] F-075 GTIN/UPC — retain package-level identifiers.
-- [ ] F-076 Product image — retain.
-- [ ] F-077 Storage instructions — retain.
-- [ ] F-078 Cold-chain requirement — retain.
-- [ ] F-079 Product description — retain.
-- [ ] F-080 Active/inactive lifecycle — deactivation must not delete historical transactions.
-
-**Family rules approved:** Brand identity is part of the family key; different brands (for example, Dolo and Crocin) remain separate families even when composition and strength match. Manufacturer and active composition also participate in family identity. Strength, dosage form and pack configuration identify variants/SKUs; pack configurations remain independently saleable only when separately stocked or barcode-tracked. Batch remains authoritative for purchase cost, MRP, PTR and PTS. Catalogue default selling price remains optional; branch/business pricing policy controls permitted selling discounts.
-
-### F-080A — Medicine Substitute & Alternative Mapping
-
-- [ ] A medicine can link to one or more alternative products without merging family, SKU, stock, batch, price or tax identity.
-- [ ] Same-composition links are a distinct type; ingredient/strength/form/route compatibility must be explicitly validated and pharmacist-confirmed. Text similarity alone must never create an approved link.
-- [ ] Therapeutic alternatives may be manually linked despite different compositions, but begin **PENDING** and cannot be used until a dispensing pharmacist approves them.
-- [ ] Rejected/inactive links are not offered.
-- [x] Substitute editor availability is calculated from the current authenticated branch's RLS-filtered stock batches, excluding expired and blocked quantities; it is informational only.
-- [ ] Billing/POS substitute suggestions and final dispensing-time stock re-check are implemented; no cross-branch stock leakage.
-- [ ] Dispensing must re-check product active status, available stock, expiry/quarantine/recall, prescription and restricted-drug controls.
-- [ ] A substitution event must preserve original medicine, dispensed medicine, relationship type, reason, actor/approver and timestamp in an immutable audit trail.
-- [ ] No automatic substitution or automatic stock/pricing consolidation.
-
-**Explicit exclusions from PR468:** automatic therapeutic equivalence inference; automatic dispensing without pharmacist approval; clinical dose conversion; changes to historical sales/purchase/batch data; bulk catalogue import; full regulatory certification.
-
-**Branch stock handling:** PR416 adds `branch_id` and row-level security to `pharmacy_stock_batches` and `pharmacy_stock_blocks`, with branch context set from the authenticated session. PR468's substitute-list query runs transactionally and reports only branch-visible usable on-hand quantity after expiry and active stock-block deductions. It must fail closed when branch context is absent. Billing/POS substitute suggestions, a final dispensing-time stock re-check and immutable substitution events remain separate acceptance work; the editor's displayed quantity is informational and is never a reservation.
-
-**PR468 API contract (implemented in this branch):**
-- `GET /api/v1/pharmacy/medicine-masters/dosage-forms` — active normalized dosage-form references.
-- `GET /api/v1/pharmacy/medicine-masters/strengths` — active normalized strength references.
-- `GET /api/v1/pharmacy/medicine-masters/families?q=` — searchable family catalogue.
-- `GET /api/v1/pharmacy/medicines/{id}/substitutes` — linked medicines, relationship type, approval state and authenticated-branch usable on-hand quantity.
-- `POST /api/v1/pharmacy/medicines/{id}/substitutes` — creates a pending relationship; therapeutic alternatives require a reason.
-- `PUT /api/v1/pharmacy/medicines/{id}/substitutes/{linkId}/approval` — accepts APPROVE/REJECT and derives the approving staff member from the authenticated principal; only active dispensing pharmacists can approve/reject.
-
-**Approval rules:** all links start PENDING. Same-composition creation requires structured active ingredient names and strengths to match, plus matching dosage form and route. Therapeutic alternatives may differ in composition but require a reason and authenticated dispensing-pharmacist approval. The API does not infer therapeutic equivalence.
-
-### PR468 release gates
-
-- [ ] Guarded additive migration tested against a disposable database containing representative legacy medicines and transactions.
-- [ ] PostgreSQL integration tests cover family separation, variant identity, constraints, pending/approved/rejected alternative states, and cross-branch availability isolation.
-- [ ] Browser tests cover creating/editing variants and managing both substitute types.
-- [ ] Existing medicine master, purchase, billing, stock, returns and reporting regression suites pass.
-- [ ] Real-environment test on the user's installation passes after backup and migration review.
-- [ ] Product owner reviews the evidence and explicitly approves merge. PR468 remains unmerged until then.
