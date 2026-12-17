@@ -1344,8 +1344,8 @@ Use the checkboxes in Section 2 to track every feature. The detailed register be
 ## Decision Log
 
 | Decision ID | Topic | Decision required | Recommendation / impact | Decision status |  |  |  |
-| D00 | Product-area scope baseline | Approval of the 17 product areas | Product owner approved the 17-area DLM Pharmacy product scope on 18 December 2026. This is area-level scope approval only; individual Feature IDs remain Pending until separately selected and approved. | Approved — 2026-12-18 |  |  |  |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| D00 | Product-area scope baseline | Approval of the 17 product areas | Product owner approved the 17-area DLM Pharmacy product scope on 18 December 2026. This is area-level scope approval only; individual Feature IDs remain Pending until separately selected and approved. | Approved — 2026-12-18 |  |  |  |
 | D01 | Architecture style | Modular monolith vs microservices | Recommend modular monolith initially; domain boundaries and outbox allow later extraction. | Pending decision |  |  |  |
 | D02 | Inventory costing | FIFO vs weighted average vs legally/accounting-approved method | Select accounting policy with CA; keep costing method configurable and versioned. | Needs clarification |  |  |  |
 | D03 | Offline mode | Local-first offline operation and sync semantics | Define single-writer local server vs multi-device disconnected writes; avoid unsafe multi-master stock. | Needs clarification |  |  |  |
