@@ -10,7 +10,7 @@ assert "Get-DlmStartupModePolicy -Mode $Mode" in start
 assert "$modePolicy.StartTunnel" in start
 assert "$modePolicy.FailOnTunnelFailure" in start
 assert "DLM_LAN_DNS_NAMES" in start and "DLM_LAN_IPS" in start
-assert "SAN="+ " in start and "Cert:\\CurrentUser\\Root" in start
+assert '$san="SAN="+($sanParts -join ",")' in start and "Cert:\\CurrentUser\\Root" in start
 assert "DLM_CORS_ALLOWED_ORIGINS=\"$localOrigins,$publicOrigin\"" in start
 assert "DLM_LAN_DNS_NAMES" in install and "DLM_LAN_IPS" in install
 assert "DLM_ALLOW_DATABASE_MIGRATIONS" in start
