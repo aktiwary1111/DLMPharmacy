@@ -19,6 +19,11 @@ There is no separately managed UAT or staging database. CI may create short-live
 - Hibernate remains ddl-auto: validate; SQL initialization remains disabled.
 - The repository currently configures Flyway. Continue using the existing migration mechanism; do not introduce a second migration framework without approval.
 
+## Fresh installation vs normal application startup
+
+- **Fresh installation:** the dedicated initializer may create the schema only after it verifies that the target database has zero user tables and all explicit fresh-install safeguards pass. It is not a general startup path.
+- **Normal application startup:** connects only to the explicitly configured existing database, validates the schema, and never initializes, resets, drops, truncates or seeds existing data. Schema migrations remain disabled unless separately approved through the release process.
+
 ## Guarded development reset
 
 Use only scripts/reset-development-database.ps1 when a full development reset is genuinely needed. It requires:
