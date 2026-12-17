@@ -40,7 +40,7 @@ require("substituteMarkup()" in editor and "THERAPEUTIC_ALTERNATIVE" in editor,
         "product editor exposes substitute mapping controls")
 require("medicine_family_name" in master and "Medicine family" in master,
         "medicine catalogue exposes family identity")
-require("DROP TABLE" not in migration.upper() and "TRUNCATE " not in migration.upper() and not re.search(r"\\bDELETE\\s+FROM\\b", migration, re.I),
+require("DROP TABLE" not in migration.upper() and "TRUNCATE " not in migration.upper() and not re.search(r"\bDELETE\s+FROM\b", migration, re.I),
         "migration contains no destructive table/data operation")
 require("-- PR468 WP1 + F-134:" in schema,
         "fresh-install schema mirrors the PR468 additions")
