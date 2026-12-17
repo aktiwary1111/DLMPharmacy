@@ -73,16 +73,7 @@ try {
   $env:DLM_TRUSTED_PROXY_PATTERN="(?!)";$env:DLM_TRUSTED_PROXY_ADDRESSES=""
   $lanOrigins=@($https.DnsNames | ForEach-Object {"https://$($_):8081"})+@($https.IpAddresses | ForEach-Object {"https://$($_):8081"}); $localOrigins=(@("https://localhost:8081","https://127.0.0.1:8081")+$lanOrigins | Select-Object -Unique) -join ","
   $publicOrigin=$null
-  if($publicOrigin){
-    $env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"
-    Write-Host "DLM Pharmacy BOTH mode: local https://localhost:8081 and remote $publicOrigin"
-  } else {
-    $env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins
-    if($Mode -eq "OFFLINE"){
-      "[$(Get-Date -Format o)] OFFLINE mode. Local HTTPS: https://localhost:8081 (no tunnel started)." | Add-Content $logPath
-      Write-Host "DLM Pharmacy OFFLINE URL: https://localhost:8081"
-    } else { Write-Host "DLM Pharmacy BOTH mode: local https://localhost:8081 (remote tunnel unavailable)" }
-  }
+  $env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins
   $smtpSecretPath=Get-UserSetting "DLM_BILL_EMAIL_SMTP_PASSWORD_FILE"
   if(-not $smtpSecretPath){$smtpSecretPath=Join-Path $secretDir "gmail-app-password.dpapi"}
   if(-not (Test-Path $smtpSecretPath)){throw "Encrypted Gmail App Password not found. Run Install-DlmPharmacyEmail.cmd first."}
@@ -110,7 +101,6 @@ try {
   }
   if(-not $ready){throw "Backend did not become healthy at https://127.0.0.1:8081/actuator/health within 120 seconds. No remote tunnel was started."}
   "[$(Get-Date -Format o)] Backend health confirmed; startup mode $Mode." | Add-Content $logPath
-  if($Mode -ne "OFFLINE"){
   if($Mode -ne "OFFLINE"){
     try {
       $cloudflared=Get-Command cloudflared.exe -ErrorAction SilentlyContinue
@@ -153,8 +143,6 @@ try {
       Write-Warning "Remote access is unavailable; local DLM Pharmacy will still start. $diagnostic"
     }
   }
-
-  }
   if($publicOrigin){
     $env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"
     Write-Host "DLM Pharmacy $Mode mode: local and LAN HTTPS plus remote $publicOrigin"
@@ -166,6 +154,24 @@ try {
     } else { Write-Host "DLM Pharmacy BOTH mode: local/LAN HTTPS available; remote tunnel unavailable" }
   }
   Write-Host "LAN certificate: $($https.Certificate). Install this certificate into Trusted Root on each authorized workstation."
+  if($publicOrigin){
+    # The Quick Tunnel hostname is known only after the first healthy backend starts.
+    # Restart the same backend process once with the exact remote CORS origin; never run two instances concurrently.
+    if(-not $backendProcess.HasExited){Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue;$backendProcess.WaitForExit(5000)|Out-Null}
+    if($usePackagedJar){
+      $backendProcess=Start-Process -FilePath (Get-Command java).Source -ArgumentList @("-jar",$packagedJar,"--spring.profiles.active=prod") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+    } else {
+      $mvn=(Get-Command mvn.cmd -ErrorAction SilentlyContinue);if(-not $mvn){$mvn=Get-Command mvn -ErrorAction Stop}
+      $backendProcess=Start-Process -FilePath $mvn.Source -ArgumentList @("-Dspring-boot.run.profiles=prod","spring-boot:run") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+    }
+    $ready=$false
+    for($attempt=0;$attempt -lt 120;$attempt++){
+      Start-Sleep -Seconds 1;$backendProcess.Refresh()
+      if($backendProcess.HasExited){throw "Backend exited while applying the remote CORS origin. See backend logs."}
+      try {$health=Invoke-WebRequest -Uri "https://127.0.0.1:8081/actuator/health" -UseBasicParsing -TimeoutSec 3;if($health.StatusCode -eq 200){$ready=$true;break}} catch {}
+    }
+    if(-not $ready){throw "Backend did not recover after remote CORS configuration. The tunnel will be stopped."}
+  }
   $backendProcess.WaitForExit()
   if($backendProcess.ExitCode -ne 0){throw "Spring Boot exited with code $($backendProcess.ExitCode). See backend logs."}
 } catch {
