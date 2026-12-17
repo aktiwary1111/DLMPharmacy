@@ -9,7 +9,7 @@ DOC = (ROOT / "deployment/windows/README.md").read_text(encoding="utf-8")
 checks = [
  ("BOTH is default startup mode", 'else {"BOTH"}' in START),
  ("startup accepts all three modes", 'ValidateSet("OFFLINE","ONLINE","BOTH")' in START),
- ("OFFLINE skips tunnel startup", 'if($Mode -ne "OFFLINE")' in START),
+ ("OFFLINE skips tunnel startup through tested mode policy", '$modePolicy.StartTunnel' in START and 'Get-DlmStartupModePolicy -Mode $Mode' in START),
  ("ONLINE requires tunnel success", '$Mode -eq "ONLINE"' in START and 'ONLINE mode could not establish its required Cloudflare tunnel' in START),
  ("BOTH continues locally on tunnel failure", 'BOTH mode continuing locally' in START),
  ("tunnel targets one local HTTPS backend", '"https://127.0.0.1:8081"' in START),
