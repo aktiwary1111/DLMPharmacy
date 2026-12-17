@@ -21,8 +21,8 @@ Never commit, paste into chat, put in YAML, or store the Gmail App Password in p
 
 ## BOTH mode (default)
 
-- Starts the backend once at https://localhost:8081.
-- Attempts a Cloudflare Quick Tunnel to that same backend and prints the temporary public URL.
+- Starts the backend and waits for https://127.0.0.1:8081/actuator/health to return HTTP 200 before attempting Cloudflare.
+- After the backend is healthy, attempts a Cloudflare Quick Tunnel to that same backend and prints the temporary public URL. For a Quick Tunnel, the backend is restarted once (never concurrently) after the hostname is known so exact-origin CORS can be configured.
 - Allows local and remote authorized users to work concurrently against the same backend
   and same configured PostgreSQL database.
 - Adds both local browser origins and the exact temporary public origin to CORS.
@@ -53,7 +53,7 @@ Keep the tunnel credentials JSON private; never commit it.
 
 ## OFFLINE mode
 
-Starts local HTTPS at https://localhost:8081. Does not start Cloudflare or publish a URL.
+Starts local HTTPS at https://localhost:8081 and configured LAN names/IPs. Does not start Cloudflare or publish a URL.
 
 ## ONLINE mode
 
@@ -81,12 +81,33 @@ Task status:
 
 Logs: %LOCALAPPDATA%\DLMPharmacy\logs\backend-startup.log and cloudflared stdout/stderr logs.
 
-## Local HTTPS certificate
+## Local and LAN HTTPS certificate
 
-First startup creates a localhost certificate using Java keytool, stores its PKCS12 keystore
-and DPAPI-encrypted password under %LOCALAPPDATA%\DLMPharmacy\secrets, and adds the
-certificate to the current Windows user's Trusted Root store. This certificate is local
-to localhost/127.0.0.1 and is not publicly trusted. Do not share it or its keystore.
+First startup creates a self-signed HTTPS certificate using Java keytool, stores its
+SAN-specific PKCS12 keystore and DPAPI-encrypted password under
+%LOCALAPPDATA%\DLMPharmacy\secrets, and adds it to the host Windows user's Trusted Root
+store. By default it covers localhost, 127.0.0.1 and ::1 only.
+
+For LAN access, configure the exact DNS names and/or static LAN IP addresses before startup:
+
+    .\deployment\windows\Install-DlmPharmacyEmail.ps1 -Mode BOTH -LanDnsNames "pharmacy-host,pharmacy-host.local" -LanIpAddresses "192.168.1.20"
+
+Use only names/IPs assigned to the host and reachable from authorized workstations. The
+installer persists these values for the current Windows user. A SAN-specific certificate is
+generated; changing the configured SAN set creates a separate certificate rather than
+overwriting an existing keystore. The startup log prints the certificate path.
+
+On each authorized workstation, transfer only the exported .cer file through a trusted,
+authenticated channel, verify its SHA-256 thumbprint with the host administrator, then run
+PowerShell as the intended workstation user:
+
+    Import-Certificate -FilePath "C:\secure-transfer\dlm-pharmacy-local-https-<SAN-HASH>.cer" -CertStoreLocation Cert:\CurrentUser\Root
+
+Browse using the exact DNS name or IP covered by the certificate, for example
+https://pharmacy-host.local:8081. Do not distribute the PKCS12 keystore or DPAPI password.
+Do not disable browser certificate validation. LAN access is limited to the configured
+SANs and corresponding exact HTTPS CORS origins; do not expose port 8081 directly to the
+public internet.
 
 ## Database safety
 
