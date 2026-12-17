@@ -3,6 +3,18 @@ param([ValidateSet("OFFLINE","ONLINE","BOTH")][string]$Mode = $(if ($env:DLM_STA
 $ErrorActionPreference="Stop"
 Import-Module (Join-Path $PSScriptRoot "DlmStartupMode.psm1") -Force
 $modePolicy=Get-DlmStartupModePolicy -Mode $Mode
+function Stop-DlmProcessTree([System.Diagnostics.Process]$Process) {
+  if(-not $Process){return}
+  try {
+    $Process.Refresh()
+    if(-not $Process.HasExited){
+      $taskkill=Join-Path $env:SystemRoot "System32\\taskkill.exe"
+      if(Test-Path $taskkill){& $taskkill /PID $Process.Id /T /F 2>$null | Out-Null}
+      if(-not $Process.HasExited){Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue}
+      $Process.WaitForExit(10000) | Out-Null
+    }
+  } catch {}
+}
 $repoRoot=(Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $backendDir=Join-Path $repoRoot "backend"
 $logDir=Join-Path $env:LOCALAPPDATA "DLMPharmacy\logs"
@@ -157,11 +169,12 @@ try {
       Write-Host "DLM Pharmacy OFFLINE URL: https://localhost:8081"
     } else { Write-Host "DLM Pharmacy BOTH mode: local/LAN HTTPS available; remote tunnel unavailable" }
   }
-  Write-Host "LAN certificate: $($https.Certificate). Install this certificate into Trusted Root on each authorized workstation."
+  $hostCert=New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($https.Certificate)
+  Write-Host "LAN certificate: $($https.Certificate) (SHA-1 thumbprint: $($hostCert.Thumbprint)). Verify this thumbprint out-of-band before workstation trust."
   if($publicOrigin){
     # The Quick Tunnel hostname is known only after the first healthy backend starts.
     # Restart the same backend process once with the exact remote CORS origin; never run two instances concurrently.
-    if(-not $backendProcess.HasExited){Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue;$backendProcess.WaitForExit(5000)|Out-Null}
+    if(-not $backendProcess.HasExited){Stop-DlmProcessTree $backendProcess}
     if($usePackagedJar){
       $backendProcess=Start-Process -FilePath (Get-Command java).Source -ArgumentList @("-jar",$packagedJar,"--spring.profiles.active=prod") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
     } else {
@@ -188,5 +201,5 @@ try {
   foreach($name in @("DLM_BILL_EMAIL_SMTP_PASSWORD","SERVER_SSL_KEY_STORE_PASSWORD","DB_URL","DB_USERNAME","DB_PASSWORD")){Remove-Item ("Env:"+$name) -ErrorAction SilentlyContinue}
   $smtpPassword=$null;$httpsPassword=$null
   if($tunnelProcess -and -not $tunnelProcess.HasExited){Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue;$tunnelProcess.WaitForExit(5000)|Out-Null}
-  if($backendProcess -and -not $backendProcess.HasExited){Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue;$backendProcess.WaitForExit(5000)|Out-Null}
+  if($backendProcess -and -not $backendProcess.HasExited){Stop-DlmProcessTree $backendProcess}
 }
