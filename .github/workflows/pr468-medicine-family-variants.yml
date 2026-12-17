@@ -56,7 +56,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          awk '/^-- PR468 WP1 \+ F-134: schema additions mirrored from the guarded migration\./ { exit } { print }' backend/src/main/resources/db/schema.sql > /tmp/pr468-base-schema.sql
+          awk '/^-- PR468 WP1 F-058–F-080 \+ F-080A: schema additions mirrored from the guarded migration\./ { exit } { print }' backend/src/main/resources/db/schema.sql > /tmp/pr468-base-schema.sql
           psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f /tmp/pr468-base-schema.sql
       - name: Seed synthetic legacy medicine records before migration
         env:
