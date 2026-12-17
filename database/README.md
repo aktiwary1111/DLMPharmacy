@@ -19,13 +19,22 @@ There is no separately managed UAT or staging database. CI may create short-live
 - Hibernate remains ddl-auto: validate; SQL initialization remains disabled.
 - The repository currently configures Flyway. Continue using the existing migration mechanism; do not introduce a second migration framework without approval.
 
-## Development reset
+## Guarded development reset
 
-Use only scripts/reset-development-database.ps1 when a full development reset is genuinely needed. It requires explicit environment flags, a loopback-only PostgreSQL endpoint, a safe database name, an exact allowlist entry and typed confirmation. It refuses production profiles, production environment labels, production-like database names, remote hosts and missing opt-in. It is never invoked by application startup or CI.
+Use only scripts/reset-development-database.ps1 when a full development reset is genuinely needed. It requires:
+- SPRING_PROFILES_ACTIVE=dev, DLM_DATABASE_ENV=development and DLM_ALLOW_DEVELOPMENT_DB_RESET=true;
+- an explicit loopback-only development DB_URL and an exact DLM_DEVELOPMENT_DB_ALLOWLIST match;
+- dedicated DLM_DEV_RESET_DB_USERNAME / DLM_DEV_RESET_DB_PASSWORD reset-admin credentials, distinct from application credentials;
+- DLM_DEV_RESET_DB_OWNER naming the development application role;
+- a typed confirmation of the exact target database name.
+
+It rejects production-like database names, remote hosts, missing opt-in, an unknown target database and missing owner role. It is never invoked by application startup or CI. The reset-admin credential must be a local development DBA credential only; never provide production credentials to this script.
 
 A reset destroys all contents of the target development database. No automatic backup is made. Confirm the database is disposable and that needed regression scenarios are reproducible from synthetic seed data. Prefer table-level cleanup when that is sufficient.
 
-The older scripts/pr416-reset-create-database.sql is a legacy destructive utility. It is not the approved development reset interface and must not be run against production. Do not use it as part of PR468.
+## Retired legacy reset SQL
+
+scripts/pr416-reset-create-database.sql is retired. It has been replaced with a fail-closed SQL sentinel that raises an exception and performs no DROP, CREATE, TRUNCATE or other database operation. It remains at its historical path only so old references fail safely rather than silently disappearing. Do not restore destructive SQL to that file.
 
 ## Production migration and backup
 
