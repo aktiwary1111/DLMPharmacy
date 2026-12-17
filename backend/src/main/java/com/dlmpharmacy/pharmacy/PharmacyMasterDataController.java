@@ -143,6 +143,7 @@ public class PharmacyMasterDataController {
             value(r,"barcode"),required(r,"medicineName"),value(r,"genericName"),value(r,"brandName"),value(r,"manufacturer"),manufacturerId,longValue(r.get("categoryId")),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),defaultValue(r,"unitOfMeasure","UNIT"),value(r,"hsnCode"),decimal(r.get("gstRate")),Boolean.TRUE.equals(r.get("prescriptionRequired")),decimal(r.get("reorderLevel")),decimal(r.get("reorderQuantity")),!Boolean.FALSE.equals(r.get("active")),value(r,"notes"),defaultValue(r,"productCategory","Medicine"),defaultValue(r,"productType","Allopathic"),value(r,"marketer"),value(r,"routeOfAdministration"),value(r,"concentration"),value(r,"purchaseUnit"),defaultValue(r,"baseStockUnit",defaultValue(r,"unitOfMeasure","UNIT")),positivePackFactor(r),Boolean.TRUE.equals(r.get("canSellLoose")),value(r,"description"),defaultValue(r,"gstType","TAXABLE"),value(r,"drugSchedule"),Boolean.TRUE.equals(r.get("controlledMedicine")),value(r,"drugLicenseDetails"),value(r,"storageCondition"),Boolean.TRUE.equals(r.get("coldChainRequired")),decimal(r.get("maximumStockLevel")),value(r,"dosageFormDetails"),value(r,"material"),value(r,"productSize"),value(r,"capacity"),value(r,"volume"),nullableBoolean(r.get("sterile")),value(r,"warranty"),value(r,"activeIngredientDetails"),value(r,"routeNotes"),value(r,"therapeuticCategory"),nullableDecimal(r.get("productWeightage")),value(r,"productWeightageUnit"),value(r,"packagingType"),nullableDecimal(r.get("packQuantity")),value(r,"packQuantityUnit"),nullableDecimal(r.get("defaultSellingPrice")),decimal(r.get("defaultDiscountPct")),longValue(r.get("preferredSupplierId")),value(r,"defaultLocationCode"),Boolean.TRUE.equals(r.get("dpcoPriceControlled")),value(r,"priceControlReference"),dateValue(r,"priceControlEffectiveDate"),id);
         syncMedicineCatalogue(id);
         saveStructuredProductDetails(id,r);
+        syncMedicineFamily(id);
         saveProductImages(id,r);
         return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id);
     }
@@ -525,6 +526,8 @@ public class PharmacyMasterDataController {
         String type=defaultValue(r,"substituteType","SAME_COMPOSITION").trim().toUpperCase(java.util.Locale.ROOT);
         if(!List.of("SAME_COMPOSITION","THERAPEUTIC_ALTERNATIVE").contains(type))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported substitute type.");
+        if(type.equals("THERAPEUTIC_ALTERNATIVE") && (value(r,"reason")==null || value(r,"reason").isBlank()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A clinical reason is required for a therapeutic alternative.");
         if(type.equals("SAME_COMPOSITION")) {
             String sourceSignature=activeCompositionSignature(id), targetSignature=activeCompositionSignature(target);
             if(sourceSignature==null || targetSignature==null || !sourceSignature.equals(targetSignature))
