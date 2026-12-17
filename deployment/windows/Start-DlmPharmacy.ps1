@@ -174,21 +174,44 @@ try {
   Write-Host "LAN certificate: $($https.Certificate) (SHA-256: $certSha256). Verify this fingerprint out-of-band before workstation trust."
   if($publicOrigin){
     # The Quick Tunnel hostname is known only after the first healthy backend starts.
-    # Restart the same backend process once with the exact remote CORS origin; never run two instances concurrently.
-    if(-not $backendProcess.HasExited){Stop-DlmProcessTree $backendProcess}
-    if($usePackagedJar){
-      $backendProcess=Start-Process -FilePath (Get-Command java).Source -ArgumentList @("-jar",$packagedJar,"--spring.profiles.active=prod") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
-    } else {
-      $mvn=(Get-Command mvn.cmd -ErrorAction SilentlyContinue);if(-not $mvn){$mvn=Get-Command mvn -ErrorAction Stop}
-      $backendProcess=Start-Process -FilePath $mvn.Source -ArgumentList @("-Dspring-boot.run.profiles=prod","spring-boot:run") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+    # Restart the same backend process once with exact remote CORS; never run two instances concurrently.
+    try {
+      if(-not $backendProcess.HasExited){Stop-DlmProcessTree $backendProcess}
+      if($usePackagedJar){
+        $backendProcess=Start-Process -FilePath (Get-Command java).Source -ArgumentList @("-jar",$packagedJar,"--spring.profiles.active=prod") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+      } else {
+        $mvn=(Get-Command mvn.cmd -ErrorAction SilentlyContinue);if(-not $mvn){$mvn=Get-Command mvn -ErrorAction Stop}
+        $backendProcess=Start-Process -FilePath $mvn.Source -ArgumentList @("-Dspring-boot.run.profiles=prod","spring-boot:run") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+      }
+      $ready=$false
+      for($attempt=0;$attempt -lt 120;$attempt++){
+        Start-Sleep -Seconds 1;$backendProcess.Refresh()
+        if($backendProcess.HasExited){throw "Backend exited while applying the remote CORS origin. See backend logs."}
+        try {$health=Invoke-WebRequest -Uri "https://127.0.0.1:8081/actuator/health" -UseBasicParsing -TimeoutSec 3;if($health.StatusCode -eq 200){$ready=$true;break}} catch {}
+      }
+      if(-not $ready){throw "Backend did not recover after remote CORS configuration."}
+    } catch {
+      if($Mode -eq "ONLINE"){throw}
+      if($tunnelProcess -and -not $tunnelProcess.HasExited){Stop-Process -Id $tunnelProcess.Id -Force -ErrorAction SilentlyContinue;$tunnelProcess=$null}
+      $publicOrigin=$null;$env:DLM_CORS_ALLOWED_ORIGINS=$localOrigins
+      $env:DLM_TRUSTED_PROXY_PATTERN="(?!)";$env:DLM_TRUSTED_PROXY_ADDRESSES=""
+      if($backendProcess -and -not $backendProcess.HasExited){Stop-DlmProcessTree $backendProcess}
+      if($usePackagedJar){
+        $backendProcess=Start-Process -FilePath (Get-Command java).Source -ArgumentList @("-jar",$packagedJar,"--spring.profiles.active=prod") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+      } else {
+        $mvn=(Get-Command mvn.cmd -ErrorAction SilentlyContinue);if(-not $mvn){$mvn=Get-Command mvn -ErrorAction Stop}
+        $backendProcess=Start-Process -FilePath $mvn.Source -ArgumentList @("-Dspring-boot.run.profiles=prod","spring-boot:run") -WorkingDirectory $backendDir -PassThru -WindowStyle Hidden -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+      }
+      $ready=$false
+      for($attempt=0;$attempt -lt 120;$attempt++){
+        Start-Sleep -Seconds 1;$backendProcess.Refresh()
+        if($backendProcess.HasExited){throw "BOTH mode could not recover the local backend after remote CORS setup failed."}
+        try {$health=Invoke-WebRequest -Uri "https://127.0.0.1:8081/actuator/health" -UseBasicParsing -TimeoutSec 3;if($health.StatusCode -eq 200){$ready=$true;break}} catch {}
+      }
+      if(-not $ready){throw "BOTH mode could not restore local backend health after remote setup failed."}
+      "[$(Get-Date -Format o)] WARNING: BOTH mode restored local-only backend after remote CORS restart failed." | Add-Content $logPath
+      Write-Warning "Remote access is disabled; local DLM Pharmacy has been restored."
     }
-    $ready=$false
-    for($attempt=0;$attempt -lt 120;$attempt++){
-      Start-Sleep -Seconds 1;$backendProcess.Refresh()
-      if($backendProcess.HasExited){throw "Backend exited while applying the remote CORS origin. See backend logs."}
-      try {$health=Invoke-WebRequest -Uri "https://127.0.0.1:8081/actuator/health" -UseBasicParsing -TimeoutSec 3;if($health.StatusCode -eq 200){$ready=$true;break}} catch {}
-    }
-    if(-not $ready){throw "Backend did not recover after remote CORS configuration. The tunnel will be stopped."}
   }
   $backendProcess.WaitForExit()
   if($backendProcess.ExitCode -ne 0){throw "Spring Boot exited with code $($backendProcess.ExitCode). See backend logs."}
