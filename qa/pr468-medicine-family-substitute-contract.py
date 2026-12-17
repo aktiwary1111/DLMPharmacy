@@ -26,7 +26,7 @@ require("medicine_strengths" in migration and "strength_id" in migration,
         "normalized strength master is present")
 require("medicine_catalogue_ingredients" in migration and "ingredient_role='ACTIVE'" in migration,
         "family backfill uses structured active ingredient names")
-require("family_composition_signature" in migration and "strength_value" not in migration[migration.index("family_composition_signature"):migration.index("UPDATE pharmacy_medicines m\\nSET dosage_form_id")],
+require("family_composition_signature" in migration and "strength_value" not in migration[migration.index("family_composition_signature"):migration.index("UPDATE pharmacy_medicines m\nSET dosage_form_id")],
         "family grouping excludes strength so strengths remain variants")
 require("brand_name" in migration and "manufacturer" in migration,
         "family identity includes brand and manufacturer")
