@@ -25,7 +25,7 @@ public class MedicineBulkRegistrationController {
       new Column("routeOfAdministration","Route of Administration"),new Column("dosageFormDetails","Dosage Form Details"),
       new Column("activeIngredientDetails","Active Ingredients / Composition"),new Column("packSize","Pack Description *"),
       new Column("packagingType","Packaging Type"),new Column("packQuantity","Pack Quantity"),new Column("packQuantityUnit","Pack Quantity Unit"),
-      new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),
+      new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),new Column("productWeightage","Product Weightage"),new Column("productWeightageUnit","Weightage Unit"),
       new Column("canSellLoose","Allow Loose Sale (TRUE/FALSE)"),new Column("barcode","Barcode"),
       new Column("hsnCode","HSN Code"),new Column("gstRate","GST Rate"),new Column("gstType","GST Treatment"),
       new Column("drugSchedule","Drug Schedule"),new Column("prescriptionRequired","Prescription Required (TRUE/FALSE)"),
