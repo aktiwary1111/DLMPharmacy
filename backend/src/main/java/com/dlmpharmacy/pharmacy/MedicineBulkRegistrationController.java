@@ -120,7 +120,7 @@ public class MedicineBulkRegistrationController {
         }
         if(baseCount>1) errors.add("packagesJson can contain only one base package");
       } catch(Exception ex) { errors.add("packagesJson must be a valid JSON array of package objects"); }
-      for(String jsonKey:List.of("ingredientsJson","identifiersJson","packagesJson","productImagesJson")) {
+      for(String jsonKey:List.of("ingredientsJson","identifiersJson","productImagesJson")) {
         String raw=Objects.toString(r.get(jsonKey),"").trim();
         if(!raw.isEmpty()) try {
           List<Map<String,Object>> parsed=objectMapper.readValue(raw,new TypeReference<List<Map<String,Object>>>(){});
