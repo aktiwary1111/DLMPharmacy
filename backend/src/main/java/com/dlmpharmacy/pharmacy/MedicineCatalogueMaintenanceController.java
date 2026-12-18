@@ -38,6 +38,9 @@ public class MedicineCatalogueMaintenanceController {
             if(id==null || !exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=? AND active=TRUE",id))
                 errors.add("Row "+(i+1)+": active medicineId is required.");
             if(amount==null || amount.signum()<0) errors.add("Row "+(i+1)+": amount must be zero or greater.");
+            if(type.equals("DISCOUNT") && "PERCENT".equalsIgnoreCase(Objects.toString(body.getOrDefault("discountBasis","PERCENT")))
+                    && amount!=null && amount.compareTo(new BigDecimal("100"))>0)
+                errors.add("Row "+(i+1)+": percentage discount cannot exceed 100.");
         }
         if(!errors.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"No prices were changed. "+String.join(" ",errors));
         for(Map<String,Object> row:rows) {
