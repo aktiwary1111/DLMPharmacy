@@ -96,12 +96,13 @@ CREATE TABLE IF NOT EXISTS medicine_price_rules (
   id BIGSERIAL PRIMARY KEY,
   medicine_id BIGINT NOT NULL REFERENCES pharmacy_medicines(id),
   price_type VARCHAR(24) NOT NULL CHECK (price_type IN
-    ('PURCHASE','PTR','PTS','MRP','SELLING','MAX_RETAIL','WHOLESALE','RETAIL')),
+    ('PURCHASE','PTR','PTS','MRP','SELLING','MAX_RETAIL','WHOLESALE','RETAIL','DISCOUNT')),
   customer_category_code VARCHAR(40),
   distributor_code VARCHAR(80),
   amount NUMERIC(14,4) NOT NULL CHECK (amount >= 0),
   currency_code CHAR(3) NOT NULL DEFAULT 'INR',
   tax_mode VARCHAR(16) NOT NULL DEFAULT 'EXCLUSIVE' CHECK (tax_mode IN ('INCLUSIVE','EXCLUSIVE')),
+  discount_basis VARCHAR(16) NOT NULL DEFAULT 'PERCENT' CHECK (discount_basis IN ('PERCENT','AMOUNT')),
   effective_from DATE NOT NULL,
   effective_to DATE,
   approval_status VARCHAR(16) NOT NULL DEFAULT 'APPROVED'
