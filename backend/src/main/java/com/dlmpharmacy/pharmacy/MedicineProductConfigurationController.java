@@ -165,6 +165,20 @@ public class MedicineProductConfigurationController {
         return db.queryForMap("SELECT * FROM medicine_price_rules WHERE id=?",ruleId);
     }
 
+    @PutMapping("/medicines/{id}/price-rules/{ruleId}/end-date")
+    @Transactional
+    public Map<String,Object> closePriceRule(@PathVariable long id,@PathVariable long ruleId,
+            @RequestBody Map<String,Object> r,Principal principal) {
+        requireProduct(id);
+        LocalDate end=date(r.get("effectiveTo"),"effectiveTo");
+        Map<String,Object> rule=db.queryForMap("SELECT * FROM medicine_price_rules WHERE id=? AND medicine_id=?",ruleId,id);
+        LocalDate start=((java.sql.Date)rule.get("effective_from")).toLocalDate();
+        if(end.isBefore(start)) throw bad("effectiveTo cannot precede effectiveFrom.");
+        db.update("UPDATE medicine_price_rules SET effective_to=? WHERE id=? AND medicine_id=?",Date.valueOf(end),ruleId,id);
+        audit("MEDICINE_PRICE_RULE",ruleId,"EFFECTIVE_PERIOD_CLOSED",principalName(principal));
+        return db.queryForMap("SELECT * FROM medicine_price_rules WHERE id=?",ruleId);
+    }
+
     @GetMapping("/medicines/{id}/price-rules")
     public List<Map<String,Object>> priceRules(@PathVariable long id) {
         requireProduct(id);
