@@ -1,27 +1,58 @@
-# DLM Pharmacy PostgreSQL database
+# DLM Pharmacy PostgreSQL database policy
 
-## Provisioning
+## Exactly two managed environments
 
-Create the dedicated PostgreSQL application role and database as a DBA, outside application startup. The default connection settings are:
+| Environment | Purpose | Data policy |
+|---|---|---|
+| DEVELOPMENT | Local development and integration testing | Reset/drop/recreate is allowed when explicitly requested and guarded. No routine backup requirement. Keep synthetic regression fixtures under version control. |
+| PRODUCTION | Live pharmacy business operations | Never reset. Verified encrypted backup and recovery gate before schema changes. Incremental reviewed migrations only. |
 
-- host: `127.0.0.1`
-- port: `5433`
-- database: `dlm_pharmacy_pr416`
-- role: `dlmclinicflow_pr17_app`
-- fresh-install schema: `backend/src/main/resources/db/pr416-clean-branch-schema.sql`
+There is no separately managed UAT or staging database. CI may create short-lived disposable PostgreSQL service databases for automated tests; these are test resources, not persistent application environments.
 
-Run `create-database.sql` as a PostgreSQL administrator after creating the application role with a securely supplied password. The script assumes the role already exists. Do not place credentials in SQL files or source control. Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in the process environment or deployment secret manager.
+## Connection and runtime rules
 
-## Explicit empty-database initialization
+- Set DB_URL, DB_USERNAME and DB_PASSWORD explicitly for every runtime.
+- Development uses SPRING_PROFILES_ACTIVE=dev and DLM_DATABASE_ENV=development.
+- Production uses SPRING_PROFILES_ACTIVE=prod and DLM_DATABASE_ENV=production.
+- Use separate database names, secrets and least-privilege roles. Never share production credentials with local tools or CI.
+- Application startup never creates, drops, truncates or resets a database.
+- Hibernate remains ddl-auto: validate; SQL initialization remains disabled.
+- The repository currently configures Flyway. Continue using the existing migration mechanism; do not introduce a second migration framework without approval.
 
-For a new, dedicated database only, run `scripts/INITIALIZE-EMPTY-PR416-DATABASE.ps1` from the project root. It requires `psql`, Maven, a working application-role login, and a target database with zero user tables. It refuses any database containing user tables. The existing PR416 schema SQL is executed only under the explicit `bootstrap` Spring profile. The SQL file is retained unchanged by PR459.
+## Fresh installation vs normal application startup
 
-## Normal application startup
+- **Fresh installation:** the dedicated initializer may create the schema only after it verifies that the target database has zero user tables and all explicit fresh-install safeguards pass. It is not a general startup path.
+- **Normal application startup:** connects only to the explicitly configured existing database, validates the schema, and never initializes, resets, drops, truncates or seeds existing data. Schema migrations remain disabled unless separately approved through the release process.
 
-Use `scripts/START-PR416-CLEAN.ps1` or `backend/Start-Backend.ps1` after the schema is installed. Normal startup disables Spring SQL initialization and uses Hibernate `ddl-auto: validate`; it does not create/alter roles, databases, ownership, tables, or columns.
+## Guarded development reset
 
-## Existing databases and upgrades
+Use only scripts/reset-development-database.ps1 when a full development reset is genuinely needed. It requires:
+- SPRING_PROFILES_ACTIVE=dev, DLM_DATABASE_ENV=development and DLM_ALLOW_DEVELOPMENT_DB_RESET=true;
+- an explicit loopback-only development DB_URL and an exact DLM_DEVELOPMENT_DB_ALLOWLIST match;
+- dedicated DLM_DEV_RESET_DB_USERNAME / DLM_DEV_RESET_DB_PASSWORD reset-admin credentials, distinct from application credentials;
+- DLM_DEV_RESET_DB_OWNER naming the development application role;
+- a typed confirmation of the exact target database name.
 
-Never use the fresh-install initializer as an upgrade or reset tool. Existing databases require a separately reviewed, versioned migration, backup, and rollback/recovery plan. The script `scripts/pr416-reset-create-database.sql` is a destructive reset utility and is not used by application startup or by the PR459 initializer; do not run it against any database containing data.
+It rejects production-like database names, remote hosts, missing opt-in, an unknown target database and missing owner role. It is never invoked by application startup or CI. The reset-admin credential must be a local development DBA credential only; never provide production credentials to this script.
 
-For PR420 employee-login and role-access changes, review and apply the documented additive migration only after a backup and schema review.
+A reset destroys all contents of the target development database. No automatic backup is made. Confirm the database is disposable and that needed regression scenarios are reproducible from synthetic seed data. Prefer table-level cleanup when that is sufficient.
+
+## Retired legacy reset SQL
+
+scripts/pr416-reset-create-database.sql is retired. It has been replaced with a fail-closed SQL sentinel that raises an exception and performs no DROP, CREATE, TRUNCATE or other database operation. It remains at its historical path only so old references fail safely rather than silently disappearing. Do not restore destructive SQL to that file.
+
+## Production migration and backup
+
+1. Confirm the exact production database, schema version and release commit.
+2. Take an encrypted pre-change backup and verify that it can be restored to an isolated recovery target.
+3. Review migration SQL, constraints, indexes, row-level security and grants.
+4. Rehearse against representative test fixtures.
+5. Record rollback or forward-fix steps and obtain release authorization.
+6. Apply migration through an explicit DBA/release action, not ordinary app startup.
+7. Verify schema validation, critical queries, branch isolation and application smoke tests.
+
+Production startup keeps migrations disabled by default. Migration enablement is a release-only decision after verified backup/recovery. Never execute development reset tools in production.
+
+## PR468
+
+The PR468 F-058–F-080/F-134 migration is additive and must preserve medicine, batch, stock, purchase, sales, ledger and audit data. Test it against a disposable PostgreSQL database and representative synthetic legacy rows. Do not reset the user's populated local database as part of architecture/documentation work. Real-environment testing is a separate owner-controlled acceptance gate.

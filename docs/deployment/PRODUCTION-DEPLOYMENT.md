@@ -95,3 +95,20 @@ A production release is blocked until every item below has recorded evidence:
 - Authentication rate limiting is in-memory and per application instance; add shared edge/gateway controls before multi-instance production.
 - A real production HTTPS browser test, live SMTP delivery test, target-database migration rehearsal, backup/restore drill, and compliance sign-off have not been evidenced by the repository CI result.
 - CI success is not proof of production deployment readiness. Do not mark the release production-ready until the gates above are evidenced.
+
+## 10. Two-environment database policy (PR468 onward)
+
+DLM Pharmacy has exactly two managed database environments: **DEVELOPMENT** and **PRODUCTION**. No persistent UAT or staging database is required. CI may use short-lived disposable PostgreSQL service databases strictly for automated tests; these are not additional managed application environments.
+
+- **DEVELOPMENT:** May be intentionally reset when needed. Routine backups are not required. The reset helper is `scripts/reset-development-database.ps1`; it requires explicit dev environment flags, loopback PostgreSQL, an exact database allowlist and typed confirmation. It must never be run against a populated or production database.
+- **PRODUCTION:** Never reset. Incremental reviewed migrations only. Before schema changes, require an encrypted backup, restore verification, migration rehearsal and rollback/forward-fix plan.
+- Application startup never creates, drops, truncates or resets a database. Hibernate remains schema-validation-only and SQL initialization remains disabled.
+- Continue using the repository's existing Flyway migration mechanism. Do not introduce Liquibase in parallel without a separately approved migration-tool decision.
+- Never provide production credentials to development scripts or CI. Use separate database names and least-privilege roles.
+- This PR does not execute a database reset or migrate a live database.
+
+The PR468 medicine-family/variant and F-134 migration remains additive and must preserve medicine, batch, purchase, sales, stock, ledger and audit data.
+
+
+- The historical `scripts/pr416-reset-create-database.sql` file is retired and replaced by a fail-closed exception; it no longer drops or creates any database. Do not execute it as a provisioning step.
+- The development reset helper requires dedicated local reset-admin credentials separate from the application role. Never inject production secrets into development scripts.

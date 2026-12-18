@@ -9,6 +9,24 @@ on:
     branches: [pr460-integration-verification, pr463-windows-persistent-gmail-smtp, pr464-my-account-employee-api-permissions, pr466-employee-branch-rls-integration-tests]
   pull_request:
     branches: [main, pr460-security-hardening, pr460-integration-verification, pr463-windows-persistent-gmail-smtp]
+    # Keep the full end-to-end security suite on security/session/deployment changes.
+    # Feature PRs use their focused workflows instead of paying for browser + SMTP + public HTTPS.
+    paths:
+      - '.github/workflows/pr460-integration-verification.yml'
+      - 'verification/pr459/**'
+      - 'verification/pr460/**'
+      - 'verification/pr466/**'
+      - 'backend/src/main/java/**/*Security*'
+      - 'backend/src/main/java/**/*Auth*'
+      - 'backend/src/main/java/**/*Password*'
+      - 'backend/src/main/java/**/*Session*'
+      - 'backend/src/main/resources/application.yml'
+      - 'backend/src/main/resources/application-prod.yml'
+      - 'backend/src/main/resources/static/login*'
+      - 'backend/src/main/resources/static/forgot-password*'
+      - 'backend/src/main/resources/static/reset-password*'
+      - 'backend/src/main/resources/db/migrations/PR462_*'
+      - 'deployment/nginx/**'
   workflow_dispatch:
     inputs:
       staging_url:
@@ -81,6 +99,12 @@ jobs:
         env:
           PGPASSWORD: pr460_test_only_password
         run: psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+      - name: Apply PR468 schema version marker to isolated PostgreSQL database
+        env:
+          PGPASSWORD: pr460_test_only_password
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h 127.0.0.1 -p 5432 -U pr460_test -d dlm_pharmacy_pr460_test -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM dlm_schema_migrations WHERE version='PR468' AND status='APPLIED') OR to_regclass('public.medicine_families') IS NULL OR to_regclass('public.medicine_substitute_links') IS NULL THEN RAISE EXCEPTION 'PR468 schema readiness verification failed'; END IF; END \$\$;"
       - name: Apply additive PR462 role-page access migration
         env:
           PGPASSWORD: pr460_test_only_password

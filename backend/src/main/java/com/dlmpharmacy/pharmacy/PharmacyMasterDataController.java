@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -107,7 +108,7 @@ public class PharmacyMasterDataController {
     @GetMapping("/medicines") public List<Map<String,Object>> medicines(@RequestParam(required=false) String q,
             @RequestParam(defaultValue="false") boolean includeInactive) {
         String term=q==null?"":q.trim();
-        return db.queryForList("SELECT m.*,c.name category_name,EXISTS(SELECT 1 FROM medicine_product_images i WHERE i.medicine_id=m.id AND i.image_type='FRONT') AS has_front_image,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS barcode_values,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND (ci.identifier_scheme LIKE 'GTIN-%' OR ci.identifier_scheme IN ('EAN','UPC'))),'') AS gtin_values,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_scheme='UPIC'),'') AS upic_values FROM pharmacy_medicines m LEFT JOIN pharmacy_categories c ON c.id=m.category_id " +
+        return db.queryForList("SELECT m.*,mf.family_name AS medicine_family_name,EXISTS(SELECT 1 FROM medicine_product_images i WHERE i.medicine_id=m.id AND i.image_type='FRONT') AS has_front_image,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS barcode_values,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND (ci.identifier_scheme LIKE 'GTIN-%' OR ci.identifier_scheme IN ('EAN','UPC'))),'') AS gtin_values,COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_scheme='UPIC'),'') AS upic_values FROM pharmacy_medicines m LEFT JOIN medicine_families mf ON mf.id=m.medicine_family_id LEFT JOIN pharmacy_categories c ON c.id=m.category_id " +
             "WHERE (?=TRUE OR m.active=TRUE) AND (?='' OR m.medicine_name ILIKE '%'||?||'%' OR COALESCE(m.generic_name,'') ILIKE '%'||?||'%' OR COALESCE(m.brand_name,'') ILIKE '%'||?||'%' OR COALESCE(m.manufacturer,'') ILIKE '%'||?||'%' OR m.sku ILIKE '%'||?||'%' OR COALESCE(m.barcode,'') ILIKE '%'||?||'%' OR COALESCE(m.marketer,'') ILIKE '%'||?||'%' OR COALESCE(m.therapeutic_category,'') ILIKE '%'||?||'%' OR EXISTS(SELECT 1 FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_value ILIKE '%'||?||'%')) ORDER BY m.medicine_name LIMIT 1000",
             includeInactive,term,term,term,term,term,term,term,term,term,term);
     }
@@ -123,24 +124,26 @@ public class PharmacyMasterDataController {
 
     @PostMapping("/medicines") @Transactional public Map<String,Object> createMedicine(@RequestBody Map<String,Object> r) {
         String sku=generateMedicineSku(), name=required(r,"medicineName");
-        ensureProductIdentityUnique(name,value(r,"manufacturer"),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),null);
+        ensureProductIdentityUnique(name,value(r,"brandName"),value(r,"manufacturer"),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),null);
         Long category=longValue(r.get("categoryId")), manufacturerId=longValue(r.get("manufacturerId"));
         long id=insert("INSERT INTO pharmacy_medicines(sku,barcode,medicine_name,generic_name,brand_name,manufacturer,manufacturer_id,category_id,dosage_form,strength,pack_size,unit_of_measure,hsn_code,gst_rate,prescription_required,reorder_level,reorder_quantity,notes,product_category,product_type,marketer,route_of_administration,concentration,purchase_unit,base_stock_unit,units_per_purchase_pack,can_sell_loose,product_image_url,description,gst_type,drug_schedule,controlled_medicine,drug_license_details,storage_condition,cold_chain_required,maximum_stock_level,dosage_form_details,material,product_size,capacity,volume,sterile,warranty,active_ingredient_details,route_notes,therapeutic_category,product_weightage,product_weightage_unit,packaging_type,pack_quantity,pack_quantity_unit,default_selling_price,default_discount_pct,preferred_supplier_id,default_location_code,dpco_price_controlled,price_control_reference,price_control_effective_date) " +
             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
             sku,value(r,"barcode"),name,value(r,"genericName"),value(r,"brandName"),value(r,"manufacturer"),manufacturerId,category,value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),defaultValue(r,"unitOfMeasure","UNIT"),value(r,"hsnCode"),decimal(r.get("gstRate")),Boolean.TRUE.equals(r.get("prescriptionRequired")),decimal(r.get("reorderLevel")),decimal(r.get("reorderQuantity")),value(r,"notes"),defaultValue(r,"productCategory","Medicine"),defaultValue(r,"productType","Allopathic"),value(r,"marketer"),value(r,"routeOfAdministration"),value(r,"concentration"),value(r,"purchaseUnit"),defaultValue(r,"baseStockUnit",defaultValue(r,"unitOfMeasure","UNIT")),positivePackFactor(r),Boolean.TRUE.equals(r.get("canSellLoose")),null,value(r,"description"),defaultValue(r,"gstType","TAXABLE"),value(r,"drugSchedule"),Boolean.TRUE.equals(r.get("controlledMedicine")),value(r,"drugLicenseDetails"),value(r,"storageCondition"),Boolean.TRUE.equals(r.get("coldChainRequired")),decimal(r.get("maximumStockLevel")),value(r,"dosageFormDetails"),value(r,"material"),value(r,"productSize"),value(r,"capacity"),value(r,"volume"),nullableBoolean(r.get("sterile")),value(r,"warranty"),value(r,"activeIngredientDetails"),value(r,"routeNotes"),value(r,"therapeuticCategory"),nullableDecimal(r.get("productWeightage")),value(r,"productWeightageUnit"),value(r,"packagingType"),nullableDecimal(r.get("packQuantity")),value(r,"packQuantityUnit"),nullableDecimal(r.get("defaultSellingPrice")),decimal(r.get("defaultDiscountPct")),longValue(r.get("preferredSupplierId")),value(r,"defaultLocationCode"),Boolean.TRUE.equals(r.get("dpcoPriceControlled")),value(r,"priceControlReference"),dateValue(r,"priceControlEffectiveDate"));
         syncMedicineCatalogue(id);
         saveStructuredProductDetails(id,r);
+        syncMedicineFamily(id);
         saveProductImages(id,r);
         return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id);
     }
     @PutMapping("/medicines/{id}") @Transactional public Map<String,Object> updateMedicine(@PathVariable long id,@RequestBody Map<String,Object> r) {
         if (!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=?",id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Product not found");
-        ensureProductIdentityUnique(required(r,"medicineName"),value(r,"manufacturer"),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),id);
+        ensureProductIdentityUnique(required(r,"medicineName"),value(r,"brandName"),value(r,"manufacturer"),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),id);
         Long manufacturerId=longValue(r.get("manufacturerId"));
         db.update("UPDATE pharmacy_medicines SET barcode=?,medicine_name=?,generic_name=?,brand_name=?,manufacturer=?,manufacturer_id=?,category_id=?,dosage_form=?,strength=?,pack_size=?,unit_of_measure=?,hsn_code=?,gst_rate=?,prescription_required=?,reorder_level=?,reorder_quantity=?,active=?,notes=?,product_category=?,product_type=?,marketer=?,route_of_administration=?,concentration=?,purchase_unit=?,base_stock_unit=?,units_per_purchase_pack=?,can_sell_loose=?,description=?,gst_type=?,drug_schedule=?,controlled_medicine=?,drug_license_details=?,storage_condition=?,cold_chain_required=?,maximum_stock_level=?,dosage_form_details=?,material=?,product_size=?,capacity=?,volume=?,sterile=?,warranty=?,active_ingredient_details=?,route_notes=?,therapeutic_category=?,product_weightage=?,product_weightage_unit=?,packaging_type=?,pack_quantity=?,pack_quantity_unit=?,default_selling_price=?,default_discount_pct=?,preferred_supplier_id=?,default_location_code=?,dpco_price_controlled=?,price_control_reference=?,price_control_effective_date=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
             value(r,"barcode"),required(r,"medicineName"),value(r,"genericName"),value(r,"brandName"),value(r,"manufacturer"),manufacturerId,longValue(r.get("categoryId")),value(r,"dosageForm"),value(r,"strength"),value(r,"packSize"),defaultValue(r,"unitOfMeasure","UNIT"),value(r,"hsnCode"),decimal(r.get("gstRate")),Boolean.TRUE.equals(r.get("prescriptionRequired")),decimal(r.get("reorderLevel")),decimal(r.get("reorderQuantity")),!Boolean.FALSE.equals(r.get("active")),value(r,"notes"),defaultValue(r,"productCategory","Medicine"),defaultValue(r,"productType","Allopathic"),value(r,"marketer"),value(r,"routeOfAdministration"),value(r,"concentration"),value(r,"purchaseUnit"),defaultValue(r,"baseStockUnit",defaultValue(r,"unitOfMeasure","UNIT")),positivePackFactor(r),Boolean.TRUE.equals(r.get("canSellLoose")),value(r,"description"),defaultValue(r,"gstType","TAXABLE"),value(r,"drugSchedule"),Boolean.TRUE.equals(r.get("controlledMedicine")),value(r,"drugLicenseDetails"),value(r,"storageCondition"),Boolean.TRUE.equals(r.get("coldChainRequired")),decimal(r.get("maximumStockLevel")),value(r,"dosageFormDetails"),value(r,"material"),value(r,"productSize"),value(r,"capacity"),value(r,"volume"),nullableBoolean(r.get("sterile")),value(r,"warranty"),value(r,"activeIngredientDetails"),value(r,"routeNotes"),value(r,"therapeuticCategory"),nullableDecimal(r.get("productWeightage")),value(r,"productWeightageUnit"),value(r,"packagingType"),nullableDecimal(r.get("packQuantity")),value(r,"packQuantityUnit"),nullableDecimal(r.get("defaultSellingPrice")),decimal(r.get("defaultDiscountPct")),longValue(r.get("preferredSupplierId")),value(r,"defaultLocationCode"),Boolean.TRUE.equals(r.get("dpcoPriceControlled")),value(r,"priceControlReference"),dateValue(r,"priceControlEffectiveDate"),id);
         syncMedicineCatalogue(id);
         saveStructuredProductDetails(id,r);
+        syncMedicineFamily(id);
         saveProductImages(id,r);
         return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id);
     }
@@ -149,9 +152,33 @@ public class PharmacyMasterDataController {
     }
     private void syncMedicineCatalogue(long medicineId) {
         Map<String,Object> m=db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",medicineId);
-        Long catalogueId=db.queryForObject("INSERT INTO medicine_catalogue(identity_key,product_name,generic_name,brand_name,manufacturer,dosage_form,strength,pack_size,active_ingredient_details,barcode,product_category,product_type,concentration,route_of_administration,therapeutic_category,product_weightage,product_weightage_unit,packaging_type,pack_quantity,pack_quantity_unit,manufacturer_id,product_image_url,description) VALUES(md5(lower(concat_ws('|',trim(?),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(identity_key) DO UPDATE SET product_name=EXCLUDED.product_name,generic_name=EXCLUDED.generic_name,brand_name=EXCLUDED.brand_name,manufacturer=EXCLUDED.manufacturer,dosage_form=EXCLUDED.dosage_form,strength=EXCLUDED.strength,pack_size=EXCLUDED.pack_size,active_ingredient_details=EXCLUDED.active_ingredient_details,barcode=EXCLUDED.barcode,product_category=EXCLUDED.product_category,product_type=EXCLUDED.product_type,concentration=EXCLUDED.concentration,route_of_administration=EXCLUDED.route_of_administration,therapeutic_category=EXCLUDED.therapeutic_category,product_weightage=EXCLUDED.product_weightage,product_weightage_unit=EXCLUDED.product_weightage_unit,packaging_type=EXCLUDED.packaging_type,pack_quantity=EXCLUDED.pack_quantity,pack_quantity_unit=EXCLUDED.pack_quantity_unit,manufacturer_id=EXCLUDED.manufacturer_id,product_image_url=EXCLUDED.product_image_url,description=EXCLUDED.description,updated_at=CURRENT_TIMESTAMP RETURNING id",Long.class,m.get("medicine_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("medicine_name"),m.get("generic_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("active_ingredient_details"),m.get("barcode"),m.get("product_category"),m.get("product_type"),m.get("concentration"),m.get("route_of_administration"),m.get("therapeutic_category"),m.get("product_weightage"),m.get("product_weightage_unit"),m.get("packaging_type"),m.get("pack_quantity"),m.get("pack_quantity_unit"),m.get("manufacturer_id"),m.get("product_image_url"),m.get("description"));
+        Long catalogueId=db.queryForObject("INSERT INTO medicine_catalogue(identity_key,product_name,generic_name,brand_name,manufacturer,dosage_form,strength,pack_size,active_ingredient_details,barcode,product_category,product_type,concentration,route_of_administration,therapeutic_category,product_weightage,product_weightage_unit,packaging_type,pack_quantity,pack_quantity_unit,manufacturer_id,product_image_url,description) VALUES(md5(lower(concat_ws('|',trim(?),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(identity_key) DO UPDATE SET product_name=EXCLUDED.product_name,generic_name=EXCLUDED.generic_name,brand_name=EXCLUDED.brand_name,manufacturer=EXCLUDED.manufacturer,dosage_form=EXCLUDED.dosage_form,strength=EXCLUDED.strength,pack_size=EXCLUDED.pack_size,active_ingredient_details=EXCLUDED.active_ingredient_details,barcode=EXCLUDED.barcode,product_category=EXCLUDED.product_category,product_type=EXCLUDED.product_type,concentration=EXCLUDED.concentration,route_of_administration=EXCLUDED.route_of_administration,therapeutic_category=EXCLUDED.therapeutic_category,product_weightage=EXCLUDED.product_weightage,product_weightage_unit=EXCLUDED.product_weightage_unit,packaging_type=EXCLUDED.packaging_type,pack_quantity=EXCLUDED.pack_quantity,pack_quantity_unit=EXCLUDED.pack_quantity_unit,manufacturer_id=EXCLUDED.manufacturer_id,product_image_url=EXCLUDED.product_image_url,description=EXCLUDED.description,updated_at=CURRENT_TIMESTAMP RETURNING id",Long.class,m.get("medicine_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("medicine_name"),m.get("generic_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("active_ingredient_details"),m.get("barcode"),m.get("product_category"),m.get("product_type"),m.get("concentration"),m.get("route_of_administration"),m.get("therapeutic_category"),m.get("product_weightage"),m.get("product_weightage_unit"),m.get("packaging_type"),m.get("pack_quantity"),m.get("pack_quantity_unit"),m.get("manufacturer_id"),m.get("product_image_url"),m.get("description"));
         db.update("UPDATE pharmacy_medicines SET catalogue_id=? WHERE id=?",catalogueId,medicineId);
     }
+
+    // Brand/manufacturer/composition define a family. Strength, dosage form and pack remain variant attributes.
+    private void syncMedicineFamily(long medicineId) {
+        Map<String,Object> m=db.queryForMap("SELECT medicine_name,brand_name,manufacturer,generic_name,active_ingredient_details,dosage_form,strength FROM pharmacy_medicines WHERE id=?",medicineId);
+        String familyName=defaultValue(m,"brand_name",String.valueOf(m.get("medicine_name")));
+        String brand=value(m,"brand_name"), manufacturer=value(m,"manufacturer"), generic=value(m,"generic_name");
+        String fallbackComposition=(generic==null||generic.isBlank())?String.valueOf(m.get("medicine_name")):generic;
+        String composition=db.queryForObject(
+            "SELECT COALESCE(string_agg(lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')),'+' ORDER BY lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g'))),?) "+
+            "FROM pharmacy_medicines p LEFT JOIN medicine_catalogue_ingredients i ON i.catalogue_id=p.catalogue_id AND i.ingredient_role='ACTIVE' WHERE p.id=?",
+            String.class,fallbackComposition,medicineId);
+        Long familyId=insert("INSERT INTO medicine_families(family_key,brand_name,manufacturer,generic_name,active_ingredient_signature,family_name) "+
+            "VALUES(md5(lower(concat_ws('|',coalesce(nullif(trim(?),''),trim(?)),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?) "+
+            "ON CONFLICT(family_key) DO UPDATE SET family_name=EXCLUDED.family_name,active_ingredient_signature=EXCLUDED.active_ingredient_signature,updated_at=CURRENT_TIMESTAMP RETURNING id",
+            brand,m.get("medicine_name"),manufacturer,generic,composition,brand,manufacturer,generic,composition,familyName);
+        String form=value(m,"dosage_form");
+        Long formId=null;
+        if(form!=null&&!form.isBlank()) formId=insert("INSERT INTO medicine_dosage_forms(form_code,form_name,normalized_name) VALUES('FORM-'||md5(lower(regexp_replace(trim(?),'\\s+',' ','g'))),?,lower(regexp_replace(trim(?),'\\s+',' ','g'))) ON CONFLICT(normalized_name) DO UPDATE SET form_name=EXCLUDED.form_name,active=TRUE,updated_at=CURRENT_TIMESTAMP RETURNING id",form,form,form);
+        String strength=value(m,"strength");
+        Long strengthId=null;
+        if(strength!=null&&!strength.isBlank()) strengthId=insert("INSERT INTO medicine_strengths(strength_code,display_name,normalized_name) VALUES('STR-'||md5(lower(regexp_replace(trim(?),'\\s+',' ','g'))),?,lower(regexp_replace(trim(?),'\\s+',' ','g'))) ON CONFLICT(normalized_name) DO UPDATE SET display_name=EXCLUDED.display_name,active=TRUE,updated_at=CURRENT_TIMESTAMP RETURNING id",strength,strength,strength);
+        db.update("UPDATE pharmacy_medicines SET medicine_family_id=?,dosage_form_id=?,strength_id=? WHERE id=?",familyId,formId,strengthId,medicineId);
+    }
+
     private static String canonicalIdentifierScheme(String raw) {
         String scheme=raw==null?"LOCAL":raw.trim().toUpperCase(java.util.Locale.ROOT);
         return switch(scheme) { case "EAN" -> "GTIN-13"; case "UPC" -> "GTIN-12"; default -> scheme; };
@@ -267,9 +294,9 @@ public class PharmacyMasterDataController {
         if(found.isEmpty()) return ResponseEntity.notFound().build(); Map<String,Object> image=found.get(0);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"no-store").contentType(MediaType.parseMediaType(String.valueOf(image.get("content_type")))).body((byte[])image.get("image_bytes"));
     }
-    private void ensureProductIdentityUnique(String name,String manufacturer,String form,String strength,String pack,Long excludeId) {
-        Integer matches=db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE LOWER(medicine_name)=LOWER(?) AND LOWER(COALESCE(manufacturer,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(dosage_form,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(strength,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(pack_size,''))=LOWER(COALESCE(?,'')) AND (CAST(? AS BIGINT) IS NULL OR id<>CAST(? AS BIGINT))",Integer.class,name,manufacturer,form,strength,pack,excludeId,excludeId);
-        if(matches!=null && matches>0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Possible duplicate product: the same product name, manufacturer, form, strength and pack size already exist. Open the existing product and add its batch through inventory instead of creating another product.");
+    private void ensureProductIdentityUnique(String name,String brand,String manufacturer,String form,String strength,String pack,Long excludeId) {
+        Integer matches=db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE LOWER(medicine_name)=LOWER(?) AND LOWER(COALESCE(brand_name,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(manufacturer,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(dosage_form,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(strength,''))=LOWER(COALESCE(?,'')) AND LOWER(COALESCE(pack_size,''))=LOWER(COALESCE(?,'')) AND (CAST(? AS BIGINT) IS NULL OR id<>CAST(? AS BIGINT))",Integer.class,name,brand,manufacturer,form,strength,pack,excludeId,excludeId);
+        if(matches!=null && matches>0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Possible duplicate product: the same product name, brand, manufacturer, form, strength and pack size already exist. Open the existing product and add its batch through inventory instead of creating another product.");
     }
     private String medicineUnitCode(String value) {
         if(value==null) return "piece";
@@ -443,6 +470,112 @@ public class PharmacyMasterDataController {
         return name.trim().replaceFirst("(?i)^(mr\\.?|mrs\\.?|ms\\.?|miss|dr\\.?|prof\\.?|master|smt\\.?)\\s*", "")
             .toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
+
+    // PR468 WP1: normalized dosage-form and strength reference masters.
+    @GetMapping("/medicine-masters/dosage-forms")
+    public List<Map<String,Object>> dosageFormMaster() {
+        return db.queryForList("SELECT id,form_code,form_name FROM medicine_dosage_forms WHERE active=TRUE ORDER BY form_name");
+    }
+    @GetMapping("/medicine-masters/strengths")
+    public List<Map<String,Object>> strengthMaster() {
+        return db.queryForList("SELECT id,strength_code,display_name FROM medicine_strengths WHERE active=TRUE ORDER BY display_name");
+    }
+    @GetMapping("/medicine-masters/families")
+    public List<Map<String,Object>> medicineFamilies(@RequestParam(required=false) String q) {
+        String term=q==null?"":q.trim();
+        return db.queryForList("SELECT id,family_name,brand_name,manufacturer,generic_name,active_ingredient_signature FROM medicine_families WHERE active=TRUE AND (?='' OR family_name ILIKE '%'||?||'%' OR COALESCE(brand_name,'') ILIKE '%'||?||'%') ORDER BY family_name LIMIT 300",term,term,term);
+    }
+
+    private Long currentStaffActor(Principal principal) {
+        if(principal==null || principal.getName()==null || principal.getName().isBlank()) return null;
+        List<Map<String,Object>> rows=db.queryForList(
+            "SELECT s.id FROM pharmacy_staff s JOIN app_users u ON u.id=s.login_user_id WHERE u.username=? AND u.active=TRUE AND s.active=TRUE",
+            principal.getName());
+        return rows.isEmpty()?null:((Number)rows.get(0).get("id")).longValue();
+    }
+
+    private long requireDispensingPharmacist(Principal principal) {
+        if(principal==null || principal.getName()==null || principal.getName().isBlank())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"An authenticated dispensing pharmacist must approve this alternative.");
+        List<Map<String,Object>> staff=db.queryForList(
+            "SELECT s.id FROM pharmacy_staff s JOIN app_users u ON u.id=s.login_user_id WHERE u.username=? AND u.active=TRUE AND s.active=TRUE AND s.is_dispensing_pharmacist=TRUE",
+            principal.getName());
+        if(staff.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only an authenticated dispensing pharmacist can approve medicine alternatives.");
+        return ((Number)staff.get(0).get("id")).longValue();
+    }
+
+    private String activeCompositionSignature(long medicineId) {
+        List<Map<String,Object>> rows=db.queryForList(
+            "SELECT lower(regexp_replace(trim(i.ingredient_name),'\\s+',' ','g')) AS ingredient_name, " +
+            "COALESCE(i.strength_value::text,'') AS strength_value, lower(COALESCE(i.strength_unit_code,'')) AS strength_unit " +
+            "FROM pharmacy_medicines m JOIN medicine_catalogue_ingredients i ON i.catalogue_id=m.catalogue_id " +
+            "WHERE m.id=? AND i.ingredient_role='ACTIVE' ORDER BY 1,2,3",medicineId);
+        if(rows.isEmpty()) return null;
+        return rows.stream().map(r->r.get("ingredient_name")+"|"+r.get("strength_value")+"|"+r.get("strength_unit"))
+            .collect(java.util.stream.Collectors.joining(";"));
+    }
+
+    @GetMapping("/medicines/{id}/substitutes") @Transactional(readOnly=true)
+    public List<Map<String,Object>> medicineSubstitutes(@PathVariable long id) {
+        if(!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=?",id))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Medicine not found");
+        return db.queryForList(
+            "SELECT l.id AS link_id,l.substitute_type,l.approval_status,l.reason,l.active,l.created_at,l.approved_at,"+
+            "m.id AS medicine_id,m.medicine_name,m.brand_name,m.generic_name,m.strength,m.dosage_form,m.sku,m.active AS medicine_active,"+
+            "COALESCE((SELECT SUM(GREATEST(b.quantity_on_hand-COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id AND sb.status IN ('BLOCKED','PARTIALLY_RELEASED','PARTIALLY_DISPOSED')),0),0)) FROM pharmacy_stock_batches b WHERE b.medicine_id=m.id AND b.expiry_date>CURRENT_DATE),0) AS branch_available_quantity "+
+            "FROM medicine_substitute_links l JOIN pharmacy_medicines m ON m.id=l.substitute_medicine_id "+
+            "WHERE l.medicine_id=? ORDER BY l.substitute_type,m.medicine_name",id);
+    }
+
+    @PostMapping("/medicines/{id}/substitutes") @Transactional
+    public Map<String,Object> createMedicineSubstitute(@PathVariable long id,@RequestBody Map<String,Object> r,Principal principal) {
+        long target;
+        try { target=Long.parseLong(required(r,"substituteMedicineId")); }
+        catch(NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"substituteMedicineId must be a valid medicine ID"); }
+        if(id==target) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A medicine cannot be linked as its own substitute.");
+        if(!exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=? AND active=TRUE",id) ||
+           !exists("SELECT COUNT(*) FROM pharmacy_medicines WHERE id=? AND active=TRUE",target))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Both source and substitute medicines must exist and be active.");
+        String type=defaultValue(r,"substituteType","SAME_COMPOSITION").trim().toUpperCase(java.util.Locale.ROOT);
+        if(!List.of("SAME_COMPOSITION","THERAPEUTIC_ALTERNATIVE").contains(type))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported substitute type.");
+        if(type.equals("THERAPEUTIC_ALTERNATIVE") && (value(r,"reason")==null || value(r,"reason").isBlank()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A clinical reason is required for a therapeutic alternative.");
+        if(type.equals("SAME_COMPOSITION")) {
+            String sourceSignature=activeCompositionSignature(id), targetSignature=activeCompositionSignature(target);
+            if(sourceSignature==null || targetSignature==null || !sourceSignature.equals(targetSignature))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Same-composition mapping requires matching structured active ingredients and strengths. Use Therapeutic Alternative for a different composition.");
+            Map<String,Object> a=db.queryForMap("SELECT lower(COALESCE(dosage_form,'')) AS form,lower(COALESCE(route_of_administration,'')) AS route FROM pharmacy_medicines WHERE id=?",id);
+            Map<String,Object> b=db.queryForMap("SELECT lower(COALESCE(dosage_form,'')) AS form,lower(COALESCE(route_of_administration,'')) AS route FROM pharmacy_medicines WHERE id=?",target);
+            if(!java.util.Objects.equals(a.get("form"),b.get("form")) || !java.util.Objects.equals(a.get("route"),b.get("route")))
+                throw new ResponseStatusException(HttpStatus.CONFLICT,"Same-composition mapping also requires the same dosage form and route.");
+        }
+        if(exists("SELECT COUNT(*) FROM medicine_substitute_links WHERE medicine_id=? AND substitute_medicine_id=?",id,target))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"This substitute relationship already exists.");
+        Long actorStaffId=currentStaffActor(principal);
+        long linkId=insert("INSERT INTO medicine_substitute_links(medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,created_by_staff_id) VALUES(?,?,?,'PENDING',?,?) RETURNING id",
+            id,target,type,value(r,"reason"),actorStaffId);
+        db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,'CREATED',?::jsonb)",
+            linkId,"{\"medicineId\":"+id+",\"substituteMedicineId\":"+target+",\"substituteType\":\""+type+"\"}");
+        return db.queryForMap("SELECT id AS link_id,medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,active,created_at FROM medicine_substitute_links WHERE id=?",linkId);
+    }
+
+    @PutMapping("/medicines/{id}/substitutes/{linkId}/approval") @Transactional
+    public Map<String,Object> approveMedicineSubstitute(@PathVariable long id,@PathVariable long linkId,
+            @RequestBody Map<String,Object> r,Principal principal) {
+        long pharmacistId=requireDispensingPharmacist(principal);
+        String decision=defaultValue(r,"decision","APPROVE").trim().toUpperCase(java.util.Locale.ROOT);
+        if(!List.of("APPROVE","REJECT").contains(decision))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be APPROVE or REJECT.");
+        int changed=db.update("UPDATE medicine_substitute_links SET approval_status=?,approved_by_staff_id=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND medicine_id=? AND approval_status='PENDING' AND active=TRUE",
+            decision.equals("APPROVE")?"APPROVED":"REJECTED",pharmacistId,linkId,id);
+        if(changed==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Only a pending substitute link for this medicine can be approved or rejected.");
+        db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES('MEDICINE_SUBSTITUTE_LINK',?,?,?::jsonb)",
+            linkId,decision.equals("APPROVE")?"PHARMACIST_APPROVED":"PHARMACIST_REJECTED",
+            "{\"sourceMedicineId\":"+id+",\"pharmacistStaffId\":"+pharmacistId+"}");
+        return db.queryForMap("SELECT id AS link_id,medicine_id,substitute_medicine_id,substitute_type,approval_status,reason,active,approved_by_staff_id,approved_at FROM medicine_substitute_links WHERE id=?",linkId);
+    }
+
     private long insert(String sql,Object... args) { return db.queryForObject(sql,Long.class,args); }
     private boolean exists(String sql,Object... args) { return db.queryForObject(sql,Long.class,args) > 0L; }
     private static String required(Map<String,Object> r,String key) { String v=value(r,key); if(v==null||v.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,key+" is required"); return v; }

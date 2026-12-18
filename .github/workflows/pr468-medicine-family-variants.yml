@@ -1,0 +1,109 @@
+name: PR468 Medicine Family, Variants and Substitutes
+
+on:
+  push:
+    branches: [PR468-medicine-family-variants]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr468-medicine-family-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-contract-and-browser-source:
+    name: PR468 static contract and JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify PR468 requirements and data-safety contract
+        run: python qa/pr468-medicine-family-substitute-contract.py
+      - name: Parse medicine master browser modules
+        run: |
+          node --check backend/src/main/resources/static/AddProduct.js
+          node --check backend/src/main/resources/static/MedicineMaster.js
+
+  postgres-migration-regression:
+    name: PR468 disposable PostgreSQL migration regression
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dlm_pr468_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dlm_pr468_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply pre-PR468 schema to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          awk '/^-- PR468 WP1 F-058–F-080 \+ F-080A: schema additions mirrored from the guarded migration\./ { exit } { print }' backend/src/main/resources/db/schema.sql > /tmp/pr468-base-schema.sql
+          psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f /tmp/pr468-base-schema.sql
+      - name: Seed synthetic legacy medicine records before migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f qa/pr468_seed_legacy_medicines.sql
+      - name: Apply PR468 additive migration twice
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+      - name: Verify brand families, strength variants and pending substitute mapping
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d dlm_pr468_test -v ON_ERROR_STOP=1 -f qa/pr468_medicine_family_migration_test.sql
+
+  migration-utility-validation:
+    name: PR468 Windows migration utility syntax and safety contract
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell utility without executing it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/Apply-PR468-Migration.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+          $script = Get-Content 'scripts/Apply-PR468-Migration.ps1' -Raw
+          foreach ($required in @('pg_dump','pg_restore','Get-BitLockerVolume','APPLY PR468 TO','-1','pharmacy_stock_batches','pharmacy_sales','pharmacy_purchase_invoices')) {
+            if (-not $script.Contains($required)) { throw "Missing migration safety contract: $required" }
+          }
+          foreach ($forbidden in @('DROP DATABASE','TRUNCATE TABLE','DELETE FROM','reset-development-database.ps1')) {
+            if ($script.Contains($forbidden)) { throw "Forbidden destructive operation found: $forbidden" }
+          }
+
+  backend-maven:
+    name: Backend Maven verification (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Run Maven verification
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
