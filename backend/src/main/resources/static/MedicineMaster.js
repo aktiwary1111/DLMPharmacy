@@ -9,6 +9,7 @@ const columns=[
  ['sku','SKU / Code','Generated product identifier'],
  ['medicine_name','Product Name','Product name'],
  ['generic_name','Generic Name','Generic name'],
+ ['medicine_family_name','Medicine family','Medicine family grouping'],
  ['brand_name','Brand Name','Brand name'],
  ['manufacturer','Manufacturer','Manufacturer'],
  ['marketer','Marketer','Marketer'],
@@ -73,7 +74,7 @@ const notify=(message,isError=false)=>{const host=document.getElementById('toast
 async function request(path){const r=await fetch(API+path,{credentials:'same-origin',headers:{Accept:'application/json'}});if(r.status===401){location.href='/login.html';throw Error('Please sign in again.')}const body=await r.text();if(!r.ok){let message=body;try{const j=JSON.parse(body);message=j.detail||j.message||j.reason||j.error||j.title||message}catch(_){}throw Error(message||`Request failed (${r.status})`)}return body?JSON.parse(body):[]}
 const visibleColumns=()=>columns.filter(([key])=>!state.hidden[key]).concat([actions]);
 const FIELD_ALIASES={
- sku:['sku'],medicine_name:['medicine_name'],generic_name:['generic_name'],brand_name:['brand_name'],manufacturer:['manufacturer'],
+ sku:['sku'],medicine_name:['medicine_name'],generic_name:['generic_name'],medicine_family_name:['medicine_family_name'],brand_name:['brand_name'],manufacturer:['manufacturer'],
  marketer:['marketer'],product_category:['product_category'],product_type:['product_type'],category_name:['category_name'],subcategory_name:['subcategory_name'],sale_unit:['sale_unit'],category_id:['category_id'],
  therapeutic_category:['therapeutic_category'],dosage_form:['dosage_form'],strength:['strength'],concentration:['concentration'],
  route_of_administration:['route_of_administration'],dosage_form_details:['dosage_form_details'],pack_size:['pack_size'],
