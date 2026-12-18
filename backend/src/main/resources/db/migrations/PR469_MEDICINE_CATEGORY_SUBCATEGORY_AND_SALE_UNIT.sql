@@ -10,12 +10,9 @@ SET sale_unit = COALESCE(NULLIF(trim(base_stock_unit),''), NULLIF(trim(unit_of_m
 WHERE sale_unit IS NULL OR trim(sale_unit)='';
 ALTER TABLE pharmacy_medicines ALTER COLUMN sale_unit SET DEFAULT 'UNIT';
 ALTER TABLE pharmacy_medicines ALTER COLUMN sale_unit SET NOT NULL;
-DO $ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_medicine_subcategory_requires_category' AND conrelid='pharmacy_medicines'::regclass) THEN
-    ALTER TABLE pharmacy_medicines ADD CONSTRAINT ck_medicine_subcategory_requires_category
-      CHECK (subcategory_name IS NULL OR (category_name IS NOT NULL AND trim(category_name) <> '')) NOT VALID;
-  END IF;
-END $;
+ALTER TABLE pharmacy_medicines DROP CONSTRAINT IF EXISTS ck_medicine_subcategory_requires_category;
+ALTER TABLE pharmacy_medicines ADD CONSTRAINT ck_medicine_subcategory_requires_category
+  CHECK (subcategory_name IS NULL OR (category_name IS NOT NULL AND trim(category_name) <> '')) NOT VALID;
 ALTER TABLE pharmacy_medicines VALIDATE CONSTRAINT ck_medicine_subcategory_requires_category;
 CREATE INDEX IF NOT EXISTS idx_pharmacy_medicines_category_hierarchy
   ON pharmacy_medicines(lower(category_name),lower(subcategory_name));
