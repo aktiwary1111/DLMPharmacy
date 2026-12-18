@@ -25,7 +25,7 @@ Creating or editing a product must not create a batch, stock balance, purchase l
 ## Implementation in this PR
 
 - Additive PR470 migration adds product-level packaging/pricing/control fields, packaging conversion definitions and immutable conversion history.
-- Effective-dated price rules and price history are separated from actual batch purchase cost/MRP. New price rules enter an approval queue.
+- Effective-dated price and discount rules (including customer-category and distributor segments) and price history are separated from actual batch purchase cost/MRP. New rules enter an approval queue; indicative margin is calculated from product reference prices.
 - Batch compliance data is keyed to an already-existing stock batch; it does not create batches.
 - Product deactivation is soft. Product merge records a source snapshot and deactivates/locks the source; it does not delete or rewrite historical transaction references.
 - Add Product exposes product-level packaging, pricing and compliance controls and saves them through the dedicated product-configuration API.
@@ -39,7 +39,7 @@ Creating or editing a product must not create a batch, stock balance, purchase l
 - `PUT /api/v1/pharmacy/medicines/{id}/packaging-conversions/{conversionId}`
 - `GET /api/v1/pharmacy/medicines/{id}/packaging-conversion-history`
 - `GET/POST /api/v1/pharmacy/medicines/{id}/price-rules`
-- `GET /api/v1/pharmacy/medicines/{id}/price-history`
+- `PUT /api/v1/pharmacy/medicines/{id}/price-rules/{ruleId}/end-date`\n- `GET /api/v1/pharmacy/medicines/{id}/margin`\n- `GET /api/v1/pharmacy/medicines/{id}/price-history`
 - `GET /api/v1/pharmacy/medicine-price-approvals`
 - `PUT /api/v1/pharmacy/medicine-price-approvals/{approvalId}`
 - `PUT /api/v1/pharmacy/medicines/{id}/status`
