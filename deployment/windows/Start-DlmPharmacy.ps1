@@ -124,7 +124,8 @@ try {
       $candidates=@((Join-Path $PSScriptRoot "cloudflared.exe"),(Join-Path $HOME "Downloads\cloudflared.exe"),(Join-Path $HOME "Desktop\cloudflared.exe"),(Join-Path $env:ProgramFiles "cloudflared\cloudflared.exe"),(Join-Path $env:LOCALAPPDATA "cloudflared\cloudflared.exe")) | Where-Object {$_ -and (Test-Path $_)}
       $cloudflaredPath=if($cloudflared){$cloudflared.Source}elseif($candidates.Count){$candidates[0]}else{$null}
       if(-not $cloudflaredPath){throw "cloudflared.exe was not found."}
-      $tunnelOut=Join-Path $logDir "cloudflared.stdout.log";$tunnelErr=Join-Path $logDir "cloudflared.stderr.log"
+      $runId="{0}-{1}" -f (Get-Date -Format "yyyyMMdd-HHmmss-fff"),$PID
+      $tunnelOut=Join-Path $logDir "cloudflared-$runId.stdout.log";$tunnelErr=Join-Path $logDir "cloudflared-$runId.stderr.log"
       $customHostname=Get-UserSetting "DLM_PUBLIC_HOSTNAME";$namedTunnel=Get-UserSetting "DLM_CLOUDFLARE_TUNNEL_NAME";$credentialsFile=Get-UserSetting "DLM_CLOUDFLARE_CREDENTIALS_FILE"
       Set-Content $tunnelOut "" -Encoding UTF8;Set-Content $tunnelErr "" -Encoding UTF8
       if($customHostname){
