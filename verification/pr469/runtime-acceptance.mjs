@@ -47,6 +47,9 @@ try {
   await page.locator('#pwd').fill(password);
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 20000 });
+  // The same authenticated browser session must be accepted by the second JVM.
+  const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/pharmacy/medicines');
+  assert.equal(secondInstance.status(), 200, 'Second Spring Boot instance must accept the shared authenticated session: ' + await secondInstance.text());
   await page.evaluate(async () => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
   const csrf = await (await context.request.get(base + '/api/v1/auth/csrf')).json();
   const headers = { [csrf.headerName]: csrf.token };
