@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class MedicineProductConfigurationController {
     private final JdbcTemplate db;
     private static final Set<String> PRICE_TYPES = Set.of(
-        "PURCHASE","PTR","PTS","MRP","SELLING","MAX_RETAIL","WHOLESALE","RETAIL");
+        "PURCHASE","PTR","PTS","MRP","SELLING","MAX_RETAIL","WHOLESALE","RETAIL","DISCOUNT");
 
     public MedicineProductConfigurationController(JdbcTemplate db) { this.db = db; }
 
@@ -137,15 +137,18 @@ public class MedicineProductConfigurationController {
         LocalDate from=date(r.get("effectiveFrom"),"effectiveFrom");
         LocalDate to=r.get("effectiveTo")==null?null:date(r.get("effectiveTo"),"effectiveTo");
         if(to!=null && to.isBefore(from)) throw bad("effectiveTo cannot precede effectiveFrom.");
+        String discountBasis=text(r.getOrDefault("discountBasis","PERCENT")).toUpperCase();
+        if(!Set.of("PERCENT","AMOUNT").contains(discountBasis)) throw bad("discountBasis must be PERCENT or AMOUNT.");
+        if(type.equals("DISCOUNT") && discountBasis.equals("PERCENT") && amount.compareTo(new BigDecimal("100"))>0) throw bad("Percentage discount cannot exceed 100.");
         String taxMode=text(r.getOrDefault("taxMode","EXCLUSIVE")).toUpperCase();
         if(!Set.of("INCLUSIVE","EXCLUSIVE").contains(taxMode)) throw bad("taxMode must be INCLUSIVE or EXCLUSIVE.");
         String requester=principalName(principal);
         Long ruleId=db.queryForObject("""
             INSERT INTO medicine_price_rules
-              (medicine_id,price_type,customer_category_code,distributor_code,amount,tax_mode,effective_from,effective_to,approval_status,created_by)
-            VALUES (?,?,?,?,?,?,?,?,'PENDING',?) RETURNING id
+              (medicine_id,price_type,customer_category_code,distributor_code,amount,tax_mode,discount_basis,effective_from,effective_to,approval_status,created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,'PENDING',?) RETURNING id
             """,Long.class,id,type,nullableText(r.get("customerCategoryCode")),nullableText(r.get("distributorCode")),
-            amount,taxMode,Date.valueOf(from),to==null?null:Date.valueOf(to),requester);
+            amount,taxMode,discountBasis,Date.valueOf(from),to==null?null:Date.valueOf(to),requester);
         db.update("INSERT INTO medicine_price_approvals(medicine_id,price_rule_id,requested_by) VALUES (?,?,?)",id,ruleId,requester);
         audit("MEDICINE_PRICE_RULE",ruleId,"SUBMITTED_FOR_APPROVAL",requester);
         return db.queryForMap("SELECT * FROM medicine_price_rules WHERE id=?",ruleId);
@@ -155,6 +158,18 @@ public class MedicineProductConfigurationController {
     public List<Map<String,Object>> priceRules(@PathVariable long id) {
         requireProduct(id);
         return db.queryForList("SELECT * FROM medicine_price_rules WHERE medicine_id=? ORDER BY effective_from DESC,id DESC",id);
+    }
+
+    @GetMapping("/medicines/{id}/margin")
+    public Map<String,Object> productMargin(@PathVariable long id) {
+        Map<String,Object> product=requireProduct(id);
+        BigDecimal cost=(BigDecimal)product.get("default_purchase_price");
+        BigDecimal retail=(BigDecimal)product.get("default_retail_price");
+        if(retail==null) retail=(BigDecimal)product.get("default_selling_price");
+        if(cost==null || retail==null) return Map.of("medicineId",id,"available",false,"message","Set product-level reference purchase and retail/selling prices to calculate an indicative margin.");
+        BigDecimal amount=retail.subtract(cost);
+        BigDecimal percent=cost.signum()==0?BigDecimal.ZERO:amount.multiply(new BigDecimal("100")).divide(cost,4,java.math.RoundingMode.HALF_UP);
+        return Map.of("medicineId",id,"available",true,"referenceCost",cost,"referenceRetail",retail,"marginAmount",amount,"marginPercent",percent);
     }
 
     @GetMapping("/medicines/{id}/price-history")
