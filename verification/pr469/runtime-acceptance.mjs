@@ -165,8 +165,12 @@ try {
   const scalarKeys = ['generic_name','brand_name','manufacturer','marketer','product_category','product_type','dosage_form','strength','concentration','route_of_administration','dosage_form_details','pack_size','packaging_type','pack_quantity','pack_quantity_unit','purchase_unit','base_stock_unit','units_per_purchase_pack','can_sell_loose','hsn_code','gst_rate','gst_type','prescription_required','controlled_medicine','drug_license_details','dpco_price_controlled','price_control_reference','reorder_level','maximum_stock_level','reorder_quantity','storage_condition','cold_chain_required','default_selling_price','default_discount_pct','sterile','warranty','description','notes','active'];
   const persisted = await db.query('SELECT * FROM pharmacy_medicines WHERE id = ANY($1::bigint[]) ORDER BY id', [[added.id, importedId]]);
   assert.equal(persisted.rowCount, 2);
-  const a = persisted.rows.find(r => r.id === added.id);
-  const b = persisted.rows.find(r => r.id === importedId);
+  // node-postgres returns PostgreSQL BIGINT values as strings; API JSON IDs may be numbers.
+  // Normalize IDs before locating rows so the parity assertions compare the intended records.
+  const a = persisted.rows.find(r => String(r.id) === String(added.id));
+  const b = persisted.rows.find(r => String(r.id) === String(importedId));
+  assert.ok(a, 'Add Product row must be present in the persisted acceptance results.');
+  assert.ok(b, 'Excel-imported row must be present in the persisted acceptance results.');
   for (const key of scalarKeys) assert.deepEqual(b[key], a[key], 'Add Product and Excel values differ for ' + key);
   const nested = async id => {
     const catalogue = '(SELECT catalogue_id FROM pharmacy_medicines WHERE id=$1)';
