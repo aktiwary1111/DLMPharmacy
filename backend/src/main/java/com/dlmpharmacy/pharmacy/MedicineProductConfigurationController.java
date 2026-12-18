@@ -296,6 +296,18 @@ public class MedicineProductConfigurationController {
             nonNegativeOrNull(r.get("gstAmount"),"gstAmount"),status,r.get("coldChainVerified"),
             nullableText(r.get("coldChainNotes")),nullableText(r.get("recallReference")),
             nullableText(r.get("quarantineReason")),principalName(principal));
+        db.update("""
+            UPDATE pharmacy_stock_batches SET
+              recalled=?,
+              quarantined=?,
+              recall_reason=CASE WHEN ? THEN COALESCE(?,recall_reason) ELSE NULL END,
+              quarantine_reason=CASE WHEN ? THEN COALESCE(?,quarantine_reason) ELSE NULL END,
+              updated_at=CURRENT_TIMESTAMP
+            WHERE id=?
+            """,
+            status.equals("RECALLED"),status.equals("QUARANTINED"),
+            status.equals("RECALLED"),nullableText(r.get("recallReference")),
+            status.equals("QUARANTINED"),nullableText(r.get("quarantineReason")),batchId);
         audit("MEDICINE_BATCH_COMPLIANCE",batchId,status,principalName(principal));
         return db.queryForMap("SELECT * FROM medicine_batch_compliance WHERE batch_id=?",batchId);
     }
