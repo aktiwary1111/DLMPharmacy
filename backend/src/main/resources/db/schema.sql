@@ -341,7 +341,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_medicines (
     active BOOLEAN NOT NULL DEFAULT TRUE, notes VARCHAR(1000),
     product_category VARCHAR(60) NOT NULL DEFAULT 'Medicine', product_type VARCHAR(60) NOT NULL DEFAULT 'Allopathic',
     marketer VARCHAR(200), route_of_administration VARCHAR(80), concentration VARCHAR(100),
-    purchase_unit VARCHAR(40), base_stock_unit VARCHAR(40),
+    purchase_unit VARCHAR(40), base_stock_unit VARCHAR(40), sale_unit VARCHAR(40) NOT NULL DEFAULT 'UNIT', category_name VARCHAR(120), subcategory_name VARCHAR(120),
     units_per_purchase_pack NUMERIC(14,3) NOT NULL DEFAULT 1 CHECK (units_per_purchase_pack > 0),
     can_sell_loose BOOLEAN NOT NULL DEFAULT FALSE, product_image_url VARCHAR(1000), description VARCHAR(2000),
     gst_type VARCHAR(30) NOT NULL DEFAULT 'TAXABLE', drug_schedule VARCHAR(80),
