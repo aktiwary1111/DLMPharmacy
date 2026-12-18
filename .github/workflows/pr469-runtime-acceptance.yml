@@ -1,0 +1,104 @@
+name: PR469 Runtime and Browser Acceptance
+
+on:
+  pull_request:
+    branches: [PR468-medicine-family-variants]
+    paths:
+      - 'backend/**'
+      - 'verification/pr469/**'
+      - '.github/workflows/pr469-runtime-acceptance.yml'
+  push:
+    branches: [PR469-medicine-catalogue-bulk-registration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr469-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-postgres-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dlm_pharmacy_pr469_test
+          POSTGRES_USER: pr469_test
+          POSTGRES_PASSWORD: pr469_test_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr469_test -d dlm_pharmacy_pr469_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pharmacy_pr469_test
+      DB_USERNAME: pr469_test
+      DB_PASSWORD: pr469_test_only_password
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_FLYWAY_ENABLED: "false"
+      DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
+      DLM_SECURITY_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://127.0.0.1:8081
+      SERVER_PORT: "8081"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build isolated PR468 plus PR469 schema
+        env:
+          PGPASSWORD: pr469_test_only_password
+        run: |
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_SUPPLIER_CODE_AND_REMOVE_STATE_CODE.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_Z_SUPPLIER_TAX_AND_PAYMENT_DETAILS.sql
+      - name: Verify isolated schema
+        env:
+          PGPASSWORD: pr469_test_only_password
+        run: |
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF to_regclass('public.pharmacy_medicines') IS NULL OR to_regclass('public.medicine_catalogue_ingredients') IS NULL OR to_regclass('public.medicine_catalogue_identifiers') IS NULL OR to_regclass('public.medicine_product_image_gallery') IS NULL OR to_regclass('public.medicine_families') IS NULL OR to_regclass('public.spring_session') IS NULL THEN RAISE EXCEPTION 'PR468/PR469 runtime schema incomplete'; END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_suppliers' AND column_name='state_code') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_suppliers' AND column_name='state_name') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_suppliers' AND column_name='bank_name') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_suppliers' AND column_name='upi_id') THEN RAISE EXCEPTION 'PR469 supplier columns missing'; END IF;
+            IF EXISTS (SELECT 1 FROM app_users) OR EXISTS (SELECT 1 FROM pharmacy_medicines) THEN RAISE EXCEPTION 'Disposable database must start empty'; END IF;
+          END $$;
+          SQL
+      - name: Compile and run backend tests
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
+      - name: Install browser test dependencies
+        run: npm install --no-save playwright@1.56.1 xlsx@0.18.5 pg@8.16.3
+      - name: Start Spring Boot application
+        run: |
+          nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr469-app.log 2>&1 &
+          echo $! > /tmp/pr469-app.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          tail -n 300 /tmp/pr469-app.log
+          exit 1
+      - name: Run browser and database acceptance
+        env:
+          BASE_URL: http://127.0.0.1:8081
+          TEST_DB_URL: postgres://pr469_test:pr469_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr469_test
+        run: node verification/pr469/runtime-acceptance.mjs
+      - name: Print application log on failure
+        if: failure()
+        run: tail -n 400 /tmp/pr469-app.log || true
