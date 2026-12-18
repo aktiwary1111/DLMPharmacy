@@ -75,12 +75,16 @@ jobs:
           PGPASSWORD: pr469_test_only_password
         run: |
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
+          # Recreate the pre-PR469 supplier shape on this disposable CI database only.
+          # This is a test fixture, not an application or production reset procedure.
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -c "ALTER TABLE pharmacy_suppliers DROP COLUMN IF EXISTS alternate_number, DROP COLUMN IF EXISTS country; ALTER TABLE pharmacy_suppliers ADD COLUMN IF NOT EXISTS state_code VARCHAR(100);"
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_ROLE_PERMISSION_PAGE_REGISTRY.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_SUPPLIER_CODE_AND_REMOVE_STATE_CODE.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_Z_SUPPLIER_TAX_AND_PAYMENT_DETAILS.sql
+          psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_ZZ_SUPPLIER_ALTERNATE_NUMBER_COUNTRY.sql
           psql -h 127.0.0.1 -U pr469_test -d dlm_pharmacy_pr469_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_MEDICINE_CATEGORY_SUBCATEGORY_AND_SALE_UNIT.sql
       - name: Verify isolated schema
         env:
@@ -90,7 +94,13 @@ jobs:
           DO $$
           BEGIN
             IF to_regclass('public.pharmacy_medicines') IS NULL OR to_regclass('public.medicine_catalogue_ingredients') IS NULL OR to_regclass('public.medicine_catalogue_identifiers') IS NULL OR to_regclass('public.medicine_product_image_gallery') IS NULL OR to_regclass('public.medicine_families') IS NULL OR to_regclass('public.spring_session') IS NULL THEN RAISE EXCEPTION 'PR468/PR469 runtime schema incomplete'; END IF;
-            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='state_code') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='state_name') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='bank_name') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='upi_id') THEN RAISE EXCEPTION 'PR469 supplier columns missing or legacy state_code still exists'; END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='state_code')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='state_name')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='bank_name')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='upi_id')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='alternate_number')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='country')
+            THEN RAISE EXCEPTION 'Supplier incremental upgrade missing required columns or legacy state_code remains'; END IF;
             IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_medicines' AND column_name='sale_unit') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_medicines' AND column_name='category_name') OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_medicines' AND column_name='subcategory_name') THEN RAISE EXCEPTION 'PR469 category hierarchy / sale unit columns missing'; END IF;
             IF NOT EXISTS (SELECT 1 FROM security_pages WHERE page_code='MEDICINE_MASTER' AND status='ACTIVE') THEN RAISE EXCEPTION 'MEDICINE_MASTER permission page is missing'; END IF;
             IF (SELECT COUNT(*) FROM security_pages WHERE page_code IN ('DASHBOARD','MEDICINE_MASTER','SUPPLIERS','CUSTOMERS','BILLING','ACCOUNTING','INVENTORY','OPENING_STOCK','BLOCKED_STOCK','STOCK_ALERTS','PURCHASE_INVOICES','PURCHASE_RETURNS','BUSINESS_PROFILE','GST_REGISTRATIONS','BRANCH_MANAGEMENT','EMPLOYEES','DOCTORS','USER_MANAGEMENT','ROLE_PERMISSION_MANAGEMENT')) <> 19 THEN RAISE EXCEPTION 'PR416 permission page registry is incomplete'; END IF;
