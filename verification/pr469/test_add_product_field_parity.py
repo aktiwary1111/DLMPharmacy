@@ -54,12 +54,18 @@ print(f"PASS: {len(db_pairs)} Add Product DB mappings checked against API, datab
 
 # Supplier Registration UI fields must be persisted by the supplier API and schema.
 supplier_ui = (STATIC / "Suppliers/SupplierRegistration.js").read_text(encoding="utf-8")
-supplier_columns = {"state_code": "stateCode", "state_name": "stateName", "bank_name": "bankName", "account_holder_name": "accountHolderName", "account_number": "accountNumber", "ifsc_code": "ifscCode", "upi_id": "upiId"}
-supplier_api_block = api[api.index('@PostMapping("/suppliers")'):api.index('@GetMapping("/customers/{id}")')]
+supplier_schema = SCHEMA.read_text(encoding="utf-8")
+supplier_table = supplier_schema[supplier_schema.index("CREATE TABLE IF NOT EXISTS pharmacy_suppliers"):supplier_schema.index("-- schema_bootstrap")]
+supplier_columns = {"alternate_number": "alternateNumber", "state_name": "stateName", "bank_name": "bankName", "account_holder_name": "accountHolderName", "account_number": "accountNumber", "ifsc_code": "ifscCode", "upi_id": "upiId", "country": "country"}
+supplier_api_block = api[api.index('@GetMapping("/suppliers")'):api.index('@GetMapping("/customers/{id}")')]
 for column, key in supplier_columns.items():
-    assert column in db_sources, f"Supplier database column missing: {column}"
+    assert column in supplier_table, f"Supplier database column missing: {column}"
     assert key in supplier_ui, f"Supplier UI field missing: {key}"
     assert f'value(r,"{key}")' in supplier_api_block or f'{key}=' in supplier_api_block, f"Supplier API does not persist {key}"
-assert 'required(r,"stateCode")' in supplier_api_block and 'required(r,"stateName")' in supplier_api_block
-assert 'GSTIN must be 15 characters' in supplier_api_block
-print(f"PASS: {len(supplier_columns)} supplier tax/payment fields checked across UI, API and database.")
+assert "state_code" not in supplier_table, "Supplier schema must not retain the removed State Code column."
+assert "stateCode" not in supplier_ui and "State Code" not in supplier_ui, "Supplier UI must not expose State Code."
+assert "stateCode" not in supplier_api_block and "State Code" not in supplier_api_block, "Supplier API must not require or validate State Code."
+assert "GSTIN must contain exactly 15 alphanumeric characters." in supplier_api_block
+assert '@PutMapping("/suppliers/{id}")' in supplier_api_block, "Supplier update API is missing."
+assert "existing?'/suppliers/'+existing.id" in supplier_ui, "Supplier edit form must call the update API."
+print(f"PASS: {len(supplier_columns)} supplier fields checked across UI, API and database; State Code removed; edit API present.")
