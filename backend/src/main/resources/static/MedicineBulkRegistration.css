@@ -48,3 +48,18 @@
 .mb-empty{display:flex;flex-direction:column;gap:6px;}
 .mb-empty strong{color:#172b4d;}
 .mb-import-result{margin:0 0 14px;}
+
+/* PR469: candidate review list and import preview share the available workspace. */
+#app .mb-results{display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+#app .mb-results:empty{display:block;}
+#app .mb-candidate-heading{min-height:34px;display:flex;align-items:center;gap:12px;padding:5px 10px;border-bottom:1px solid #e1e8f0;flex-wrap:wrap;}
+#app .mb-candidate-heading strong{font-size:11px;color:#173d68;}
+#app .mb-candidate-heading span{font-size:9px;color:#687f95;}
+#app .mb-candidate-heading a{margin-left:auto;font-size:9px;color:#1764a0;font-weight:700;}
+#app .mb-candidate-scroll{flex:1 1 auto;min-height:0;overflow:auto;}
+#app .mb-candidate-table{width:100%;border-collapse:collapse;font-size:9px;}
+#app .mb-candidate-table th{position:sticky;top:0;z-index:2;padding:7px 8px;text-align:left;background:#f5f8fc;border-bottom:1px solid #dce6ef;color:#315878;white-space:nowrap;}
+#app .mb-candidate-table td{padding:6px 8px;border-bottom:1px solid #e7edf3;color:#334c65;}
+#app .mb-candidate-table tr:nth-child(even){background:#fbfdff;}
+#app .mb-candidate-note{margin:0;padding:7px 10px;border-top:1px solid #e1e8f0;color:#6a7f93;font-size:8px;}
+#app .mb-table-scroll{flex:1 1 auto;}
