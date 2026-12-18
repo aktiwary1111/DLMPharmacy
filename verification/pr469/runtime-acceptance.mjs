@@ -173,7 +173,16 @@ try {
     const packages = await db.query('SELECT package_code,package_name,contained_quantity,contained_unit_code,is_base_package FROM medicine_catalogue_packages WHERE catalogue_id=' + catalogue + ' ORDER BY package_code', [id]);
     return { ingredients: ingredients.rows, identifiers: identifiers.rows, packages: packages.rows };
   };
-  assert.deepEqual(await nested(added.id), await nested(importedId), 'Structured ingredient/identifier/package data must match');
+  const addNested = await nested(added.id);
+  const importNested = await nested(importedId);
+  assert.deepEqual(importNested.ingredients, addNested.ingredients, 'Ingredient data must match between Add Product and Excel import');
+  assert.deepEqual(importNested.packages, addNested.packages, 'Package data must match between Add Product and Excel import');
+  assert.equal(addNested.identifiers.length, 1);
+  assert.equal(importNested.identifiers.length, 1);
+  assert.equal(addNested.identifiers[0].identifier_scheme, importNested.identifiers[0].identifier_scheme);
+  assert.equal(addNested.identifiers[0].packaging_level, importNested.identifiers[0].packaging_level);
+  assert.notEqual(addNested.identifiers[0].identifier_value, importNested.identifiers[0].identifier_value,
+    'Separate products must retain distinct globally unique identifiers');
   const master = await context.request.get(base + '/api/v1/pharmacy/medicines?q=' + encodeURIComponent('PR469 Excel Import ' + suffix), { headers: { Cookie: cookieHeader } });
   assert.equal(master.status(), 200);
   const masterRows = await master.json();
