@@ -42,7 +42,7 @@ public class MedicineBulkRegistrationController {
       new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
       new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
       new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
-      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("frontImageDataUrl","Front Image Data URL"),new Column("frontImageName","Front Image File Name"),new Column("backImageDataUrl","Back Image Data URL"),new Column("backImageName","Back Image File Name"),new Column("productImagesJson","Product Image Gallery JSON")
+      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("productImagesJson","Product Image Gallery JSON")
     );
     private final JdbcTemplate db;
     private final ObjectMapper objectMapper = new ObjectMapper();
