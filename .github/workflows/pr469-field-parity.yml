@@ -1,0 +1,48 @@
+name: PR469 Add Product field parity verification
+
+on:
+  pull_request:
+    branches: [PR468-medicine-family-variants]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/pr469-field-parity.yml'
+  push:
+    branches: [PR469-medicine-catalogue-bulk-registration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr469-field-parity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-maven:
+    name: Backend Maven verification (Java 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Compile and run backend verification
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
+
+  browser-source:
+    name: Add Product and catalogue JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Parse all product entry points
+        run: |
+          node --check backend/src/main/resources/static/AddProduct.js
+          node --check backend/src/main/resources/static/MedicineBulkRegistration.js
+          node --check backend/src/main/resources/static/MedicineMaster.js
