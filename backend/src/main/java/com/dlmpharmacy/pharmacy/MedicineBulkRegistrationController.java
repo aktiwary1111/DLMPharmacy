@@ -87,7 +87,9 @@ public class MedicineBulkRegistrationController {
         if(!raw.isEmpty()) try {
           List<Map<String,Object>> parsed=objectMapper.readValue(raw,new TypeReference<List<Map<String,Object>>>(){});
           if(parsed.isEmpty()) errors.add(jsonKey+" must contain at least one item or be blank");
-          if(jsonKey.equals("productImagesJson")) {\n            int primary=0; for(int n=0;n<parsed.size();n++){Map<String,Object> item=parsed.get(n); if(Objects.toString(item.get("dataUrl"),"").isBlank()) errors.add("productImagesJson item "+(n+1)+" requires dataUrl"); if(Boolean.TRUE.equals(item.get("primary"))) primary++;} if(primary>1) errors.add("productImagesJson can contain only one primary image");\n          } else if(jsonKey.equals("ingredientsJson")) {
+          if(jsonKey.equals("productImagesJson")) {
+            int primary=0; for(int n=0;n<parsed.size();n++){Map<String,Object> item=parsed.get(n); if(Objects.toString(item.get("dataUrl"),"").isBlank()) errors.add("productImagesJson item "+(n+1)+" requires dataUrl"); if(Boolean.TRUE.equals(item.get("primary"))) primary++;} if(primary>1) errors.add("productImagesJson can contain only one primary image");
+          } else if(jsonKey.equals("ingredientsJson")) {
             for(int n=0;n<parsed.size();n++) if(Objects.toString(parsed.get(n).get("ingredientName"),"").isBlank()) errors.add("ingredientsJson item "+(n+1)+" requires ingredientName");
           } else {
             int primary=0;
@@ -137,13 +139,17 @@ public class MedicineBulkRegistrationController {
       List<Long> ids=new ArrayList<>();
       for(Map<String,Object> row:rows){
         String ingredientsJson=Objects.toString(row.remove("ingredientsJson"),"").trim();
-        String identifiersJson=Objects.toString(row.remove("identifiersJson"),"").trim();\n        String productImagesJson=Objects.toString(row.remove("productImagesJson"),"").trim();
+        String identifiersJson=Objects.toString(row.remove("identifiersJson"),"").trim();
+        String productImagesJson=Objects.toString(row.remove("productImagesJson"),"").trim();
         try {
           if(!ingredientsJson.isEmpty()) { List<Map<String,Object>> ingredients=objectMapper.readValue(ingredientsJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("ingredients",ingredients); row.put("activeIngredientDetails",ingredients.stream().map(x->Objects.toString(x.get("ingredientName"),"")+(x.get("strengthValue")==null?"":" "+x.get("strengthValue")+" "+Objects.toString(x.get("strengthUnit"),""))).filter(x->!x.isBlank()).reduce((x,y)->x+"; "+y).orElse(null)); }
-          if(!identifiersJson.isEmpty()) { List<Map<String,Object>> identifiers=objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("identifiers",identifiers); identifiers.stream().filter(x->Boolean.TRUE.equals(x.get("primary"))).findFirst().ifPresent(x->row.put("barcode",x.get("value"))); }\n          if(!productImagesJson.isEmpty()) row.put("_productImages",objectMapper.readValue(productImagesJson,new TypeReference<List<Map<String,Object>>>(){}));
+          if(!identifiersJson.isEmpty()) { List<Map<String,Object>> identifiers=objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("identifiers",identifiers); identifiers.stream().filter(x->Boolean.TRUE.equals(x.get("primary"))).findFirst().ifPresent(x->row.put("barcode",x.get("value"))); }
+          if(!productImagesJson.isEmpty()) row.put("_productImages",objectMapper.readValue(productImagesJson,new TypeReference<List<Map<String,Object>>>(){}));
           else if(row.get("barcode")!=null&&!Objects.toString(row.get("barcode"),"").isBlank()) row.put("identifiers",List.of(Map.of("scheme","LOCAL","value",row.get("barcode"),"packagingLevel","EACH","primary",true,"verified",false)));
         } catch(Exception ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid structured product data in workbook.",ex); }
-        row.remove("_row");row.remove("errors");row.remove("valid");List<Map<String,Object>> images=(List<Map<String,Object>>)row.remove("_productImages");\n        Map<String,Object> saved=master.createMedicine(row); long medicineId=((Number)saved.get("id")).longValue(); ids.add(medicineId);\n        if(images!=null) saveGalleryImages(medicineId,images);}
+        row.remove("_row");row.remove("errors");row.remove("valid");List<Map<String,Object>> images=(List<Map<String,Object>>)row.remove("_productImages");
+        Map<String,Object> saved=master.createMedicine(row); long medicineId=((Number)saved.get("id")).longValue(); ids.add(medicineId);
+        if(images!=null) saveGalleryImages(medicineId,images);}
       return Map.of("createdCount",ids.size(),"medicineIds",ids,"message","All rows imported successfully in one transaction. No stock or batches were created.");
     }
 }
