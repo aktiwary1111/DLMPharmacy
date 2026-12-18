@@ -24,6 +24,8 @@ const columns=[
  ['route_of_administration','Route','Route of administration'],
  ['hsn_code','HSN','HSN code captured from the supplier invoice'],
  ['pack_size','Pack size','Pack description or pack quantity'],
+ ['product_weightage','Product weightage','Product weight value, where applicable'],
+ ['product_weightage_unit','Weightage unit','Unit used for product weightage'],
  ['gst_rate','GST','Applicable GST rate'],
  ['active','Status','Whether the product is active or inactive']
 ];
