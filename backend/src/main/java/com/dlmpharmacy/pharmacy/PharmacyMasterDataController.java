@@ -333,8 +333,13 @@ public class PharmacyMasterDataController {
     @GetMapping("/suppliers") public List<Map<String,Object>> suppliers(@RequestParam(required=false) String q) { String term=q==null?"":q.trim(); return db.queryForList("SELECT * FROM pharmacy_suppliers WHERE active=TRUE AND (?='' OR supplier_name ILIKE '%'||?||'%' OR supplier_code ILIKE '%'||?||'%' OR gstin ILIKE '%'||?||'%') ORDER BY supplier_name LIMIT 200",term,term,term,term); }
     @PostMapping("/suppliers") @Transactional public Map<String,Object> createSupplier(@RequestBody Map<String,Object> r) {
         String supplierName=required(r,"supplierName");
+        String stateCode=required(r,"stateCode").trim();
+        String stateName=required(r,"stateName").trim();
+        if(!stateCode.matches("\\d{2}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"State Code must contain exactly two digits.");
+        String gstin=value(r,"gstin");
+        if(gstin!=null&&!gstin.isBlank()&&(!gstin.matches("(?i)^[0-9A-Z]{15}$")||!gstin.substring(0,2).equals(stateCode))) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"GSTIN must be 15 characters and begin with the selected State Code.");
         long id=insert("INSERT INTO pharmacy_suppliers(supplier_code,supplier_name,contact_person,phone,email,gstin,drug_license_number,state_code,state_name,bank_name,account_holder_name,account_number,ifsc_code,upi_id,address_line1,city,state,postal_code,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
-            "PENDING-"+UUID.randomUUID().toString(),supplierName,value(r,"contactPerson"),value(r,"phone"),value(r,"email"),value(r,"gstin"),value(r,"drugLicenseNumber"),value(r,"stateCode"),value(r,"stateName"),value(r,"bankName"),value(r,"accountHolderName"),value(r,"accountNumber"),value(r,"ifscCode"),value(r,"upiId"),value(r,"addressLine1"),value(r,"city"),value(r,"state"),value(r,"postalCode"),value(r,"notes"));
+            "PENDING-"+UUID.randomUUID().toString(),supplierName,value(r,"contactPerson"),value(r,"phone"),value(r,"email"),gstin,value(r,"drugLicenseNumber"),stateCode,stateName,value(r,"bankName"),value(r,"accountHolderName"),value(r,"accountNumber"),value(r,"ifscCode"),value(r,"upiId"),value(r,"addressLine1"),value(r,"city"),value(r,"state"),value(r,"postalCode"),value(r,"notes"));
         String generatedCode="SUP-"+String.format(Locale.ROOT,"%06d",id);
         db.update("UPDATE pharmacy_suppliers SET supplier_code=? WHERE id=?",generatedCode,id);
         return db.queryForMap("SELECT * FROM pharmacy_suppliers WHERE id=?",id);
