@@ -18,8 +18,10 @@ db_map_match = re.search(r"const db=\{(.*?)\};", add, re.S)
 assert db_map_match, "Add Product DB field mapping not found"
 db_pairs = dict(re.findall(r"(\w+):'([^']+)'", db_map_match.group(1)))
 bulk_columns = set(re.findall(r"new Column\(\"([^\"]+)\"", bulk_api))
-master_columns = set(re.findall(r"^\s*\['([^']+)'", master, re.M))
-bulk_ui_columns = set(re.findall(r"^\s*\['([^']+)'", bulk_js, re.M))
+master_block = master[master.index("const columns=["):master.index("const actions=")]
+bulk_block = bulk_js[bulk_js.index("const COLUMNS=["):bulk_js.index("];", bulk_js.index("const COLUMNS=["))]
+master_columns = set(re.findall(r"\['([^']+)'", master_block))
+bulk_ui_columns = set(re.findall(r"\['([^']+)'", bulk_block))
 
 # These are deliberately represented by the Add Product repeatable controls rather than duplicate flat columns.
 bulk_structured = {"ingredientsJson", "identifiersJson", "productImagesJson"}
