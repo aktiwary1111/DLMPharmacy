@@ -42,7 +42,7 @@ public class MedicineBulkRegistrationController {
       new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
       new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
       new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
-      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("productImagesJson","Product Image Gallery JSON")
+      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("packagesJson","Packages JSON"),new Column("productImagesJson","Product Image Gallery JSON")
     );
     private final JdbcTemplate db;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -99,7 +99,7 @@ public class MedicineBulkRegistrationController {
         if(!raw.isEmpty()&&!raw.equalsIgnoreCase("true")&&!raw.equalsIgnoreCase("false"))
           errors.add(key+" must be TRUE or FALSE");
       }
-      for(String jsonKey:List.of("ingredientsJson","identifiersJson","productImagesJson")) {
+      for(String jsonKey:List.of("ingredientsJson","identifiersJson","packagesJson","productImagesJson")) {
         String raw=Objects.toString(r.get(jsonKey),"").trim();
         if(!raw.isEmpty()) try {
           List<Map<String,Object>> parsed=objectMapper.readValue(raw,new TypeReference<List<Map<String,Object>>>(){});
@@ -108,6 +108,24 @@ public class MedicineBulkRegistrationController {
             int primary=0; for(int n=0;n<parsed.size();n++){Map<String,Object> item=parsed.get(n); if(Objects.toString(item.get("dataUrl"),"").isBlank()) errors.add("productImagesJson item "+(n+1)+" requires dataUrl"); if(Boolean.TRUE.equals(item.get("primary"))) primary++;} if(primary>1) errors.add("productImagesJson can contain only one primary image");
           } else if(jsonKey.equals("ingredientsJson")) {
             for(int n=0;n<parsed.size();n++) if(Objects.toString(parsed.get(n).get("ingredientName"),"").isBlank()) errors.add("ingredientsJson item "+(n+1)+" requires ingredientName");
+          } else if(jsonKey.equals("packagesJson")) {
+            Set<String> packageCodes=new HashSet<>(); int basePackages=0;
+            for(int n=0;n<parsed.size();n++) {
+              Map<String,Object> item=parsed.get(n);
+              String code=Objects.toString(item.get("packageCode"),"").trim();
+              String label=Objects.toString(item.get("packageName"),"").trim();
+              String quantity=Objects.toString(item.get("containedQuantity"),"").trim();
+              String unit=Objects.toString(item.get("containedUnitCode"),"").trim();
+              if(code.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires packageCode");
+              else if(!packageCodes.add(code.toUpperCase(Locale.ROOT))) errors.add("packagesJson contains duplicate packageCode: "+code);
+              if(label.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires packageName");
+              if(quantity.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires containedQuantity");
+              else try { if(Double.parseDouble(quantity)<=0) errors.add("packagesJson item "+(n+1)+" containedQuantity must be greater than zero"); }
+                   catch(NumberFormatException ex) { errors.add("packagesJson item "+(n+1)+" containedQuantity must be numeric"); }
+              if(unit.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires containedUnitCode");
+              if(Boolean.TRUE.equals(item.get("basePackage"))) basePackages++;
+            }
+            if(basePackages>1) errors.add("packagesJson can contain only one base package");
           } else {
             int primary=0;
             for(int n=0;n<parsed.size();n++) {
@@ -157,10 +175,12 @@ public class MedicineBulkRegistrationController {
       for(Map<String,Object> row:rows){
         String ingredientsJson=Objects.toString(row.remove("ingredientsJson"),"").trim();
         String identifiersJson=Objects.toString(row.remove("identifiersJson"),"").trim();
+        String packagesJson=Objects.toString(row.remove("packagesJson"),"").trim();
         String productImagesJson=Objects.toString(row.remove("productImagesJson"),"").trim();
         try {
           if(!ingredientsJson.isEmpty()) { List<Map<String,Object>> ingredients=objectMapper.readValue(ingredientsJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("ingredients",ingredients); row.put("activeIngredientDetails",ingredients.stream().map(x->Objects.toString(x.get("ingredientName"),"")+(x.get("strengthValue")==null?"":" "+x.get("strengthValue")+" "+Objects.toString(x.get("strengthUnit"),""))).filter(x->!x.isBlank()).reduce((x,y)->x+"; "+y).orElse(null)); }
           if(!identifiersJson.isEmpty()) { List<Map<String,Object>> identifiers=objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("identifiers",identifiers); identifiers.stream().filter(x->Boolean.TRUE.equals(x.get("primary"))).findFirst().ifPresent(x->row.put("barcode",x.get("value"))); }
+          if(!packagesJson.isEmpty()) row.put("packages",objectMapper.readValue(packagesJson,new TypeReference<List<Map<String,Object>>>(){}));
           if(!productImagesJson.isEmpty()) row.put("_productImages",objectMapper.readValue(productImagesJson,new TypeReference<List<Map<String,Object>>>(){}));
           else if(row.get("barcode")!=null&&!Objects.toString(row.get("barcode"),"").isBlank()) row.put("identifiers",List.of(Map.of("scheme","LOCAL","value",row.get("barcode"),"packagingLevel","EACH","primary",true,"verified",false)));
         } catch(Exception ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid structured product data in workbook.",ex); }
