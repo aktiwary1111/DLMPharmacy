@@ -5,6 +5,16 @@ import org.junit.jupiter.api.Test;
 
 class PharmacyPageAccessInterceptorTest {
     @Test
+    void medicineBulkTemplateIsOwnedByMedicineMasterAndReadOnlyDownloadRequiresView() {
+        assertEquals(java.util.List.of("MEDICINE_MASTER"),
+            PharmacyPageAccessInterceptor.pagesFor("/api/v1/pharmacy/medicine-bulk/template", "GET", null));
+        assertEquals(java.util.List.of("MEDICINE_MASTER"),
+            PharmacyPageAccessInterceptor.pagesFor("/api/v1/pharmacy/medicine-bulk/preview", "POST", null));
+        assertEquals(java.util.List.of("MEDICINE_MASTER"),
+            PharmacyPageAccessInterceptor.pagesFor("/api/v1/pharmacy/medicine-bulk/import", "POST", null));
+    }
+
+    @Test
     void employeeAdministrationEndpointsAreOwnedByEmployeesPage() {
         assertEquals(java.util.List.of("EMPLOYEES"),
             PharmacyPageAccessInterceptor.pagesFor("/api/v1/pharmacy/business-admin/employees", "POST", null));

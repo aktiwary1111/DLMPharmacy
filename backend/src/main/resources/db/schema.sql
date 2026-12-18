@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_stock_count_sessions (
 CREATE TABLE IF NOT EXISTS pharmacy_suppliers (
     id BIGSERIAL PRIMARY KEY, supplier_code VARCHAR(80) NOT NULL UNIQUE, supplier_name VARCHAR(200) NOT NULL,
     contact_person VARCHAR(150), phone VARCHAR(30), email VARCHAR(200), gstin VARCHAR(20),
-    drug_license_number VARCHAR(80), address_line1 VARCHAR(250), city VARCHAR(100), state VARCHAR(100), postal_code VARCHAR(20),
+    drug_license_number VARCHAR(80), alternate_number VARCHAR(30), state_name VARCHAR(100), bank_name VARCHAR(150), account_holder_name VARCHAR(150), account_number VARCHAR(80), ifsc_code VARCHAR(20), upi_id VARCHAR(120), address_line1 VARCHAR(250), city VARCHAR(100), state VARCHAR(100), postal_code VARCHAR(20), country VARCHAR(100) NOT NULL DEFAULT 'India',
     opening_balance NUMERIC(14,2) NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE, notes VARCHAR(1000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -341,7 +341,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_medicines (
     active BOOLEAN NOT NULL DEFAULT TRUE, notes VARCHAR(1000),
     product_category VARCHAR(60) NOT NULL DEFAULT 'Medicine', product_type VARCHAR(60) NOT NULL DEFAULT 'Allopathic',
     marketer VARCHAR(200), route_of_administration VARCHAR(80), concentration VARCHAR(100),
-    purchase_unit VARCHAR(40), base_stock_unit VARCHAR(40),
+    purchase_unit VARCHAR(40), base_stock_unit VARCHAR(40), sale_unit VARCHAR(40) NOT NULL DEFAULT 'UNIT', category_name VARCHAR(120), subcategory_name VARCHAR(120),
     units_per_purchase_pack NUMERIC(14,3) NOT NULL DEFAULT 1 CHECK (units_per_purchase_pack > 0),
     can_sell_loose BOOLEAN NOT NULL DEFAULT FALSE, product_image_url VARCHAR(1000), description VARCHAR(2000),
     gst_type VARCHAR(30) NOT NULL DEFAULT 'TAXABLE', drug_schedule VARCHAR(80),
@@ -1151,7 +1151,34 @@ FOR EACH ROW EXECUTE FUNCTION pharmacy_guard_journal_entry_mutation();
 
 INSERT INTO pharmacy_customer_categories(category_code,category_name,min_discount_pct,max_discount_pct,default_discount_pct) VALUES ('RETAIL','Retail',0,0,0) ON CONFLICT(category_code) DO NOTHING;
 
-INSERT INTO security_pages(page_code,page_name,description,module,default_supported_scope) VALUES ('PHARMACY_ACCOUNTING','Accounting','Chart of accounts, journals, ledgers and financial statements','Pharmacy','ACTIVE_BRANCH') ON CONFLICT(page_code) DO NOTHING;
+-- Complete PR416 menu registry. Every page is registered even when a role has no grant.
+INSERT INTO security_pages(page_code,page_name,description,module,default_supported_scope) VALUES
+ ('DASHBOARD','Dashboard','Branch-scoped operational summary','Pharmacy','ACTIVE_BRANCH'),
+ ('MEDICINE_MASTER','Medicine Master','Medicine catalogue and product registration','Pharmacy','ACTIVE_BRANCH'),
+ ('SUPPLIERS','Suppliers','Supplier registration and maintenance','Pharmacy','ACTIVE_BRANCH'),
+ ('CUSTOMERS','Customers','Customer registration and maintenance','Pharmacy','ACTIVE_BRANCH'),
+ ('BILLING','Billing','Sales billing, returns and receipts','Pharmacy','ACTIVE_BRANCH'),
+ ('ACCOUNTING','Accounting','Chart of accounts, journals, ledgers and financial statements','Pharmacy','ACTIVE_BRANCH'),
+ ('INVENTORY','Inventory','Stock, batches and stock movements','Pharmacy','ACTIVE_BRANCH'),
+ ('OPENING_STOCK','Opening Stock','Opening stock registration','Pharmacy','ACTIVE_BRANCH'),
+ ('BLOCKED_STOCK','Blocked Stock','Quarantined and blocked stock','Pharmacy','ACTIVE_BRANCH'),
+ ('STOCK_ALERTS','Stock Alerts','Low-stock and expiry alerts','Pharmacy','ACTIVE_BRANCH'),
+ ('PURCHASE_INVOICES','Purchase Invoices','Supplier purchase invoices and goods receipt','Pharmacy','ACTIVE_BRANCH'),
+ ('PURCHASE_RETURNS','Purchase Returns','Supplier purchase returns and credits','Pharmacy','ACTIVE_BRANCH'),
+ ('BUSINESS_PROFILE','Business Profile','Business profile and registered details','Pharmacy','ACTIVE_BRANCH'),
+ ('GST_REGISTRATIONS','GST Registrations','GST registration details','Pharmacy','ACTIVE_BRANCH'),
+ ('BRANCH_MANAGEMENT','Branch Management','Branch setup and configuration','Pharmacy','ACTIVE_BRANCH'),
+ ('EMPLOYEES','Employees','Employee records and employee access','Pharmacy','ACTIVE_BRANCH'),
+ ('DOCTORS','Doctors','Doctor records','Pharmacy','ACTIVE_BRANCH'),
+ ('USER_MANAGEMENT','User Management','Business user accounts and role assignment','Pharmacy','ACTIVE_BRANCH'),
+ ('ROLE_PERMISSION_MANAGEMENT','Role & Permission Management','Platform Super Admin controlled role permissions','Pharmacy','ACTIVE_BRANCH'),
+ ('PHARMACY_ACCOUNTING','Accounting (legacy code)','Legacy accounting page-code compatibility','Pharmacy','ACTIVE_BRANCH')
+ON CONFLICT(page_code) DO UPDATE SET
+ page_name=EXCLUDED.page_name,
+ description=EXCLUDED.description,
+ module=EXCLUDED.module,
+ status='ACTIVE',
+ updated_at=CURRENT_TIMESTAMP;
 
 -- Minimal Pharmacy reference seeds; no sample business, user, medicine or transaction records.
 INSERT INTO pharmacy_profile(id,pharmacy_name) VALUES(1,'DLM Pharmacy') ON CONFLICT(id) DO NOTHING;

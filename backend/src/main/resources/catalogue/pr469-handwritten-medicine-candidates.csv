@@ -1,0 +1,113 @@
+candidate_code,medicine_name,product_category,generic_name,brand_name,manufacturer,strength,dosage_form,pack_size,source_lines,transcription_status,review_notes,approval_status,source
+DRAFT-0001,Zerodol SP,Medicine,,,,,,,3,Needs review,Name and quantity readable; MRP appears 189.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0002,Zerodol PT,Medicine,,,,,,,4,Needs review,Name and quantity readable; MRP appears 184.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0003,Zerodol (suffix unclear),Medicine,,,,,,,5,Unclear,Product suffix/strength unclear.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0004,Montecip LC,Medicine,,,,,,,7,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0005,Ultran... (name unclear),Medicine,,,,,,,8,Unclear,Brand spelling unclear; confirm from pack.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0006,Multivitol Total,Medicine,,,,,,,10,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0007,Easylax Plus,Medicine,,,,,,,11,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0008,Easylax L,Medicine,,,,,,,12,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0009,B-Complex,Medicine,,,,,,,13,Needs review,Generic/brand not clear.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0010,Tercip XT,Medicine,,,,,,,15,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0011,Cetcip,Medicine,,,,,,,16,Needs review,Strength unclear.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0012,Glencal BD,Medicine,,,,,,,17,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0013,Multivitol Syrup,Medicine,,,,,,,18,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0014,Escoril-B1 Syrup,Medicine,,,,,,,19,Unclear,Product spelling needs confirmation.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0015,Nofeclear-LS Syrup,Medicine,,,,,,,20,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0016,Cyrolactin Syrup,Medicine,,,,,,,21,Needs review,Brand spelling needs confirmation.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0017,Almax-CV 625,Medicine,,,,,,,22,Needs review,Name may be Almax-CV 625; verify pack.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0018,Glensamine,Medicine,,,,,,,23,Needs review,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0019,Aldin... SP Forte,Medicine,,,,,,,24,Unclear,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0020,Ultrabrite,Medicine,,,,,,,26,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0021,Colchian-AP,Medicine,,,,,,,27,Needs review,Brand spelling/strength should be checked.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0022,Pannix,Medicine,,,,,,,28,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0023,Rosiheal,Medicine,,,,,,,29,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0024,Joint-UIM,Medicine,,,,,,,30,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0025,Cefexim-200,Medicine,,,,,,,31,Needs review,Notebook appears to say 10x2 pieces; entered as 20 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0026,Parafast 650,Medicine,,,,,,,32,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0027,Para-500,Medicine,,,,,,,34,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0028,Ondagilen-MD 4,Medicine,,,,,,,35,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0029,Shuddhayur,Medicine,,,,,,,37,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0030,Regcomin-OD,Medicine,,,,,,,39,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0031,Redra-DS 14x1,Medicine,,,,,,,41,Unclear,Handwriting appears to read Redra-DS 14x1; verify.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0032,Movicam NT Forte,Medicine,,,,,,,43,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0033,Zerodol-EPS,Medicine,,,,,,,44,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0034,Zerodol-PT,Medicine,,,,,,,"45, 48",Needs review,Notebook appears 2x10 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0035,Movicam NT,Medicine,,,,,,,"46, 52",Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0036,Zerodol-SP,Medicine,,,,,,,"47, 123",Needs review,Notebook appears 4x10 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0037,Zerodol-MR,Medicine,,,,,,,"49, 124",Needs review,Notebook appears 2x10 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0038,Atorva 10,Medicine,,,,,,,50,Needs review,Notebook appears 2x30 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0039,Den... (name unclear),Medicine,,,,,,,51,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0040,Movicam-OC? (suffix unclear),Medicine,,,,,,,53,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0041,Dorso Lumbar Spinal Brace,Medical Device,,,,,,,54,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0042,Mecovit Plus,Medicine,,,,,,,"55, 114, 122",Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0043,Cervical Collar Soft with Support,Medical Device,,,,,,,56,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0044,Sinasure-MSO,Medicine,,,,,,,57,Unclear,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0045,Moc... (name unclear),Medicine,,,,,,,58,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0046,Dr. Repare Optio Oil,Medicine,,,,,,,59,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0047,Rabitop DSR,Medicine,,,,,,,"60, 120",Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0048,Ami... (name unclear),Medicine,,,,,,,61,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0049,Olox-02,Medicine,,,,,,,62,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0050,Linezo-Action,Medicine,,,,,,,63,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0051,Knee Immobilizer,Medical Device,,,,,,,64,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0052,ROM Knee Brace,Medical Device,,,,,,,65,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0053,Elastic Shoulder Immobilizer,Medical Device,,,,,,,66,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0054,Clavicle Brace with Fastening Tape,Medical Device,,,,,,,67,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0055,Contoured LS Support,Medical Device,,,,,,,68,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0056,Pouch Arm Sling (Ordinary),Medical Device,,,,,,,69,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0057,Thumb Spica Splint,Medical Device,,,,,,,70,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0058,Knee Cap,Medical Device,,,,,,,71,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0059,Heel Cushion Silicone,Medical Device,,,,,,,72,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0060,Ankle Binder,Medical Device,,,,,,,73,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0061,Tennis Elbow Support,Medical Device,,,,,,,74,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0062,Wrist Brace with Thumb,Medical Device,,,,,,,75,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0063,Insole Full Silicone,Medical Device,,,,,,,76,Needs review,Medical device/support.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0064,Cipcal HD 12,Medicine,,,,,,,"77, 111",Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0065,Artilex-SP Forte,Medicine,,,,,,,78,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0066,Alkem... Q10,Medicine,,,,,,,81,Needs review,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0067,Glencal 500,Medicine,,,,,,,82,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0068,Artilex Rab,Medicine,,,,,,,83,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0069,Gems... D3 Max,Medicine,,,,,,,"84, 121",Needs review,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0070,Dexa... (pack unclear),Medicine,,,,,,,85,Unclear,Notebook appears 20x6x10; quantity interpreted as 10 only tentatively.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0071,Dr. Repare Oil,Medicine,,,,,,,86,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0072,Prevoss-NTM MR,Medicine,,,,,,,87,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0073,Sar...-500,Medicine,,,,,,,89,Needs review,Name partly unclear.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0074,Folifrench,Medicine,,,,,,,90,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0075,Methotrexate 7.5,Medicine,,,,,,,91,Needs review,Verify exact brand and strength from pack.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0076,Prednikem-4,Medicine,,,,,,,"92, 118",Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0077,Hydroxy... 200,Medicine,,,,,,,93,Unclear,Likely hydroxychloroquine product; verify exact brand.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0078,2x1 Ayot Cotton 300 g,Consumable,,,,,,,94,Needs review,Medical consumable; unit/pack details to verify.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0079,2x1 Ayot Cotton 100 g,Consumable,,,,,,,95,Needs review,Medical consumable; unit/pack details to verify.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0080,Activepad 15 cm x 3 m,Consumable,,,,,,,96,Needs review,Medical consumable.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0081,Activepad 10 cm x 3 m,Consumable,,,,,,,97,Needs review,Medical consumable.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0082,Roller Gauze,Consumable,,,,,,,98,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0083,Plaster of Paris Bandage,Consumable,,,,,,,99,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0084,Xone,Medicine,,,,,,,100,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0085,Xone XP,Medicine,,,,,,,101,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0086,Xone SB,Medicine,,,,,,,102,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0087,Lactam... 1500,Medicine,,,,,,,103,Unclear,Name and quantity/amount need confirmation.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0088,Zoc... (name unclear),Medicine,,,,,,,104,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0089,Surgical Gloves,Consumable,,,,,,,105,Needs review,Box count; units per box not recorded.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0090,Nabapin NT,Medicine,,,,,,,106,Needs review,Notebook appears 10x2 pieces.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0091,Nabapin MR,Medicine,,,,,,,107,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0092,Nabapin 100,Medicine,,,,,,,108,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0093,Nabapin MNT,Medicine,,,,,,,109,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0094,Hemogen XT,Medicine,,,,,,,110,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0095,Glencal Bio,Medicine,,,,,,,115,Needs review,Name uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0096,Glabaville-M,Medicine,,,,,,,116,Needs review,Brand spelling needs confirmation.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0097,Glencal D3 60K,Medicine,,,,,,,117,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0098,P-... (name unclear),Medicine,,,,,,,119,Unclear,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0099,Torampoint-500,Medicine,,,,,,,125,Needs review,Notebook appears 2x5 pieces; confirm.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0100,Glencal K2-7,Medicine,,,,,,,126,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0101,Alkem... CCE,Medicine,,,,,,,127,Needs review,Brand spelling uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0102,Montele... LC,Medicine,,,,,,,128,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0103,Safexim-200,Medicine,,,,,,,129,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0104,Febe 90,Medicine,,,,,,,130,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0105,Wenpana,Medicine,,,,,,,131,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0106,Wenpana-250,Medicine,,,,,,,132,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0107,Wenmax-CV 625,Medicine,,,,,,,133,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0108,Zef... 500,Medicine,,,,,,,134,Unclear,Name uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0109,Azikem 500,Medicine,,,,,,,135,Needs review,,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0110,Napranic-2500,Medicine,,,,,,,136,Unclear,Product name/strength uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-0111,Nox... T2,Medicine,,,,,,,137,Unclear,Product name uncertain.,PENDING_REVIEW,HANDWRITTEN_REGISTER
+DRAFT-PAN40,PAN 40,Medicine,,PAN 40,,,,,,Needs review,"User-requested candidate; verify exact brand, salt, strength, dosage form, manufacturer and pack from physical packaging before approval.",PENDING_REVIEW,USER_ADDED_CANDIDATE
