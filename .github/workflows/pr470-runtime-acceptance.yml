@@ -2,13 +2,13 @@ name: PR470 Runtime and Browser Acceptance
 
 on:
   pull_request:
-    branches: [PR470-medicine-master-product-catalogue-F085-F133]
+    branches: [PR469-medicine-catalogue-bulk-registration]
     paths:
       - 'backend/**'
       - 'verification/pr470/**'
       - '.github/workflows/pr470-runtime-acceptance.yml'
   push:
-    branches: [PR470-medicine-catalogue-bulk-registration]
+    branches: [PR470-medicine-master-product-catalogue-F085-F133]
   workflow_dispatch:
 
 permissions:
