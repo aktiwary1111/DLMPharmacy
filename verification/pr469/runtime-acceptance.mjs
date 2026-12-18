@@ -47,8 +47,15 @@ try {
   await page.locator('#pwd').fill(password);
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 20000 });
-  // The same authenticated browser session must be accepted by the second JVM.
-  const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me');
+  // Prove login succeeded on instance one before checking replication to instance two.
+  const firstInstance = await context.request.get(base + '/api/v1/auth/me');
+  assert.equal(firstInstance.status(), 200, 'First instance must establish the authenticated browser session: ' + await firstInstance.text());
+  assert.equal((await firstInstance.json()).username, username);
+  const sessionCookies = await context.cookies(base);
+  const cookieHeader = sessionCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
+  assert.ok(cookieHeader.includes('JSESSIONID='), 'Authenticated browser must hold a JSESSIONID cookie.');
+  // Send the exact browser session cookie to the second JVM on the same host.
+  const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: cookieHeader } });
   assert.equal(secondInstance.status(), 200, 'Second Spring Boot instance must restore the shared authenticated session: ' + await secondInstance.text());
   assert.equal((await secondInstance.json()).username, username, 'Second instance must restore the same authenticated user from the shared session store.');
   await page.evaluate(async () => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
