@@ -43,7 +43,19 @@ jobs:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_FLYWAY_ENABLED: "false"
       DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
-      DLM_SECURITY_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://127.0.0.1:8081
+      DLM_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://127.0.0.1:8081
+      DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
+      DLM_TRUSTED_PROXY_PATTERN: 127\\.\\.0\\.0\\.1
+      DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
+      DLM_BILL_EMAIL_SMTP_PORT: "1025"
+      DLM_BILL_EMAIL_SENDER: pr469-ci@example.invalid
+      DLM_BILL_EMAIL_SMTP_PASSWORD: pr469-ci-only-password
+      DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
+      DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+      SERVER_SERVLET_SESSION_COOKIE_HTTP_ONLY: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: strict
       SERVER_PORT: "8081"
     steps:
       - uses: actions/checkout@v4
@@ -89,16 +101,25 @@ jobs:
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr469-app.log 2>&1 &
           echo $! > /tmp/pr469-app.pid
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then exit 0; fi
+            if curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null; then break; fi
             sleep 2
           done
-          tail -n 300 /tmp/pr469-app.log
+          curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null || { tail -n 300 /tmp/pr469-app.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr469-app2.log 2>&1 &
+          echo $! > /tmp/pr469-app2.pid
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          tail -n 300 /tmp/pr469-app2.log
           exit 1
       - name: Run browser and database acceptance
         env:
           BASE_URL: http://127.0.0.1:8081
           TEST_DB_URL: postgres://pr469_test:pr469_test_only_password@127.0.0.1:5432/dlm_pharmacy_pr469_test
         run: node verification/pr469/runtime-acceptance.mjs
-      - name: Print application log on failure
+      - name: Print application logs on failure
         if: failure()
-        run: tail -n 400 /tmp/pr469-app.log || true
+        run: |
+          tail -n 400 /tmp/pr469-app.log || true
+          tail -n 400 /tmp/pr469-app2.log || true
