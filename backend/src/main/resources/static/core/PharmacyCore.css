@@ -6,3 +6,11 @@
 #toast .toast.bad:before{content:"!";background:#fdebed;color:#b72f3b}
 #toast .toast-leave{opacity:0!important;transform:translateY(-5px)!important;transition:opacity .16s ease,transform .16s ease!important}
 @keyframes dlmToastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+/* PR470: notifications are compact, readable, dismissible cards below the fixed navigation. */
+#toast{top:calc(var(--dlm-nav, 9vh) + 12px)!important;right:18px!important;max-width:min(460px,calc(100vw - 36px))!important}
+#toast .toast{display:flex!important;align-items:flex-start!important;gap:12px!important;min-width:280px!important;max-width:min(460px,calc(100vw - 36px))!important;padding:13px 12px 13px 42px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+#toast .toast-message{display:block;flex:1 1 auto;min-width:0}
+#toast .toast-close{flex:0 0 24px;width:24px;height:24px;margin:-3px -2px 0 0;border:0;border-radius:6px;background:transparent;color:#65788d;font-size:20px;line-height:1;cursor:pointer}
+#toast .toast-close:hover{background:#edf3f7;color:#173d68}
+@media(max-width:600px){#toast{left:12px!important;right:12px!important;max-width:none!important}#toast .toast{min-width:0!important;max-width:none!important;width:100%!important}}

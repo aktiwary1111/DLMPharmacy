@@ -65,7 +65,8 @@ dlm:
     cors:
       allowed-origins: ${DLM_CORS_ALLOWED_ORIGINS}
     rate-limit:
-      trusted-proxies: ${DLM_TRUSTED_PROXY_ADDRESSES}
+      # Empty is the safe default: no forwarded client address is trusted unless the launcher explicitly configures the local Cloudflare proxy.
+      trusted-proxies: ${DLM_TRUSTED_PROXY_ADDRESSES:}
   pharmacy:
     first-run-setup:
       enabled: false

@@ -2,11 +2,17 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   function toast(message,isError=false){
     const host=document.getElementById('toast');if(!host)return;
-    host.replaceChildren();const notice=document.createElement('div');
-    notice.className='toast'+(isError?' bad':'');notice.setAttribute('role',isError?'alert':'status');
-    notice.textContent=String(message??'');host.appendChild(notice);host.classList.add('show');
+    host.replaceChildren();
+    const notice=document.createElement('div');
+    notice.className='toast'+(isError?' bad':'');
+    notice.setAttribute('role',isError?'alert':'status');
+    const text=document.createElement('span');text.className='toast-message';text.textContent=String(message??'');
+    const close=document.createElement('button');close.type='button';close.className='toast-close';close.setAttribute('aria-label','Dismiss notification');close.textContent='×';
+    const dismiss=()=>{clearTimeout(host._dlmToastTimer);notice.classList.add('toast-leave');setTimeout(()=>{if(notice.parentNode===host)host.replaceChildren();host.classList.remove('show')},160)};
+    close.addEventListener('click',dismiss);
+    notice.append(text,close);host.appendChild(notice);host.classList.add('show');
     clearTimeout(host._dlmToastTimer);
-    host._dlmToastTimer=setTimeout(()=>{notice.classList.add('toast-leave');setTimeout(()=>{if(notice.parentNode===host)host.replaceChildren();host.classList.remove('show')},180)},3600);
+    host._dlmToastTimer=setTimeout(dismiss,5000);
   }
   function toggleAccountMenu(){const menu=document.getElementById('accountMenu'),button=document.getElementById('accountButton');if(!menu||!button)return;menu.hidden=!menu.hidden;button.setAttribute('aria-expanded',String(!menu.hidden));}
   async function logout(){
