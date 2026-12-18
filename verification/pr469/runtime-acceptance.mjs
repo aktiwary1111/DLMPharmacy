@@ -76,16 +76,18 @@ try {
 
   // Confirm the generated fixture identifier is unused before creating a medicine.
   // Keep the catalogue's global identifier uniqueness constraint intact.
-  const fixtureIdentifier = 'PR469-' + suffix;
-  const identifierCollision = await db.query(
-    'SELECT catalogue_id, identifier_scheme, identifier_value, packaging_level FROM medicine_catalogue_identifiers WHERE identifier_scheme=$1 AND identifier_value=$2 AND packaging_level=$3',
-    ['LOCAL', fixtureIdentifier, 'EACH']
-  );
-  assert.equal(
-    identifierCollision.rowCount,
-    0,
-    'Generated PR469 fixture identifier is already assigned; refusing to submit medicine creation: ' + JSON.stringify(identifierCollision.rows)
-  );
+  const fixtureIdentifiers = ['PR469-' + suffix, 'PR469-IMPORT-' + suffix];
+  for (const fixtureIdentifier of fixtureIdentifiers) {
+    const identifierCollision = await db.query(
+      'SELECT catalogue_id, identifier_scheme, identifier_value, packaging_level FROM medicine_catalogue_identifiers WHERE identifier_scheme=$1 AND identifier_value=$2 AND packaging_level=$3',
+      ['LOCAL', fixtureIdentifier, 'EACH']
+    );
+    assert.equal(
+      identifierCollision.rowCount,
+      0,
+      'Generated PR469 fixture identifier is already assigned; refusing to continue: ' + JSON.stringify(identifierCollision.rows)
+    );
+  }
 
   const addPayload = {
     ...common,
