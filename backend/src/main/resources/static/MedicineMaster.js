@@ -14,6 +14,8 @@ const columns=[
  ['marketer','Marketer','Marketer'],
  ['product_category','Product Category','Product category'],
  ['product_type','Product Type','Product type'],
+ ['category_name','Category','Medicine category'],
+ ['subcategory_name','Subcategory','Medicine subcategory'],
  ['category_id','Product Class','Product class identifier'],
  ['therapeutic_category','Therapeutic Category','Therapeutic category'],
  ['dosage_form','Dosage Form','Dosage form'],
@@ -29,6 +31,7 @@ const columns=[
  ['pack_quantity_unit','Pack Quantity Unit','Pack quantity unit'],
  ['purchase_unit','Purchase Unit','Purchase unit'],
  ['base_stock_unit','Base Stock Unit','Base stock unit'],
+ ['sale_unit','Sale Unit','Independent customer sale unit'],
  ['units_per_purchase_pack','Units per Purchase Pack','Units per purchase pack'],
  ['product_weightage','Product Weightage','Product weightage'],
  ['product_weightage_unit','Weightage Unit','Weightage unit'],
@@ -70,7 +73,7 @@ async function request(path){const r=await fetch(API+path,{credentials:'same-ori
 const visibleColumns=()=>columns.filter(([key])=>!state.hidden[key]).concat([actions]);
 const FIELD_ALIASES={
  sku:['sku'],medicine_name:['medicine_name'],generic_name:['generic_name'],brand_name:['brand_name'],manufacturer:['manufacturer'],
- marketer:['marketer'],product_category:['product_category'],product_type:['product_type'],category_id:['category_id'],
+ marketer:['marketer'],product_category:['product_category'],product_type:['product_type'],category_name:['category_name'],subcategory_name:['subcategory_name'],sale_unit:['sale_unit'],category_id:['category_id'],
  therapeutic_category:['therapeutic_category'],dosage_form:['dosage_form'],strength:['strength'],concentration:['concentration'],
  route_of_administration:['route_of_administration'],dosage_form_details:['dosage_form_details'],pack_size:['pack_size'],
  packaging_type:['packaging_type'],pack_quantity:['pack_quantity'],pack_quantity_unit:['pack_quantity_unit'],purchase_unit:['purchase_unit'],
