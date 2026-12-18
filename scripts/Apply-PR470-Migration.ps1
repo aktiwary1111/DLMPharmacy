@@ -35,14 +35,17 @@ try {
   $env:PGPASSWORD = $plain
   $env:PGCONNECT_TIMEOUT = '10'
 
-  $identity = @(& psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c "SELECT current_database(),current_user,COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user),false),COALESCE((SELECT pg_get_userbyid(c.relowner)=current_user FROM pg_class c WHERE c.oid=to_regclass('public.pharmacy_medicines')),false),has_schema_privilege(current_user,'public','CREATE'),to_regclass('public.pharmacy_medicines') IS NOT NULL,to_regclass('public.pharmacy_stock_batches') IS NOT NULL,to_regclass('public.pharmacy_audit_log') IS NOT NULL,(to_regclass('public.dlm_schema_migrations') IS NOT NULL AND EXISTS(SELECT 1 FROM dlm_schema_migrations WHERE version='PR470'));")
+  $identity = @(& psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c "SELECT current_database(),current_user,COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname=current_user),false),COALESCE((SELECT pg_get_userbyid(c.relowner)=current_user FROM pg_class c WHERE c.oid=to_regclass('public.pharmacy_medicines')),false),has_schema_privilege(current_user,'public','CREATE'),to_regclass('public.pharmacy_medicines') IS NOT NULL,to_regclass('public.pharmacy_stock_batches') IS NOT NULL,to_regclass('public.pharmacy_audit_log') IS NOT NULL,to_regclass('public.dlm_schema_migrations') IS NOT NULL;")
   if ($LASTEXITCODE -ne 0) { throw 'Database connection or preflight query failed. No migration applied.' }
   $identity = @($identity | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
   if ($identity.Count -ne 1) { throw 'Could not verify exactly one database identity row. No migration applied.' }
   $v = @($identity[0].Split('|') | ForEach-Object { $_.Trim().ToLowerInvariant() })
   if ($v.Count -ne 9 -or $v[0] -cne $dbName.ToLowerInvariant()) { throw 'Connected database identity mismatch. No migration applied.' }
   if ($v[5] -ne 't' -or $v[6] -ne 't' -or $v[7] -ne 't') { throw 'Required Pharmacy medicines, stock-batches or audit table is missing. No migration applied.' }
-  if ($v[8] -eq 't') { throw 'PR470 is already recorded as applied. Refusing to rerun the migration.' }
+  if ($v[8] -eq 't') {
+    $alreadyApplied = & psql -X -q -A -t -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c "SELECT EXISTS(SELECT 1 FROM dlm_schema_migrations WHERE version='PR470');"
+    if ($LASTEXITCODE -eq 0 -and (($alreadyApplied | Out-String).Trim() -eq 't')) { throw 'PR470 is already recorded as applied. Refusing to rerun the migration.' }
+  }
   if (($v[2] -ne 't') -and ($v[3] -ne 't' -or $v[4] -ne 't')) { throw 'Migration role must own pharmacy_medicines and have CREATE on public schema, or be a superuser. No migration applied.' }
 
   Write-Host "Verified database=$($v[0]); role=$($v[1]); migration preflight passed." -ForegroundColor Green
