@@ -3,6 +3,8 @@ package com.dlmpharmacy.pharmacy;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.*;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.*;
@@ -38,9 +40,10 @@ public class MedicineBulkRegistrationController {
       new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
       new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
       new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
-      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)")
+      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON")
     );
     private final JdbcTemplate db;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final PharmacyMasterDataController master;
     public MedicineBulkRegistrationController(JdbcTemplate db, PharmacyMasterDataController master){this.db=db;this.master=master;}
 
@@ -77,6 +80,24 @@ public class MedicineBulkRegistrationController {
       for(String k:List.of("medicineName","productCategory","productType","packSize","baseStockUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
       if(!name.isBlank()){String key=name.toLowerCase(Locale.ROOT);if(!names.add(key))errors.add("Duplicate product name within this upload");}
       for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct","productWeightage")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
+      for(String jsonKey:List.of("ingredientsJson","identifiersJson")) {
+        String raw=Objects.toString(r.get(jsonKey),"").trim();
+        if(!raw.isEmpty()) try {
+          List<Map<String,Object>> parsed=objectMapper.readValue(raw,new TypeReference<List<Map<String,Object>>>(){});
+          if(parsed.isEmpty()) errors.add(jsonKey+" must contain at least one item or be blank");
+          if(jsonKey.equals("ingredientsJson")) {
+            for(int n=0;n<parsed.size();n++) if(Objects.toString(parsed.get(n).get("ingredientName"),"").isBlank()) errors.add("ingredientsJson item "+(n+1)+" requires ingredientName");
+          } else {
+            int primary=0;
+            for(int n=0;n<parsed.size();n++) {
+              Map<String,Object> item=parsed.get(n);
+              if(Objects.toString(item.get("value"),"").isBlank()) errors.add("identifiersJson item "+(n+1)+" requires value");
+              if(Boolean.TRUE.equals(item.get("primary"))) primary++;
+            }
+            if(primary>1) errors.add("identifiersJson can contain only one primary identifier");
+          }
+        } catch(Exception ex) { errors.add(jsonKey+" must be a valid JSON array of objects"); }
+      }
       String date=Objects.toString(r.get("priceControlEffectiveDate"),"");if(!date.isBlank()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))errors.add("priceControlEffectiveDate must use YYYY-MM-DD");
       if(!name.isBlank()&&db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE lower(trim(medicine_name))=lower(trim(?)) AND lower(trim(coalesce(brand_name,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(manufacturer,'')))=lower(trim(coalesce(?,'')))",Long.class,name,r.get("brandName"),r.get("manufacturer"))>0)errors.add("A matching product already exists in Medicine Master");
       return errors;
@@ -94,7 +115,15 @@ public class MedicineBulkRegistrationController {
       for(Map<String,Object> row:rows)for(String e:validate(row,names))errors.add("Row "+row.get("_row")+": "+e);
       if(!errors.isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Import rejected; no products saved. "+String.join("; ",errors));
       List<Long> ids=new ArrayList<>();
-      for(Map<String,Object> row:rows){row.remove("_row");row.remove("errors");row.remove("valid");Map<String,Object> saved=master.createMedicine(row);ids.add(((Number)saved.get("id")).longValue());}
+      for(Map<String,Object> row:rows){
+        String ingredientsJson=Objects.toString(row.remove("ingredientsJson"),"").trim();
+        String identifiersJson=Objects.toString(row.remove("identifiersJson"),"").trim();
+        try {
+          if(!ingredientsJson.isEmpty()) row.put("ingredients",objectMapper.readValue(ingredientsJson,new TypeReference<List<Map<String,Object>>>(){}));
+          if(!identifiersJson.isEmpty()) row.put("identifiers",objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}));
+          else if(row.get("barcode")!=null&&!Objects.toString(row.get("barcode"),"").isBlank()) row.put("identifiers",List.of(Map.of("scheme","LOCAL","value",row.get("barcode"),"packagingLevel","EACH","primary",true,"verified",false)));
+        } catch(Exception ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid structured product data in workbook.",ex); }
+        row.remove("_row");row.remove("errors");row.remove("valid");Map<String,Object> saved=master.createMedicine(row);ids.add(((Number)saved.get("id")).longValue());}
       return Map.of("createdCount",ids.size(),"medicineIds",ids,"message","All rows imported successfully in one transaction. No stock or batches were created.");
     }
 }
