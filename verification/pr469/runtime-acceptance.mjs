@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import XLSX from 'xlsx';
 import pg from 'pg';
+import { randomUUID } from 'node:crypto';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:8081';
 const db = new pg.Client({ connectionString: process.env.TEST_DB_URL });
@@ -11,7 +12,7 @@ const page = await context.newPage();
 const password = 'TestOnly!Passw0rd-469';
 const username = 'pr469-admin';
 const email = 'pr469-admin@example.invalid';
-const suffix = Date.now().toString();
+const suffix = randomUUID();
 const common = {
   genericName: 'Paracetamol', productCategory: 'Medicine', productType: 'Allopathic',
   dosageForm: 'Tablet', strength: '500 mg', packSize: '10 tablets',
@@ -72,6 +73,19 @@ try {
   assert.ok(csrfCookie?.value, 'Authenticated CSRF cookie must be present after fetching /api/v1/auth/csrf.');
   const cookieHeader = authenticatedCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
   const headers = { [csrf.headerName]: csrf.token, Cookie: cookieHeader };
+
+  // Confirm the generated fixture identifier is unused before creating a medicine.
+  // Keep the catalogue's global identifier uniqueness constraint intact.
+  const fixtureIdentifier = 'PR469-' + suffix;
+  const identifierCollision = await db.query(
+    'SELECT catalogue_id, identifier_scheme, identifier_value, packaging_level FROM medicine_catalogue_identifiers WHERE identifier_scheme=$1 AND identifier_value=$2 AND packaging_level=$3',
+    ['LOCAL', fixtureIdentifier, 'EACH']
+  );
+  assert.equal(
+    identifierCollision.rowCount,
+    0,
+    'Generated PR469 fixture identifier is already assigned; refusing to submit medicine creation: ' + JSON.stringify(identifierCollision.rows)
+  );
 
   const addPayload = {
     ...common,
