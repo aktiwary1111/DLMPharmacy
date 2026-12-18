@@ -51,3 +51,15 @@ for key, column in db_pairs.items():
 assert "ingredients_summary" in master and "identifiers_summary" in master and "product_images_summary" in master
 assert "ingredientsJson" in bulk_columns and "identifiersJson" in bulk_columns and "productImagesJson" in bulk_columns
 print(f"PASS: {len(db_pairs)} Add Product DB mappings checked against API, database, bulk Excel/preview and Medicine Master.")
+
+# Supplier Registration UI fields must be persisted by the supplier API and schema.
+supplier_ui = (STATIC / "Suppliers/SupplierRegistration.js").read_text(encoding="utf-8")
+supplier_columns = {"state_code": "stateCode", "state_name": "stateName", "bank_name": "bankName", "account_holder_name": "accountHolderName", "account_number": "accountNumber", "ifsc_code": "ifscCode", "upi_id": "upiId"}
+supplier_api_block = api[api.index('@PostMapping("/suppliers")'):api.index('@GetMapping("/customers/{id}")')]
+for column, key in supplier_columns.items():
+    assert column in db_sources, f"Supplier database column missing: {column}"
+    assert key in supplier_ui, f"Supplier UI field missing: {key}"
+    assert f'value(r,"{key}")' in supplier_api_block or f'{key}=' in supplier_api_block, f"Supplier API does not persist {key}"
+assert 'required(r,"stateCode")' in supplier_api_block and 'required(r,"stateName")' in supplier_api_block
+assert 'GSTIN must be 15 characters' in supplier_api_block
+print(f"PASS: {len(supplier_columns)} supplier tax/payment fields checked across UI, API and database.")
