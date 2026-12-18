@@ -140,7 +140,7 @@ try {
     'Sterile (TRUE/FALSE)': 'FALSE', 'Warranty': 'N/A',
     'Product Description': 'Synthetic acceptance fixture', 'Internal Notes': 'PR469 runtime test',
     'Active (TRUE/FALSE)': 'TRUE', 'Ingredients JSON': JSON.stringify(common.ingredients),
-    'Product Identifiers JSON': JSON.stringify([{ scheme: 'LOCAL', value: 'PR469-IMPORT-' + suffix, packagingLevel: 'EACH', primary: true, verified: false }]), 'Product Image Gallery JSON': ''
+    'Product Identifiers JSON': JSON.stringify([{ scheme: 'LOCAL', value: 'PR469-IMPORT-' + suffix, packagingLevel: 'EACH', primary: true, verified: false }]), 'Packages JSON': JSON.stringify(common.packages), 'Product Image Gallery JSON': ''
   };
   matrix.push(matrix[0].map(label => Object.hasOwn(fieldValues, label) ? fieldValues[label] : ''));
   workbook.Sheets['Medicine Registration'] = XLSX.utils.aoa_to_sheet(matrix);
