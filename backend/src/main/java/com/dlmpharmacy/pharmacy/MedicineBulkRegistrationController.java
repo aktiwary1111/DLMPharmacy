@@ -130,10 +130,17 @@ public class MedicineBulkRegistrationController {
           } else if(jsonKey.equals("ingredientsJson")) {
             for(int n=0;n<parsed.size();n++) if(Objects.toString(parsed.get(n).get("ingredientName"),"").isBlank()) errors.add("ingredientsJson item "+(n+1)+" requires ingredientName");
           } else {
-            int primary=0;
+            int primary=0; Set<String> seenBarcodeValues=new HashSet<>();
             for(int n=0;n<parsed.size();n++) {
               Map<String,Object> item=parsed.get(n);
               if(Objects.toString(item.get("value"),"").isBlank()) errors.add("identifiersJson item "+(n+1)+" requires value");
+              else {
+                String identifierValue=Objects.toString(item.get("value"),"").trim();
+                String identifierScheme=Objects.toString(item.get("scheme"),"LOCAL").trim().toUpperCase();
+                if(!seenBarcodeValues.add(identifierScheme+"|"+identifierValue)) errors.add("identifiersJson contains a duplicate barcode in this product");
+                if(db.queryForObject("SELECT COUNT(*) FROM medicine_catalogue_identifiers WHERE identifier_scheme=? AND identifier_value=?",Long.class,identifierScheme,identifierValue)>0)
+                  errors.add("Barcode "+identifierValue+" is already assigned to another catalogue product");
+              }
               if(Boolean.TRUE.equals(item.get("primary"))) primary++;
             }
             if(primary>1) errors.add("identifiersJson can contain only one primary identifier");
@@ -141,7 +148,7 @@ public class MedicineBulkRegistrationController {
         } catch(Exception ex) { errors.add(jsonKey+" must be a valid JSON array of objects"); }
       }
       String date=Objects.toString(r.get("priceControlEffectiveDate"),"");if(!date.isBlank()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))errors.add("priceControlEffectiveDate must use YYYY-MM-DD");String taxMode=Objects.toString(r.get("priceTaxMode"),"EXCLUSIVE").toUpperCase();if(!List.of("INCLUSIVE","EXCLUSIVE").contains(taxMode))errors.add("priceTaxMode must be INCLUSIVE or EXCLUSIVE");
-      if(!name.isBlank()&&db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE lower(trim(medicine_name))=lower(trim(?)) AND lower(trim(coalesce(brand_name,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(manufacturer,'')))=lower(trim(coalesce(?,'')))",Long.class,name,r.get("brandName"),r.get("manufacturer"))>0)errors.add("A matching product already exists in Medicine Master");
+      if(!name.isBlank()&&db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE lower(trim(medicine_name))=lower(trim(?)) AND lower(trim(coalesce(brand_name,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(manufacturer,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(dosage_form,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(strength,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(pack_size,'')))=lower(trim(coalesce(?,'')))",Long.class,name,r.get("brandName"),r.get("manufacturer"),r.get("dosageForm"),r.get("strength"),r.get("packSize"))>0)errors.add("A matching product identity already exists in Medicine Master");
       return errors;
     }
     @PostMapping(value="/preview",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
