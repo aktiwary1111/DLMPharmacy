@@ -24,12 +24,12 @@ public class MedicineBulkRegistrationController {
     private static final List<Column> COLUMNS=List.of(
       new Column("sku","SKU / Product Code (Auto-generated)"),new Column("medicineName","Product Name *"),new Column("genericName","Generic Name"),new Column("brandName","Brand Name"),
       new Column("manufacturer","Manufacturer"),new Column("marketer","Marketer"),new Column("productCategory","Product Category *"),
-      new Column("productType","Product Type *"),new Column("categoryId","Product Class ID"),new Column("therapeuticCategory","Therapeutic Category"),
+      new Column("productType","Product Type *"),new Column("categoryName","Category *"),new Column("subcategoryName","Subcategory"),new Column("categoryId","Product Class ID"),new Column("therapeuticCategory","Therapeutic Category"),
       new Column("dosageForm","Dosage Form"),new Column("strength","Strength"),new Column("concentration","Concentration"),
       new Column("routeOfAdministration","Route of Administration"),new Column("dosageFormDetails","Dosage Form Details"),
       new Column("packSize","Pack Description *"),
       new Column("packagingType","Packaging Type"),new Column("packQuantity","Pack Quantity"),new Column("packQuantityUnit","Pack Quantity Unit"),
-      new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),new Column("productWeightage","Product Weightage"),new Column("productWeightageUnit","Weightage Unit"),
+      new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("saleUnit","Sale Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),new Column("productWeightage","Product Weightage"),new Column("productWeightageUnit","Weightage Unit"),
       new Column("canSellLoose","Allow Loose Sale (TRUE/FALSE)"),
       new Column("hsnCode","HSN Code"),new Column("gstRate","GST Rate"),new Column("gstType","GST Treatment"),
       new Column("drugSchedule","Drug Schedule"),new Column("prescriptionRequired","Prescription Required (TRUE/FALSE)"),
@@ -91,7 +91,7 @@ public class MedicineBulkRegistrationController {
 
     private List<String> validate(Map<String,Object> r,Set<String> names){
       List<String> errors=new ArrayList<>();String name=Objects.toString(r.get("medicineName"),"").trim();
-      for(String k:List.of("medicineName","productCategory","productType","packSize","baseStockUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
+      for(String k:List.of("medicineName","productCategory","productType","categoryName","packSize","baseStockUnit","saleUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
       if(!name.isBlank()){String key=name.toLowerCase(Locale.ROOT);if(!names.add(key))errors.add("Duplicate product name within this upload");}
       for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct","productWeightage")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
       for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active")) {
