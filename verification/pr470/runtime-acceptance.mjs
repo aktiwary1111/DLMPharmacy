@@ -42,6 +42,9 @@ try {
     }
   });
   assert.equal(bootstrap.status(), 200, await bootstrap.text());
+  const setupResult = await bootstrap.json();
+  const branchId = Number(setupResult.branchId);
+  assert.ok(Number.isSafeInteger(branchId) && branchId > 0, 'First-run setup must return the created MAIN branch ID for branch-owned stock fixtures.');
 
   await page.goto(base + '/login.html');
   await page.locator('#username').fill(username);
@@ -111,8 +114,8 @@ try {
   // Create a synthetic received batch directly in the disposable CI database.
   // No production or user database is used by this acceptance workflow.
   const batchInsert = await db.query(
-    "INSERT INTO pharmacy_stock_batches(medicine_id,batch_number,expiry_date,purchase_rate,mrp,quantity_on_hand) VALUES($1,$2,'2099-12-31',5,12,5) RETURNING id",
-    [added.id, 'PR470-BATCH-' + suffix]
+    "INSERT INTO pharmacy_stock_batches(branch_id,medicine_id,batch_number,expiry_date,purchase_rate,mrp,quantity_on_hand) VALUES($1,$2,$3,'2099-12-31',5,12,5) RETURNING id",
+    [branchId, added.id, 'PR470-BATCH-' + suffix]
   );
   const batchId = batchInsert.rows[0].id;
   const salePayload = {
