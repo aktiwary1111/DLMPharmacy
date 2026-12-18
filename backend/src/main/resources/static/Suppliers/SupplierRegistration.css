@@ -6,15 +6,15 @@
 /* Doctor registration — distribute available workspace across all three sections; actions stay at the footer edge. */
 #app .supplier-registration-page.pharmacy-master-registration{--dlm-control-height:clamp(34px,5.6vh,50px)}
 #app .supplier-registration-page.pharmacy-master-registration{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:var(--dlm-page-header) minmax(0,1fr) var(--dlm-action);align-content:stretch;overflow:hidden}
-.supplier-registration-page > .patient-registration-main{width:100%;height:100%;min-height:0;display:block;overflow:hidden}
-#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.82fr);gap:8px;margin:0;padding:0;box-sizing:border-box}
-#app .supplier-registration-page.pharmacy-master-registration .patient-section{height:100%;min-height:0;display:flex;flex-direction:column;margin:0;overflow:hidden}
+#app .supplier-registration-page > .patient-registration-main{width:100%;height:100%;min-height:0;display:block;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{width:100%;height:auto;min-height:100%;display:grid;grid-template-rows:auto auto auto;align-content:start;gap:8px;margin:0;padding:0 0 8px;box-sizing:border-box}
+#app .supplier-registration-page.pharmacy-master-registration .patient-section{height:auto;min-height:0;display:flex;flex-direction:column;margin:0;overflow:visible}
 #app .supplier-registration-page.pharmacy-master-registration .patient-registration-actions{flex:0 0 var(--dlm-action);height:var(--dlm-action);min-height:var(--dlm-action);max-height:var(--dlm-action);margin:0;align-self:stretch}
 #app .supplier-registration-page.pharmacy-master-registration .patient-section-header{height:32px;min-height:32px;flex:0 0 32px;padding:3px 8px;box-sizing:border-box}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px 10px;flex:1 1 auto;min-height:0;padding:7px 10px 9px;box-sizing:border-box;align-items:center}
-#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:5px 10px;flex:1 1 auto;min-height:0;padding:7px 10px 9px;box-sizing:border-box;align-items:center}
+#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;gap:8px 10px;flex:0 0 auto;min-height:0;padding:9px 10px 12px;box-sizing:border-box;align-items:stretch}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid .patient-field:first-child{grid-column:1/-1}
-#app .supplier-registration-page.pharmacy-master-registration .patient-field{display:flex;flex-direction:column;justify-content:center;height:100%;min-width:0}
+#app .supplier-registration-page.pharmacy-master-registration .patient-field{display:flex;flex-direction:column;justify-content:center;height:auto;min-width:0;min-height:58px}
 #app .supplier-registration-page.pharmacy-master-registration .patient-field label{margin:0 0 3px;font-size:10px;line-height:1.05}
 #app .supplier-registration-page.pharmacy-master-registration .patient-field input,#app .supplier-registration-page.pharmacy-master-registration .patient-field select{width:100%;height:var(--dlm-control-height);min-height:var(--dlm-control-height);max-height:var(--dlm-control-height);padding:0 10px;font-size:12px;box-sizing:border-box}
 #app .supplier-registration-page.pharmacy-master-registration .patient-field .patient-control{width:100%;min-width:0;max-width:100%}
@@ -39,7 +39,7 @@
 
 
 /* Supplier row counts; all other registration geometry is copied from Register Doctor. */
-#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{grid-template-rows:minmax(0,.9fr) minmax(0,1.35fr) minmax(0,.9fr)}
+#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{grid-template-rows:auto auto auto}
 #app .supplier-registration-page.pharmacy-master-registration .supplier-info-grid{grid-template-rows:repeat(2,minmax(0,1fr))}
 #app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:repeat(3,minmax(0,1fr))}
 @media(max-width:900px){
