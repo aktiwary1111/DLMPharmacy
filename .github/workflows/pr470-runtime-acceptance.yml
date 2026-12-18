@@ -77,11 +77,12 @@ jobs:
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/schema.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_ROLE_PAGE_ACCESS_LEVEL.sql
-          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_ROLE_PERMISSION_PAGE_REGISTRY.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_ROLE_PERMISSION_PAGE_REGISTRY.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
-          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_SUPPLIER_CODE_AND_REMOVE_STATE_CODE.sql
-          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_Z_SUPPLIER_TAX_AND_PAYMENT_DETAILS.sql
-          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_CATEGORY_SUBCATEGORY_AND_SALE_UNIT.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_SUPPLIER_CODE_AND_REMOVE_STATE_CODE.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_Z_SUPPLIER_TAX_AND_PAYMENT_DETAILS.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_MEDICINE_CATEGORY_SUBCATEGORY_AND_SALE_UNIT.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
       - name: Verify isolated schema
         env:
           PGPASSWORD: pr470_test_only_password
