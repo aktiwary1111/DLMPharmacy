@@ -9,7 +9,7 @@ DOC = (ROOT / "deployment/windows/README.md").read_text(encoding="utf-8")
 checks = [
  ("BOTH is default startup mode", 'else {"BOTH"}' in START),
  ("startup accepts all three modes", 'ValidateSet("OFFLINE","ONLINE","BOTH")' in START),
- ("OFFLINE skips tunnel startup", 'if($Mode -ne "OFFLINE")' in START),
+ ("OFFLINE skips tunnel startup", '$modePolicy.StartTunnel' in START and 'OFFLINE' in (ROOT / "deployment/windows/DlmStartupMode.psm1").read_text(encoding="utf-8")),
  ("ONLINE requires tunnel success", '$Mode -eq "ONLINE"' in START and 'ONLINE mode could not establish its required Cloudflare tunnel' in START),
  ("BOTH continues locally on tunnel failure", 'BOTH mode continuing locally' in START),
  ("tunnel targets one local HTTPS backend", '"https://127.0.0.1:8081"' in START),
@@ -18,7 +18,7 @@ checks = [
  ("custom hostname is persisted by installer", '$PublicHostname' in INSTALL and 'DLM_CLOUDFLARE_CREDENTIALS_FILE' in INSTALL),
  ("local and remote origins both allowed", '$env:DLM_CORS_ALLOWED_ORIGINS="$localOrigins,$publicOrigin"' in START),
  ("local certificate generated and trusted for current user", 'keytool.Source -genkeypair' in START and r'Cert:\CurrentUser\Root' in START),
- ("local keystore password DPAPI protected", 'local-https-keystore-password.dpapi' in START and 'ConvertFrom-SecureString' in START),
+ ("local keystore password DPAPI protected", 'local-https-keystore-password-$sanKey.dpapi' in START and 'ConvertFrom-SecureString' in START),
  ("explicit DB credentials required", 'DB_URL, DB_USERNAME and DB_PASSWORD must be explicitly configured' in START),
  ("no destructive DB commands", not any(x in START.lower() for x in ("drop database","truncate table","delete from","reset database"))),
  ("Flyway requires explicit approval", 'DLM_ALLOW_DATABASE_MIGRATIONS' in START and '$env:SPRING_FLYWAY_ENABLED="false"' in START and '$env:SPRING_FLYWAY_ENABLED="true"' in START),
