@@ -5,7 +5,9 @@ param(
  [switch]$RotateGmailPassword,
  [string]$PublicHostname,
  [string]$CloudflareTunnelName,
- [string]$CloudflareCredentialsFile
+ [string]$CloudflareCredentialsFile,
+ [string]$LanDnsNames,
+ [string]$LanIpAddresses
 )
 $ErrorActionPreference="Stop"
 if(-not $env:LOCALAPPDATA){throw "LOCALAPPDATA is unavailable. Run from the target Windows account."}
@@ -57,6 +59,8 @@ $fileAcl.AddAccessRule($fileUserRule);$fileAcl.AddAccessRule($fileSystemRule);Se
 [Environment]::SetEnvironmentVariable("DLM_PUBLIC_HOSTNAME",$PublicHostname,"User")
 [Environment]::SetEnvironmentVariable("DLM_CLOUDFLARE_TUNNEL_NAME",$CloudflareTunnelName,"User")
 [Environment]::SetEnvironmentVariable("DLM_CLOUDFLARE_CREDENTIALS_FILE",$CloudflareCredentialsFile,"User")
+if($PSBoundParameters.ContainsKey("LanDnsNames")){[Environment]::SetEnvironmentVariable("DLM_LAN_DNS_NAMES",$LanDnsNames,"User")}
+if($PSBoundParameters.ContainsKey("LanIpAddresses")){[Environment]::SetEnvironmentVariable("DLM_LAN_IPS",$LanIpAddresses,"User")}
 $taskName="DLM Pharmacy Backend"
 $powerShell=Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
 $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$startScript+'"'
@@ -68,5 +72,6 @@ $task=New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal 
 Register-ScheduledTask -TaskName $taskName -InputObject $task -Force|Out-Null
 Write-Host "Scheduled task '$taskName' saved in $Mode mode for this Windows user."
 Write-Host "Local access: https://localhost:8081"
+if($LanDnsNames -or $LanIpAddresses){Write-Host "LAN HTTPS names/IPs saved. Install the generated certificate on each authorized workstation."}
 if($Mode -ne "OFFLINE"){Write-Host "Remote access: Cloudflare Quick Tunnel (temporary URL printed by startup)."}
 Write-Host "Rerun this installer to change modes. Existing Gmail secret is retained."

@@ -1,0 +1,44 @@
+name: PR469 Windows startup-mode verification
+on:
+  push:
+    branches: [PR469-startup-mode-hardening]
+  pull_request:
+    branches: [PR468-medicine-family-variants]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr469-windows-startup-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-startup:
+    name: Windows PowerShell mode and startup-order tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $files = @(
+            "deployment/windows/Start-DlmPharmacy.ps1",
+            "deployment/windows/Install-DlmPharmacyEmail.ps1",
+            "deployment/windows/DlmStartupMode.psm1",
+            "verification/pr469/Test-StartupModes.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | Format-List | Out-String | Write-Error }
+            Write-Host "PASS | PowerShell parse: $file"
+          }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Exercise OFFLINE, ONLINE and BOTH mode policies
+        shell: pwsh
+        run: ./verification/pr469/Test-StartupModes.ps1
+      - name: Verify startup order, LAN certificate and database safety contracts
+        shell: pwsh
+        run: |
+          python verification/pr469/test_startup_contract.py
