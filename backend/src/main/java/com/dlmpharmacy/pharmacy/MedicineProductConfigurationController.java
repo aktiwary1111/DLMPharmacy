@@ -142,6 +142,17 @@ public class MedicineProductConfigurationController {
         if(type.equals("DISCOUNT") && discountBasis.equals("PERCENT") && amount.compareTo(new BigDecimal("100"))>0) throw bad("Percentage discount cannot exceed 100.");
         String taxMode=text(r.getOrDefault("taxMode","EXCLUSIVE")).toUpperCase();
         if(!Set.of("INCLUSIVE","EXCLUSIVE").contains(taxMode)) throw bad("taxMode must be INCLUSIVE or EXCLUSIVE.");
+        if(exists("""
+            SELECT COUNT(*) FROM medicine_price_rules
+            WHERE medicine_id=? AND price_type=?
+              AND COALESCE(customer_category_code,'')=COALESCE(?,'')
+              AND COALESCE(distributor_code,'')=COALESCE(?,'')
+              AND approval_status IN ('PENDING','APPROVED')
+              AND effective_from<=COALESCE(CAST(? AS DATE),'infinity'::date)
+              AND COALESCE(effective_to,'infinity'::date)>=CAST(? AS DATE)
+            """,id,type,nullableText(r.get("customerCategoryCode")),nullableText(r.get("distributorCode")),
+            to==null?null:Date.valueOf(to),Date.valueOf(from)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"An overlapping effective-dated price rule already exists for this product and pricing segment.");
         String requester=principalName(principal);
         Long ruleId=db.queryForObject("""
             INSERT INTO medicine_price_rules
