@@ -15,6 +15,16 @@ class PharmacyPageAccessInterceptorTest {
     }
 
     @Test
+    void batchQualityStatusIsOwnedByInventoryAndLegacyComplianceRouteRemainsUnmapped() {
+        assertEquals(java.util.List.of("INVENTORY"),
+            PharmacyPageAccessInterceptor.pagesFor(
+                "/api/v1/pharmacy/inventory/batches/42/quality-status", "PUT", null));
+        assertEquals(java.util.List.of(),
+            PharmacyPageAccessInterceptor.pagesFor(
+                "/api/v1/pharmacy/batches/42/compliance", "PUT", null));
+    }
+
+    @Test
     void employeeAdministrationEndpointsAreOwnedByEmployeesPage() {
         assertEquals(java.util.List.of("EMPLOYEES"),
             PharmacyPageAccessInterceptor.pagesFor("/api/v1/pharmacy/business-admin/employees", "POST", null));
