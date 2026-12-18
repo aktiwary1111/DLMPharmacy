@@ -46,7 +46,13 @@ try {
   if ([string]::IsNullOrWhiteSpace($backupPath)) { throw 'Encrypted backup destination is required.' }
   $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($backupPath)).TrimEnd('\').TrimEnd(':')
   if (-not (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)) { throw 'Cannot verify BitLocker status on this Windows edition. No migration applied.' }
-  $bl = Get-BitLockerVolume -MountPoint ($drive + ':') -ErrorAction Stop; if ($bl.ProtectionStatus -ne 'On' -or $bl.VolumeStatus -ne 'FullyEncrypted') { throw 'Backup destination is not fully BitLocker-encrypted. No migration applied.' }
+  try {
+    $bl = Get-BitLockerVolume -MountPoint ($drive + ':') -ErrorAction Stop
+  } catch {
+    $detail = $_.Exception.Message
+    throw "Windows denied access while checking BitLocker on $drive`:. No backup was created and no database changes were made. Close this terminal, reopen VS Code using Run as administrator, and rerun the utility. Original Windows error: $detail"
+  }
+  if ($bl.ProtectionStatus -ne 'On' -or $bl.VolumeStatus -ne 'FullyEncrypted') { throw "Backup destination $drive`: is not confirmed fully BitLocker-encrypted with protection On. No migration applied." }
   New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
   $backupFile = Join-Path $backupPath ($dbName + '-before-PR468-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.dump')
   & pg_dump --format=custom --no-owner --no-privileges --host=$dbHost --port=$dbPort --username=$dbUser --file=$backupFile $dbName
