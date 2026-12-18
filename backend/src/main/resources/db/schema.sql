@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_stock_count_sessions (
 CREATE TABLE IF NOT EXISTS pharmacy_suppliers (
     id BIGSERIAL PRIMARY KEY, supplier_code VARCHAR(80) NOT NULL UNIQUE, supplier_name VARCHAR(200) NOT NULL,
     contact_person VARCHAR(150), phone VARCHAR(30), email VARCHAR(200), gstin VARCHAR(20),
-    drug_license_number VARCHAR(80), address_line1 VARCHAR(250), city VARCHAR(100), state VARCHAR(100), postal_code VARCHAR(20),
+    drug_license_number VARCHAR(80), state_code VARCHAR(5), state_name VARCHAR(100), bank_name VARCHAR(150), account_holder_name VARCHAR(150), account_number VARCHAR(80), ifsc_code VARCHAR(20), upi_id VARCHAR(120), address_line1 VARCHAR(250), city VARCHAR(100), state VARCHAR(100), postal_code VARCHAR(20),
     opening_balance NUMERIC(14,2) NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE, notes VARCHAR(1000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
