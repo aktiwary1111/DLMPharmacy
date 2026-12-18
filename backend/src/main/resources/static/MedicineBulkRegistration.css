@@ -40,3 +40,11 @@
 #app .mb-footer .mb-button,#app .mb-footer .mb-secondary{height:28px;min-height:28px}
 @media(max-width:900px){#app .mb-upload-row{overflow-x:auto}#app .mb-table-toolbar{align-items:flex-start;height:auto;min-height:32px;flex-wrap:wrap;padding:5px 8px}#app .mb-results{grid-template-rows:auto minmax(0,1fr)}#app .mb-search{width:180px}}
 @media(max-width:560px){#app .mb-page{grid-template-rows:38px minmax(0,1fr) 44px}#app .mb-heading{padding:0 8px}#app .mb-heading h1{font-size:16px}#app .mb-footer>span{display:none}#app .mb-footer{justify-content:flex-end}}
+
+/* PR469: consistent catalogue actions and explicit empty/import feedback. */
+.mm-heading-actions .mm-primary,.mb-heading .mb-secondary,.mb-upload-row .mb-button{min-height:40px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;font:inherit;font-weight:600;}
+.mm-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.mb-empty,.mb-import-result{padding:18px 20px;border:1px solid #dce3ec;border-radius:10px;background:#f8fafc;color:#334155;}
+.mb-empty{display:flex;flex-direction:column;gap:6px;}
+.mb-empty strong{color:#172b4d;}
+.mb-import-result{margin:0 0 14px;}
