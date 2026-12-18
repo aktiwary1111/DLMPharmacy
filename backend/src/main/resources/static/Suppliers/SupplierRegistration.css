@@ -41,7 +41,7 @@
 /* Supplier row counts; all other registration geometry is copied from Register Doctor. */
 #app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{grid-template-rows:auto auto auto}
 #app .supplier-registration-page.pharmacy-master-registration .supplier-info-grid{grid-template-rows:repeat(2,minmax(0,1fr))}
-#app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:repeat(3,minmax(0,1fr))}
+#app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:repeat(2,minmax(0,1fr))}
 @media(max-width:900px){
  #app .supplier-registration-page.pharmacy-master-registration .supplier-info-grid,
  #app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:none;grid-auto-rows:minmax(54px,auto)}
