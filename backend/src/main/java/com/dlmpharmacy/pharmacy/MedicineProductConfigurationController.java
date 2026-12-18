@@ -44,6 +44,11 @@ public class MedicineProductConfigurationController {
         BigDecimal maxRetail = nonNegativeOrNull(r.get("maxRetailPrice"), "maxRetailPrice");
         BigDecimal wholesale = nonNegativeOrNull(r.get("defaultWholesalePrice"), "defaultWholesalePrice");
         BigDecimal retail = nonNegativeOrNull(r.get("defaultRetailPrice"), "defaultRetailPrice");
+        if (unitsPerStrip != null && stripsPerBox != null && unitsPerCarton != null
+                && unitsPerStrip.multiply(stripsPerBox).compareTo(unitsPerCarton) != 0)
+            throw bad("Units per Carton must equal Units per Strip multiplied by Strips per Box when all three values are supplied.");
+        if (mrp != null && maxRetail != null && mrp.compareTo(maxRetail) > 0)
+            throw bad("Default MRP cannot exceed the configured Maximum Retail Price.");
         db.update("""
             UPDATE pharmacy_medicines SET
               units_per_strip=?, strips_per_box=?, units_per_carton=?,
