@@ -73,9 +73,9 @@ public class PharmacyOperationsController {
 
             // FEFO: lock all eligible batches in expiry order and consume atomically.
             List<Map<String,Object>> batches=db.queryForList(
-                "SELECT b.id,b.batch_number,b.expiry_date,b.quantity_on_hand,b.mrp,b.recalled,b.quarantined,COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) blocked_quantity " +
-                "FROM pharmacy_stock_batches b WHERE b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
-                "AND b.recalled=FALSE AND b.quarantined=FALSE AND b.quantity_on_hand>0 " +
+                "SELECT b.id,b.batch_number,b.expiry_date,b.quantity_on_hand,b.mrp,b.recalled,b.quarantined,COALESCE(c.batch_status,'AVAILABLE') compliance_status,COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) blocked_quantity " +
+                "FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
+                "AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED') AND b.quantity_on_hand>0 " +
                 "ORDER BY b.expiry_date,b.id FOR UPDATE OF b",medicineId);
             BigDecimal requested=remaining;
             BigDecimal allocated=BigDecimal.ZERO;
