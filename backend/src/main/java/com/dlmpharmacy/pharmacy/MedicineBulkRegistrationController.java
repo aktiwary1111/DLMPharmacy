@@ -27,10 +27,10 @@ public class MedicineBulkRegistrationController {
       new Column("productType","Product Type *"),new Column("categoryId","Product Class ID"),new Column("therapeuticCategory","Therapeutic Category"),
       new Column("dosageForm","Dosage Form"),new Column("strength","Strength"),new Column("concentration","Concentration"),
       new Column("routeOfAdministration","Route of Administration"),new Column("dosageFormDetails","Dosage Form Details"),
-      new Column("activeIngredientDetails","Active Ingredients / Composition"),new Column("packSize","Pack Description *"),
+      new Column("packSize","Pack Description *"),
       new Column("packagingType","Packaging Type"),new Column("packQuantity","Pack Quantity"),new Column("packQuantityUnit","Pack Quantity Unit"),
       new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),new Column("productWeightage","Product Weightage"),new Column("productWeightageUnit","Weightage Unit"),
-      new Column("canSellLoose","Allow Loose Sale (TRUE/FALSE)"),new Column("barcode","Barcode"),
+      new Column("canSellLoose","Allow Loose Sale (TRUE/FALSE)"),
       new Column("hsnCode","HSN Code"),new Column("gstRate","GST Rate"),new Column("gstType","GST Treatment"),
       new Column("drugSchedule","Drug Schedule"),new Column("prescriptionRequired","Prescription Required (TRUE/FALSE)"),
       new Column("controlledMedicine","Controlled Medicine (TRUE/FALSE)"),new Column("drugLicenseDetails","Drug Licence Details"),
@@ -139,8 +139,8 @@ public class MedicineBulkRegistrationController {
         String ingredientsJson=Objects.toString(row.remove("ingredientsJson"),"").trim();
         String identifiersJson=Objects.toString(row.remove("identifiersJson"),"").trim();\n        String productImagesJson=Objects.toString(row.remove("productImagesJson"),"").trim();
         try {
-          if(!ingredientsJson.isEmpty()) row.put("ingredients",objectMapper.readValue(ingredientsJson,new TypeReference<List<Map<String,Object>>>(){}));
-          if(!identifiersJson.isEmpty()) row.put("identifiers",objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}));\n          if(!productImagesJson.isEmpty()) row.put("_productImages",objectMapper.readValue(productImagesJson,new TypeReference<List<Map<String,Object>>>(){}));
+          if(!ingredientsJson.isEmpty()) { List<Map<String,Object>> ingredients=objectMapper.readValue(ingredientsJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("ingredients",ingredients); row.put("activeIngredientDetails",ingredients.stream().map(x->Objects.toString(x.get("ingredientName"),"")+(x.get("strengthValue")==null?"":" "+x.get("strengthValue")+" "+Objects.toString(x.get("strengthUnit"),""))).filter(x->!x.isBlank()).reduce((x,y)->x+"; "+y).orElse(null)); }
+          if(!identifiersJson.isEmpty()) { List<Map<String,Object>> identifiers=objectMapper.readValue(identifiersJson,new TypeReference<List<Map<String,Object>>>(){}); row.put("identifiers",identifiers); identifiers.stream().filter(x->Boolean.TRUE.equals(x.get("primary"))).findFirst().ifPresent(x->row.put("barcode",x.get("value"))); }\n          if(!productImagesJson.isEmpty()) row.put("_productImages",objectMapper.readValue(productImagesJson,new TypeReference<List<Map<String,Object>>>(){}));
           else if(row.get("barcode")!=null&&!Objects.toString(row.get("barcode"),"").isBlank()) row.put("identifiers",List.of(Map.of("scheme","LOCAL","value",row.get("barcode"),"packagingLevel","EACH","primary",true,"verified",false)));
         } catch(Exception ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid structured product data in workbook.",ex); }
         row.remove("_row");row.remove("errors");row.remove("valid");List<Map<String,Object>> images=(List<Map<String,Object>>)row.remove("_productImages");\n        Map<String,Object> saved=master.createMedicine(row); long medicineId=((Number)saved.get("id")).longValue(); ids.add(medicineId);\n        if(images!=null) saveGalleryImages(medicineId,images);}
