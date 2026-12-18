@@ -1,0 +1,51 @@
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STATIC = ROOT / "backend/src/main/resources/static"
+JAVA = ROOT / "backend/src/main/java/com/dlmpharmacy/pharmacy"
+MIGRATIONS = ROOT / "backend/src/main/resources/db/migrations"
+SCHEMA = ROOT / "backend/src/main/resources/db/schema.sql"
+
+add = (STATIC / "AddProduct.js").read_text(encoding="utf-8")
+bulk_js = (STATIC / "MedicineBulkRegistration.js").read_text(encoding="utf-8")
+master = (STATIC / "MedicineMaster.js").read_text(encoding="utf-8")
+api = (JAVA / "PharmacyMasterDataController.java").read_text(encoding="utf-8")
+bulk_api = (JAVA / "MedicineBulkRegistrationController.java").read_text(encoding="utf-8")
+db_sources = SCHEMA.read_text(encoding="utf-8") + "\n" + "\n".join(p.read_text(encoding="utf-8") for p in MIGRATIONS.glob("*.sql"))
+
+db_map_match = re.search(r"const db=\{(.*?)\};", add, re.S)
+assert db_map_match, "Add Product DB field mapping not found"
+db_pairs = dict(re.findall(r"(\w+):'([^']+)'", db_map_match.group(1)))
+bulk_columns = set(re.findall(r"new Column\(\"([^\"]+)\"", bulk_api))
+master_columns = set(re.findall(r"^\\s*\\['([^']+)'", master, re.M))
+bulk_ui_columns = set(re.findall(r"^\\s*\\['([^']+)'", bulk_js, re.M))
+
+# These are deliberately represented by the Add Product repeatable controls rather than duplicate flat columns.
+bulk_structured = {"ingredientsJson", "identifiersJson", "productImagesJson"}
+derived = {"activeIngredientDetails"}
+for key in db_pairs:
+    if key in {"sku"}:
+        continue
+    if key in derived:
+        assert "ingredientsJson" in bulk_columns, "Composition must flow from structured ingredients"
+        continue
+    assert key in bulk_columns or key == "barcode", f"Bulk Excel is missing Add Product field: {key}"
+    if key not in {"barcode"}:
+        assert key in bulk_ui_columns, f"Bulk preview UI is missing Excel field: {key}"
+
+# Every persisted scalar mapping must have a DB column and both create/update API handling.
+for key, column in db_pairs.items():
+    if key in {"sku", "activeIngredientDetails"}:
+        continue
+    assert re.search(r"\\b" + re.escape(column) + r"\\b", db_sources), f"Database column missing: {column}"
+    assert f'value(r,"{key}")' in api or f'r.get("{key}")' in api or key in {"manufacturer", "preferredSupplierId"}, f"Create/update API does not map Add Product field: {key}"
+
+# Landing catalogue exposes every scalar field; structured details have explicit summaries.
+for key, column in db_pairs.items():
+    if key in {"sku", "activeIngredientDetails", "barcode"}:
+        continue
+    assert column in master_columns or key in {"categoryId"}, f"Medicine Master landing page missing Add Product field: {key}"
+assert "ingredients_summary" in master and "identifiers_summary" in master and "product_images_summary" in master
+assert "ingredientsJson" in bulk_columns and "identifiersJson" in bulk_columns and "productImagesJson" in bulk_columns
+print(f"PASS: {len(db_pairs)} Add Product DB mappings checked against API, database, bulk Excel/preview and Medicine Master.")
