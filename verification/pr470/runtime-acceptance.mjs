@@ -123,10 +123,10 @@ try {
     billingFor: 'Self', paymentMode: 'Cash', fulfilment: 'Counter pickup',
     lines: [{ medicineId: added.id, quantity: 1, unitPrice: 10, discountPct: 0, gstRate: 5 }]
   };
-  const compliance = async batchStatus => context.request.put(base + '/api/v1/pharmacy/batches/' + batchId + '/compliance', { headers, data: {
-    batchStatus, purchaseRate: 5, batchMrp: 12, gstRate: 5, gstAmount: 0,
-    coldChainVerified: false, recallReference: batchStatus === 'RECALLED' ? 'CI-RECALL-470' : null,
-    quarantineReason: batchStatus === 'QUARANTINED' ? 'CI quarantine test' : null
+  const compliance = async batchStatus => context.request.put(base + '/api/v1/pharmacy/inventory/batches/' + batchId + '/quality-status', { headers, data: {
+    recalled: batchStatus === 'RECALLED',
+    quarantined: batchStatus === 'QUARANTINED',
+    reason: batchStatus === 'RECALLED' ? 'CI-RECALL-470' : batchStatus === 'QUARANTINED' ? 'CI quarantine test' : 'CI release test'
   }});
   const recalled = await compliance('RECALLED');
   assert.equal(recalled.status(), 200, await recalled.text());
