@@ -121,7 +121,7 @@ try {
   $env:DLM_BILL_EMAIL_SMTP_PASSWORD=$smtpPassword
   if(-not $env:DLM_BILL_EMAIL_SENDER){throw "DLM_BILL_EMAIL_SENDER is not configured for this Windows user."}
   Set-Location $backendDir
-  if($usePackagedJar){& java -jar $packagedJar --spring.profiles.active=prod 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}} else {& mvn -Dspring-boot.run.profiles=prod spring-boot:run 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}}
+  if($usePackagedJar){& java -jar $packagedJar --spring.profiles.active=prod 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}} else {& mvn spring-boot:run 2>&1 | ForEach-Object {$line=$_.ToString();foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$line=$line.Replace($secret,"[REDACTED]")}};Add-Content -Path $logPath -Value $line}}
   if($LASTEXITCODE -ne 0){throw "Maven/Spring Boot exited with code $LASTEXITCODE. See startup log."}
 } catch {
   $message=$_.Exception.Message;foreach($secret in @($smtpPassword,$httpsPassword,$dbPassword)){if($secret){$message=$message.Replace($secret,"[REDACTED]")}}
