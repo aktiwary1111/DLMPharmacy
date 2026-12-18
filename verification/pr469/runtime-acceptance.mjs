@@ -198,7 +198,7 @@ try {
 
   const supplier = await context.request.post(base + '/api/v1/pharmacy/suppliers', {
     headers, data: {
-      supplierName: 'PR469 Supplier ' + suffix, stateCode: '29', stateName: 'Karnataka',
+      supplierName: 'PR469 Supplier ' + suffix, stateName: 'Karnataka',
       gstin: '29ABCDE1234F1Z5', bankName: 'Test Bank', accountHolderName: 'PR469 Test',
       accountNumber: '000123456789', ifscCode: 'TEST0000123', upiId: 'pr469@example.invalid'
     }
@@ -206,8 +206,9 @@ try {
   assert.equal(supplier.status(), 200, await supplier.text());
   const supplierRow = await supplier.json();
   assert.match(supplierRow.supplier_code, /^SUP-\d{6}$/);
-  assert.equal(supplierRow.state_code, '29');
   assert.equal(supplierRow.state_name, 'Karnataka');
+  const removedLegacyStateCode = await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_suppliers' AND column_name='state_code'");
+  assert.equal(removedLegacyStateCode.rowCount, 0, 'PR469 must retire the legacy supplier state_code column');
   assert.equal(supplierRow.bank_name, 'Test Bank');
   assert.equal(supplierRow.upi_id, 'pr469@example.invalid');
 
