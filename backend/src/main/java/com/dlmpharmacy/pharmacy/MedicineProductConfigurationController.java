@@ -266,7 +266,7 @@ public class MedicineProductConfigurationController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Medicine product not found.");
         }
     }
-    private boolean exists(String sql,Object... args) { return Boolean.TRUE.equals(db.queryForObject(sql,Boolean.class,args)); }
+    private boolean exists(String sql,Object... args) { Integer count=db.queryForObject(sql,Integer.class,args); return count!=null && count>0; }
     private void audit(String entity,long id,String action,String actor) {
         db.update("INSERT INTO pharmacy_audit_log(entity_type,entity_id,action,details) VALUES (?,?,?,jsonb_build_object('actor',?,'source','PR470'))",
             entity,id,action,actor);
