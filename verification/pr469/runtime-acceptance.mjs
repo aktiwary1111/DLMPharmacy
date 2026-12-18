@@ -14,9 +14,9 @@ const username = 'pr469-admin';
 const email = 'pr469-admin@example.invalid';
 const suffix = randomUUID();
 const common = {
-  genericName: 'Paracetamol', productCategory: 'Medicine', productType: 'Allopathic',
+  genericName: 'Paracetamol', productCategory: 'Medicine', productType: 'Allopathic', categoryName: 'Analgesics', subcategoryName: 'Antipyretics',
   dosageForm: 'Tablet', strength: '500 mg', packSize: '10 tablets',
-  purchaseUnit: 'STRIP', baseStockUnit: 'TABLET', unitOfMeasure: 'TABLET',
+  purchaseUnit: 'STRIP', baseStockUnit: 'TABLET', saleUnit: 'TABLET', unitOfMeasure: 'TABLET',
   unitsPerPurchasePack: 10, gstRate: 5, gstType: 'TAXABLE', active: true,
   ingredients: [{ ingredientName: 'Paracetamol', strengthValue: 500, strengthUnit: 'mg', strengthText: '', ingredientRole: 'ACTIVE' }],
   identifiers: [{ scheme: 'LOCAL', value: 'PR469-' + suffix, packagingLevel: 'EACH', primary: true, verified: false }],
@@ -123,12 +123,12 @@ try {
     'Product Name *': 'PR469 Excel Import ' + suffix,
     'Generic Name': common.genericName, 'Brand Name': addPayload.brandName,
     'Manufacturer': addPayload.manufacturer, 'Marketer': addPayload.marketer,
-    'Product Category *': common.productCategory, 'Product Type *': common.productType,
+    'Product Category *': common.productCategory, 'Product Type *': common.productType, 'Category *': common.categoryName, 'Subcategory': common.subcategoryName,
     'Dosage Form': common.dosageForm, 'Strength': common.strength,
     'Concentration': addPayload.concentration, 'Route of Administration': addPayload.routeOfAdministration,
     'Dosage Form Details': addPayload.dosageFormDetails, 'Pack Description *': common.packSize,
     'Packaging Type': 'Strip', 'Pack Quantity': 10, 'Pack Quantity Unit': 'TABLET',
-    'Purchase Unit': common.purchaseUnit, 'Base Stock Unit *': common.baseStockUnit,
+    'Purchase Unit': common.purchaseUnit, 'Base Stock Unit *': common.baseStockUnit, 'Sale Unit *': common.saleUnit,
     'Units per Purchase Pack': 10, 'Allow Loose Sale (TRUE/FALSE)': 'TRUE',
     'HSN Code': '30049099', 'GST Rate': 5, 'GST Treatment': 'TAXABLE',
     'Prescription Required (TRUE/FALSE)': 'FALSE', 'Controlled Medicine (TRUE/FALSE)': 'FALSE',
@@ -162,7 +162,7 @@ try {
   assert.equal(result.createdCount, 1);
   const importedId = result.medicineIds[0];
 
-  const scalarKeys = ['generic_name','brand_name','manufacturer','marketer','product_category','product_type','dosage_form','strength','concentration','route_of_administration','dosage_form_details','pack_size','packaging_type','pack_quantity','pack_quantity_unit','purchase_unit','base_stock_unit','units_per_purchase_pack','can_sell_loose','hsn_code','gst_rate','gst_type','prescription_required','controlled_medicine','drug_license_details','dpco_price_controlled','price_control_reference','reorder_level','maximum_stock_level','reorder_quantity','storage_condition','cold_chain_required','default_selling_price','default_discount_pct','sterile','warranty','description','notes','active'];
+  const scalarKeys = ['generic_name','brand_name','manufacturer','marketer','product_category','product_type','dosage_form','strength','concentration','route_of_administration','dosage_form_details','pack_size','packaging_type','pack_quantity','pack_quantity_unit','purchase_unit','base_stock_unit','sale_unit','category_name','subcategory_name','units_per_purchase_pack','can_sell_loose','hsn_code','gst_rate','gst_type','prescription_required','controlled_medicine','drug_license_details','dpco_price_controlled','price_control_reference','reorder_level','maximum_stock_level','reorder_quantity','storage_condition','cold_chain_required','default_selling_price','default_discount_pct','sterile','warranty','description','notes','active'];
   const persisted = await db.query('SELECT * FROM pharmacy_medicines WHERE id = ANY($1::bigint[]) ORDER BY id', [[added.id, importedId]]);
   assert.equal(persisted.rowCount, 2);
   // node-postgres returns PostgreSQL BIGINT values as strings; API JSON IDs may be numbers.
