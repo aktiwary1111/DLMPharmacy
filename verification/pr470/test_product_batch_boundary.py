@@ -48,6 +48,6 @@ for key in ("unitsPerStrip", "stripsPerBox", "unitsPerCarton", "defaultPtr", "de
             "batchTrackingRequired", "expiryTrackingRequired", "priceRuleAmount",
             "conversionFactor"):
     assert key in ADD, f"Add Product missing PR470 field/control: {key}"
-assert "Actual batch purchase cost and batch-specific MRP remain batch-level values" in ADD
+assert "Actual batch pricing remains batch-specific." in ADD
 
 print("PASS: PR470 product/batch ownership, price approval, soft merge/deactivation and Add Product field contracts.")
