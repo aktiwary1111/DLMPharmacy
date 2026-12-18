@@ -28,6 +28,8 @@ public class MedicineCatalogueMaintenanceController {
             throw bad("Unsupported priceType.");
         java.time.LocalDate effective=date(body.get("effectiveFrom"));
         String discountBasis=Objects.toString(body.getOrDefault("discountBasis","PERCENT")).toUpperCase();
+        String taxMode=Objects.toString(body.getOrDefault("taxMode","EXCLUSIVE")).toUpperCase();
+        if(!List.of("INCLUSIVE","EXCLUSIVE").contains(taxMode)) throw bad("taxMode must be INCLUSIVE or EXCLUSIVE.");
         if(!List.of("PERCENT","AMOUNT").contains(discountBasis)) throw bad("discountBasis must be PERCENT or AMOUNT.");
         String actor=actor(principal);
         List<String> errors=new ArrayList<>();
@@ -49,7 +51,7 @@ public class MedicineCatalogueMaintenanceController {
             Long rule=db.queryForObject("""
                 INSERT INTO medicine_price_rules(medicine_id,price_type,amount,tax_mode,discount_basis,effective_from,approval_status,created_by)
                 VALUES (?,?,?,?,?,?,'PENDING',?) RETURNING id
-                """,Long.class,id,type,amount,Objects.toString(body.getOrDefault("taxMode","EXCLUSIVE")),discountBasis,java.sql.Date.valueOf(effective),actor);
+                """,Long.class,id,type,amount,taxMode,discountBasis,java.sql.Date.valueOf(effective),actor);
             db.update("INSERT INTO medicine_price_approvals(medicine_id,price_rule_id,requested_by) VALUES (?,?,?)",id,rule,actor);
         }
         importAudit("PRICE_UPDATE",rows.size(),0,Map.of("priceType",type,"status","SUBMITTED_FOR_APPROVAL"),actor);
