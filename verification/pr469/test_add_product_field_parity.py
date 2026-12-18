@@ -41,7 +41,7 @@ for key, column in db_pairs.items():
     if key in {"sku", "activeIngredientDetails"}:
         continue
     assert re.search(r"\b" + re.escape(column) + r"\b", db_sources), f"Database column missing: {column}"
-    assert f'value(r,"{key}")' in api or f'r.get("{key}")' in api or f'required(r,"{key}")' in api or f'defaultValue(r,"{key}"' in api or key in {"manufacturer", "preferredSupplierId"}, f"Create/update API does not map Add Product field: {key}"
+    assert f'value(r,"{key}")' in api or f'r.get("{key}")' in api or f'required(r,"{key}")' in api or f'defaultValue(r,"{key}"' in api or f'dateValue(r,"{key}")' in api or key in {"manufacturer", "preferredSupplierId"}, f"Create/update API does not map Add Product field: {key}"
 
 # Landing catalogue exposes every scalar field; structured details have explicit summaries.
 for key, column in db_pairs.items():
