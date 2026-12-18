@@ -21,7 +21,7 @@ const columns=[
  ['concentration','Concentration','Concentration'],
  ['route_of_administration','Route of Administration','Route of administration'],
  ['dosage_form_details','Dosage Form Details','Dosage form details'],
- ['ingredients_summary','Active Ingredients / Composition','Structured active ingredients'],
+ ['ingredients_summary','Active Ingredients / Composition','Structured active ingredients'],\n ['product_images_summary','Product Image Gallery','Uploaded product image views'],
  ['pack_size','Pack Description','Pack description'],
  ['packaging_type','Packaging Type','Packaging type'],
  ['pack_quantity','Pack Quantity','Pack quantity'],
@@ -86,7 +86,7 @@ const FIELD_ALIASES={
 function normalizeMedicineRow(source){const row={...source};for(const [canonical,names] of Object.entries(FIELD_ALIASES)){if(row[canonical]!==undefined)continue;const found=names.find(name=>row[name]!==undefined);if(found)row[canonical]=row[found]}return row;}
 function displayValue(row,key){
  if(key==='ingredients_summary')return row.ingredients_summary||row.active_ingredient_details||'';
- if(key==='identifiers_summary')return row.identifiers_summary||row.barcode_values||'';
+ if(key==='identifiers_summary')return row.identifiers_summary||row.barcode_values||'';\n if(key==='product_images_summary')return row.product_images_summary||'';
  if(['can_sell_loose','prescription_required','controlled_medicine','dpco_price_controlled','cold_chain_required','sterile','active'].includes(key))return row[key]===true?'Yes':row[key]===false?'No':'';
  if(key==='gst_rate'||key==='default_discount_pct')return row[key]===null||row[key]===undefined?'':String(row[key])+(key==='gst_rate'||key==='default_discount_pct'?'%':'');
  return row[key]??'';
