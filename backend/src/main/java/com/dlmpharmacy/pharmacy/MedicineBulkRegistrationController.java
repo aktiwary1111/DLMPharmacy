@@ -77,11 +77,28 @@ public class MedicineBulkRegistrationController {
         }return rows;
       }catch(ResponseStatusException e){throw e;}catch(Exception e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unable to read Excel workbook. Use the downloaded .xlsx template.",e);}
     }
+    private static void normalizeBooleanFields(Map<String,Object> row) {
+      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active")) {
+        Object raw=row.get(key);
+        if(raw==null) continue;
+        String value=raw.toString().trim();
+        if(value.isEmpty()) { row.put(key,null); continue; }
+        if(value.equalsIgnoreCase("true")) row.put(key,Boolean.TRUE);
+        else if(value.equalsIgnoreCase("false")) row.put(key,Boolean.FALSE);
+        else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,key+" must be TRUE or FALSE");
+      }
+    }
+
     private List<String> validate(Map<String,Object> r,Set<String> names){
       List<String> errors=new ArrayList<>();String name=Objects.toString(r.get("medicineName"),"").trim();
       for(String k:List.of("medicineName","productCategory","productType","packSize","baseStockUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
       if(!name.isBlank()){String key=name.toLowerCase(Locale.ROOT);if(!names.add(key))errors.add("Duplicate product name within this upload");}
       for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct","productWeightage")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
+      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active")) {
+        String raw=Objects.toString(r.get(key),"").trim();
+        if(!raw.isEmpty()&&!raw.equalsIgnoreCase("true")&&!raw.equalsIgnoreCase("false"))
+          errors.add(key+" must be TRUE or FALSE");
+      }
       for(String jsonKey:List.of("ingredientsJson","identifiersJson","productImagesJson")) {
         String raw=Objects.toString(r.get(jsonKey),"").trim();
         if(!raw.isEmpty()) try {
@@ -148,6 +165,7 @@ public class MedicineBulkRegistrationController {
           else if(row.get("barcode")!=null&&!Objects.toString(row.get("barcode"),"").isBlank()) row.put("identifiers",List.of(Map.of("scheme","LOCAL","value",row.get("barcode"),"packagingLevel","EACH","primary",true,"verified",false)));
         } catch(Exception ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid structured product data in workbook.",ex); }
         row.remove("_row");row.remove("errors");row.remove("valid");List<Map<String,Object>> images=(List<Map<String,Object>>)row.remove("_productImages");
+        normalizeBooleanFields(row);
         Map<String,Object> saved=master.createMedicine(row); long medicineId=((Number)saved.get("id")).longValue(); ids.add(medicineId);
         if(images!=null) saveGalleryImages(medicineId,images);}
       return Map.of("createdCount",ids.size(),"medicineIds",ids,"message","All rows imported successfully in one transaction. No stock or batches were created.");
