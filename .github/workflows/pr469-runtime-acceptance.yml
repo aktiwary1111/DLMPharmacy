@@ -95,7 +95,9 @@ jobs:
       - name: Compile and run backend tests
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
       - name: Install browser test dependencies
-        run: npm install --no-save playwright@1.56.1 xlsx@0.18.5 pg@8.16.3
+        run: |
+          npm install --no-save playwright@1.56.1 xlsx@0.18.5 pg@8.16.3
+          npx playwright install --with-deps chromium
       - name: Start Spring Boot application
         run: |
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr469-app.log 2>&1 &
