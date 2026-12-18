@@ -14,7 +14,7 @@ for col in ("units_per_strip", "strips_per_box", "units_per_carton", "loose_tabl
             "patient_details_required", "prescriber_details_required",
             "batch_tracking_required", "expiry_tracking_required", "recall_control_required",
             "quarantine_control_required", "controlled_stock_register_required"):
-    assert re.search(r"ADD COLUMN IF NOT EXISTS\s+" + col + r"\\b", MIG), f"Product field missing: {col}"
+    assert re.search(r"ADD COLUMN IF NOT EXISTS\s+" + col + r"\b", MIG), f"Product field missing: {col}"
 
 # Batch facts must not be added to pharmacy_medicines; they are stored against an existing batch.
 product_alter = MIG.split("CREATE TABLE IF NOT EXISTS medicine_packaging_conversions", 1)[0]
