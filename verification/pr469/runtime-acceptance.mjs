@@ -56,15 +56,21 @@ try {
   assert.equal(firstInstance.body.username, username);
   const sessionCookies = await context.cookies();
   assert.ok(sessionCookies.length > 0, 'Authenticated browser must hold its session cookie; browser URL=' + page.url() + '; cookies=' + JSON.stringify(sessionCookies.map(({name,domain,path,secure}) => ({name,domain,path,secure}))));
-  const cookieHeader = sessionCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
+  const sessionCookieHeader = sessionCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
   // Send the exact browser session cookie to the second JVM on the same host.
-  const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: cookieHeader } });
+  const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: sessionCookieHeader } });
   assert.equal(secondInstance.status(), 200, 'Second Spring Boot instance must restore the shared authenticated session: ' + await secondInstance.text());
   assert.equal((await secondInstance.json()).username, username, 'Second instance must restore the same authenticated user from the shared session store.');
   const csrf = await page.evaluate(async () => {
     const response = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' });
     return await response.json();
   });
+  // Login invalidates the pre-authentication CSRF token. Capture the cookie jar
+  // again after /csrf issues the authenticated token so the header and cookie match.
+  const authenticatedCookies = await context.cookies();
+  const csrfCookie = authenticatedCookies.find(cookie => cookie.name === 'XSRF-TOKEN');
+  assert.ok(csrfCookie?.value, 'Authenticated CSRF cookie must be present after fetching /api/v1/auth/csrf.');
+  const cookieHeader = authenticatedCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
   const headers = { [csrf.headerName]: csrf.token, Cookie: cookieHeader };
 
   const addPayload = {
