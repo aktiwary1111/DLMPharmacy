@@ -54,8 +54,8 @@ try {
   });
   assert.equal(firstInstance.status, 200, 'First instance must establish the authenticated browser session: ' + JSON.stringify(firstInstance.body));
   assert.equal(firstInstance.body.username, username);
-  const sessionCookies = await context.cookies(base);
-  assert.ok(sessionCookies.length > 0, 'Authenticated browser must hold its session cookie.');
+  const sessionCookies = await context.cookies();
+  assert.ok(sessionCookies.length > 0, 'Authenticated browser must hold its session cookie; browser URL=' + page.url() + '; cookies=' + JSON.stringify(sessionCookies.map(({name,domain,path,secure}) => ({name,domain,path,secure}))));
   const cookieHeader = sessionCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
   // Send the exact browser session cookie to the second JVM on the same host.
   const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: cookieHeader } });
