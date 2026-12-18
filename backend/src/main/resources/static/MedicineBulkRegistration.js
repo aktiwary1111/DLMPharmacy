@@ -8,11 +8,26 @@ const REQUIRED=new Set(['medicineName','productCategory','productType','packSize
 let file=null,preview=null,visible=new Set(COLUMNS.map(c=>c[0])),query='';
 const toast=(m,bad=false)=>{const h=document.getElementById('toast');if(h){h.textContent=m;h.className=bad?'show bad':'show'}};
 async function call(path,body){const r=await fetch(API+path,{method:'POST',body,credentials:'same-origin'});const t=await r.text();let d={};try{d=t?JSON.parse(t):{}}catch{}if(!r.ok)throw Error(d.detail||d.message||t||'Request failed');return d}
+function parseCsv(text){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===','){row.push(cell);cell='';}else if(ch==='\\n'){row.push(cell.replace(/\\r$/,''));rows.push(row);row=[];cell='';}else cell+=ch;}
+ if(cell.length||row.length){row.push(cell.replace(/\\r$/,''));rows.push(row);}return rows;
+}
+async function loadCandidates(){
+ const host=document.getElementById('mbResults');if(!host)return;
+ try{
+  const response=await fetch(API+'/candidates',{credentials:'same-origin'});if(!response.ok)throw Error('Candidate list is unavailable.');
+  const parsed=parseCsv(await response.text());const header=parsed.shift()||[];const at=k=>header.indexOf(k);
+  const items=parsed.filter(r=>r[at('candidate_code')]).map(r=>({code:r[at('candidate_code')],name:r[at('medicine_name')],category:r[at('product_category')],status:r[at('transcription_status')],approval:r[at('approval_status')],source:r[at('source_lines')]}));
+  host.innerHTML='<div class="mb-candidate-heading"><strong>Catalogue candidates awaiting review</strong><span>'+items.length+' candidates · includes PAN 40 · review only</span><a href="'+API+'/candidates">Download source CSV</a></div><div class="mb-candidate-scroll"><table class="mb-candidate-table"><thead><tr><th>Candidate</th><th>Product name</th><th>Category</th><th>Transcription</th><th>Source line(s)</th><th>Approval</th></tr></thead><tbody>'+items.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.source)+'</td><td>'+esc(x.approval)+'</td></tr>').join('')+'</tbody></table></div><p class="mb-candidate-note">These are not registered products. Unclear names remain pending verification; crossed-out entries are excluded. No stock, batches, purchases or balances are created.</p>';
+ }catch(e){host.innerHTML='<div class="mb-empty"><strong>Candidate list could not be loaded</strong><span>'+esc(e.message)+'</span></div>';}
+}
 function open(){
  file=null;preview=null;query='';
  app.innerHTML='<main class="mb-page"><header class="mb-heading"><h1>Batch Register Medicines</h1><button id="mbBack" class="mb-secondary" type="button">← Back to Medicine Master</button></header><section class="mb-workspace"><div class="mb-upload-row"><label class="mb-file-label">Excel Workbook <input id="mbFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><span class="mb-limit">.xlsx · Max 5 MB</span><a class="mb-button mb-primary" href="'+API+'/template">↓ Download Template</a><button id="mbPreview" class="mb-button mb-primary" type="button" disabled>Preview &amp; Validate</button></div><div id="mbResults" class="mb-results" aria-live="polite"></div></section><footer class="mb-footer"><span id="mbFooterNote">Choose an .xlsx workbook, then select Preview & Validate.</span><div class="mb-footer-actions"><button id="mbCancel" class="mb-secondary" type="button">Cancel</button><button id="mbImport" class="mb-button mb-primary" type="button" disabled>Upload &amp; Register</button></div></footer></main>';
  document.getElementById('mbBack').onclick=()=>window.DLMMedicineMaster.openLanding();
  document.getElementById('mbCancel').onclick=()=>window.DLMMedicineMaster.openLanding();
+ loadCandidates();
  const pick=document.getElementById('mbFile'),prev=document.getElementById('mbPreview');
  pick.onchange=()=>{file=pick.files[0]||null;preview=null;document.getElementById('mbResults').innerHTML='';document.getElementById('mbImport').disabled=true;document.getElementById('mbFooterNote').textContent='Choose an .xlsx workbook, then select Preview & Validate.';prev.disabled=!file;};
  prev.onclick=async()=>{if(!file)return;prev.disabled=true;prev.textContent='Validating…';const b=new FormData();b.append('file',file);try{preview=await call('/preview',b);renderPreview()}catch(e){toast(e.message,true)}finally{prev.disabled=!file;prev.textContent='Preview & Validate'}};
