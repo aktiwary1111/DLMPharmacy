@@ -1,6 +1,6 @@
 /* Medicine & Product Master — independent implementation of the Customer/Doctor landing-page visual contract. */
-#app .mm-page{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:38px minmax(0,1fr);gap:0;padding:0;box-sizing:border-box;overflow:hidden;background:#fff;color:#173b63;font-family:inherit}
-#app .mm-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:38px;min-width:0;min-height:38px;max-height:38px;padding:0 20px;border-bottom:1px solid #e1e8f0;background:#fff;box-sizing:border-box;overflow:hidden}
+#app .mm-page{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:48px minmax(0,1fr);gap:0;padding:0;box-sizing:border-box;overflow:hidden;background:#fff;color:#173b63;font-family:inherit}
+#app .mm-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:48px;min-width:0;min-height:48px;max-height:48px;padding:0 20px;border-bottom:1px solid #e1e8f0;background:#fff;box-sizing:border-box;overflow:hidden}
 #app .mm-heading-copy{min-width:0;display:flex;align-items:center;gap:9px}#app .mm-eyebrow,#app .mm-heading p{display:none!important}#app .mm-heading h1{margin:0;color:#173d68;font-size:20px;line-height:1.15;font-weight:800}
 #app .mm-primary,#app .mm-secondary,#app .mm-edit{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:0 10px;border:1px solid #cbd9e7;border-radius:5px;background:#fff;color:#174c7d;font-family:inherit;font-size:9px;font-weight:800;line-height:1;cursor:pointer;white-space:nowrap}#app .mm-primary{min-height:28px;background:#0b877b;border-color:#0b877b;color:#fff}#app .mm-primary:hover{background:#08766d}#app .mm-secondary:hover,#app .mm-edit:hover{background:#eff8f7;border-color:#0b877b}
 #app .mm-card{min-width:0;min-height:0;width:100%;height:100%;display:grid;grid-template-rows:34px minmax(0,1fr) max(var(--dlm-pagination-row,26px),28px);background:#fff;border:0;border-radius:0;overflow:hidden;box-shadow:none}
@@ -37,5 +37,4 @@
 #app .mm-grid-row.mm-empty-fill .mm-cell{border:0!important;background:#fff!important}
 
 /* PR469: keep Batch Register and Add Product actions visually aligned. */
-.mm-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.mm-heading-actions .mm-primary{min-height:40px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font:inherit;font-weight:600;}
+#app .mm-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;min-width:0;}#app .mm-heading-actions .mm-primary{height:32px;min-height:32px;max-height:32px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font-family:inherit;font-size:9px;font-weight:800;line-height:1;}
