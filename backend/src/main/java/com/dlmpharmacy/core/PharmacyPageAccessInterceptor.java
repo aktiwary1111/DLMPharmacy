@@ -64,6 +64,7 @@ public class PharmacyPageAccessInterceptor implements HandlerInterceptor {
         if (p.contains("/purchases")) return read ? List.of("PURCHASE_INVOICES", "PURCHASE_RETURNS") : List.of("PURCHASE_INVOICES");
         if (p.contains("/opening-stock")) return List.of("OPENING_STOCK");
         if (p.contains("/blocked-stock")) return List.of("BLOCKED_STOCK");
+        if (p.contains("/medicine-bulk")) return List.of("MEDICINE_MASTER");
         if (p.contains("/inventory/alerts")) return List.of("STOCK_ALERTS");
         if (p.contains("/inventory/available-batches")) return read
             ? List.of("INVENTORY", "BILLING", "BLOCKED_STOCK") : List.of("INVENTORY");
