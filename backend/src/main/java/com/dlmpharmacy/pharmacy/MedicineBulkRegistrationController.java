@@ -39,7 +39,7 @@ public class MedicineBulkRegistrationController {
       new Column("maximumStockLevel","Maximum Stock Level"),new Column("reorderQuantity","Reorder Quantity"),
       new Column("preferredSupplierId","Preferred Supplier ID"),new Column("defaultLocationCode","Default Rack / Shelf Location"),
       new Column("storageCondition","Storage Condition"),new Column("coldChainRequired","Cold-chain Required (TRUE/FALSE)"),
-      new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
+      new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),new Column("unitsPerStrip","Units per Strip"),new Column("stripsPerBox","Strips per Box"),new Column("unitsPerCarton","Units per Carton"),new Column("looseTabletSale","Loose Tablet Sale (TRUE/FALSE)"),new Column("looseCapsuleSale","Loose Capsule Sale (TRUE/FALSE)"),new Column("defaultPurchasePrice","Default Purchase Price"),new Column("defaultPtr","PTR"),new Column("defaultPts","PTS"),new Column("defaultMrp","Default MRP Reference"),new Column("maxRetailPrice","Maximum Retail Price"),new Column("defaultWholesalePrice","Wholesale Price"),new Column("defaultRetailPrice","Retail Price"),new Column("priceTaxMode","Price Tax Basis (INCLUSIVE/EXCLUSIVE)"),new Column("restrictedSale","Restricted Sale (TRUE/FALSE)"),new Column("pharmacistSupervisionRequired","Pharmacist Supervision Required (TRUE/FALSE)"),new Column("patientDetailsRequired","Patient Details Required (TRUE/FALSE)"),new Column("prescriberDetailsRequired","Prescriber Details Required (TRUE/FALSE)"),new Column("batchTrackingRequired","Batch Tracking Required (TRUE/FALSE)"),new Column("expiryTrackingRequired","Expiry Tracking Required (TRUE/FALSE)"),new Column("recallControlRequired","Recall Control Required (TRUE/FALSE)"),new Column("quarantineControlRequired","Quarantine Control Required (TRUE/FALSE)"),new Column("controlledStockRegisterRequired","Controlled Stock Register Required (TRUE/FALSE)"),
       new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
       new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
       new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("packagesJson","Packages JSON"),new Column("productImagesJson","Product Image Gallery JSON")
@@ -78,7 +78,7 @@ public class MedicineBulkRegistrationController {
       }catch(ResponseStatusException e){throw e;}catch(Exception e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unable to read Excel workbook. Use the downloaded .xlsx template.",e);}
     }
     private static void normalizeBooleanFields(Map<String,Object> row) {
-      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active")) {
+      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active","looseTabletSale","looseCapsuleSale","restrictedSale","pharmacistSupervisionRequired","patientDetailsRequired","prescriberDetailsRequired","batchTrackingRequired","expiryTrackingRequired","recallControlRequired","quarantineControlRequired","controlledStockRegisterRequired")) {
         Object raw=row.get(key);
         if(raw==null) continue;
         String value=raw.toString().trim();
@@ -93,8 +93,8 @@ public class MedicineBulkRegistrationController {
       List<String> errors=new ArrayList<>();String name=Objects.toString(r.get("medicineName"),"").trim();
       for(String k:List.of("medicineName","productCategory","productType","categoryName","packSize","baseStockUnit","saleUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
       if(!name.isBlank()){String key=name.toLowerCase(Locale.ROOT);if(!names.add(key))errors.add("Duplicate product name within this upload");}
-      for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct","productWeightage")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
-      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active")) {
+      for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct","productWeightage","unitsPerStrip","stripsPerBox","unitsPerCarton","defaultPurchasePrice","defaultPtr","defaultPts","defaultMrp","maxRetailPrice","defaultWholesalePrice","defaultRetailPrice")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
+      for(String key:List.of("canSellLoose","prescriptionRequired","controlledMedicine","coldChainRequired","dpcoPriceControlled","sterile","active","looseTabletSale","looseCapsuleSale","restrictedSale","pharmacistSupervisionRequired","patientDetailsRequired","prescriberDetailsRequired","batchTrackingRequired","expiryTrackingRequired","recallControlRequired","quarantineControlRequired","controlledStockRegisterRequired")) {
         String raw=Objects.toString(r.get(key),"").trim();
         if(!raw.isEmpty()&&!raw.equalsIgnoreCase("true")&&!raw.equalsIgnoreCase("false"))
           errors.add(key+" must be TRUE or FALSE");
@@ -190,7 +190,31 @@ public class MedicineBulkRegistrationController {
         row.remove("_row");row.remove("errors");row.remove("valid");List<Map<String,Object>> images=(List<Map<String,Object>>)row.remove("_productImages");
         normalizeBooleanFields(row);
         Map<String,Object> saved=master.createMedicine(row); long medicineId=((Number)saved.get("id")).longValue(); ids.add(medicineId);
+        db.update("""
+          UPDATE pharmacy_medicines SET units_per_strip=?,strips_per_box=?,units_per_carton=?,
+            loose_tablet_sale=?,loose_capsule_sale=?,default_purchase_price=?,default_ptr=?,default_pts=?,
+            default_mrp=?,max_retail_price=?,default_wholesale_price=?,default_retail_price=?,price_tax_mode=?,
+            restricted_sale=?,pharmacist_supervision_required=?,patient_details_required=?,prescriber_details_required=?,
+            batch_tracking_required=?,expiry_tracking_required=?,recall_control_required=?,quarantine_control_required=?,
+            controlled_stock_register_required=? WHERE id=?
+          """,
+          decimalOrNull(row.get("unitsPerStrip")),decimalOrNull(row.get("stripsPerBox")),decimalOrNull(row.get("unitsPerCarton")),
+          Boolean.TRUE.equals(row.get("looseTabletSale")),Boolean.TRUE.equals(row.get("looseCapsuleSale")),
+          decimalOrNull(row.get("defaultPurchasePrice")),decimalOrNull(row.get("defaultPtr")),decimalOrNull(row.get("defaultPts")),
+          decimalOrNull(row.get("defaultMrp")),decimalOrNull(row.get("maxRetailPrice")),decimalOrNull(row.get("defaultWholesalePrice")),
+          decimalOrNull(row.get("defaultRetailPrice")),Objects.toString(row.getOrDefault("priceTaxMode","EXCLUSIVE")).toUpperCase(),
+          Boolean.TRUE.equals(row.get("restrictedSale")),Boolean.TRUE.equals(row.get("pharmacistSupervisionRequired")),
+          Boolean.TRUE.equals(row.get("patientDetailsRequired")),Boolean.TRUE.equals(row.get("prescriberDetailsRequired")),
+          row.containsKey("batchTrackingRequired")?Boolean.TRUE.equals(row.get("batchTrackingRequired")):true,
+          row.containsKey("expiryTrackingRequired")?Boolean.TRUE.equals(row.get("expiryTrackingRequired")):true,
+          Boolean.TRUE.equals(row.get("recallControlRequired")),Boolean.TRUE.equals(row.get("quarantineControlRequired")),
+          Boolean.TRUE.equals(row.get("controlledStockRegisterRequired")),medicineId);
+
         if(images!=null) saveGalleryImages(medicineId,images);}
       return Map.of("createdCount",ids.size(),"medicineIds",ids,"message","All rows imported successfully in one transaction. No stock or batches were created.");
+    }
+    private static java.math.BigDecimal decimalOrNull(Object value) {
+      if(value==null || value.toString().isBlank()) return null;
+      try { return new java.math.BigDecimal(value.toString()); } catch(NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A product configuration price or unit value is not numeric."); }
     }
 }
