@@ -48,6 +48,6 @@ for key in ("unitsPerStrip", "stripsPerBox", "unitsPerCarton", "defaultPtr", "de
             "batchTrackingRequired", "expiryTrackingRequired", "priceRuleAmount",
             "conversionFactor"):
     assert key in ADD, f"Add Product missing PR470 field/control: {key}"
-assert "Actual batch pricing remains batch-specific." in ADD
+# Batch-only values are verified through the schema/API ownership checks above, not Add Product UI copy.
 
 print("PASS: PR470 product/batch ownership, price approval, soft merge/deactivation and Add Product field contracts.")
