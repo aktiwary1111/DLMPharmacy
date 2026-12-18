@@ -30,7 +30,9 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Verify Add Product field parity contract\n        run: python verification/pr469/test_add_product_field_parity.py\n      - name: Compile and run backend verification
+      - name: Verify Add Product field parity contract
+        run: python verification/pr469/test_add_product_field_parity.py
+      - name: Compile and run backend verification
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
 
   browser-source:
