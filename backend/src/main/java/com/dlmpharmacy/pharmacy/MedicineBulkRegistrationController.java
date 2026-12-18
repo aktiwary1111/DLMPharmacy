@@ -99,6 +99,27 @@ public class MedicineBulkRegistrationController {
         if(!raw.isEmpty()&&!raw.equalsIgnoreCase("true")&&!raw.equalsIgnoreCase("false"))
           errors.add(key+" must be TRUE or FALSE");
       }
+      String packagesRaw=Objects.toString(r.get("packagesJson"),"").trim();
+      if(!packagesRaw.isEmpty()) try {
+        List<Map<String,Object>> packages=objectMapper.readValue(packagesRaw,new TypeReference<List<Map<String,Object>>>(){});
+        if(packages.isEmpty()) errors.add("packagesJson must contain at least one package or be blank");
+        Set<String> codes=new HashSet<>(); int baseCount=0;
+        for(int i=0;i<packages.size();i++) {
+          Map<String,Object> item=packages.get(i);
+          String code=Objects.toString(item.get("packageCode"),"").trim();
+          String label=Objects.toString(item.get("packageName"),"").trim();
+          String unit=Objects.toString(item.get("containedUnitCode"),"").trim();
+          Object quantity=item.get("containedQuantity");
+          if(code.isEmpty()) errors.add("packagesJson item "+(i+1)+" requires packageCode");
+          else if(!codes.add(code.toUpperCase(Locale.ROOT))) errors.add("packagesJson contains duplicate packageCode: "+code);
+          if(label.isEmpty()) errors.add("packagesJson item "+(i+1)+" requires packageName");
+          if(unit.isEmpty()) errors.add("packagesJson item "+(i+1)+" requires containedUnitCode");
+          try { if(quantity==null||new java.math.BigDecimal(quantity.toString()).signum()<=0) errors.add("packagesJson item "+(i+1)+" containedQuantity must be greater than zero"); }
+          catch(NumberFormatException ex) { errors.add("packagesJson item "+(i+1)+" containedQuantity must be numeric"); }
+          if(Boolean.TRUE.equals(item.get("basePackage"))) baseCount++;
+        }
+        if(baseCount>1) errors.add("packagesJson can contain only one base package");
+      } catch(Exception ex) { errors.add("packagesJson must be a valid JSON array of package objects"); }
       for(String jsonKey:List.of("ingredientsJson","identifiersJson","packagesJson","productImagesJson")) {
         String raw=Objects.toString(r.get(jsonKey),"").trim();
         if(!raw.isEmpty()) try {
