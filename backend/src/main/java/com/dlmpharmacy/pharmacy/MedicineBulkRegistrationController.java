@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class MedicineBulkRegistrationController {
     private record Column(String key,String label) {}
     private static final List<Column> COLUMNS=List.of(
-      new Column("medicineName","Product Name *"),new Column("genericName","Generic Name"),new Column("brandName","Brand Name"),
+      new Column("sku","SKU / Product Code (Auto-generated)"),new Column("medicineName","Product Name *"),new Column("genericName","Generic Name"),new Column("brandName","Brand Name"),
       new Column("manufacturer","Manufacturer"),new Column("marketer","Marketer"),new Column("productCategory","Product Category *"),
       new Column("productType","Product Type *"),new Column("categoryId","Product Class ID"),new Column("therapeuticCategory","Therapeutic Category"),
       new Column("dosageForm","Dosage Form"),new Column("strength","Strength"),new Column("concentration","Concentration"),
@@ -40,7 +40,7 @@ public class MedicineBulkRegistrationController {
       new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
       new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
       new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
-      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON")
+      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)"),new Column("ingredientsJson","Ingredients JSON"),new Column("identifiersJson","Product Identifiers JSON"),new Column("frontImageDataUrl","Front Image Data URL"),new Column("frontImageName","Front Image File Name"),new Column("backImageDataUrl","Back Image Data URL"),new Column("backImageName","Back Image File Name")
     );
     private final JdbcTemplate db;
     private final ObjectMapper objectMapper = new ObjectMapper();
