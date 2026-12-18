@@ -84,9 +84,9 @@ jobs:
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_SUPPLIER_CODE_AND_REMOVE_STATE_CODE.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_Z_SUPPLIER_TAX_AND_PAYMENT_DETAILS.sql
-          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_ZZ_SUPPLIER_ALTERNATE_NUMBER_COUNTRY.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR469_MEDICINE_CATEGORY_SUBCATEGORY_AND_SALE_UNIT.sql
           psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
+          psql -h 127.0.0.1 -U pr470_test -d dlm_pharmacy_pr470_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_SUPPLIER_SCHEMA_COMPATIBILITY.sql
       - name: Verify isolated schema
         env:
           PGPASSWORD: pr470_test_only_password
@@ -114,7 +114,10 @@ jobs:
       - name: Verify PR470 product and batch ownership contract
         run: python verification/pr470/test_product_batch_boundary.py
       - name: Check product page JavaScript syntax
-        run: node --check backend/src/main/resources/static/AddProduct.js
+        run: |
+          node --check backend/src/main/resources/static/AddProduct.js
+          node --check backend/src/main/resources/static/Suppliers/SupplierRegistration.js
+          node --check backend/src/main/resources/static/core/PharmacyCore.js
       - name: Compile and run backend tests
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
       - name: Install browser test dependencies
