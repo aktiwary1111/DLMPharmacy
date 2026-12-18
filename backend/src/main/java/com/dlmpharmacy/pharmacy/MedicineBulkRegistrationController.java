@@ -140,7 +140,7 @@ public class MedicineBulkRegistrationController {
           }
         } catch(Exception ex) { errors.add(jsonKey+" must be a valid JSON array of objects"); }
       }
-      String date=Objects.toString(r.get("priceControlEffectiveDate"),"");if(!date.isBlank()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))errors.add("priceControlEffectiveDate must use YYYY-MM-DD");
+      String date=Objects.toString(r.get("priceControlEffectiveDate"),"");if(!date.isBlank()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))errors.add("priceControlEffectiveDate must use YYYY-MM-DD");String taxMode=Objects.toString(r.get("priceTaxMode"),"EXCLUSIVE").toUpperCase();if(!List.of("INCLUSIVE","EXCLUSIVE").contains(taxMode))errors.add("priceTaxMode must be INCLUSIVE or EXCLUSIVE");
       if(!name.isBlank()&&db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE lower(trim(medicine_name))=lower(trim(?)) AND lower(trim(coalesce(brand_name,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(manufacturer,'')))=lower(trim(coalesce(?,'')))",Long.class,name,r.get("brandName"),r.get("manufacturer"))>0)errors.add("A matching product already exists in Medicine Master");
       return errors;
     }
@@ -202,11 +202,11 @@ public class MedicineBulkRegistrationController {
           Boolean.TRUE.equals(row.get("looseTabletSale")),Boolean.TRUE.equals(row.get("looseCapsuleSale")),
           decimalOrNull(row.get("defaultPurchasePrice")),decimalOrNull(row.get("defaultPtr")),decimalOrNull(row.get("defaultPts")),
           decimalOrNull(row.get("defaultMrp")),decimalOrNull(row.get("maxRetailPrice")),decimalOrNull(row.get("defaultWholesalePrice")),
-          decimalOrNull(row.get("defaultRetailPrice")),Objects.toString(row.getOrDefault("priceTaxMode","EXCLUSIVE")).toUpperCase(),
+          decimalOrNull(row.get("defaultRetailPrice")),Objects.toString(row.get("priceTaxMode"),"EXCLUSIVE").toUpperCase(),
           Boolean.TRUE.equals(row.get("restrictedSale")),Boolean.TRUE.equals(row.get("pharmacistSupervisionRequired")),
           Boolean.TRUE.equals(row.get("patientDetailsRequired")),Boolean.TRUE.equals(row.get("prescriberDetailsRequired")),
-          row.containsKey("batchTrackingRequired")?Boolean.TRUE.equals(row.get("batchTrackingRequired")):true,
-          row.containsKey("expiryTrackingRequired")?Boolean.TRUE.equals(row.get("expiryTrackingRequired")):true,
+          row.get("batchTrackingRequired")==null || Boolean.TRUE.equals(row.get("batchTrackingRequired")),
+          row.get("expiryTrackingRequired")==null || Boolean.TRUE.equals(row.get("expiryTrackingRequired")),
           Boolean.TRUE.equals(row.get("recallControlRequired")),Boolean.TRUE.equals(row.get("quarantineControlRequired")),
           Boolean.TRUE.equals(row.get("controlledStockRegisterRequired")),medicineId);
 
