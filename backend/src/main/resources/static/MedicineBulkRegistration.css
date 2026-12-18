@@ -1,8 +1,8 @@
-#app .mb-page{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:38px minmax(0,1fr) 40px;overflow:hidden;background:#fff;color:#173b63;font-family:inherit}
-#app .mb-heading{height:38px;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px;border-bottom:1px solid #e1e8f0;background:#fff}
+#app .mb-page{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:48px minmax(0,1fr) 40px;overflow:hidden;background:#fff;color:#173b63;font-family:inherit}
+#app .mb-heading{height:48px;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px;border-bottom:1px solid #e1e8f0;background:#fff}
 #app .mb-heading h1{margin:0;color:#173d68;font-size:20px;line-height:1.15;font-weight:800}
 #app .mb-workspace{min-height:0;display:grid;grid-template-rows:36px minmax(0,1fr);overflow:hidden}
-#app .mb-upload-row{height:36px;min-height:36px;display:flex;align-items:center;gap:7px;padding:3px 10px;border-bottom:1px solid #e1e8f0;white-space:nowrap}
+#app .mb-upload-row{height:40px;min-height:40px;display:flex;align-items:center;gap:7px;padding:3px 10px;border-bottom:1px solid #e1e8f0;white-space:nowrap}
 #app .mb-file-label{display:flex;align-items:center;gap:7px;min-width:0;color:#315878;font-size:9px;font-weight:800}
 #app .mb-file-label input{width:min(38vw,420px);height:25px;min-width:180px;padding:3px 6px;border:1px solid #cbdced;border-radius:5px;background:#fff;color:#38556e;font-family:inherit;font-size:9px}
 #app .mb-limit{color:#71869b;font-size:8px}
@@ -41,9 +41,10 @@
 @media(max-width:900px){#app .mb-upload-row{overflow-x:auto}#app .mb-table-toolbar{align-items:flex-start;height:auto;min-height:32px;flex-wrap:wrap;padding:5px 8px}#app .mb-results{grid-template-rows:auto minmax(0,1fr)}#app .mb-search{width:180px}}
 @media(max-width:560px){#app .mb-page{grid-template-rows:38px minmax(0,1fr) 44px}#app .mb-heading{padding:0 8px}#app .mb-heading h1{font-size:16px}#app .mb-footer>span{display:none}#app .mb-footer{justify-content:flex-end}}
 
-/* PR469: consistent catalogue actions and explicit empty/import feedback. */
-.mm-heading-actions .mm-primary,.mb-heading .mb-secondary,.mb-upload-row .mb-button{min-height:40px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;font:inherit;font-weight:600;}
-.mm-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+/* PR469: consistent catalogue action sizing; controls fit their header rows. */
+#app .mb-heading .mb-secondary,#app .mb-upload-row .mb-button,#app .mb-upload-row .mb-file-label input{height:32px;min-height:32px;max-height:32px;box-sizing:border-box;}
+#app .mb-heading .mb-secondary,#app .mb-upload-row .mb-button{padding:0 12px;font-family:inherit;font-size:9px;font-weight:800;line-height:1;}
+#app .mb-upload-row{gap:8px;}
 .mb-empty,.mb-import-result{padding:18px 20px;border:1px solid #dce3ec;border-radius:10px;background:#f8fafc;color:#334155;}
 .mb-empty{display:flex;flex-direction:column;gap:6px;}
 .mb-empty strong{color:#172b4d;}
