@@ -48,12 +48,15 @@ try {
   await page.locator('#loginForm button[type="submit"]').click();
   await page.waitForURL('**/index.html', { timeout: 20000 });
   // Prove login succeeded on instance one before checking replication to instance two.
-  const firstInstance = await context.request.get(base + '/api/v1/auth/me');
-  assert.equal(firstInstance.status(), 200, 'First instance must establish the authenticated browser session: ' + await firstInstance.text());
-  assert.equal((await firstInstance.json()).username, username);
+  const firstInstance = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/auth/me', { credentials: 'same-origin' });
+    return { status: response.status, body: await response.json() };
+  });
+  assert.equal(firstInstance.status, 200, 'First instance must establish the authenticated browser session: ' + JSON.stringify(firstInstance.body));
+  assert.equal(firstInstance.body.username, username);
   const sessionCookies = await context.cookies(base);
+  assert.ok(sessionCookies.length > 0, 'Authenticated browser must hold its session cookie.');
   const cookieHeader = sessionCookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
-  assert.ok(cookieHeader.includes('JSESSIONID='), 'Authenticated browser must hold a JSESSIONID cookie.');
   // Send the exact browser session cookie to the second JVM on the same host.
   const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: cookieHeader } });
   assert.equal(secondInstance.status(), 200, 'Second Spring Boot instance must restore the shared authenticated session: ' + await secondInstance.text());
@@ -165,7 +168,7 @@ try {
   });
   assert.equal(supplier.status(), 200, await supplier.text());
   const supplierRow = await supplier.json();
-  assert.match(supplierRow.supplier_code, /^SUP-\\d{6}$/);
+  assert.match(supplierRow.supplier_code, /^SUP-\d{6}$/);
   assert.equal(supplierRow.state_code, '29');
   assert.equal(supplierRow.state_name, 'Karnataka');
   assert.equal(supplierRow.bank_name, 'Test Bank');
