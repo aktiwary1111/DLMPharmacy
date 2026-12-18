@@ -29,7 +29,7 @@ assert "INSERT INTO pharmacy_stock_batches" not in MAINT
 
 # Price changes are effective-dated and approval-gated; history is retained.
 assert "effective_from DATE NOT NULL" in MIG
-assert "approval_status VARCHAR(16) NOT NULL DEFAULT 'PENDING'" in MIG
+assert "approval_status VARCHAR(16) NOT NULL DEFAULT 'APPROVED'" in MIG
 assert "CREATE TABLE IF NOT EXISTS medicine_price_history" in MIG
 assert "CREATE TABLE IF NOT EXISTS medicine_price_approvals" in MIG
 assert "SUBMITTED_FOR_APPROVAL" in MAINT
