@@ -110,17 +110,20 @@ public class PharmacyMasterDataController {
     @GetMapping("/medicines") public List<Map<String,Object>> medicines(@RequestParam(required=false) String q,
             @RequestParam(defaultValue="false") boolean includeInactive) {
         String term=q==null?"":q.trim();
-        return db.queryForList("SELECT m.*,mf.family_name AS medicine_family_name,
-            EXISTS(SELECT 1 FROM medicine_product_images i WHERE i.medicine_id=m.id AND i.image_type='FRONT') AS has_front_image,
-            COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS barcode_values,
-            COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND (ci.identifier_scheme LIKE 'GTIN-%' OR ci.identifier_scheme IN ('EAN','UPC'))),'') AS gtin_values,
-            COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_scheme='UPIC'),'') AS upic_values,
-            COALESCE((SELECT string_agg(concat_ws(' ',i.ingredient_name,NULLIF(i.strength_value::text,''),i.strength_unit_code),'; ' ORDER BY i.sort_order) FROM medicine_catalogue_ingredients i WHERE i.catalogue_id=m.catalogue_id),'') AS ingredients_summary,
-            COALESCE((SELECT string_agg(concat_ws(': ',ci.identifier_scheme,ci.identifier_value,ci.packaging_level),'; ' ORDER BY ci.is_primary DESC,ci.id) FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS identifiers_summary,\n            COALESCE((SELECT string_agg(concat_ws(': ',g.view_label,g.file_name),'; ' ORDER BY g.is_primary DESC,g.sort_order,g.id) FROM medicine_product_image_gallery g WHERE g.medicine_id=m.id),'') AS product_images_summary
-            FROM pharmacy_medicines m LEFT JOIN medicine_families mf ON mf.id=m.medicine_family_id LEFT JOIN pharmacy_categories c ON c.id=m.category_id " +
+        return db.queryForList(
+            "SELECT m.*,mf.family_name AS medicine_family_name, " +
+            "EXISTS(SELECT 1 FROM medicine_product_images i WHERE i.medicine_id=m.id AND i.image_type='FRONT') AS has_front_image, " +
+            "COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS barcode_values, " +
+            "COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND (ci.identifier_scheme LIKE 'GTIN-%' OR ci.identifier_scheme IN ('EAN','UPC'))),'') AS gtin_values, " +
+            "COALESCE((SELECT string_agg(ci.identifier_value,' ') FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_scheme='UPIC'),'') AS upic_values, " +
+            "COALESCE((SELECT string_agg(concat_ws(' ',i.ingredient_name,NULLIF(i.strength_value::text,''),i.strength_unit_code),'; ' ORDER BY i.sort_order) FROM medicine_catalogue_ingredients i WHERE i.catalogue_id=m.catalogue_id),'') AS ingredients_summary, " +
+            "COALESCE((SELECT string_agg(concat_ws(': ',ci.identifier_scheme,ci.identifier_value,ci.packaging_level),'; ' ORDER BY ci.is_primary DESC,ci.id) FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id),'') AS identifiers_summary, " +
+            "COALESCE((SELECT string_agg(concat_ws(': ',g.view_label,g.file_name),'; ' ORDER BY g.is_primary DESC,g.sort_order,g.id) FROM medicine_product_image_gallery g WHERE g.medicine_id=m.id),'') AS product_images_summary " +
+            "FROM pharmacy_medicines m LEFT JOIN medicine_families mf ON mf.id=m.medicine_family_id LEFT JOIN pharmacy_categories c ON c.id=m.category_id " +
             "WHERE (?=TRUE OR m.active=TRUE) AND (?='' OR m.medicine_name ILIKE '%'||?||'%' OR COALESCE(m.generic_name,'') ILIKE '%'||?||'%' OR COALESCE(m.brand_name,'') ILIKE '%'||?||'%' OR COALESCE(m.manufacturer,'') ILIKE '%'||?||'%' OR m.sku ILIKE '%'||?||'%' OR COALESCE(m.barcode,'') ILIKE '%'||?||'%' OR COALESCE(m.marketer,'') ILIKE '%'||?||'%' OR COALESCE(m.therapeutic_category,'') ILIKE '%'||?||'%' OR EXISTS(SELECT 1 FROM medicine_catalogue_identifiers ci WHERE ci.catalogue_id=m.catalogue_id AND ci.identifier_value ILIKE '%'||?||'%')) ORDER BY m.medicine_name LIMIT 1000",
             includeInactive,term,term,term,term,term,term,term,term,term,term);
     }
+
     @GetMapping("/manufacturers") public List<Map<String,Object>> manufacturers(@RequestParam(required=false) String q) {
         String term=q==null?"":q.trim();
         return db.queryForList("SELECT id,manufacturer_name FROM pharmacy_manufacturers WHERE active=TRUE AND (?='' OR manufacturer_name ILIKE '%'||?||'%') ORDER BY manufacturer_name LIMIT 300",term,term);
