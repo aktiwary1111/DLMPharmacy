@@ -61,9 +61,11 @@ try {
   const secondInstance = await context.request.get('http://127.0.0.1:8082/api/v1/auth/me', { headers: { Cookie: cookieHeader } });
   assert.equal(secondInstance.status(), 200, 'Second Spring Boot instance must restore the shared authenticated session: ' + await secondInstance.text());
   assert.equal((await secondInstance.json()).username, username, 'Second instance must restore the same authenticated user from the shared session store.');
-  await page.evaluate(async () => fetch('/api/v1/auth/csrf', { credentials: 'same-origin' }));
-  const csrf = await (await context.request.get(base + '/api/v1/auth/csrf')).json();
-  const headers = { [csrf.headerName]: csrf.token };
+  const csrf = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' });
+    return await response.json();
+  });
+  const headers = { [csrf.headerName]: csrf.token, Cookie: cookieHeader };
 
   const addPayload = {
     ...common,
@@ -89,7 +91,7 @@ try {
     window.DLMMedicineBulk.open();
   });
   await page.locator('#mbFile').waitFor();
-  const template = await context.request.get(base + '/api/v1/pharmacy/medicine-bulk/template');
+  const template = await context.request.get(base + '/api/v1/pharmacy/medicine-bulk/template', { headers: { Cookie: cookieHeader } });
   assert.equal(template.status(), 200);
   const workbook = XLSX.read(await template.body(), { type: 'buffer' });
   const sheet = workbook.Sheets['Medicine Registration'];
@@ -152,7 +154,7 @@ try {
     return { ingredients: ingredients.rows, identifiers: identifiers.rows, packages: packages.rows };
   };
   assert.deepEqual(await nested(added.id), await nested(importedId), 'Structured ingredient/identifier/package data must match');
-  const master = await context.request.get(base + '/api/v1/pharmacy/medicines?q=' + encodeURIComponent('PR469 Excel Import ' + suffix));
+  const master = await context.request.get(base + '/api/v1/pharmacy/medicines?q=' + encodeURIComponent('PR469 Excel Import ' + suffix), { headers: { Cookie: cookieHeader } });
   assert.equal(master.status(), 200);
   const masterRows = await master.json();
   assert.equal(masterRows.length, 1);
