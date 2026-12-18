@@ -129,24 +129,6 @@ public class MedicineBulkRegistrationController {
             int primary=0; for(int n=0;n<parsed.size();n++){Map<String,Object> item=parsed.get(n); if(Objects.toString(item.get("dataUrl"),"").isBlank()) errors.add("productImagesJson item "+(n+1)+" requires dataUrl"); if(Boolean.TRUE.equals(item.get("primary"))) primary++;} if(primary>1) errors.add("productImagesJson can contain only one primary image");
           } else if(jsonKey.equals("ingredientsJson")) {
             for(int n=0;n<parsed.size();n++) if(Objects.toString(parsed.get(n).get("ingredientName"),"").isBlank()) errors.add("ingredientsJson item "+(n+1)+" requires ingredientName");
-          } else if(jsonKey.equals("packagesJson")) {
-            Set<String> packageCodes=new HashSet<>(); int basePackages=0;
-            for(int n=0;n<parsed.size();n++) {
-              Map<String,Object> item=parsed.get(n);
-              String code=Objects.toString(item.get("packageCode"),"").trim();
-              String label=Objects.toString(item.get("packageName"),"").trim();
-              String quantity=Objects.toString(item.get("containedQuantity"),"").trim();
-              String unit=Objects.toString(item.get("containedUnitCode"),"").trim();
-              if(code.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires packageCode");
-              else if(!packageCodes.add(code.toUpperCase(Locale.ROOT))) errors.add("packagesJson contains duplicate packageCode: "+code);
-              if(label.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires packageName");
-              if(quantity.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires containedQuantity");
-              else try { if(Double.parseDouble(quantity)<=0) errors.add("packagesJson item "+(n+1)+" containedQuantity must be greater than zero"); }
-                   catch(NumberFormatException ex) { errors.add("packagesJson item "+(n+1)+" containedQuantity must be numeric"); }
-              if(unit.isEmpty()) errors.add("packagesJson item "+(n+1)+" requires containedUnitCode");
-              if(Boolean.TRUE.equals(item.get("basePackage"))) basePackages++;
-            }
-            if(basePackages>1) errors.add("packagesJson can contain only one base package");
           } else {
             int primary=0;
             for(int n=0;n<parsed.size();n++) {
