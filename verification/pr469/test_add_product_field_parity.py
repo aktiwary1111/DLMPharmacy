@@ -18,8 +18,8 @@ db_map_match = re.search(r"const db=\{(.*?)\};", add, re.S)
 assert db_map_match, "Add Product DB field mapping not found"
 db_pairs = dict(re.findall(r"(\w+):'([^']+)'", db_map_match.group(1)))
 bulk_columns = set(re.findall(r"new Column\(\"([^\"]+)\"", bulk_api))
-master_columns = set(re.findall(r"^\\s*\\['([^']+)'", master, re.M))
-bulk_ui_columns = set(re.findall(r"^\\s*\\['([^']+)'", bulk_js, re.M))
+master_columns = set(re.findall(r"^\s*\['([^']+)'", master, re.M))
+bulk_ui_columns = set(re.findall(r"^\s*\['([^']+)'", bulk_js, re.M))
 
 # These are deliberately represented by the Add Product repeatable controls rather than duplicate flat columns.
 bulk_structured = {"ingredientsJson", "identifiersJson", "productImagesJson"}
@@ -38,7 +38,7 @@ for key in db_pairs:
 for key, column in db_pairs.items():
     if key in {"sku", "activeIngredientDetails"}:
         continue
-    assert re.search(r"\\b" + re.escape(column) + r"\\b", db_sources), f"Database column missing: {column}"
+    assert re.search(r"\b" + re.escape(column) + r"\b", db_sources), f"Database column missing: {column}"
     assert f'value(r,"{key}")' in api or f'r.get("{key}")' in api or key in {"manufacturer", "preferredSupplierId"}, f"Create/update API does not map Add Product field: {key}"
 
 # Landing catalogue exposes every scalar field; structured details have explicit summaries.
