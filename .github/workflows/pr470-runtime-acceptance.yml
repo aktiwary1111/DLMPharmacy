@@ -100,6 +100,8 @@ jobs:
             IF EXISTS (SELECT 1 FROM app_users) OR EXISTS (SELECT 1 FROM pharmacy_medicines) THEN RAISE EXCEPTION 'Disposable database must start empty'; END IF;
           END $$;
           SQL
+      - name: Verify PR470 product and batch ownership contract
+        run: python verification/pr470/test_product_batch_boundary.py
       - name: Check product page JavaScript syntax
         run: node --check backend/src/main/resources/static/AddProduct.js
       - name: Compile and run backend tests
