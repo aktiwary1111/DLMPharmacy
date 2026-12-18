@@ -42,25 +42,36 @@ try {
   & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -c $preflight; if ($LASTEXITCODE -ne 0) { throw 'Schema preflight failed.' }
   $counts = "SELECT 'pharmacy_medicines='||(SELECT count(*) FROM pharmacy_medicines)||';pharmacy_stock_batches='||(SELECT count(*) FROM pharmacy_stock_batches)||';pharmacy_sales='||(SELECT count(*) FROM pharmacy_sales)||';pharmacy_purchase_invoices='||(SELECT count(*) FROM pharmacy_purchase_invoices)||';pharmacy_stock_ledger='||(SELECT count(*) FROM pharmacy_stock_ledger)||';pharmacy_supplier_ledger='||(SELECT count(*) FROM pharmacy_supplier_ledger)||';pharmacy_sale_lines='||(SELECT count(*) FROM pharmacy_sale_lines)||';pharmacy_purchase_lines='||(SELECT count(*) FROM pharmacy_purchase_lines);"
   $before = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc $counts; if ($LASTEXITCODE -ne 0) { throw 'Could not read protected record counts.' }
-  $backupPath = Read-Host 'Enter backup destination on a BitLocker-encrypted drive (example D:\DLMBackups)'
-  if ([string]::IsNullOrWhiteSpace($backupPath)) { throw 'Encrypted backup destination is required.' }
-  $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($backupPath)).TrimEnd('\').TrimEnd(':')
-  if (-not (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)) { throw 'Cannot verify BitLocker status on this Windows edition. No migration applied.' }
-  try {
-    $bl = Get-BitLockerVolume -MountPoint ($drive + ':') -ErrorAction Stop
-  } catch {
-    $detail = $_.Exception.Message
-    throw "Windows denied access while checking BitLocker on $drive`:. No backup was created and no database changes were made. Close this terminal, reopen VS Code using Run as administrator, and rerun the utility. Original Windows error: $detail"
+  $backupChoice = (Read-Host 'PR468 one-time backup choice: enter B to create a verified encrypted backup, or S to skip backup for THIS PR468 migration only').Trim().ToUpperInvariant()
+  $backupFile = $null
+  if ($backupChoice -eq 'S') {
+    Write-Warning 'ONE-TIME BACKUP WAIVER SELECTED FOR PR468. No database backup will be created. This waiver exists only in this PR468 utility; future migration utilities remain backup-required.'
+    $waiverPhrase = "I ACCEPT NO PR468 BACKUP FOR $dbName"
+    if ((Read-Host "To confirm this one-time risk, type exactly: $waiverPhrase") -cne $waiverPhrase) { throw 'Backup waiver not confirmed. No migration applied.' }
+    Write-Warning 'Backup skipped by explicit operator waiver. Continue only if you accept that recovery may be impossible after a failed migration.'
+  } elseif ($backupChoice -eq 'B') {
+    $backupPath = Read-Host 'Enter backup destination on a BitLocker-encrypted drive (example D:\DLMBackups)'
+    if ([string]::IsNullOrWhiteSpace($backupPath)) { throw 'Encrypted backup destination is required.' }
+    $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($backupPath)).TrimEnd('\').TrimEnd(':')
+    if (-not (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)) { throw 'Cannot verify BitLocker status on this Windows edition. No migration applied.' }
+    try {
+      $bl = Get-BitLockerVolume -MountPoint ($drive + ':') -ErrorAction Stop
+    } catch {
+      $detail = $_.Exception.Message
+      throw ("Windows denied access while checking BitLocker on " + $drive + ":. No backup was created and no database changes were made. Original Windows error: " + $detail)
+    }
+    if ($bl.ProtectionStatus -ne 'On' -or $bl.VolumeStatus -ne 'FullyEncrypted') { throw ("Backup destination " + $drive + ": is not confirmed fully BitLocker-encrypted with protection On. No migration applied.") }
+    New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
+    $backupFile = Join-Path $backupPath ($dbName + '-before-PR468-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.dump')
+    & pg_dump --format=custom --no-owner --no-privileges --host=$dbHost --port=$dbPort --username=$dbUser --file=$backupFile $dbName
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backupFile)) { throw 'pg_dump failed. No migration applied.' }
+    & pg_restore --list $backupFile *> $null; if ($LASTEXITCODE -ne 0) { throw 'Backup archive verification failed. No migration applied.' }
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $backupFile).Hash; Set-Content -LiteralPath ($backupFile + '.sha256') -Value $hash -Encoding ASCII
+    Set-Content -LiteralPath ($backupFile + '.before-counts.txt') -Value $before -Encoding UTF8
+    Write-Host "Verified backup: $backupFile" -ForegroundColor Green
+  } else {
+    throw 'Choose B for verified encrypted backup or S for the one-time PR468-only backup waiver. No migration applied.'
   }
-  if ($bl.ProtectionStatus -ne 'On' -or $bl.VolumeStatus -ne 'FullyEncrypted') { throw "Backup destination $drive`: is not confirmed fully BitLocker-encrypted with protection On. No migration applied." }
-  New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
-  $backupFile = Join-Path $backupPath ($dbName + '-before-PR468-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.dump')
-  & pg_dump --format=custom --no-owner --no-privileges --host=$dbHost --port=$dbPort --username=$dbUser --file=$backupFile $dbName
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backupFile)) { throw 'pg_dump failed. No migration applied.' }
-  & pg_restore --list $backupFile *> $null; if ($LASTEXITCODE -ne 0) { throw 'Backup archive verification failed. No migration applied.' }
-  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $backupFile).Hash; Set-Content -LiteralPath ($backupFile + '.sha256') -Value $hash -Encoding ASCII
-  Set-Content -LiteralPath ($backupFile + '.before-counts.txt') -Value $before -Encoding UTF8
-  Write-Host "Verified backup: $backupFile" -ForegroundColor Green
   $phrase = "APPLY PR468 TO $dbName"; if ((Read-Host "Final approval: type $phrase") -cne $phrase) { throw 'Migration not approved. Backup retained; database unchanged.' }
   & psql -X -1 -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -f $Migration; if ($LASTEXITCODE -ne 0) { throw 'Migration failed; single-transaction mode rolled back the migration.' }
   $verify = & psql -X -v ON_ERROR_STOP=1 -h $dbHost -p $dbPort -U $dbUser -d $dbName -Atc "SELECT (to_regclass('public.medicine_families') IS NOT NULL AND to_regclass('public.medicine_dosage_forms') IS NOT NULL AND to_regclass('public.medicine_strengths') IS NOT NULL AND to_regclass('public.medicine_substitute_links') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_medicines' AND column_name='medicine_family_id') AND EXISTS(SELECT 1 FROM public.dlm_schema_migrations WHERE version='PR468' AND status='APPLIED'))::text;"
