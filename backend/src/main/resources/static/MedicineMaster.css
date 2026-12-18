@@ -35,3 +35,7 @@
 
 #app .mm-grid-row.mm-empty-fill{border:0!important;background:#fff!important;pointer-events:none}
 #app .mm-grid-row.mm-empty-fill .mm-cell{border:0!important;background:#fff!important}
+
+/* PR469: keep Batch Register and Add Product actions visually aligned. */
+.mm-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.mm-heading-actions .mm-primary{min-height:40px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;font:inherit;font-weight:600;}
