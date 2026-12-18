@@ -1,0 +1,100 @@
+package com.dlmpharmacy.pharmacy;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.*;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+/** PR469 Excel catalogue import. Preview is read-only; import is one all-or-nothing transaction. */
+@RestController
+@RequestMapping("/api/v1/pharmacy/medicine-bulk")
+public class MedicineBulkRegistrationController {
+    private record Column(String key,String label) {}
+    private static final List<Column> COLUMNS=List.of(
+      new Column("medicineName","Product Name *"),new Column("genericName","Generic Name"),new Column("brandName","Brand Name"),
+      new Column("manufacturer","Manufacturer"),new Column("marketer","Marketer"),new Column("productCategory","Product Category *"),
+      new Column("productType","Product Type *"),new Column("categoryId","Product Class ID"),new Column("therapeuticCategory","Therapeutic Category"),
+      new Column("dosageForm","Dosage Form"),new Column("strength","Strength"),new Column("concentration","Concentration"),
+      new Column("routeOfAdministration","Route of Administration"),new Column("dosageFormDetails","Dosage Form Details"),
+      new Column("activeIngredientDetails","Active Ingredients / Composition"),new Column("packSize","Pack Description *"),
+      new Column("packagingType","Packaging Type"),new Column("packQuantity","Pack Quantity"),new Column("packQuantityUnit","Pack Quantity Unit"),
+      new Column("purchaseUnit","Purchase Unit"),new Column("baseStockUnit","Base Stock Unit *"),new Column("unitsPerPurchasePack","Units per Purchase Pack"),
+      new Column("canSellLoose","Allow Loose Sale (TRUE/FALSE)"),new Column("barcode","Barcode"),
+      new Column("hsnCode","HSN Code"),new Column("gstRate","GST Rate"),new Column("gstType","GST Treatment"),
+      new Column("drugSchedule","Drug Schedule"),new Column("prescriptionRequired","Prescription Required (TRUE/FALSE)"),
+      new Column("controlledMedicine","Controlled Medicine (TRUE/FALSE)"),new Column("drugLicenseDetails","Drug Licence Details"),
+      new Column("dpcoPriceControlled","DPCO Price Controlled (TRUE/FALSE)"),new Column("priceControlReference","Price Control Reference"),
+      new Column("priceControlEffectiveDate","Price Control Effective Date (YYYY-MM-DD)"),new Column("reorderLevel","Minimum Stock Level"),
+      new Column("maximumStockLevel","Maximum Stock Level"),new Column("reorderQuantity","Reorder Quantity"),
+      new Column("preferredSupplierId","Preferred Supplier ID"),new Column("defaultLocationCode","Default Rack / Shelf Location"),
+      new Column("storageCondition","Storage Condition"),new Column("coldChainRequired","Cold-chain Required (TRUE/FALSE)"),
+      new Column("defaultSellingPrice","Default Selling Price"),new Column("defaultDiscountPct","Default Discount (%)"),
+      new Column("material","Material"),new Column("productSize","Size / Model"),new Column("capacity","Capacity"),
+      new Column("volume","Volume"),new Column("sterile","Sterile (TRUE/FALSE)"),new Column("warranty","Warranty"),
+      new Column("description","Product Description"),new Column("notes","Internal Notes"),new Column("active","Active (TRUE/FALSE)")
+    );
+    private final JdbcTemplate db;
+    private final PharmacyMasterDataController master;
+    public MedicineBulkRegistrationController(JdbcTemplate db, PharmacyMasterDataController master){this.db=db;this.master=master;}
+
+    @GetMapping(value="/template",produces="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public ResponseEntity<byte[]> template() {
+      try(Workbook wb=new XSSFWorkbook(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
+        Sheet s=wb.createSheet("Medicine Registration"); Row h=s.createRow(0);
+        CellStyle style=wb.createCellStyle(); Font font=wb.createFont();font.setBold(true);style.setFont(font);
+        for(int i=0;i<COLUMNS.size();i++){Cell c=h.createCell(i);c.setCellValue(COLUMNS.get(i).label());c.setCellStyle(style);s.setColumnWidth(i,Math.min(60,Math.max(18,COLUMNS.get(i).label().length()+4))*256);}
+        Row guide=s.createRow(1);guide.createCell(0).setCellValue("Required fields are marked *. Leave non-applicable fields blank. No stock, batch, purchase or supplier-ledger data is created by this import.");
+        s.createFreezePane(0,1);wb.write(out);
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=Medicine-Bulk-Registration-Template.xlsx").contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(out.toByteArray());
+      }catch(Exception e){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Unable to generate medicine template",e);}
+    }
+
+    private List<Map<String,Object>> readRows(MultipartFile file){
+      if(file==null||file.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Upload a completed Excel template.");
+      if(file.getSize()>5*1024*1024)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Excel file must be 5 MB or smaller.");
+      try(InputStream in=file.getInputStream();Workbook wb=WorkbookFactory.create(in)){
+        Sheet s=wb.getSheet("Medicine Registration");if(s==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Expected sheet 'Medicine Registration' was not found.");
+        Row header=s.getRow(0);if(header==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Template header row is missing.");
+        Map<String,Integer> indexes=new HashMap<>();DataFormatter fmt=new DataFormatter();
+        for(int c=0;c<header.getLastCellNum();c++){String label=fmt.formatCellValue(header.getCell(c)).trim();for(Column col:COLUMNS)if(col.label().equals(label))indexes.put(col.key(),c);}
+        if(!indexes.keySet().containsAll(COLUMNS.stream().map(Column::key).toList()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Template columns do not match the current Medicine Master fields. Download a fresh template.");
+        List<Map<String,Object>> rows=new ArrayList<>();
+        for(int i=2;i<=s.getLastRowNum();i++){Row row=s.getRow(i);if(row==null)continue;Map<String,Object> data=new LinkedHashMap<>();boolean blank=true;
+          for(Column col:COLUMNS){String v=fmt.formatCellValue(row.getCell(indexes.get(col.key()))).trim();if(!v.isEmpty())blank=false;data.put(col.key(),v.isEmpty()?null:v);}
+          if(!blank){data.put("_row",i+1);rows.add(data);}
+        }return rows;
+      }catch(ResponseStatusException e){throw e;}catch(Exception e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unable to read Excel workbook. Use the downloaded .xlsx template.",e);}
+    }
+    private List<String> validate(Map<String,Object> r,Set<String> names){
+      List<String> errors=new ArrayList<>();String name=Objects.toString(r.get("medicineName"),"").trim();
+      for(String k:List.of("medicineName","productCategory","productType","packSize","baseStockUnit"))if(Objects.toString(r.get(k),"").isBlank())errors.add(k+" is required");
+      if(!name.isBlank()){String key=name.toLowerCase(Locale.ROOT);if(!names.add(key))errors.add("Duplicate product name within this upload");}
+      for(String k:List.of("gstRate","reorderLevel","maximumStockLevel","reorderQuantity","unitsPerPurchasePack","packQuantity","defaultSellingPrice","defaultDiscountPct")){String v=Objects.toString(r.get(k),"");if(!v.isBlank())try{if(Double.parseDouble(v)<0)errors.add(k+" cannot be negative");}catch(NumberFormatException e){errors.add(k+" must be numeric");}}
+      String date=Objects.toString(r.get("priceControlEffectiveDate"),"");if(!date.isBlank()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))errors.add("priceControlEffectiveDate must use YYYY-MM-DD");
+      if(!name.isBlank()&&db.queryForObject("SELECT COUNT(*) FROM pharmacy_medicines WHERE lower(trim(medicine_name))=lower(trim(?)) AND lower(trim(coalesce(brand_name,'')))=lower(trim(coalesce(?,''))) AND lower(trim(coalesce(manufacturer,'')))=lower(trim(coalesce(?,'')))",Long.class,name,r.get("brandName"),r.get("manufacturer"))>0)errors.add("A matching product already exists in Medicine Master");
+      return errors;
+    }
+    @PostMapping(value="/preview",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String,Object> preview(@RequestPart("file") MultipartFile file){
+      List<Map<String,Object>> rows=readRows(file);Set<String> names=new HashSet<>();List<Map<String,Object>> result=new ArrayList<>();int valid=0;
+      for(Map<String,Object> row:rows){List<String> errors=validate(row,names);row.put("errors",errors);row.put("valid",errors.isEmpty());if(errors.isEmpty())valid++;result.add(row);}
+      return Map.of("totalRows",rows.size(),"validRows",valid,"invalidRows",rows.size()-valid,"rows",result,"message","Preview only. No products have been saved.");
+    }
+    @PostMapping(value="/import",consumes=MediaType.MULTIPART_FORM_DATA_VALUE) @Transactional
+    public Map<String,Object> importRows(@RequestPart("file") MultipartFile file){
+      List<Map<String,Object>> rows=readRows(file);if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"The workbook contains no product rows.");
+      Set<String> names=new HashSet<>();List<String> errors=new ArrayList<>();
+      for(Map<String,Object> row:rows)for(String e:validate(row,names))errors.add("Row "+row.get("_row")+": "+e);
+      if(!errors.isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Import rejected; no products saved. "+String.join("; ",errors));
+      List<Long> ids=new ArrayList<>();
+      for(Map<String,Object> row:rows){row.remove("_row");row.remove("errors");row.remove("valid");Map<String,Object> saved=master.createMedicine(row);ids.add(((Number)saved.get("id")).longValue());}
+      return Map.of("createdCount",ids.size(),"medicineIds",ids,"message","All rows imported successfully in one transaction. No stock or batches were created.");
+    }
+}
