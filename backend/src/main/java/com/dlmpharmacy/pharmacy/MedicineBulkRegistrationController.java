@@ -2,8 +2,6 @@ package com.dlmpharmacy.pharmacy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import org.springframework.core.io.ClassPathResource;
 import java.util.*;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -45,17 +43,6 @@ public class MedicineBulkRegistrationController {
     private final JdbcTemplate db;
     private final PharmacyMasterDataController master;
     public MedicineBulkRegistrationController(JdbcTemplate db, PharmacyMasterDataController master){this.db=db;this.master=master;}
-
-    @GetMapping(value="/candidates",produces="text/csv")
-    public ResponseEntity<byte[]> candidates() {
-      try(InputStream in=new ClassPathResource("catalogue/pr469-handwritten-medicine-candidates.csv").getInputStream()) {
-        byte[] csv=in.readAllBytes();
-        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=PR469-Catalogue-Candidates.csv")
-          .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8")).body(csv);
-      } catch(Exception e) {
-        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Unable to load the medicine catalogue review candidates.",e);
-      }
-    }
 
     @GetMapping(value="/template",produces="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     public ResponseEntity<byte[]> template() {
