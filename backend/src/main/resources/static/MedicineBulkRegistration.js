@@ -28,7 +28,9 @@ function issueKeys(row){
  (row.errors||[]).forEach(e=>{
   const s=String(e);
   if(s.includes('Duplicate product name')||s.includes('matching product already exists'))map.add('medicineName');
-  const m=s.match(/^([A-Za-z][A-Za-z0-9]*)\s+(?:is required|must be numeric|cannot be negative|must use)/);
+  if(s.startsWith('ingredientsJson'))map.add('ingredientsJson');
+  if(s.startsWith('identifiersJson'))map.add('identifiersJson');
+  const m=s.match(/^([A-Za-z][A-Za-z0-9]*)\s+(?:is required|must be numeric|cannot be negative|must use|must be a valid)/);
   if(m)map.add(m[1]);
  });
  return map;
