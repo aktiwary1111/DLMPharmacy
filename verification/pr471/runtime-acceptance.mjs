@@ -230,13 +230,38 @@ try {
     "integrated supplier registration renders four fields per row");
   check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
     "Address Information retains its separate full-width address row");
-  check(await page.locator(".pharmacy-address-grid").evaluate(el => el.getBoundingClientRect().height > 100)
-    && await page.locator("#supplier-addressLine1").isVisible()
-    && await page.locator("#supplier-city").isVisible()
-    && await page.locator("#supplier-state").isVisible()
-    && await page.locator("#supplier-postalCode").isVisible()
-    && await page.locator("#supplier-country").isVisible(),
-    "Edit Supplier displays all five Address Information fields instead of a collapsed section");
+  const addressLayout = await page.locator(".pharmacy-address-grid").evaluate(el => {
+    const section = el.closest(".patient-section");
+    const fields = [...el.querySelectorAll(".patient-field")].map(field => {
+      const input = field.querySelector("input,select");
+      const rect = input.getBoundingClientRect();
+      const style = getComputedStyle(input);
+      return {
+        id: input.id,
+        visible: style.display !== "none" && style.visibility !== "hidden"
+          && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
+        insideSection: rect.top >= section.getBoundingClientRect().top
+          && rect.bottom <= section.getBoundingClientRect().bottom + 1,
+        top: Math.round(rect.top), bottom: Math.round(rect.bottom)
+      };
+    });
+    const sectionRect = section.getBoundingClientRect();
+    const gridRect = el.getBoundingClientRect();
+    return {
+      sectionHeight: Math.round(sectionRect.height),
+      gridHeight: Math.round(gridRect.height),
+      sectionScrollHeight: section.scrollHeight,
+      sectionClientHeight: section.clientHeight,
+      fields
+    };
+  });
+  console.log("SUPPLIER ADDRESS LAYOUT:", JSON.stringify(addressLayout));
+  check(addressLayout.fields.length === 5
+    && addressLayout.fields.every(field => field.visible && field.insideSection)
+    && addressLayout.sectionHeight >= 170
+    && addressLayout.gridHeight >= 130
+    && addressLayout.sectionScrollHeight <= addressLayout.sectionClientHeight + 1,
+    "Edit Supplier visibly renders all five Address Information inputs within the expanded section");
   await page.getByRole("button", { name: "Branch Activation" }).click();
   await page.getByText("Main Branch", { exact: true }).first().waitFor();
   check(true, "branch activation tab renders authorized branch state");
