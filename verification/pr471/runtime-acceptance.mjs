@@ -225,7 +225,9 @@ try {
   await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: /Edit/ }).first().click();
   await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
-  await page.screenshot({ path: "artifacts/pr471-supplier-registration.png", fullPage: true });
+  await page.locator(".pharmacy-address-grid").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.querySelectorAll(".pharmacy-address-grid input")].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }));
+  await page.screenshot({ path: "artifacts/pr471-supplier-registration.png", fullPage: false });
   check(await page.locator(".supplier-info-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length) === 4,
     "integrated supplier registration renders four fields per row");
   check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
