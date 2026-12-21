@@ -97,6 +97,61 @@ try {
   assert.equal(me.status(), 200);
   check((await me.json()).username === username, "browser-authenticated /auth/me returns expected identity");
 
+  const loyaltyUrl = base + "/api/v1/pharmacy/business-admin/loyalty-settings";
+  const initialLoyaltyResponse = await page.request.get(loyaltyUrl);
+  assert.equal(initialLoyaltyResponse.status(), 200, "loyalty settings API is authorized for business profile administrators");
+  const initialLoyalty = await initialLoyaltyResponse.json();
+  check(initialLoyalty.enabled === false
+    && initialLoyalty.earning_points_per_currency == null
+    && initialLoyalty.redemption_value_per_point == null
+    && initialLoyalty.maximum_redemption_percent == null,
+    "new business loyalty remains disabled with no assumed rates");
+
+  const loyaltyCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(loyaltyCsrfResponse.status(), 200);
+  const loyaltyCsrf = await loyaltyCsrfResponse.json();
+  const loyaltySave = await page.request.put(loyaltyUrl, {
+    data: {
+      enabled: true,
+      earningPointsPerCurrency: "2.5",
+      redemptionValuePerPoint: "0.10",
+      maximumRedemptionPercent: "25"
+    },
+    headers: { [loyaltyCsrf.headerName]: loyaltyCsrf.token }
+  });
+  assert.equal(loyaltySave.status(), 200, "valid loyalty rates can be saved with CSRF protection");
+  const savedLoyalty = await loyaltySave.json();
+  check(savedLoyalty.enabled === true
+    && Number(savedLoyalty.earning_points_per_currency) === 2.5
+    && Number(savedLoyalty.redemption_value_per_point) === 0.1
+    && Number(savedLoyalty.maximum_redemption_percent) === 25,
+    "business loyalty rates persist and are returned by the API");
+
+  const incompleteCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const incompleteCsrf = await incompleteCsrfResponse.json();
+  const incompleteLoyalty = await page.request.put(loyaltyUrl, {
+    data: { enabled: true, earningPointsPerCurrency: null, redemptionValuePerPoint: "0.10", maximumRedemptionPercent: "25" },
+    headers: { [incompleteCsrf.headerName]: incompleteCsrf.token }
+  });
+  check(incompleteLoyalty.status() === 400, "loyalty cannot be enabled with a missing earning rate");
+
+  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => typeof window.go === "function");
+  await page.evaluate(() => window.go("loyaltySettings"));
+  await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor();
+  check(await page.locator("#loyalty-earningPointsPerCurrency").inputValue() === "2.5",
+    "Administration loyalty settings page renders persisted business rates");
+
+  const dbLoyalty = await pool.query(
+    "SELECT enabled,earning_points_per_currency,redemption_value_per_point,maximum_redemption_percent FROM pharmacy_loyalty_settings WHERE business_id=$1",
+    [setupData.businessId]
+  );
+  check(dbLoyalty.rowCount === 1 && dbLoyalty.rows[0].enabled === true
+    && Number(dbLoyalty.rows[0].earning_points_per_currency) === 2.5
+    && Number(dbLoyalty.rows[0].redemption_value_per_point) === 0.1
+    && Number(dbLoyalty.rows[0].maximum_redemption_percent) === 25,
+    "loyalty configuration is persisted in the business-scoped PostgreSQL row");
+
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
   check(dbSetup.rows[0]?.setup_status === "CONFIGURED", "setup state persisted in PostgreSQL");
   const dbBusiness = await pool.query("SELECT id FROM businesses WHERE id=$1", [setupData.businessId]);
