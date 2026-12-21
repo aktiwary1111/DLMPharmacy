@@ -303,13 +303,18 @@ public class SupplierMasterController {
     public Map<String,Object> performance(HttpServletRequest req,@PathVariable long id) {
         authorization.requirePage(req,"SUPPLIERS"); long businessId=authorization.businessId(req); supplier(businessId,id);
         return db.queryForMap("""
-            SELECT COUNT(*) AS ledger_transactions,
-              COALESCE(SUM(debit),0) AS total_debit,
-              COALESCE(SUM(credit),0) AS total_credit,
-              COALESCE(SUM(credit-debit),0) AS current_payable_balance,
-              MAX(transaction_at) AS last_transaction_at
-            FROM pharmacy_supplier_ledger WHERE supplier_id=?
-            """,id);
+            SELECT
+              (SELECT COUNT(*) FROM pharmacy_purchase_invoices WHERE supplier_id=? AND intake_status='POSTED') AS posted_purchase_invoices,
+              (SELECT COALESCE(SUM(grand_total),0) FROM pharmacy_purchase_invoices WHERE supplier_id=? AND intake_status='POSTED') AS purchase_value,
+              (SELECT COUNT(*) FROM pharmacy_purchase_returns WHERE supplier_id=? AND status='POSTED') AS posted_purchase_returns,
+              (SELECT COALESCE(SUM(total_amount),0) FROM pharmacy_purchase_returns WHERE supplier_id=? AND status='POSTED') AS purchase_return_value,
+              (SELECT COALESCE(SUM(amount),0) FROM pharmacy_supplier_payments WHERE supplier_id=?) AS total_payments,
+              (SELECT COUNT(*) FROM pharmacy_supplier_ledger WHERE supplier_id=?) AS ledger_transactions,
+              (SELECT COALESCE(SUM(debit),0) FROM pharmacy_supplier_ledger WHERE supplier_id=?) AS total_debit,
+              (SELECT COALESCE(SUM(credit),0) FROM pharmacy_supplier_ledger WHERE supplier_id=?) AS total_credit,
+              (SELECT COALESCE(SUM(credit-debit),0) FROM pharmacy_supplier_ledger WHERE supplier_id=?) AS current_payable_balance,
+              (SELECT MAX(transaction_at) FROM pharmacy_supplier_ledger WHERE supplier_id=?) AS last_transaction_at
+            """,id,id,id,id,id,id,id,id,id,id);
     }
 
     private Map<String,Object> supplier(long businessId,long id) {
