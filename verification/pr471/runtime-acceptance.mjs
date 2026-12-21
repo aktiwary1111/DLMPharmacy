@@ -334,6 +334,11 @@ try {
     && Number(dbLoyalty.rows[0].maximum_redemption_percent) === 25,
     "loyalty configuration is persisted in the business-scoped PostgreSQL row");
 
+  await page.evaluate(() => window.go("procurement"));
+  await page.getByRole("heading", { name: "Procurement Lifecycle" }).waitFor({ timeout: 30000 });
+  check(await page.locator(".proc-tabs button").count() === 5, "Procurement Lifecycle renders five work areas");
+  await page.screenshot({ path: "artifacts/pr472-procurement.png", fullPage: false });
+
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
   check(dbSetup.rows[0]?.setup_status === "CONFIGURED", "setup state persisted in PostgreSQL");
   const dbBusiness = await pool.query("SELECT id FROM businesses WHERE id=$1", [setupData.businessId]);
