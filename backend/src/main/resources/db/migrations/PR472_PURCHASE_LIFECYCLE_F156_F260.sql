@@ -136,6 +136,42 @@ BEGIN
  END LOOP;
 END $rls$;
 
+-- Child records inherit the owning branch's visibility; schemes are business-wide.
+DO $child_rls$
+BEGIN
+ ALTER TABLE pharmacy_purchase_requisition_lines ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_purchase_requisition_lines FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_purchase_requisition_lines;
+ CREATE POLICY pr472_parent_branch ON pharmacy_purchase_requisition_lines
+  USING (EXISTS(SELECT 1 FROM pharmacy_purchase_requisitions p WHERE p.id=requisition_id))
+  WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_purchase_requisitions p WHERE p.id=requisition_id));
+ ALTER TABLE pharmacy_purchase_order_lines ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_purchase_order_lines FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_purchase_order_lines;
+ CREATE POLICY pr472_parent_branch ON pharmacy_purchase_order_lines
+  USING (EXISTS(SELECT 1 FROM pharmacy_purchase_orders p WHERE p.id=order_id))
+  WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_purchase_orders p WHERE p.id=order_id));
+ ALTER TABLE pharmacy_goods_receipt_lines ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_goods_receipt_lines FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_goods_receipt_lines;
+ CREATE POLICY pr472_parent_branch ON pharmacy_goods_receipt_lines
+  USING (EXISTS(SELECT 1 FROM pharmacy_goods_receipts p WHERE p.id=grn_id))
+  WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_goods_receipts p WHERE p.id=grn_id));
+ ALTER TABLE pharmacy_supplier_schemes ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_supplier_schemes FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_business_scope ON pharmacy_supplier_schemes;
+ CREATE POLICY pr472_business_scope ON pharmacy_supplier_schemes
+  USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT)
+  WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT);
+ ALTER TABLE pharmacy_supplier_payment_invoice_allocations ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_supplier_payment_invoice_allocations FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_supplier_payment_invoice_allocations;
+ CREATE POLICY pr472_parent_branch ON pharmacy_supplier_payment_invoice_allocations
+  USING (EXISTS(SELECT 1 FROM pharmacy_supplier_payment_vouchers p WHERE p.id=voucher_id))
+  WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_supplier_payment_vouchers p WHERE p.id=voucher_id));
+END
+$child_rls$;
+
 INSERT INTO dlm_schema_migrations(version,status)
 VALUES ('PR472_PURCHASE_LIFECYCLE_F156_F260','APPLIED')
 ON CONFLICT(version) DO NOTHING;
