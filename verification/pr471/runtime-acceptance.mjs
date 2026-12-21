@@ -136,7 +136,15 @@ try {
   check(incompleteLoyalty.status() === 400, "loyalty cannot be enabled with a missing earning rate");
 
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => typeof window.go === "function");
+  // The router is defined before its asynchronous effective-access request completes.
+  // Wait for the authenticated access profile before navigating, otherwise requireRoute
+  // correctly rejects the route while EFFECTIVE_ACCESS is still undefined.
+  await page.waitForFunction(() => typeof window.go === "function"
+    && window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+  check(await page.evaluate(() => window.DLMLoyaltySettings && typeof window.DLMLoyaltySettings.open === "function"),
+    "loyalty settings page module is loaded in the application shell");
+  check(await page.evaluate(() => window.DLMApplicationRouter.canView("BUSINESS_PROFILE")),
+    "administrator has business profile page access before loyalty navigation");
   await page.evaluate(() => window.go("loyaltySettings"));
   await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor();
   check(await page.locator("#loyalty-earningPointsPerCurrency").inputValue() === "2.5",
