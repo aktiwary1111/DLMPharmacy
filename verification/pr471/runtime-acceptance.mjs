@@ -65,10 +65,13 @@ try {
   const sessionCookies = (await page.context().cookies()).filter(c => ["JSESSIONID", "XSRF-TOKEN"].includes(c.name));
   const sessionCookie = sessionCookies.find(c => c.name === "JSESSIONID");
   check(Boolean(sessionCookie), "authenticated session cookie established");
+  // Spring Session URL-safe Base64-encodes the session identifier in JSESSIONID.
+  const persistedSessionId = Buffer.from(sessionCookie.value, "base64url").toString("utf8");
   const sessionProbe = await pool.query(
     "SELECT primary_id, session_id, principal_name, expiry_time FROM spring_session WHERE session_id=$1",
-    [sessionCookie.value]
+    [persistedSessionId]
   );
+  check(sessionProbe.rowCount === 1, "authenticated session is persisted in the shared PostgreSQL session store");
   console.log("SESSION DIAGNOSTIC:", JSON.stringify({
     cookieName: sessionCookie.name,
     cookieSecure: sessionCookie.secure,
