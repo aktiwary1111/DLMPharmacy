@@ -52,6 +52,7 @@ public class PharmacyPageAccessInterceptor implements HandlerInterceptor {
         String p = path.toLowerCase(Locale.ROOT);
         boolean read = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method);
         if (p.contains("/dashboard/summary")) return List.of("DASHBOARD");
+        if (p.contains("/business-admin/loyalty-settings")) return List.of("BUSINESS_PROFILE");
         if (p.contains("/business-admin/business")) return List.of("BUSINESS_PROFILE");
         if (p.endsWith("/profile")) return read ? List.of("BUSINESS_PROFILE", "BILLING") : List.of("BUSINESS_PROFILE");
         if (p.contains("/business-admin/gst")) return read
