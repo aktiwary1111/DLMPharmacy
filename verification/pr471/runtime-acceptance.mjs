@@ -108,11 +108,18 @@ try {
   check(dbAccess.rowCount === 1 && Number(dbAccess.rows[0].branch_id) === Number(setupData.branchId),
     "administrator branch access persisted");
 
+  // Login deliberately clears the anonymous CSRF token. Obtain a new token
+  // before testing the one-time setup guard so this assertion reaches the API.
+  const replayCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(replayCsrfResponse.status(), 200, "authenticated CSRF token refresh must succeed");
+  const replayCsrf = await replayCsrfResponse.json();
   const replay = await page.request.post(base + "/api/v1/setup/first-admin", {
     data: setupPayload,
-    headers: { [freshCsrf.headerName]: freshCsrf.token }
+    headers: { [replayCsrf.headerName]: replayCsrf.token }
   });
-  check(replay.status() === 409, "one-time setup rejects replay without creating another administrator");
+  const replayBody = await replay.text();
+  check(replay.status() === 409,
+    "one-time setup rejects replay without creating another administrator (HTTP " + replay.status() + ": " + replayBody.slice(0, 300) + ")");
 
   const logs = await pool.query("SELECT COUNT(*)::int AS count FROM audit_events WHERE action='FIRST_SUPER_ADMIN_CREATED'");
   check(logs.rows[0].count === 1, "one bootstrap audit event persisted");
