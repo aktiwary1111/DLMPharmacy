@@ -32,7 +32,7 @@ public class PharmacyAccountingController {
     @GetMapping("/accounts")
     public List<Map<String,Object>> accounts(HttpServletRequest request) {
         authorizeRead(request);
-        return db.queryForList("SELECT id,account_code,account_name,account_type,normal_balance,is_control_account,is_system_account,active FROM pharmacy_accounts WHERE active=TRUE ORDER BY account_code");
+        return db.queryForList("SELECT id,account_code,account_name,account_type,normal_balance,is_control_account,is_system_account,active FROM pharmacy_accounts WHERE active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY account_code");
     }
 
     @GetMapping("/journals")
@@ -78,7 +78,7 @@ public class PharmacyAccountingController {
             FROM pharmacy_accounts a
             LEFT JOIN pharmacy_journal_lines l ON l.account_id=a.id
             LEFT JOIN pharmacy_journal_entries j ON j.id=l.journal_id AND j.branch_id=? AND j.status IN ('POSTED','REVERSED') AND j.journal_date<=?
-            WHERE a.active=TRUE
+            WHERE a.active=TRUE AND (a.business_id IS NULL OR a.business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT)
             GROUP BY a.id ORDER BY a.account_code
             """, branch, Date.valueOf(date));
         BigDecimal debit = ZERO, credit = ZERO;
