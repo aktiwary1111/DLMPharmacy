@@ -1820,13 +1820,9 @@ CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_ledger (
   FOREIGN KEY(business_id,account_id) REFERENCES pharmacy_customer_credit_accounts(business_id,id)
 );
 ALTER TABLE pharmacy_customer_credit_accounts ADD CONSTRAINT uq_pr471_credit_account_business_id UNIQUE(business_id,id);
-ALTER TABLE pharmacy_online_orders ADD CONSTRAINT uq_pr471_online_order_business_branch_id UNIQUE(business_id,branch_id,id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_branch_business_id ON branches(business_id,id);
 ALTER TABLE pharmacy_customer_credit_ledger ADD CONSTRAINT fk_pr471_credit_ledger_branch_business FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
 ALTER TABLE pharmacy_customer_credit_ledger ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
-ALTER TABLE pharmacy_online_orders ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
-ALTER TABLE pharmacy_online_order_lines ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
-ALTER TABLE pharmacy_online_order_lines ALTER COLUMN branch_id SET DEFAULT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT;
 CREATE INDEX IF NOT EXISTS ix_pr471_customer_credit_ledger_account ON pharmacy_customer_credit_ledger(business_id,account_id,created_at,id);
 
 CREATE TABLE IF NOT EXISTS pharmacy_online_orders (
@@ -1861,6 +1857,10 @@ CREATE TABLE IF NOT EXISTS pharmacy_online_order_lines (
   FOREIGN KEY(business_id,branch_id,order_id) REFERENCES pharmacy_online_orders(business_id,branch_id,id) ON DELETE CASCADE,
   FOREIGN KEY(business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)
 );
+ALTER TABLE pharmacy_online_orders ADD CONSTRAINT uq_pr471_online_order_business_branch_id UNIQUE(business_id,branch_id,id);
+ALTER TABLE pharmacy_online_orders ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_online_order_lines ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_online_order_lines ALTER COLUMN branch_id SET DEFAULT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT;
 ALTER TABLE pharmacy_online_orders ADD CONSTRAINT fk_pr471_online_order_branch_business FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
 CREATE INDEX IF NOT EXISTS ix_pr471_online_orders_branch_status ON pharmacy_online_orders(business_id,branch_id,status,created_at DESC);
 
