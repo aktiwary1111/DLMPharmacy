@@ -16,6 +16,8 @@ DECLARE
   v_shared_price NUMERIC(14,2);
   v_visible INTEGER;
   v_rows INTEGER;
+  v_credit_account BIGINT;
+  v_online_order BIGINT;
 BEGIN
   IF (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user) THEN
     RAISE EXCEPTION 'RLS test must run as a non-superuser role without BYPASSRLS';
@@ -49,6 +51,14 @@ BEGIN
   VALUES('PR471-CUS-A','Shared Customer') RETURNING id INTO v_customer_a;
   INSERT INTO pharmacy_medicines(sku,medicine_name,default_selling_price)
   VALUES('PR471-MED-A','Shared Product',10.50) RETURNING id INTO v_medicine_a;
+  INSERT INTO pharmacy_customer_credit_accounts(business_id,customer_id,balance)
+  VALUES(v_business_a,v_customer_a,25.00) RETURNING id INTO v_credit_account;
+  INSERT INTO pharmacy_customer_credit_ledger(business_id,branch_id,account_id,transaction_type,reference_type,debit,balance_after,notes)
+  VALUES(v_business_a,v_branch_a,v_credit_account,'SALE','SALE',25.00,25.00,'PR471 credit isolation test');
+  INSERT INTO pharmacy_online_orders(business_id,branch_id,order_number,customer_id,order_source,status)
+  VALUES(v_business_a,v_branch_a,'PR471-ONLINE-A',v_customer_a,'EMPLOYEE','PLACED') RETURNING id INTO v_online_order;
+  INSERT INTO pharmacy_online_order_lines(business_id,branch_id,order_id,medicine_id,quantity,unit_price)
+  VALUES(v_business_a,v_branch_a,v_online_order,v_medicine_a,2,10.50);
 
   -- A second branch of the same business sees the same master identities.
   PERFORM set_config('dlm.active_branch_id',v_branch_b::TEXT,TRUE);
@@ -58,6 +68,12 @@ BEGIN
   IF v_visible<>1 THEN RAISE EXCEPTION 'Same-business branch cannot see shared customer'; END IF;
   SELECT default_selling_price INTO v_shared_price FROM pharmacy_medicines WHERE id=v_medicine_a;
   IF v_shared_price<>10.50 THEN RAISE EXCEPTION 'Same-business branch cannot see the shared business selling price'; END IF;
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_customer_credit_accounts WHERE id=v_credit_account AND balance=25.00;
+  IF v_visible<>1 THEN RAISE EXCEPTION 'Same-business branch cannot see the shared customer credit account'; END IF;
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_customer_credit_ledger WHERE account_id=v_credit_account;
+  IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A customer credit ledger entries'; END IF;
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_online_orders WHERE id=v_online_order;
+  IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A online orders'; END IF;
   UPDATE pharmacy_customers SET credit_balance=75.25 WHERE id=v_customer_a;
 
   -- Branch B can create its own purchase transaction against Branch A's shared supplier.
