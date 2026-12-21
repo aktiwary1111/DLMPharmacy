@@ -64,6 +64,7 @@ DECLARE
   v_rows INTEGER;
   v_credit_account BIGINT;
   v_online_order BIGINT;
+  v_loyalty_account BIGINT;
 BEGIN
   IF (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user) THEN
     RAISE EXCEPTION 'RLS test must run as a non-superuser role without BYPASSRLS';
@@ -101,6 +102,12 @@ BEGIN
   VALUES(v_business_a,v_customer_a,25.00) RETURNING id INTO v_credit_account;
   INSERT INTO pharmacy_customer_credit_ledger(business_id,branch_id,account_id,transaction_type,reference_type,debit,balance_after,notes)
   VALUES(v_business_a,v_branch_a,v_credit_account,'SALE','SALE',25.00,25.00,'PR471 credit isolation test');
+  INSERT INTO pharmacy_loyalty_settings(business_id,enabled,earning_points_per_currency,redemption_value_per_point,maximum_redemption_percent)
+  VALUES(v_business_a,FALSE,NULL,NULL,NULL);
+  INSERT INTO pharmacy_customer_loyalty_accounts(business_id,customer_id,points_balance)
+  VALUES(v_business_a,v_customer_a,40) RETURNING id INTO v_loyalty_account;
+  INSERT INTO pharmacy_customer_loyalty_ledger(business_id,branch_id,account_id,transaction_type,reference_type,reference_id,points_delta,balance_after)
+  VALUES(v_business_a,v_branch_a,v_loyalty_account,'EARN','SALE',47101,40,40);
   INSERT INTO pharmacy_online_orders(business_id,branch_id,order_number,customer_id,order_source,status)
   VALUES(v_business_a,v_branch_a,'PR471-ONLINE-A',v_customer_a,'EMPLOYEE','PLACED') RETURNING id INTO v_online_order;
   INSERT INTO pharmacy_online_order_lines(business_id,branch_id,order_id,medicine_id,quantity,unit_price)
@@ -120,6 +127,10 @@ BEGIN
   IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A customer credit ledger entries'; END IF;
   SELECT COUNT(*) INTO v_visible FROM pharmacy_online_orders WHERE id=v_online_order;
   IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A online orders'; END IF;
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_customer_loyalty_accounts WHERE id=v_loyalty_account AND points_balance=40;
+  IF v_visible<>1 THEN RAISE EXCEPTION 'Same-business branch cannot see shared loyalty account'; END IF;
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_customer_loyalty_ledger WHERE account_id=v_loyalty_account;
+  IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A loyalty ledger entries'; END IF;
   UPDATE pharmacy_customer_credit_accounts SET balance=75.25 WHERE id=v_credit_account;
 
   -- Branch B can create its own purchase transaction against Branch A's shared supplier.
@@ -146,6 +157,10 @@ BEGIN
   PERFORM set_config('dlm.active_branch_can_operate','true',TRUE);
   INSERT INTO pharmacy_suppliers(supplier_code,supplier_name)
   VALUES('PR471-SUP-B','Other Business Supplier') RETURNING id INTO v_supplier_b;
+
+  -- A different business cannot see or reference this business' loyalty account.
+  SELECT COUNT(*) INTO v_visible FROM pharmacy_customer_loyalty_accounts WHERE id=v_loyalty_account;
+  IF v_visible<>0 THEN RAISE EXCEPTION 'Cross-business loyalty account visibility was not isolated'; END IF;
 
   -- Same-business purchase cannot reference a supplier owned by another business.
   PERFORM set_config('dlm.active_business_id',v_business_a::TEXT,TRUE);
