@@ -119,7 +119,7 @@ BEGIN
   IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A customer credit ledger entries'; END IF;
   SELECT COUNT(*) INTO v_visible FROM pharmacy_online_orders WHERE id=v_online_order;
   IF v_visible<>0 THEN RAISE EXCEPTION 'Branch B can see Branch A online orders'; END IF;
-  UPDATE pharmacy_customers SET credit_balance=75.25 WHERE id=v_customer_a;
+  UPDATE pharmacy_customer_credit_accounts SET balance=75.25 WHERE id=v_credit_account;
 
   -- Branch B can create its own purchase transaction against Branch A's shared supplier.
   INSERT INTO pharmacy_purchase_invoices(supplier_id,supplier_invoice_number,invoice_date)
@@ -127,7 +127,7 @@ BEGIN
 
   -- Operational records remain isolated by branch.
   PERFORM set_config('dlm.active_branch_id',v_branch_a::TEXT,TRUE);
-  SELECT credit_balance INTO v_shared_credit FROM pharmacy_customers WHERE id=v_customer_a;
+  SELECT balance INTO v_shared_credit FROM pharmacy_customer_credit_accounts WHERE id=v_credit_account;
   IF v_shared_credit<>75.25 THEN RAISE EXCEPTION 'Customer credit identity is not shared across branches'; END IF;
   SELECT COUNT(*) INTO v_visible FROM pharmacy_purchase_invoices
   WHERE supplier_invoice_number='PR471-BRANCH-B-INVOICE';
