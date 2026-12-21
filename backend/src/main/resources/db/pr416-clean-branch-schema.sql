@@ -1773,6 +1773,11 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['pharmacy_categories','pharmacy_customer_categories','pharmacy_accounts','pharmacy_profile'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_select ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_insert ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_update ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_delete ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_active_branch_only ON %I',t);
     EXECUTE format('DROP POLICY IF EXISTS pr471_support_select ON %I',t);
     EXECUTE format('DROP POLICY IF EXISTS pr471_support_insert ON %I',t);
     EXECUTE format('DROP POLICY IF EXISTS pr471_support_update ON %I',t);
