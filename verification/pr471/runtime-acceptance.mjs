@@ -221,8 +221,8 @@ try {
 
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
-  await page.evaluate(() => window.go("suppliers"));
-  await page.getByRole("heading", { name: "Suppliers" }).waitFor();
+  await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
+  await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: /Edit/ }).first().click();
   await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
   await page.screenshot({ path: "artifacts/pr471-supplier-registration.png", fullPage: true });
