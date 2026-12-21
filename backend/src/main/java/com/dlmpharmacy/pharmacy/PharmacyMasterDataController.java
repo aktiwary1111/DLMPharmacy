@@ -31,7 +31,9 @@ public class PharmacyMasterDataController {
     public PharmacyMasterDataController(JdbcTemplate db) { this.db = db; }
 
     @GetMapping("/profile") public Map<String,Object> profile() {
-        return db.queryForMap("SELECT * FROM pharmacy_profile WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
+        List<Map<String,Object>> rows=db.queryForList("SELECT * FROM pharmacy_profile WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
+        if(!rows.isEmpty()) return rows.get(0);
+        return db.queryForMap("SELECT id,b.name AS pharmacy_name,b.legal_name,b.phone,b.email,b.address_line1,b.city,b.state,b.postal_code,NULL::VARCHAR AS gstin,NULL::VARCHAR AS drug_license_number FROM businesses b WHERE b.id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
     }
     @PutMapping("/profile") @Transactional public Map<String,Object> updateProfile(@RequestBody Map<String,Object> r) {
         db.update("INSERT INTO pharmacy_profile(business_id,pharmacy_name,legal_name,gstin,drug_license_number,phone,email,address_line1,city,state,postal_code) VALUES(NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(business_id) WHERE business_id IS NOT NULL DO UPDATE SET pharmacy_name=EXCLUDED.pharmacy_name,legal_name=EXCLUDED.legal_name,gstin=EXCLUDED.gstin,drug_license_number=EXCLUDED.drug_license_number,phone=EXCLUDED.phone,email=EXCLUDED.email,address_line1=EXCLUDED.address_line1,city=EXCLUDED.city,state=EXCLUDED.state,postal_code=EXCLUDED.postal_code,updated_at=CURRENT_TIMESTAMP",
@@ -392,7 +394,7 @@ public class PharmacyMasterDataController {
             Object[] args=value(r,"email")!=null&&!value(r,"email").isBlank()?new Object[]{id,customerPhone,normalizedName,value(r,"email")}:new Object[]{id,customerPhone,normalizedName};
             if(exists(duplicateSql,args)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Duplicate Customer: Full Name, Mobile Number"+(value(r,"email")!=null&&!value(r,"email").isBlank()?" and Email":"")+" already match another active customer. Change the matching field values and try again.");
         }
-        String category=defaultValue(r,"categoryCode","RETAIL"); Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE",category);
+        String category=defaultValue(r,"categoryCode","RETAIL"); Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY (business_id IS NOT NULL) DESC LIMIT 1",category);
         BigDecimal discount=decimal(r.get("discountPct")),min=(BigDecimal)policy.get("min_discount_pct"),max=(BigDecimal)policy.get("max_discount_pct");
         if(discount.compareTo(min)<0||discount.compareTo(max)>0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Discount is outside the configured range for this customer category");
         db.update("UPDATE pharmacy_customers SET customer_name=?,phone=?,email=?,date_of_birth=?,gender=?,age=?,blood_group=?,address_line1=?,city=?,state=?,postal_code=?,middle_name=?,salutation=?,alternate_phone=?,country=?,category_code=?,discount_pct=?,gstin=?,pan=?,business_name=?,customer_type=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
