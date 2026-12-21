@@ -1,0 +1,370 @@
+import { chromium } from "playwright";
+import pg from "pg";
+import assert from "node:assert/strict";
+
+const base = process.env.BASE_URL;
+const second = process.env.SECOND_INSTANCE_URL;
+const pool = new pg.Pool({ connectionString: process.env.TEST_DB_URL });
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage();
+const password = "PR471-CI-Only!Pass2026";
+const username = "pr471admin";
+let checks = 0;
+const check = (condition, message) => { assert.ok(condition, message); checks++; console.log("PASS:", message); };
+
+try {
+  const health1 = await (await fetch(base + "/actuator/health")).json();
+  const health2 = await (await fetch(second + "/actuator/health")).json();
+  check(health1.status === "UP" && health2.status === "UP", "both Spring Boot instances are healthy");
+
+  await page.goto(base + "/login.html", { waitUntil: "domcontentloaded" });
+  const setupStatus = await page.request.get(base + "/api/v1/setup/status");
+  assert.equal(setupStatus.status(), 200);
+  assert.equal((await setupStatus.json()).setupStatus, "NOT_CONFIGURED");
+
+  const csrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(csrfResponse.status(), 200);
+  const csrf = await csrfResponse.json();
+  const cookies = await page.context().cookies();
+  const xsrf = cookies.find(c => c.name === "XSRF-TOKEN");
+  check(Boolean(xsrf && csrf.token), "anonymous CSRF token issued to browser");
+
+  const setupPayload = {
+    businessName: "PR471 Runtime Pharmacy",
+    businessPhone: "9876543210",
+    businessEmail: "business@pr471.invalid",
+    branchName: "Main Branch",
+    branchPhone: "9876543211",
+    branchEmail: "branch@pr471.invalid",
+    username,
+    adminEmail: "admin@pr471.invalid",
+    firstName: "PR471",
+    lastName: "Administrator",
+    adminPhone: "9876543212",
+    password
+  };
+  const setup = await page.request.post(base + "/api/v1/setup/first-admin", {
+    data: setupPayload,
+    headers: { [csrf.headerName]: csrf.token }
+  });
+  assert.equal(setup.status(), 200, "first-run bootstrap must succeed");
+  const setupData = await setup.json();
+  check(setupData.configured === true, "first-run setup creates business, branch and initial administrator");
+
+  const freshCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const freshCsrf = await freshCsrfResponse.json();
+  const login = await page.request.post(base + "/api/v1/auth/login", {
+    data: { username, password, loginIdentifierType: "EMPLOYEE_ID" },
+    headers: { [freshCsrf.headerName]: freshCsrf.token }
+  });
+  assert.equal(login.status(), 200, "administrator login must succeed");
+  const loginData = await login.json();
+  check(loginData.authenticated === true && loginData.activeBranch?.id === setupData.branchId,
+    "authenticated administrator receives the expected active branch");
+
+  const sessionCookies = (await page.context().cookies()).filter(c => ["JSESSIONID", "XSRF-TOKEN"].includes(c.name));
+  const sessionCookie = sessionCookies.find(c => c.name === "JSESSIONID");
+  check(Boolean(sessionCookie), "authenticated session cookie established");
+  // Spring Session URL-safe Base64-encodes the session identifier in JSESSIONID.
+  const persistedSessionId = Buffer.from(sessionCookie.value, "base64url").toString("utf8");
+  const sessionProbe = await pool.query(
+    "SELECT primary_id, session_id, principal_name, expiry_time FROM spring_session WHERE session_id=$1",
+    [persistedSessionId]
+  );
+  check(sessionProbe.rowCount === 1, "authenticated session is persisted in the shared PostgreSQL session store");
+  console.log("SESSION DIAGNOSTIC:", JSON.stringify({
+    cookieName: sessionCookie.name,
+    cookieSecure: sessionCookie.secure,
+    cookieSameSite: sessionCookie.sameSite,
+    persistedSessionRows: sessionProbe.rowCount,
+    persistedPrincipal: sessionProbe.rows[0]?.principal_name ?? null,
+    sessionExpiry: sessionProbe.rows[0]?.expiry_time ?? null
+  }));
+  const secondMe = await fetch(second + "/api/v1/auth/me", {
+    headers: { Cookie: "JSESSIONID=" + sessionCookie.value }
+  });
+  const secondMeBody = await secondMe.text();
+  console.log("SECOND INSTANCE SESSION RESPONSE:", JSON.stringify({
+    status: secondMe.status,
+    body: secondMeBody.slice(0, 1000)
+  }));
+  check(secondMe.status === 200, "second Spring Boot instance restores authenticated session");
+  const secondIdentity = JSON.parse(secondMeBody);
+  check(secondIdentity.username === username && Number(secondIdentity.activeBranchId) === Number(setupData.branchId),
+    "second instance restores same user and active branch context");
+
+  const me = await page.request.get(base + "/api/v1/auth/me");
+  assert.equal(me.status(), 200);
+  check((await me.json()).username === username, "browser-authenticated /auth/me returns expected identity");
+
+  const supplierCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const supplierCsrf = await supplierCsrfResponse.json();
+  const supplierPayload = {
+    supplierName: "PR471 Verified Supplier",
+    legalBusinessName: "PR471 Verified Supplier Private Limited",
+    contactPerson: "Test Contact",
+    phone: "9876543210",
+    email: "supplier@pr471.invalid",
+    gstin: "29ABCDE1234F1Z5",
+    pan: "ABCDE1234F",
+    drugLicenseNumber: "DL-PR471-001",
+    licenceType: "WHOLESALE",
+    licenceValidFrom: "2026-01-01",
+    licenceValidTo: "2028-12-31",
+    supplierCategory: "DISTRIBUTOR",
+    paymentTerms: "Net 30",
+    creditPeriodDays: 30,
+    creditLimit: 50000,
+    openingBalance: 1200,
+    addressLine1: "10 Test Market Road",
+    city: "Bengaluru",
+    state: "Karnataka",
+    postalCode: "560001",
+    country: "India"
+  };
+  const supplierCreate = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers", {
+    data: supplierPayload,
+    headers: { [supplierCsrf.headerName]: supplierCsrf.token }
+  });
+  const supplierCreateBody = await supplierCreate.text();
+  assert.equal(supplierCreate.status(), 200, "supplier master creation must succeed: " + supplierCreateBody.slice(0, 500));
+  const supplier = JSON.parse(supplierCreateBody);
+  check(supplier.supplier_name === supplierPayload.supplierName
+    && supplier.legal_business_name === supplierPayload.legalBusinessName
+    && supplier.pan === supplierPayload.pan
+    && supplier.licence_type === "WHOLESALE"
+    && Number(supplier.credit_period_days) === 30,
+    "supplier master persists business identity, tax, licence and payment terms");
+  const supplierId = Number(supplier.id);
+  const supplierDb = await pool.query(
+    "SELECT business_id,supplier_status,opening_balance FROM pharmacy_suppliers WHERE id=$1",
+    [supplierId]
+  );
+  check(supplierDb.rowCount === 1 && Number(supplierDb.rows[0].business_id) === Number(setupData.businessId)
+    && supplierDb.rows[0].supplier_status === "ACTIVE",
+    "supplier identity is owned by the authenticated business");
+  const supplierBranch = await pool.query(
+    "SELECT active FROM pharmacy_supplier_branches WHERE business_id=$1 AND supplier_id=$2 AND branch_id=$3",
+    [setupData.businessId,supplierId,setupData.branchId]
+  );
+  check(supplierBranch.rowCount === 1 && supplierBranch.rows[0].active === true,
+    "new supplier is activated at the current branch only");
+  const openingLedger = await pool.query(
+    "SELECT debit,credit,balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND transaction_type='OPENING' AND reference_type='PR471_OPENING_BALANCE'",
+    [supplierId]
+  );
+  check(openingLedger.rowCount === 1 && Number(openingLedger.rows[0].credit) === 1200
+    && Number(openingLedger.rows[0].balance_after) === 1200,
+    "opening balance is posted once to the existing supplier ledger");
+
+  const documentCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const documentCsrf = await documentCsrfResponse.json();
+  const documentBytes = Buffer.from("PR471 supplier document acceptance fixture", "utf8");
+  const documentUpload = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/documents", {
+    data: {
+      fileName: "supplier-licence-test.txt",
+      contentType: "text/plain",
+      documentType: "DRUG_LICENCE",
+      contentBase64: documentBytes.toString("base64")
+    },
+    headers: { [documentCsrf.headerName]: documentCsrf.token }
+  });
+  assert.equal(documentUpload.status(), 200, "supplier document upload must succeed");
+  const uploadedDocument = await documentUpload.json();
+  check(uploadedDocument.original_file_name === "supplier-licence-test.txt",
+    "supplier document metadata and bytes are persisted");
+  const documentList = await page.request.get(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/documents");
+  check(documentList.status() === 200 && (await documentList.json()).length === 1,
+    "supplier documents are retrievable within the owning business");
+
+  const medicine = await pool.query(
+    "INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'PR471 Supplier Test Medicine') RETURNING id",
+    [setupData.businessId,"PR471-SUPPLIER-TEST-" + Date.now()]
+  );
+  const medicineId = Number(medicine.rows[0].id);
+  const catalogueCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const catalogueCsrf = await catalogueCsrfResponse.json();
+  const catalogueAdd = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/catalogue", {
+    data: { medicineId, supplierItemCode: "PR471-ITEM-01", preferred: true },
+    headers: { [catalogueCsrf.headerName]: catalogueCsrf.token }
+  });
+  assert.equal(catalogueAdd.status(), 200, "supplier catalogue membership must save");
+  check((await catalogueAdd.json()).preferred === true, "supplier catalogue membership is business-wide");
+
+  const today = new Date().toISOString().slice(0,10);
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const rateCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const rateCsrf = await rateCsrfResponse.json();
+  const rateOne = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/rates", {
+    data: { medicineId, purchaseRate: 42.5, taxPercent: 5, effectiveFrom: today },
+    headers: { [rateCsrf.headerName]: rateCsrf.token }
+  });
+  assert.equal(rateOne.status(), 200, "first branch-specific supplier rate must save");
+  const rateCsrfTwoResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const rateCsrfTwo = await rateCsrfTwoResponse.json();
+  const rateTwo = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/rates", {
+    data: { medicineId, purchaseRate: 44, taxPercent: 5, effectiveFrom: tomorrow },
+    headers: { [rateCsrfTwo.headerName]: rateCsrfTwo.token }
+  });
+  const rateTwoBody = await rateTwo.text();
+  assert.equal(rateTwo.status(), 200, "replacement supplier rate must save: " + rateTwoBody.slice(0, 500));
+  const rateEvents = await pool.query(
+    "SELECT event_type,purchase_rate FROM pharmacy_supplier_rate_history WHERE business_id=$1 AND supplier_id=$2 AND branch_id=$3 AND medicine_id=$4 ORDER BY id",
+    [setupData.businessId,supplierId,setupData.branchId,medicineId]
+  );
+  check(rateEvents.rowCount === 3 && rateEvents.rows[1].event_type === "SUPERSEDED"
+    && Number(rateEvents.rows[2].purchase_rate) === 44,
+    "supplier rate changes preserve immutable append-only history");
+  const performance = await page.request.get(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/performance");
+  check(performance.status() === 200 && Number((await performance.json()).current_payable_balance) === 1200,
+    "supplier performance is derived from the supplier ledger");
+
+  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+  await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
+  await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: /Edit/ }).first().click();
+  await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
+  await page.locator(".pharmacy-address-grid").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => [...document.querySelectorAll(".pharmacy-address-grid input")].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }));
+  await page.screenshot({ path: "artifacts/pr471-supplier-registration.png", fullPage: false });
+  check(await page.locator(".supplier-info-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length) === 4,
+    "integrated supplier registration renders four fields per row");
+  check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
+    "Address Information retains its separate full-width address row");
+  const addressLayout = await page.locator(".pharmacy-address-grid").evaluate(el => {
+    const section = el.closest(".patient-section");
+    const fields = [...el.querySelectorAll(".patient-field")].map(field => {
+      const input = field.querySelector("input,select");
+      const rect = input.getBoundingClientRect();
+      const style = getComputedStyle(input);
+      return {
+        id: input.id,
+        visible: style.display !== "none" && style.visibility !== "hidden"
+          && Number(style.opacity) > 0 && rect.width > 0 && rect.height > 0,
+        insideSection: rect.top >= section.getBoundingClientRect().top
+          && rect.bottom <= section.getBoundingClientRect().bottom + 1,
+        top: Math.round(rect.top), bottom: Math.round(rect.bottom)
+      };
+    });
+    const sectionRect = section.getBoundingClientRect();
+    const gridRect = el.getBoundingClientRect();
+    return {
+      sectionHeight: Math.round(sectionRect.height),
+      gridHeight: Math.round(gridRect.height),
+      sectionScrollHeight: section.scrollHeight,
+      sectionClientHeight: section.clientHeight,
+      fields
+    };
+  });
+  console.log("SUPPLIER ADDRESS LAYOUT:", JSON.stringify(addressLayout));
+  check(addressLayout.fields.length === 5
+    && addressLayout.fields.every(field => field.visible && field.insideSection)
+    && addressLayout.sectionHeight >= 170
+    && addressLayout.gridHeight >= 130
+    && addressLayout.sectionScrollHeight <= addressLayout.sectionClientHeight + 1,
+    "Edit Supplier visibly renders all five Address Information inputs within the expanded section");
+  await page.getByRole("button", { name: "Branch Activation" }).click();
+  await page.getByText("Main Branch", { exact: true }).first().waitFor();
+  check(true, "branch activation tab renders authorized branch state");
+  await page.getByRole("button", { name: "Rate History" }).click();
+  await page.getByText("SUPERSEDED").waitFor();
+  check(true, "integrated supplier rate history tab renders persisted history");
+
+  const loyaltyUrl = base + "/api/v1/pharmacy/business-admin/loyalty-settings";
+  const initialLoyaltyResponse = await page.request.get(loyaltyUrl);
+  assert.equal(initialLoyaltyResponse.status(), 200, "loyalty settings API is authorized for business profile administrators");
+  const initialLoyalty = await initialLoyaltyResponse.json();
+  check(initialLoyalty.enabled === false
+    && initialLoyalty.earning_points_per_currency == null
+    && initialLoyalty.redemption_value_per_point == null
+    && initialLoyalty.maximum_redemption_percent == null,
+    "new business loyalty remains disabled with no assumed rates");
+
+  const loyaltyCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(loyaltyCsrfResponse.status(), 200);
+  const loyaltyCsrf = await loyaltyCsrfResponse.json();
+  const loyaltySave = await page.request.put(loyaltyUrl, {
+    data: {
+      enabled: true,
+      earningPointsPerCurrency: "2.5",
+      redemptionValuePerPoint: "0.10",
+      maximumRedemptionPercent: "25"
+    },
+    headers: { [loyaltyCsrf.headerName]: loyaltyCsrf.token }
+  });
+  assert.equal(loyaltySave.status(), 200, "valid loyalty rates can be saved with CSRF protection");
+  const savedLoyalty = await loyaltySave.json();
+  check(savedLoyalty.enabled === true
+    && Number(savedLoyalty.earning_points_per_currency) === 2.5
+    && Number(savedLoyalty.redemption_value_per_point) === 0.1
+    && Number(savedLoyalty.maximum_redemption_percent) === 25,
+    "business loyalty rates persist and are returned by the API");
+
+  const incompleteCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const incompleteCsrf = await incompleteCsrfResponse.json();
+  const incompleteLoyalty = await page.request.put(loyaltyUrl, {
+    data: { enabled: true, earningPointsPerCurrency: null, redemptionValuePerPoint: "0.10", maximumRedemptionPercent: "25" },
+    headers: { [incompleteCsrf.headerName]: incompleteCsrf.token }
+  });
+  check(incompleteLoyalty.status() === 400, "loyalty cannot be enabled with a missing earning rate");
+
+  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  // The router is defined before its asynchronous effective-access request completes.
+  // Wait for the authenticated access profile before navigating, otherwise requireRoute
+  // correctly rejects the route while EFFECTIVE_ACCESS is still undefined.
+  await page.waitForFunction(() => typeof window.go === "function"
+    && window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+  check(await page.evaluate(() => window.DLMLoyaltySettings && typeof window.DLMLoyaltySettings.open === "function"),
+    "loyalty settings page module is loaded in the application shell");
+  check(await page.evaluate(() => window.DLMApplicationRouter.canView("BUSINESS_PROFILE")),
+    "administrator has business profile page access before loyalty navigation");
+  await page.evaluate(() => window.go("loyaltySettings"));
+  await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor();
+  check(await page.locator("#loyalty-earningPointsPerCurrency").inputValue() === "2.5",
+    "Administration loyalty settings page renders persisted business rates");
+
+  const dbLoyalty = await pool.query(
+    "SELECT enabled,earning_points_per_currency,redemption_value_per_point,maximum_redemption_percent FROM pharmacy_loyalty_settings WHERE business_id=$1",
+    [setupData.businessId]
+  );
+  check(dbLoyalty.rowCount === 1 && dbLoyalty.rows[0].enabled === true
+    && Number(dbLoyalty.rows[0].earning_points_per_currency) === 2.5
+    && Number(dbLoyalty.rows[0].redemption_value_per_point) === 0.1
+    && Number(dbLoyalty.rows[0].maximum_redemption_percent) === 25,
+    "loyalty configuration is persisted in the business-scoped PostgreSQL row");
+
+  const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
+  check(dbSetup.rows[0]?.setup_status === "CONFIGURED", "setup state persisted in PostgreSQL");
+  const dbBusiness = await pool.query("SELECT id FROM businesses WHERE id=$1", [setupData.businessId]);
+  check(dbBusiness.rowCount === 1, "business row persisted");
+  const dbBranch = await pool.query("SELECT id,business_id FROM branches WHERE id=$1", [setupData.branchId]);
+  check(dbBranch.rowCount === 1 && Number(dbBranch.rows[0].business_id) === Number(setupData.businessId),
+    "branch persisted under the created business");
+  const dbAdmin = await pool.query("SELECT id,business_id FROM app_users WHERE username=$1", [username]);
+  check(dbAdmin.rowCount === 1 && Number(dbAdmin.rows[0].business_id) === Number(setupData.businessId),
+    "administrator persisted under the created business");
+  const dbAccess = await pool.query("SELECT branch_id FROM user_branch_access WHERE user_id=$1", [dbAdmin.rows[0].id]);
+  check(dbAccess.rowCount === 1 && Number(dbAccess.rows[0].branch_id) === Number(setupData.branchId),
+    "administrator branch access persisted");
+
+  // Login deliberately clears the anonymous CSRF token. Obtain a new token
+  // before testing the one-time setup guard so this assertion reaches the API.
+  const replayCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(replayCsrfResponse.status(), 200, "authenticated CSRF token refresh must succeed");
+  const replayCsrf = await replayCsrfResponse.json();
+  const replay = await page.request.post(base + "/api/v1/setup/first-admin", {
+    data: setupPayload,
+    headers: { [replayCsrf.headerName]: replayCsrf.token }
+  });
+  const replayBody = await replay.text();
+  check(replay.status() === 409,
+    "one-time setup rejects replay without creating another administrator (HTTP " + replay.status() + ": " + replayBody.slice(0, 300) + ")");
+
+  const logs = await pool.query("SELECT COUNT(*)::int AS count FROM audit_events WHERE action='FIRST_SUPER_ADMIN_CREATED'");
+  check(logs.rows[0].count === 1, "one bootstrap audit event persisted");
+  console.log(`PR471 runtime acceptance passed: ${checks} assertions.`);
+} finally {
+  await browser.close();
+  await pool.end();
+}

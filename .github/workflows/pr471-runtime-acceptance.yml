@@ -1,0 +1,165 @@
+name: PR471 Runtime and Browser Acceptance
+
+on:
+  push:
+    branches: [PR471-supplier-master-F134-F155]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr471-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-postgres-browser:
+    name: PR471 isolated PostgreSQL, two-instance auth and API acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dlm_pr471_runtime
+          POSTGRES_USER: pr471_test
+          POSTGRES_PASSWORD: pr471_test_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr471_test -d dlm_pr471_runtime"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pr471_runtime
+      DB_USERNAME: pr471_test
+      DB_PASSWORD: pr471_test_only_password
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_FLYWAY_ENABLED: "false"
+      DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
+      DLM_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://127.0.0.1:8081
+      DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
+      DLM_TRUSTED_PROXY_PATTERN: 127\\.0\\.0\\.1
+      DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
+      DLM_BILL_EMAIL_SMTP_PORT: "1025"
+      DLM_BILL_EMAIL_SENDER: pr471-ci@example.invalid
+      DLM_BILL_EMAIL_SMTP_PASSWORD: pr471-ci-only-password
+      DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
+      DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+      SERVER_SERVLET_SESSION_COOKIE_HTTP_ONLY: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: strict
+      SERVER_PORT: "8081"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build the actual PR471 clean-install schema
+        env:
+          PGPASSWORD: pr471_test_only_password
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("backend/src/main/resources/db/pr416-clean-branch-schema.sql").read_text(encoding="utf-8")
+          Path("/tmp/pr471-bootstrap.sql").write_text(source.replace("@@", ";\n"), encoding="utf-8")
+          PY
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f /tmp/pr471-bootstrap.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
+          # The clean PR416 baseline intentionally excludes additive PR468/PR470
+          # catalogue upgrades. Apply their approved additive migrations in order
+          # to this disposable CI database before starting the current application.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr471/assert-supplier-master-migration.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
+          # Recreate the least-privileged application role expected by the RLS
+          # isolation test. The disposable CI bootstrap account owns the schema;
+          # this role does not own tables and cannot bypass row-level security.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dlmclinicflow_pr17_app') THEN
+              CREATE ROLE dlmclinicflow_pr17_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;
+          SQL
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 <<'SQL'
+          DO $pr471_release_assertions$
+          BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_customers' AND column_name='credit_balance') THEN
+              RAISE EXCEPTION 'PR471 credit consolidation incomplete: legacy pharmacy_customers.credit_balance column still exists';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='pharmacy_customer_loyalty_accounts') THEN
+              RAISE EXCEPTION 'PR471 loyalty foundation missing: pharmacy_customer_loyalty_accounts was not created';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='pharmacy_loyalty_settings') THEN
+              RAISE EXCEPTION 'PR471 loyalty settings table was not created';
+            END IF;
+          END
+          $pr471_release_assertions$;
+          SQL
+      - name: Build backend and run automated tests
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
+      - name: Install Chromium and database test dependencies
+        run: |
+          npm install --no-save playwright@1.56.1 pg@8.16.3
+          npx playwright install --with-deps chromium
+      - name: Start two real Spring Boot instances
+        run: |
+          nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr471-app1.log 2>&1 &
+          echo $! > /tmp/pr471-app1.pid
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null || { tail -n 250 /tmp/pr471-app1.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr471-app2.log 2>&1 &
+          echo $! > /tmp/pr471-app2.pid
+          for i in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null && exit 0
+            sleep 2
+          done
+          tail -n 250 /tmp/pr471-app2.log
+          exit 1
+      - name: Run authenticated browser, cross-instance session and persisted-data checks
+        env:
+          BASE_URL: http://127.0.0.1:8081
+          SECOND_INSTANCE_URL: http://127.0.0.1:8082
+          TEST_DB_URL: postgres://pr471_test:pr471_test_only_password@127.0.0.1:5432/dlm_pr471_runtime
+        run: |
+          mkdir -p artifacts
+          node verification/pr471/runtime-acceptance.mjs
+      - name: Upload integrated Supplier Registration Chromium preview
+        if: always() && hashFiles('artifacts/pr471-supplier-registration.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr471-supplier-registration-chromium-preview
+          path: artifacts/pr471-supplier-registration.png
+          if-no-files-found: error
+      - name: Print both application logs on failure
+        if: failure()
+        run: |
+          tail -n 400 /tmp/pr471-app1.log || true
+          tail -n 400 /tmp/pr471-app2.log || true

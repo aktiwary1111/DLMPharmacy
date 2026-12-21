@@ -1,0 +1,78 @@
+name: PR471 Business and Branch Foundation
+
+on:
+  push:
+    branches: [PR471-supplier-master-F134-F155]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr471-business-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-bootstrap-and-rls:
+    name: Fresh bootstrap, business ownership and branch RLS
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dlm_pr471_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dlm_pr471_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Convert Spring SQL initializer separator for psql
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("backend/src/main/resources/db/pr416-clean-branch-schema.sql").read_text(encoding="utf-8")
+          Path("/tmp/pr471-bootstrap.sql").write_text(source.replace("@@", ";\n"), encoding="utf-8")
+          PY
+      - name: Apply the actual fresh-install bootstrap schema
+        run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f /tmp/pr471-bootstrap.sql
+      - name: Verify fresh schema ownership and security contracts
+        run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
+      - name: Apply approved PR468, PR470 and PR471 migrations to disposable database
+        run: |
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f verification/pr471/assert-supplier-master-migration.sql
+      - name: Create least-privileged non-owner application test role
+        run: |
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "CREATE ROLE dlmclinicflow_pr17_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;"
+      - name: Verify same-business shared masters, cross-business isolation and branch transaction RLS
+        run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
+
+  backend-maven:
+    name: Backend Maven verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Run backend verification
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify

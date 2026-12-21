@@ -56,7 +56,7 @@ public class BranchDatabaseContextFilter extends OncePerRequestFilter {
         try {
             transaction.executeWithoutResult(status -> {
                 List<Map<String, Object>> grants = db.queryForList("""
-                    SELECT uba.can_view,uba.can_operate
+                    SELECT uba.can_view,uba.can_operate,b.business_id
                     FROM user_branch_access uba
                     JOIN branches b ON b.id=uba.branch_id AND b.active=TRUE
                     JOIN app_users u ON u.id=uba.user_id AND u.business_id=b.business_id
@@ -66,6 +66,8 @@ public class BranchDatabaseContextFilter extends OncePerRequestFilter {
                     throw new InvalidActiveBranchException();
                 }
                 boolean canOperate = Boolean.TRUE.equals(grants.get(0).get("can_operate"));
+                db.queryForObject("SELECT set_config('dlm.active_business_id', ?, TRUE)", String.class,
+                    grants.get(0).get("business_id").toString());
                 db.queryForObject("SELECT set_config('dlm.active_branch_id', ?, TRUE)", String.class,
                     Long.toString(number.longValue()));
                 db.queryForObject("SELECT set_config('dlm.active_branch_can_view', 'true', TRUE)", String.class);

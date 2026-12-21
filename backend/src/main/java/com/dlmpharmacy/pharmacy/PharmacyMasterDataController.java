@@ -31,10 +31,12 @@ public class PharmacyMasterDataController {
     public PharmacyMasterDataController(JdbcTemplate db) { this.db = db; }
 
     @GetMapping("/profile") public Map<String,Object> profile() {
-        return db.queryForMap("SELECT * FROM pharmacy_profile WHERE id=1");
+        List<Map<String,Object>> rows=db.queryForList("SELECT * FROM pharmacy_profile WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
+        if(!rows.isEmpty()) return rows.get(0);
+        return db.queryForMap("SELECT id,b.name AS pharmacy_name,b.legal_name,b.phone,b.email,b.address_line1,b.city,b.state,b.postal_code,NULL::VARCHAR AS gstin,NULL::VARCHAR AS drug_license_number FROM businesses b WHERE b.id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
     }
     @PutMapping("/profile") @Transactional public Map<String,Object> updateProfile(@RequestBody Map<String,Object> r) {
-        db.update("UPDATE pharmacy_profile SET pharmacy_name=?,legal_name=?,gstin=?,drug_license_number=?,phone=?,email=?,address_line1=?,city=?,state=?,postal_code=?,updated_at=CURRENT_TIMESTAMP WHERE id=1",
+        db.update("INSERT INTO pharmacy_profile(business_id,pharmacy_name,legal_name,gstin,drug_license_number,phone,email,address_line1,city,state,postal_code) VALUES(NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(business_id) WHERE business_id IS NOT NULL DO UPDATE SET pharmacy_name=EXCLUDED.pharmacy_name,legal_name=EXCLUDED.legal_name,gstin=EXCLUDED.gstin,drug_license_number=EXCLUDED.drug_license_number,phone=EXCLUDED.phone,email=EXCLUDED.email,address_line1=EXCLUDED.address_line1,city=EXCLUDED.city,state=EXCLUDED.state,postal_code=EXCLUDED.postal_code,updated_at=CURRENT_TIMESTAMP",
             required(r,"pharmacyName"), value(r,"legalName"), value(r,"gstin"), value(r,"drugLicenseNumber"), value(r,"phone"), value(r,"email"), value(r,"addressLine1"), value(r,"city"), value(r,"state"), value(r,"postalCode"));
         return profile();
     }
@@ -99,7 +101,7 @@ public class PharmacyMasterDataController {
     }
 
     @GetMapping("/categories") public List<Map<String,Object>> categories() {
-        return db.queryForList("SELECT * FROM pharmacy_categories WHERE active=TRUE ORDER BY name");
+        return db.queryForList("SELECT * FROM pharmacy_categories WHERE active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY name");
     }
     @PostMapping("/categories") @Transactional public Map<String,Object> createCategory(@RequestBody Map<String,Object> r) {
         String name=required(r,"name");
@@ -130,7 +132,7 @@ public class PharmacyMasterDataController {
     }
     @PostMapping("/manufacturers") @Transactional public Map<String,Object> createManufacturer(@RequestBody Map<String,Object> r) {
         String name=required(r,"manufacturerName").trim().replaceAll("\\s+"," ");
-        db.update("INSERT INTO pharmacy_manufacturers(manufacturer_name,normalized_name) VALUES(?,?) ON CONFLICT(normalized_name) DO UPDATE SET active=TRUE,updated_at=CURRENT_TIMESTAMP",name,name.toLowerCase());
+        db.update("INSERT INTO pharmacy_manufacturers(manufacturer_name,normalized_name) VALUES(?,?) ON CONFLICT(business_id,normalized_name) DO UPDATE SET active=TRUE,updated_at=CURRENT_TIMESTAMP",name,name.toLowerCase());
         return db.queryForMap("SELECT id,manufacturer_name FROM pharmacy_manufacturers WHERE normalized_name=?",name.toLowerCase());
     }
 
@@ -166,7 +168,7 @@ public class PharmacyMasterDataController {
     }
     private void syncMedicineCatalogue(long medicineId) {
         Map<String,Object> m=db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",medicineId);
-        Long catalogueId=db.queryForObject("INSERT INTO medicine_catalogue(identity_key,product_name,generic_name,brand_name,manufacturer,dosage_form,strength,pack_size,active_ingredient_details,barcode,product_category,product_type,concentration,route_of_administration,therapeutic_category,product_weightage,product_weightage_unit,packaging_type,pack_quantity,pack_quantity_unit,manufacturer_id,product_image_url,description) VALUES(md5(lower(concat_ws('|',trim(?),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(identity_key) DO UPDATE SET product_name=EXCLUDED.product_name,generic_name=EXCLUDED.generic_name,brand_name=EXCLUDED.brand_name,manufacturer=EXCLUDED.manufacturer,dosage_form=EXCLUDED.dosage_form,strength=EXCLUDED.strength,pack_size=EXCLUDED.pack_size,active_ingredient_details=EXCLUDED.active_ingredient_details,barcode=EXCLUDED.barcode,product_category=EXCLUDED.product_category,product_type=EXCLUDED.product_type,concentration=EXCLUDED.concentration,route_of_administration=EXCLUDED.route_of_administration,therapeutic_category=EXCLUDED.therapeutic_category,product_weightage=EXCLUDED.product_weightage,product_weightage_unit=EXCLUDED.product_weightage_unit,packaging_type=EXCLUDED.packaging_type,pack_quantity=EXCLUDED.pack_quantity,pack_quantity_unit=EXCLUDED.pack_quantity_unit,manufacturer_id=EXCLUDED.manufacturer_id,product_image_url=EXCLUDED.product_image_url,description=EXCLUDED.description,updated_at=CURRENT_TIMESTAMP RETURNING id",Long.class,m.get("medicine_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("medicine_name"),m.get("generic_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("active_ingredient_details"),m.get("barcode"),m.get("product_category"),m.get("product_type"),m.get("concentration"),m.get("route_of_administration"),m.get("therapeutic_category"),m.get("product_weightage"),m.get("product_weightage_unit"),m.get("packaging_type"),m.get("pack_quantity"),m.get("pack_quantity_unit"),m.get("manufacturer_id"),m.get("product_image_url"),m.get("description"));
+        Long catalogueId=db.queryForObject("INSERT INTO medicine_catalogue(identity_key,product_name,generic_name,brand_name,manufacturer,dosage_form,strength,pack_size,active_ingredient_details,barcode,product_category,product_type,concentration,route_of_administration,therapeutic_category,product_weightage,product_weightage_unit,packaging_type,pack_quantity,pack_quantity_unit,manufacturer_id,product_image_url,description) VALUES(md5(lower(concat_ws('|',trim(?),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),''),coalesce(trim(?),'')))),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(identity_key) DO UPDATE SET product_name=EXCLUDED.product_name,generic_name=EXCLUDED.generic_name,brand_name=EXCLUDED.brand_name,manufacturer=EXCLUDED.manufacturer,dosage_form=EXCLUDED.dosage_form,strength=EXCLUDED.strength,pack_size=EXCLUDED.pack_size,active_ingredient_details=EXCLUDED.active_ingredient_details,barcode=EXCLUDED.barcode,product_category=EXCLUDED.product_category,product_type=EXCLUDED.product_type,concentration=EXCLUDED.concentration,route_of_administration=EXCLUDED.route_of_administration,therapeutic_category=EXCLUDED.therapeutic_category,product_weightage=EXCLUDED.product_weightage,product_weightage_unit=EXCLUDED.product_weightage_unit,packaging_type=EXCLUDED.packaging_type,pack_quantity=EXCLUDED.pack_quantity,pack_quantity_unit=EXCLUDED.pack_quantity_unit,manufacturer_id=EXCLUDED.manufacturer_id,product_image_url=EXCLUDED.product_image_url,description=EXCLUDED.description,updated_at=CURRENT_TIMESTAMP RETURNING id",Long.class,m.get("medicine_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("medicine_name"),m.get("generic_name"),m.get("brand_name"),m.get("manufacturer"),m.get("dosage_form"),m.get("strength"),m.get("pack_size"),m.get("active_ingredient_details"),m.get("barcode"),m.get("product_category"),m.get("product_type"),m.get("concentration"),m.get("route_of_administration"),m.get("therapeutic_category"),m.get("product_weightage"),m.get("product_weightage_unit"),m.get("packaging_type"),m.get("pack_quantity"),m.get("pack_quantity_unit"),null,m.get("product_image_url"),m.get("description"));
         db.update("UPDATE pharmacy_medicines SET catalogue_id=? WHERE id=?",catalogueId,medicineId);
     }
 
@@ -392,7 +394,7 @@ public class PharmacyMasterDataController {
             Object[] args=value(r,"email")!=null&&!value(r,"email").isBlank()?new Object[]{id,customerPhone,normalizedName,value(r,"email")}:new Object[]{id,customerPhone,normalizedName};
             if(exists(duplicateSql,args)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Duplicate Customer: Full Name, Mobile Number"+(value(r,"email")!=null&&!value(r,"email").isBlank()?" and Email":"")+" already match another active customer. Change the matching field values and try again.");
         }
-        String category=defaultValue(r,"categoryCode","RETAIL"); Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE",category);
+        String category=defaultValue(r,"categoryCode","RETAIL"); Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY (business_id IS NOT NULL) DESC LIMIT 1",category);
         BigDecimal discount=decimal(r.get("discountPct")),min=(BigDecimal)policy.get("min_discount_pct"),max=(BigDecimal)policy.get("max_discount_pct");
         if(discount.compareTo(min)<0||discount.compareTo(max)>0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Discount is outside the configured range for this customer category");
         db.update("UPDATE pharmacy_customers SET customer_name=?,phone=?,email=?,date_of_birth=?,gender=?,age=?,blood_group=?,address_line1=?,city=?,state=?,postal_code=?,middle_name=?,salutation=?,alternate_phone=?,country=?,category_code=?,discount_pct=?,gstin=?,pan=?,business_name=?,customer_type=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
@@ -400,7 +402,7 @@ public class PharmacyMasterDataController {
         return db.queryForMap("SELECT * FROM pharmacy_customers WHERE id=?",id);
     }
 
-    @GetMapping("/customer-categories") public List<Map<String,Object>> customerCategories() { return db.queryForList("SELECT category_code,category_name,min_discount_pct,max_discount_pct,default_discount_pct FROM pharmacy_customer_categories WHERE active=TRUE ORDER BY id"); }
+    @GetMapping("/customer-categories") public List<Map<String,Object>> customerCategories() { return db.queryForList("SELECT DISTINCT ON(category_code) category_code,category_name,min_discount_pct,max_discount_pct,default_discount_pct FROM pharmacy_customer_categories WHERE active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY category_code,(business_id IS NOT NULL) DESC,id"); }
     @GetMapping("/customers") public List<Map<String,Object>> customers(@RequestParam(required=false) String q,@RequestParam(defaultValue="false") boolean includeInactive) {
         String term=q==null?"":q.trim(); return db.queryForList("SELECT * FROM pharmacy_customers WHERE (?=TRUE OR active=TRUE) AND (?='' OR customer_name ILIKE '%'||?||'%' OR COALESCE(phone,'') ILIKE '%'||?||'%') ORDER BY customer_name LIMIT 300",includeInactive,term,term,term);
     }
@@ -447,11 +449,11 @@ public class PharmacyMasterDataController {
         } while (exists("SELECT COUNT(*) FROM pharmacy_customers WHERE customer_code=?",customerCode));
         String category=defaultValue(r,"categoryCode","RETAIL");
         BigDecimal discount=decimal(r.get("discountPct"));
-        Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE",category);
+        Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY (business_id IS NOT NULL) DESC LIMIT 1",category);
         BigDecimal min=(BigDecimal)policy.get("min_discount_pct"), max=(BigDecimal)policy.get("max_discount_pct");
         if(discount.compareTo(min)<0 || discount.compareTo(max)>0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Discount is outside the configured range for this customer category");
-        long id=insert("INSERT INTO pharmacy_customers(customer_code,customer_name,phone,email,date_of_birth,gender,age,blood_group,address_line1,city,state,postal_code,middle_name,salutation,alternate_phone,country,active,category_code,discount_pct,gstin,pan,business_name,customer_type,credit_balance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
-            customerCode,customerName,customerPhone,value(r,"email"),birthDate,business?null:value(r,"gender"),enteredAge,business?"Unknown":defaultValue(r,"bloodGroup","Unknown"),value(r,"addressLine1"),value(r,"city"),value(r,"state"),value(r,"postalCode"),business?null:value(r,"middleName"),business?null:value(r,"salutation"),value(r,"alternatePhone"),defaultValue(r,"country","India"),!Boolean.FALSE.equals(r.get("active")),category,discount,business?value(r,"gstin"):null,business?null:(pan==null?null:pan.toUpperCase()),business?value(r,"businessName"):null,customerType,BigDecimal.ZERO);
+        long id=insert("INSERT INTO pharmacy_customers(customer_code,customer_name,phone,email,date_of_birth,gender,age,blood_group,address_line1,city,state,postal_code,middle_name,salutation,alternate_phone,country,active,category_code,discount_pct,gstin,pan,business_name,customer_type) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
+            customerCode,customerName,customerPhone,value(r,"email"),birthDate,business?null:value(r,"gender"),enteredAge,business?"Unknown":defaultValue(r,"bloodGroup","Unknown"),value(r,"addressLine1"),value(r,"city"),value(r,"state"),value(r,"postalCode"),business?null:value(r,"middleName"),business?null:value(r,"salutation"),value(r,"alternatePhone"),defaultValue(r,"country","India"),!Boolean.FALSE.equals(r.get("active")),category,discount,business?value(r,"gstin"):null,business?null:(pan==null?null:pan.toUpperCase()),business?value(r,"businessName"):null,customerType);
         return db.queryForMap("SELECT * FROM pharmacy_customers WHERE id=?",id);
     }
     /** Mirrors the approved Pharmacy duplicate rule and names every field that participated in the match. */

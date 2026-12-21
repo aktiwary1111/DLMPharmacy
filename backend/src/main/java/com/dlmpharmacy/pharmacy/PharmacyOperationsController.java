@@ -122,6 +122,20 @@ public class PharmacyOperationsController {
                 saleId,required(p,"paymentMode"),amount,str(p,"referenceNumber"),str(p,"paymentDate").isBlank()?null:Date.valueOf(str(p,"paymentDate")));
         }
         if (paid.compareTo(grandTotal)>0) bad("Total payments cannot exceed the invoice total.");
+        BigDecimal creditDue=grandTotal.subtract(paid);
+        if(creditDue.signum()>0 && "Credit".equalsIgnoreCase(paymentMode)) {
+            if(customerId==null) bad("Select a customer before posting a credit sale.");
+            db.update("INSERT INTO pharmacy_customer_credit_accounts(business_id,customer_id) VALUES(NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT,?) ON CONFLICT(business_id,customer_id) DO NOTHING",customerId);
+            Map<String,Object> credit=db.queryForMap("SELECT id,balance,credit_limit FROM pharmacy_customer_credit_accounts WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND customer_id=? FOR UPDATE",customerId);
+            BigDecimal current=(BigDecimal)credit.get("balance"),limit=(BigDecimal)credit.get("credit_limit");
+            if(limit.signum()>0 && current.add(creditDue).compareTo(limit)>0) bad("Customer credit limit would be exceeded.");
+            BigDecimal next=current.add(creditDue);
+            db.update("UPDATE pharmacy_customer_credit_accounts SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,credit.get("id"));
+            db.update("INSERT INTO pharmacy_customer_credit_ledger(branch_id,account_id,transaction_type,reference_type,reference_id,debit,balance_after,notes) VALUES(NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT,?,'SALE','SALE',?,?,?,'Credit sale '||?)",
+                credit.get("id"),saleId,creditDue,next,invoice);
+        } else if(creditDue.signum()>0) {
+            bad("The invoice is not fully paid. Select Credit as the payment mode to record the outstanding balance.");
+        }
         audit("SALE",saleId,"POSTED",Map.of("invoiceNumber",invoice,"total",grandTotal.toPlainString()));
         Map<String,Object> result=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=?",saleId);
         result.put("payments",db.queryForList("SELECT * FROM pharmacy_sale_payments WHERE sale_id=?",saleId));
@@ -163,10 +177,68 @@ public class PharmacyOperationsController {
             subtotal=subtotal.add(tx);cgst=cgst.add(c);sgst=sgst.add(s);igst=igst.add(i);total=total.add(lineTotal);
         }
         db.update("UPDATE pharmacy_sales_returns SET subtotal=?,cgst_total=?,sgst_total=?,igst_total=?,grand_total=? WHERE id=?",subtotal,cgst,sgst,igst,total,returnId);
+
+        // A return against a credit sale reduces the shared customer account.
+        Long customerId = sale.get("customer_id") == null ? null : ((Number)sale.get("customer_id")).longValue();
+        if (customerId != null) {
+            List<Map<String,Object>> creditSales = db.queryForList(
+                "SELECT l.account_id,l.debit,a.balance FROM pharmacy_customer_credit_ledger l " +
+                "JOIN pharmacy_customer_credit_accounts a ON a.id=l.account_id AND a.business_id=l.business_id " +
+                "WHERE l.transaction_type='SALE' AND l.reference_type='SALE' AND l.reference_id=? " +
+                "AND a.customer_id=? AND a.business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT FOR UPDATE OF a",
+                saleId, customerId);
+            if (!creditSales.isEmpty()) {
+                Map<String,Object> creditSale = creditSales.get(0);
+                BigDecimal originalCredit = (BigDecimal)creditSale.get("debit");
+                BigDecimal priorReturns = db.queryForObject(
+                    "SELECT COALESCE(SUM(credit),0) FROM pharmacy_customer_credit_ledger " +
+                    "WHERE account_id=? AND transaction_type='RETURN' AND reference_type='SALE' AND reference_id=?",
+                    BigDecimal.class, creditSale.get("account_id"), saleId);
+                BigDecimal remainingSaleCredit = originalCredit.subtract(priorReturns).max(BigDecimal.ZERO);
+                BigDecimal accountBalance = (BigDecimal)creditSale.get("balance");
+                BigDecimal creditApplied = total.min(remainingSaleCredit).min(accountBalance);
+                if (creditApplied.signum() > 0) {
+                    BigDecimal nextBalance = accountBalance.subtract(creditApplied);
+                    db.update("UPDATE pharmacy_customer_credit_accounts SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                        nextBalance, creditSale.get("account_id"));
+                    db.update("INSERT INTO pharmacy_customer_credit_ledger(branch_id,account_id,transaction_type,reference_type,reference_id,credit,balance_after,notes) " +
+                        "VALUES(NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT,?,'RETURN','SALE',?,?,?,'Credit applied from sales return '||?)",
+                        creditSale.get("account_id"), saleId, creditApplied, nextBalance, number);
+                }
+            }
+        }
         audit("SALES_RETURN",returnId,"POSTED",Map.of("originalSaleId",saleId,"creditNoteNumber",number,"total",total.toPlainString()));
         Map<String,Object> out=db.queryForMap("SELECT * FROM pharmacy_sales_returns WHERE id=?",returnId);
         out.put("lines",db.queryForList("SELECT * FROM pharmacy_sales_return_lines WHERE return_id=?",returnId));
         return out;
+    }
+
+    @PostMapping("/customers/{customerId}/credit-payments")
+    @Transactional
+    public Map<String,Object> customerCreditPayment(@PathVariable long customerId,@RequestBody Map<String,Object> request) {
+        BigDecimal amount=positive(request,"amount");
+        String paymentMode=required(request,"paymentMode");
+        if(!Set.of("Cash","UPI","Card","Bank Transfer").contains(paymentMode)) bad("Unsupported credit payment mode.");
+        Long businessId=db.queryForObject("SELECT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT",Long.class);
+        Long branchId=db.queryForObject("SELECT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT",Long.class);
+        Map<String,Object> account;
+        try {
+            account=db.queryForMap("SELECT id,balance FROM pharmacy_customer_credit_accounts WHERE business_id=? AND customer_id=? AND active=TRUE FOR UPDATE",businessId,customerId);
+        } catch(org.springframework.dao.EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Customer credit account not found.");
+        }
+        BigDecimal current=(BigDecimal)account.get("balance");
+        if(amount.compareTo(current)>0) bad("Payment cannot exceed the outstanding customer credit balance.");
+        BigDecimal next=current.subtract(amount);
+        db.update("UPDATE pharmacy_customer_credit_accounts SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,account.get("id"));
+        long ledgerId=db.queryForObject(
+            "INSERT INTO pharmacy_customer_credit_ledger(business_id,branch_id,account_id,transaction_type,reference_type,reference_id,credit,balance_after,notes) " +
+            "VALUES(?,?,?,'PAYMENT','CUSTOMER_CREDIT_PAYMENT',NULL,?,?,?) RETURNING id",
+            Long.class,businessId,branchId,account.get("id"),amount,next,
+            paymentMode+" payment"+(str(request,"referenceNumber").isBlank()?"":"; reference "+str(request,"referenceNumber")));
+        audit("CUSTOMER_CREDIT_PAYMENT",ledgerId,"POSTED",Map.of("customerId",customerId,"amount",amount.toPlainString(),"paymentMode",paymentMode));
+        return Map.of("ledgerId",ledgerId,"customerId",customerId,"accountId",account.get("id"),
+            "amount",amount,"balanceBefore",current,"balanceAfter",next,"paymentMode",paymentMode);
     }
 
     @PostMapping("/suppliers/{supplierId}/payments")
