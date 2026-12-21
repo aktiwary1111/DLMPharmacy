@@ -19,7 +19,8 @@ DECLARE
     'pharmacy_sale_lines','pharmacy_stock_blocks','pharmacy_stock_count_lines',
     'pharmacy_stock_ledger','pharmacy_sales_return_lines','pharmacy_audit_log','audit_events',
     'pharmacy_customer_credit_accounts','pharmacy_customer_credit_ledger',
-    'pharmacy_online_orders','pharmacy_online_order_lines'
+    'pharmacy_online_orders','pharmacy_online_order_lines',
+    'pharmacy_loyalty_settings','pharmacy_customer_loyalty_accounts','pharmacy_customer_loyalty_ledger'
   ];
 BEGIN
   FOREACH t IN ARRAY protected_tables LOOP
