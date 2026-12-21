@@ -1586,3 +1586,165 @@ ON CONFLICT(business_id,code) DO UPDATE SET name='Owner',description='Business-w
 
 ALTER TABLE app_users ADD COLUMN IF NOT EXISTS login_identifiers TEXT[] NOT NULL DEFAULT ARRAY['EMPLOYEE_ID','MOBILE']::TEXT[]@@
 UPDATE app_users SET login_identifiers=ARRAY['EMPLOYEE_ID','MOBILE']::TEXT[] WHERE id IN (SELECT login_user_id FROM pharmacy_staff WHERE login_user_id IS NOT NULL)@@
+
+
+-- PR471: business-wide master ownership and branch-owned operational records.
+-- The authenticated request filter sets dlm.active_business_id from app_users/business
+-- and dlm.active_branch_id from an authorised user_branch_access grant. No client value
+-- is trusted as an ownership key.
+
+-- Shared master records are owned by the pharmacy business, not by their creation branch.
+ALTER TABLE pharmacy_customers ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+ALTER TABLE pharmacy_doctors ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+ALTER TABLE pharmacy_suppliers ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+ALTER TABLE pharmacy_staff ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+ALTER TABLE pharmacy_medicines ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+ALTER TABLE pharmacy_manufacturers ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)@@
+
+-- Operational records retain their branch and also carry the owning business so
+-- composite foreign keys can reject cross-business master references.
+DO $pr471_business_columns$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'pharmacy_opening_stock_entries','pharmacy_stock_count_sessions',
+    'pharmacy_purchase_invoices','pharmacy_sales','pharmacy_supplier_ledger',
+    'pharmacy_supplier_payments','pharmacy_purchase_returns','pharmacy_sale_payments',
+    'pharmacy_sales_returns','pharmacy_stock_batches','pharmacy_supplier_payment_allocations',
+    'pharmacy_accounting_audit','pharmacy_journal_entries','pharmacy_journal_lines',
+    'pharmacy_opening_stock_lines','pharmacy_purchase_lines','pharmacy_purchase_return_lines',
+    'pharmacy_sale_lines','pharmacy_stock_blocks','pharmacy_stock_count_lines',
+    'pharmacy_stock_ledger','pharmacy_sales_return_lines','pharmacy_audit_log','audit_events'
+  ] LOOP
+    EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id)',t);
+    EXECUTE format('UPDATE %I x SET business_id=b.business_id FROM branches b WHERE x.branch_id=b.id AND x.business_id IS NULL',t);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT',t);
+    EXECUTE format('ALTER TABLE %I ALTER COLUMN business_id SET NOT NULL',t);
+  END LOOP;
+END
+$pr471_business_columns$@@
+
+-- Backfill shared masters from their original branch before changing their access policy.
+UPDATE pharmacy_customers x SET business_id=b.business_id FROM branches b WHERE x.branch_id=b.id AND x.business_id IS NULL@@
+UPDATE pharmacy_doctors x SET business_id=b.business_id FROM branches b WHERE x.branch_id=b.id AND x.business_id IS NULL@@
+UPDATE pharmacy_suppliers x SET business_id=b.business_id FROM branches b WHERE x.branch_id=b.id AND x.business_id IS NULL@@
+UPDATE pharmacy_staff x SET business_id=b.business_id FROM branches b WHERE x.branch_id=b.id AND x.business_id IS NULL@@
+
+-- Shared product/manufacturer masters have no branch ownership in the new model.
+ALTER TABLE pharmacy_customers ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_doctors ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_suppliers ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_staff ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_medicines ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_manufacturers ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT@@
+ALTER TABLE pharmacy_customers ALTER COLUMN business_id SET NOT NULL@@
+ALTER TABLE pharmacy_doctors ALTER COLUMN business_id SET NOT NULL@@
+ALTER TABLE pharmacy_suppliers ALTER COLUMN business_id SET NOT NULL@@
+ALTER TABLE pharmacy_staff ALTER COLUMN business_id SET NOT NULL@@
+ALTER TABLE pharmacy_medicines ALTER COLUMN business_id SET NOT NULL@@
+ALTER TABLE pharmacy_manufacturers ALTER COLUMN business_id SET NOT NULL@@
+
+-- Business-scoped identity and product keys. Identical identifiers may exist in
+-- separate businesses but are unique throughout one business and all its branches.
+ALTER TABLE pharmacy_customers DROP CONSTRAINT IF EXISTS pharmacy_customers_customer_code_key@@
+ALTER TABLE pharmacy_doctors DROP CONSTRAINT IF EXISTS pharmacy_doctors_registration_number_key@@
+ALTER TABLE pharmacy_suppliers DROP CONSTRAINT IF EXISTS pharmacy_suppliers_supplier_code_key@@
+ALTER TABLE pharmacy_medicines DROP CONSTRAINT IF EXISTS pharmacy_medicines_sku_key@@
+ALTER TABLE pharmacy_medicines DROP CONSTRAINT IF EXISTS pharmacy_medicines_barcode_key@@
+ALTER TABLE pharmacy_manufacturers DROP CONSTRAINT IF EXISTS pharmacy_manufacturers_normalized_name_key@@
+DROP INDEX IF EXISTS uq_pharmacy_customers_branch_code@@
+DROP INDEX IF EXISTS uq_pharmacy_doctors_branch_registration@@
+DROP INDEX IF EXISTS uq_pharmacy_suppliers_branch_code@@
+DROP INDEX IF EXISTS uq_pharmacy_doctors_branch_id@@
+DROP INDEX IF EXISTS uq_pharmacy_staff_branch_employee_id@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_customer_business_code ON pharmacy_customers(business_id,LOWER(customer_code))@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_doctor_business_registration ON pharmacy_doctors(business_id,LOWER(registration_number))@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_supplier_business_code ON pharmacy_suppliers(business_id,LOWER(supplier_code))@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_staff_business_employee_id ON pharmacy_staff(business_id,LOWER(employee_id)) WHERE employee_id IS NOT NULL AND employee_id<>''@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_medicine_business_sku ON pharmacy_medicines(business_id,LOWER(sku))@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_medicine_business_barcode ON pharmacy_medicines(business_id,LOWER(barcode)) WHERE barcode IS NOT NULL AND barcode<>''@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_manufacturer_business_name ON pharmacy_manufacturers(business_id,normalized_name)@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_customer_business_id ON pharmacy_customers(business_id,id)@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_doctor_business_id ON pharmacy_doctors(business_id,id)@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_supplier_business_id ON pharmacy_suppliers(business_id,id)@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_medicine_business_id ON pharmacy_medicines(business_id,id)@@
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_manufacturer_business_id ON pharmacy_manufacturers(business_id,id)@@
+
+-- Shared masters are visible to every authorised branch in their business.
+DO $pr471_shared_master_rls$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'pharmacy_customers','pharmacy_doctors','pharmacy_suppliers',
+    'pharmacy_staff','pharmacy_medicines','pharmacy_manufacturers'
+  ] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_select ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_insert ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_update ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_delete ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_active_branch_only ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_business_select ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_business_insert ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_business_update ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_business_delete ON %I',t);
+    EXECUTE format('CREATE POLICY pr471_business_select ON %I FOR SELECT USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT)',t);
+    EXECUTE format('CREATE POLICY pr471_business_insert ON %I FOR INSERT WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_business_update ON %I FOR UPDATE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'') WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_business_delete ON %I FOR DELETE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+  END LOOP;
+END
+$pr471_shared_master_rls$@@
+
+-- Operational tables require both the authenticated business and its selected,
+-- authorised branch. The branch remains the transaction's immutable owner.
+DO $pr471_operational_rls$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'pharmacy_opening_stock_entries','pharmacy_stock_count_sessions',
+    'pharmacy_purchase_invoices','pharmacy_sales','pharmacy_supplier_ledger',
+    'pharmacy_supplier_payments','pharmacy_purchase_returns','pharmacy_sale_payments',
+    'pharmacy_sales_returns','pharmacy_stock_batches','pharmacy_supplier_payment_allocations',
+    'pharmacy_accounting_audit','pharmacy_journal_entries','pharmacy_journal_lines',
+    'pharmacy_opening_stock_lines','pharmacy_purchase_lines','pharmacy_purchase_return_lines',
+    'pharmacy_sale_lines','pharmacy_stock_blocks','pharmacy_stock_count_lines',
+    'pharmacy_stock_ledger','pharmacy_sales_return_lines','pharmacy_audit_log','audit_events'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_select ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_insert ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_update ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr416_branch_delete ON %I',t);
+    EXECUTE format('CREATE POLICY pr471_branch_select ON %I FOR SELECT USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND branch_id=NULLIF(current_setting(''dlm.active_branch_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_view'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_branch_insert ON %I FOR INSERT WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND branch_id=NULLIF(current_setting(''dlm.active_branch_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_branch_update ON %I FOR UPDATE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND branch_id=NULLIF(current_setting(''dlm.active_branch_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'') WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND branch_id=NULLIF(current_setting(''dlm.active_branch_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_branch_delete ON %I FOR DELETE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND branch_id=NULLIF(current_setting(''dlm.active_branch_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+  END LOOP;
+END
+$pr471_operational_rls$@@
+
+-- Replace branch-composite links to shared supplier/customer masters with
+-- business-composite constraints. This allows same-business branches to transact
+-- against one shared identity while preventing cross-business references.
+ALTER TABLE pharmacy_purchase_invoices DROP CONSTRAINT IF EXISTS fk_pr416_purchase_supplier_branch@@
+ALTER TABLE pharmacy_supplier_ledger DROP CONSTRAINT IF EXISTS fk_pr416_supplier_ledger_supplier_branch@@
+ALTER TABLE pharmacy_supplier_payments DROP CONSTRAINT IF EXISTS fk_pr416_supplier_payment_supplier_branch@@
+ALTER TABLE pharmacy_purchase_returns DROP CONSTRAINT IF EXISTS fk_pr416_purchase_return_supplier_branch@@
+ALTER TABLE pharmacy_stock_batches DROP CONSTRAINT IF EXISTS fk_pr416_batch_supplier_branch@@
+ALTER TABLE pharmacy_sales DROP CONSTRAINT IF EXISTS fk_pr416_sale_customer_branch@@
+ALTER TABLE pharmacy_purchase_invoices ADD CONSTRAINT fk_pr471_purchase_supplier_business FOREIGN KEY (business_id,supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE pharmacy_supplier_ledger ADD CONSTRAINT fk_pr471_supplier_ledger_business FOREIGN KEY (business_id,supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE pharmacy_supplier_payments ADD CONSTRAINT fk_pr471_supplier_payment_business FOREIGN KEY (business_id,supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE pharmacy_purchase_returns ADD CONSTRAINT fk_pr471_purchase_return_supplier_business FOREIGN KEY (business_id,supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE pharmacy_stock_batches ADD CONSTRAINT fk_pr471_batch_supplier_business FOREIGN KEY (business_id,supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE pharmacy_sales ADD CONSTRAINT fk_pr471_sale_customer_business FOREIGN KEY (business_id,customer_id) REFERENCES pharmacy_customers(business_id,id)@@
+
+-- A sale or purchase line may reference a business-wide product, while the
+-- stock/batch records it creates remain branch-owned.
+ALTER TABLE pharmacy_purchase_lines ADD CONSTRAINT fk_pr471_purchase_line_medicine_business FOREIGN KEY (business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)@@
+ALTER TABLE pharmacy_stock_batches ADD CONSTRAINT fk_pr471_stock_batch_medicine_business FOREIGN KEY (business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)@@
+ALTER TABLE pharmacy_sale_lines ADD CONSTRAINT fk_pr471_sale_line_medicine_business FOREIGN KEY (business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)@@
+ALTER TABLE pharmacy_medicines ADD CONSTRAINT fk_pr471_medicine_preferred_supplier_business FOREIGN KEY (business_id,preferred_supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
+ALTER TABLE medicine_catalogue DROP CONSTRAINT IF EXISTS medicine_catalogue_manufacturer_id_fkey@@
+ALTER TABLE pharmacy_medicines ADD CONSTRAINT fk_pr471_medicine_manufacturer_business FOREIGN KEY (business_id,manufacturer_id) REFERENCES pharmacy_manufacturers(business_id,id)@@
