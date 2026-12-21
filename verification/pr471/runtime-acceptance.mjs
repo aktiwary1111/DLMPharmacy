@@ -86,7 +86,7 @@ try {
     body: secondMeBody.slice(0, 1000)
   }));
   check(secondMe.status === 200, "second Spring Boot instance restores authenticated session");
-  const secondIdentity = await secondMe.json();
+  const secondIdentity = JSON.parse(secondMeBody);
   check(secondIdentity.username === username && Number(secondIdentity.activeBranchId) === Number(setupData.branchId),
     "second instance restores same user and active branch context");
 
