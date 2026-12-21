@@ -178,7 +178,8 @@ try {
     "supplier documents are retrievable within the owning business");
 
   const medicine = await pool.query(
-    "INSERT INTO pharmacy_medicines(sku,medicine_name) VALUES('PR471-SUPPLIER-TEST','PR471 Supplier Test Medicine') ON CONFLICT(sku) DO UPDATE SET medicine_name=EXCLUDED.medicine_name RETURNING id",
+    "INSERT INTO pharmacy_medicines(sku,medicine_name) VALUES($1,'PR471 Supplier Test Medicine') RETURNING id",
+    ["PR471-SUPPLIER-TEST-" + Date.now()]
   );
   const medicineId = Number(medicine.rows[0].id);
   const catalogueCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
