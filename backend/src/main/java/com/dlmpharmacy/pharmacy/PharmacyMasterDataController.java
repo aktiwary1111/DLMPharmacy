@@ -31,10 +31,10 @@ public class PharmacyMasterDataController {
     public PharmacyMasterDataController(JdbcTemplate db) { this.db = db; }
 
     @GetMapping("/profile") public Map<String,Object> profile() {
-        return db.queryForMap("SELECT * FROM pharmacy_profile WHERE id=1");
+        return db.queryForMap("SELECT * FROM pharmacy_profile WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT");
     }
     @PutMapping("/profile") @Transactional public Map<String,Object> updateProfile(@RequestBody Map<String,Object> r) {
-        db.update("UPDATE pharmacy_profile SET pharmacy_name=?,legal_name=?,gstin=?,drug_license_number=?,phone=?,email=?,address_line1=?,city=?,state=?,postal_code=?,updated_at=CURRENT_TIMESTAMP WHERE id=1",
+        db.update("INSERT INTO pharmacy_profile(business_id,pharmacy_name,legal_name,gstin,drug_license_number,phone,email,address_line1,city,state,postal_code) VALUES(NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(business_id) WHERE business_id IS NOT NULL DO UPDATE SET pharmacy_name=EXCLUDED.pharmacy_name,legal_name=EXCLUDED.legal_name,gstin=EXCLUDED.gstin,drug_license_number=EXCLUDED.drug_license_number,phone=EXCLUDED.phone,email=EXCLUDED.email,address_line1=EXCLUDED.address_line1,city=EXCLUDED.city,state=EXCLUDED.state,postal_code=EXCLUDED.postal_code,updated_at=CURRENT_TIMESTAMP",
             required(r,"pharmacyName"), value(r,"legalName"), value(r,"gstin"), value(r,"drugLicenseNumber"), value(r,"phone"), value(r,"email"), value(r,"addressLine1"), value(r,"city"), value(r,"state"), value(r,"postalCode"));
         return profile();
     }
@@ -99,7 +99,7 @@ public class PharmacyMasterDataController {
     }
 
     @GetMapping("/categories") public List<Map<String,Object>> categories() {
-        return db.queryForList("SELECT * FROM pharmacy_categories WHERE active=TRUE ORDER BY name");
+        return db.queryForList("SELECT * FROM pharmacy_categories WHERE active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY name");
     }
     @PostMapping("/categories") @Transactional public Map<String,Object> createCategory(@RequestBody Map<String,Object> r) {
         String name=required(r,"name");
@@ -400,7 +400,7 @@ public class PharmacyMasterDataController {
         return db.queryForMap("SELECT * FROM pharmacy_customers WHERE id=?",id);
     }
 
-    @GetMapping("/customer-categories") public List<Map<String,Object>> customerCategories() { return db.queryForList("SELECT category_code,category_name,min_discount_pct,max_discount_pct,default_discount_pct FROM pharmacy_customer_categories WHERE active=TRUE ORDER BY id"); }
+    @GetMapping("/customer-categories") public List<Map<String,Object>> customerCategories() { return db.queryForList("SELECT DISTINCT ON(category_code) category_code,category_name,min_discount_pct,max_discount_pct,default_discount_pct FROM pharmacy_customer_categories WHERE active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY category_code,(business_id IS NOT NULL) DESC,id"); }
     @GetMapping("/customers") public List<Map<String,Object>> customers(@RequestParam(required=false) String q,@RequestParam(defaultValue="false") boolean includeInactive) {
         String term=q==null?"":q.trim(); return db.queryForList("SELECT * FROM pharmacy_customers WHERE (?=TRUE OR active=TRUE) AND (?='' OR customer_name ILIKE '%'||?||'%' OR COALESCE(phone,'') ILIKE '%'||?||'%') ORDER BY customer_name LIMIT 300",includeInactive,term,term,term);
     }
@@ -447,7 +447,7 @@ public class PharmacyMasterDataController {
         } while (exists("SELECT COUNT(*) FROM pharmacy_customers WHERE customer_code=?",customerCode));
         String category=defaultValue(r,"categoryCode","RETAIL");
         BigDecimal discount=decimal(r.get("discountPct"));
-        Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE",category);
+        Map<String,Object> policy=db.queryForMap("SELECT min_discount_pct,max_discount_pct FROM pharmacy_customer_categories WHERE category_code=? AND active=TRUE AND (business_id IS NULL OR business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) ORDER BY (business_id IS NOT NULL) DESC LIMIT 1",category);
         BigDecimal min=(BigDecimal)policy.get("min_discount_pct"), max=(BigDecimal)policy.get("max_discount_pct");
         if(discount.compareTo(min)<0 || discount.compareTo(max)>0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Discount is outside the configured range for this customer category");
         long id=insert("INSERT INTO pharmacy_customers(customer_code,customer_name,phone,email,date_of_birth,gender,age,blood_group,address_line1,city,state,postal_code,middle_name,salutation,alternate_phone,country,active,category_code,discount_pct,gstin,pan,business_name,customer_type,credit_balance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
