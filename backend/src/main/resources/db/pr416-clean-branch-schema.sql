@@ -1075,8 +1075,6 @@ CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_aliases_text ON medicine_catalogue_aliases(LOWER(alias_text))@@
 
-CREATE INDEX IF NOT EXISTS idx_stock_batches_status_expiry ON pharmacy_stock_batches(batch_status,expiry_date)@@
-
 CREATE INDEX IF NOT EXISTS idx_stock_batches_supplier_invoice ON pharmacy_stock_batches(supplier_id,purchase_invoice_id)@@
 
 CREATE INDEX IF NOT EXISTS idx_purchase_lines_batch_id ON pharmacy_purchase_lines(batch_id)@@
@@ -1395,6 +1393,8 @@ ALTER TABLE pharmacy_stock_batches
   ADD COLUMN IF NOT EXISTS status_reason VARCHAR(500),
   ADD COLUMN IF NOT EXISTS gs1_raw_scan TEXT,
   ADD COLUMN IF NOT EXISTS serial_number VARCHAR(100)@@
+
+CREATE INDEX IF NOT EXISTS idx_stock_batches_status_expiry ON pharmacy_stock_batches(batch_status,expiry_date)@@
 
 ALTER TABLE pharmacy_purchase_lines
   ADD COLUMN IF NOT EXISTS batch_id BIGINT REFERENCES pharmacy_stock_batches(id),
