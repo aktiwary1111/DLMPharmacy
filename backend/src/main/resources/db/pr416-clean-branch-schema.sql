@@ -1817,6 +1817,10 @@ ALTER TABLE pharmacy_customer_credit_accounts ADD CONSTRAINT uq_pr471_credit_acc
 ALTER TABLE pharmacy_online_orders ADD CONSTRAINT uq_pr471_online_order_business_branch_id UNIQUE(business_id,branch_id,id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_branch_business_id ON branches(business_id,id);
 ALTER TABLE pharmacy_customer_credit_ledger ADD CONSTRAINT fk_pr471_credit_ledger_branch_business FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
+ALTER TABLE pharmacy_customer_credit_ledger ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_online_orders ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_online_order_lines ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_online_order_lines ALTER COLUMN branch_id SET DEFAULT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT;
 CREATE INDEX IF NOT EXISTS ix_pr471_customer_credit_ledger_account ON pharmacy_customer_credit_ledger(business_id,account_id,created_at,id);
 
 CREATE TABLE IF NOT EXISTS pharmacy_online_orders (
