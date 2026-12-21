@@ -1843,6 +1843,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_online_orders (
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(business_id,order_number),
+  UNIQUE(business_id,branch_id,id),
   FOREIGN KEY(business_id,customer_id) REFERENCES pharmacy_customers(business_id,id)
 );
 CREATE TABLE IF NOT EXISTS pharmacy_online_order_lines (
@@ -1857,7 +1858,6 @@ CREATE TABLE IF NOT EXISTS pharmacy_online_order_lines (
   FOREIGN KEY(business_id,branch_id,order_id) REFERENCES pharmacy_online_orders(business_id,branch_id,id) ON DELETE CASCADE,
   FOREIGN KEY(business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)
 );
-ALTER TABLE pharmacy_online_orders ADD CONSTRAINT uq_pr471_online_order_business_branch_id UNIQUE(business_id,branch_id,id);
 ALTER TABLE pharmacy_online_orders ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
 ALTER TABLE pharmacy_online_order_lines ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
 ALTER TABLE pharmacy_online_order_lines ALTER COLUMN branch_id SET DEFAULT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT;
