@@ -34,7 +34,9 @@ public class PharmacyOnlineOrderController {
     @Transactional
     public Map<String,Object> create(@RequestBody Map<String,Object> body) {
         Object raw=body.get("lines");
-        if(!(raw instanceof List<?> lines)||lines.isEmpty()) bad("Add at least one product to the online order.");
+        if(!(raw instanceof List<?>)) bad("Add at least one product to the online order.");
+        List<?> lines=(List<?>)raw;
+        if(lines.isEmpty()) bad("Add at least one product to the online order.");
         long branch=db.queryForObject("SELECT NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT",Long.class);
         Long customer=body.get("customerId")==null?null:number(body.get("customerId"),"customerId");
         if(customer!=null&&!exists("SELECT COUNT(*) FROM pharmacy_customers WHERE id=? AND active=TRUE",customer)) bad("Customer is inactive or unavailable.");
@@ -42,7 +44,8 @@ public class PharmacyOnlineOrderController {
         AuthenticatedPharmacyUser user=SecurityContextHolder.getContext().getAuthentication()!=null && SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof AuthenticatedPharmacyUser u?u:null;
         long id=db.queryForObject("INSERT INTO pharmacy_online_orders(branch_id,order_number,customer_id,order_source,customer_name,customer_phone,delivery_address,notes,created_by,assigned_at) VALUES(?,?,?,'EMPLOYEE',?,?,?,?,?,CURRENT_TIMESTAMP) RETURNING id",Long.class,branch,orderNo,customer,text(body,"customerName"),text(body,"customerPhone"),text(body,"deliveryAddress"),text(body,"notes"),user==null?null:user.id());
         for(Object item:lines) {
-            if(!(item instanceof Map<?,?> line)) bad("Invalid online order line.");
+            if(!(item instanceof Map<?,?>)) bad("Invalid online order line.");
+            Map<?,?> line=(Map<?,?>)item;
             long medicine=number(line.get("medicineId"),"medicineId");
             BigDecimal quantity=decimal(line.get("quantity"),"quantity");
             BigDecimal price=line.get("unitPrice")==null?BigDecimal.ZERO:decimal(line.get("unitPrice"),"unitPrice");
