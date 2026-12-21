@@ -105,3 +105,34 @@ BEGIN
 END $$;
 
 SELECT 'PASS: PR471 business-wide masters and branch-owned operational schema assertions completed' AS verification_result;
+
+
+DO $pr471_complete_foundation$
+DECLARE missing INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO missing FROM (VALUES
+    ('pharmacy_categories','business_id'),('pharmacy_customer_categories','business_id'),
+    ('pharmacy_accounts','business_id'),('pharmacy_profile','business_id'),
+    ('pharmacy_customer_credit_accounts','business_id'),('pharmacy_customer_credit_ledger','branch_id'),
+    ('pharmacy_online_orders','branch_id'),('pharmacy_online_order_lines','business_id')
+  ) required(table_name,column_name)
+  WHERE NOT EXISTS(SELECT 1 FROM information_schema.columns c WHERE c.table_schema='public' AND c.table_name=required.table_name AND c.column_name=required.column_name);
+  IF missing<>0 THEN RAISE EXCEPTION 'PR471 supporting ownership columns missing: %',missing; END IF;
+  SELECT COUNT(*) INTO missing FROM (VALUES
+    ('pharmacy_customer_credit_accounts'),('pharmacy_customer_credit_ledger'),
+    ('pharmacy_online_orders'),('pharmacy_online_order_lines'),
+    ('pharmacy_categories'),('pharmacy_customer_categories'),
+    ('pharmacy_accounts'),('pharmacy_profile')
+  ) required(table_name)
+  JOIN pg_class c ON c.relname=required.table_name AND c.relnamespace='public'::regnamespace
+  WHERE NOT c.relrowsecurity OR NOT c.relforcerowsecurity;
+  IF missing<>0 THEN RAISE EXCEPTION 'PR471 supporting RLS is missing or not forced on % tables',missing; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='fk_pr471_online_order_branch_business') THEN
+    RAISE EXCEPTION 'Online order branch/business ownership constraint is missing';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='fk_pr471_credit_ledger_branch_business') THEN
+    RAISE EXCEPTION 'Customer credit ledger branch/business ownership constraint is missing';
+  END IF;
+END $pr471_complete_foundation$;
+
+SELECT 'PASS: PR471 supporting masters, customer credit ledger and online-order foundation' AS verification_result;
