@@ -110,6 +110,10 @@ jobs:
           GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app;
           GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;
           SQL
+      - name: Check PR472 browser module syntax
+        run: |
+          node --check backend/src/main/resources/static/Procurement/Procurement.js
+          node --check backend/src/main/resources/static/core/ApplicationRouter.js
       - name: Maven build and tests
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
       - name: Install browser dependencies
