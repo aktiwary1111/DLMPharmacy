@@ -269,12 +269,10 @@ CREATE POLICY pr471_supplier_branch_write ON pharmacy_supplier_branches
 FOR ALL
 USING (
   business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
-  AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT
   AND current_setting('dlm.active_branch_can_operate',TRUE)='true'
 )
 WITH CHECK (
   business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
-  AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT
   AND current_setting('dlm.active_branch_can_operate',TRUE)='true'
 );
 

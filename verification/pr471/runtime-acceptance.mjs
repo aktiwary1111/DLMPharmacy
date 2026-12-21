@@ -229,6 +229,9 @@ try {
     "integrated supplier registration renders four fields per row");
   check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
     "Address Information retains its separate full-width address row");
+  await page.getByRole("button", { name: "Branch Activation" }).click();
+  await page.getByText("Main Branch").waitFor();
+  check(true, "branch activation tab renders authorized branch state");
   await page.getByRole("button", { name: "Rate History" }).click();
   await page.getByText("SUPERSEDED").waitFor();
   check(true, "integrated supplier rate history tab renders persisted history");

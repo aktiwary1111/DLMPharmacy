@@ -108,20 +108,24 @@ public class SupplierMasterController {
         authorization.requireBranchOperate(req,branchId);
         supplier(businessId,id);
         String name=required(r,"supplierName"); validate(r);
+        String status=defaultValue(r,"status","ACTIVE").toUpperCase();
+        if(!List.of("ACTIVE","INACTIVE","ON_HOLD","BLOCKED").contains(status))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid supplier status.");
         db.update("""
             UPDATE pharmacy_suppliers SET supplier_name=?,legal_business_name=?,contact_person=?,phone=?,email=?,
               alternate_number=?,gstin=?,pan=?,drug_license_number=?,licence_type=?,licence_valid_from=?,licence_valid_to=?,
               supplier_category=?,state_name=?,bank_name=?,account_holder_name=?,account_number=?,ifsc_code=?,upi_id=?,
               payment_terms=?,credit_period_days=?,credit_limit=?,address_line1=?,city=?,state=?,postal_code=?,country=?,
-              notes=?,updated_at=CURRENT_TIMESTAMP
+              notes=?,supplier_status=?,active=?,updated_at=CURRENT_TIMESTAMP
             WHERE id=? AND business_id=?
             """,name,value(r,"legalBusinessName"),value(r,"contactPerson"),value(r,"phone"),value(r,"email"),
             value(r,"alternateNumber"),value(r,"gstin"),value(r,"pan"),value(r,"drugLicenseNumber"),value(r,"licenceType"),
             date(r.get("licenceValidFrom")),date(r.get("licenceValidTo")),value(r,"supplierCategory"),value(r,"stateName"),
             value(r,"bankName"),value(r,"accountHolderName"),value(r,"accountNumber"),value(r,"ifscCode"),value(r,"upiId"),
             value(r,"paymentTerms"),integer(r.get("creditPeriodDays")),decimal(r.get("creditLimit")),value(r,"addressLine1"),
-            value(r,"city"),value(r,"state"),value(r,"postalCode"),defaultValue(r,"country","India"),value(r,"notes"),id,businessId);
-        audit(req,businessId,branchId,id,"UPDATED",Map.of("fields","supplier master"));
+            value(r,"city"),value(r,"state"),value(r,"postalCode"),defaultValue(r,"country","India"),value(r,"notes"),
+            status,"ACTIVE".equals(status),id,businessId);
+        audit(req,businessId,branchId,id,"UPDATED",Map.of("supplierStatus",status));
         return supplier(businessId,id);
     }
 
@@ -168,8 +172,11 @@ public class SupplierMasterController {
         return db.queryForList("""
             SELECT sb.*,b.code AS branch_code,b.name AS branch_name
             FROM pharmacy_supplier_branches sb JOIN branches b ON b.id=sb.branch_id
-            WHERE sb.business_id=? AND sb.supplier_id=? ORDER BY b.name
-            """,businessId,id);
+            WHERE sb.business_id=? AND sb.supplier_id=?
+              AND EXISTS (SELECT 1 FROM user_branch_access uba
+                          WHERE uba.user_id=? AND uba.branch_id=sb.branch_id AND uba.can_view=TRUE)
+            ORDER BY b.name
+            """,businessId,id,authorization.userId(req));
     }
 
     @PostMapping("/suppliers/{id}/documents")
