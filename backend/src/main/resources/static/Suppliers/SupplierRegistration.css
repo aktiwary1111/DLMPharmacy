@@ -6,8 +6,8 @@
 /* Doctor registration — distribute available workspace across all three sections; actions stay at the footer edge. */
 #app .supplier-registration-page.pharmacy-master-registration{--dlm-control-height:clamp(34px,5.6vh,50px)}
 #app .supplier-registration-page.pharmacy-master-registration{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:var(--dlm-page-header) minmax(0,1fr) var(--dlm-action);align-content:stretch;overflow:hidden}
-#app .supplier-registration-page > .patient-registration-main{width:100%;height:100%;min-height:0;display:block;overflow:hidden;overscroll-behavior:contain}
-#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,.82fr);align-content:stretch;gap:8px;margin:0;padding:0;box-sizing:border-box}
+#app .supplier-registration-page > .patient-registration-main{width:100%;height:100%;min-height:0;display:block;overflow:auto;overscroll-behavior:contain}
+#app .supplier-registration-page.pharmacy-master-registration .patient-registration-form{width:100%;height:auto;min-height:0;display:flex;flex-direction:column;gap:8px;margin:0;padding:0 0 8px;box-sizing:border-box}
 #app .supplier-registration-page.pharmacy-master-registration .patient-section{height:100%;min-height:0;display:flex;flex-direction:column;margin:0;overflow:hidden}
 #app .supplier-registration-page.pharmacy-master-registration .patient-registration-actions{flex:0 0 var(--dlm-action);height:var(--dlm-action);min-height:var(--dlm-action);max-height:var(--dlm-action);margin:0;align-self:stretch}
 #app .supplier-registration-page.pharmacy-master-registration .patient-section-header{height:32px;min-height:32px;flex:0 0 32px;padding:3px 8px;box-sizing:border-box}
@@ -33,7 +33,7 @@
 @media (max-width:560px){
  #app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid,
  #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{grid-template-columns:1fr}
- #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid .patient-field:first-child{grid-column:auto}
+ #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid .patient-field:first-child{grid-column:1/-1}
 }
 
 
@@ -44,3 +44,26 @@
  #app .supplier-registration-page.pharmacy-master-registration .supplier-info-grid,
  #app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:none;grid-auto-rows:minmax(54px,auto)}
 }
+
+#app .supplier-registration-page.pharmacy-master-registration .patient-section{height:auto;min-height:0;overflow:visible}
+#app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(58px,auto);flex:none;align-items:center}
+#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex:none;align-items:center}
+#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid .patient-field:first-child{grid-column:auto}
+#app .supplier-registration-page .supplier-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid #e1e8f0}
+#app .supplier-registration-page .supplier-tabs button{border:1px solid #cbdbea;border-radius:6px;background:#fff;color:#244665;padding:7px 12px;font-size:10px;font-weight:750;cursor:pointer}
+#app .supplier-registration-page .supplier-tabs button.active{background:#0b877b;border-color:#0b877b;color:#fff}
+#app .supplier-registration-page .supplier-operation-panel{padding:10px;min-height:80px}
+#app .supplier-registration-page .supplier-operation-entry,.supplier-document-upload{display:flex;flex-wrap:wrap;align-items:end;gap:9px;padding:8px 0}
+#app .supplier-registration-page .supplier-operation-entry label,.supplier-document-upload label{display:grid;gap:4px;color:#526a80;font-size:10px;font-weight:800}
+#app .supplier-registration-page .supplier-operation-entry input,.supplier-document-upload input,.supplier-document-upload select{min-width:140px;height:32px;padding:0 7px;border:1px solid #cfdbe7;border-radius:6px}
+#app .supplier-registration-page .supplier-operation-entry button,.supplier-document-upload button{height:32px;border:1px solid #0b877b;border-radius:6px;background:#0b877b;color:white;padding:0 12px;font-size:10px;font-weight:800;cursor:pointer}
+#app .supplier-registration-page .supplier-operation-list{display:grid;gap:5px}
+#app .supplier-registration-page .supplier-operation-list>div{display:flex;justify-content:space-between;gap:12px;padding:7px 9px;border:1px solid #e1e8f0;border-radius:6px;font-size:10px}
+#app .supplier-registration-page .supplier-operation-list span{color:#71879d}
+#app .supplier-registration-page .supplier-performance-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#app .supplier-registration-page .supplier-performance-grid>div{display:grid;gap:6px;padding:10px;border:1px solid #e1e8f0;border-radius:7px}
+#app .supplier-registration-page .supplier-performance-grid small{font-size:9px;color:#71879d}
+#app .supplier-registration-page .supplier-performance-grid b{font-size:13px;color:#173d68}
+#app .supplier-registration-page .supplier-operation-error{color:#b33b3b;font-size:11px}
+#app .supplier-registration-page .supplier-performance-note{font-size:9px;color:#71879d}
+@media(max-width:900px){#app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid,#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#app .supplier-registration-page .supplier-performance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

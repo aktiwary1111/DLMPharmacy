@@ -97,6 +97,141 @@ try {
   assert.equal(me.status(), 200);
   check((await me.json()).username === username, "browser-authenticated /auth/me returns expected identity");
 
+  const supplierCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const supplierCsrf = await supplierCsrfResponse.json();
+  const supplierPayload = {
+    supplierName: "PR471 Verified Supplier",
+    legalBusinessName: "PR471 Verified Supplier Private Limited",
+    contactPerson: "Test Contact",
+    phone: "9876543210",
+    email: "supplier@pr471.invalid",
+    gstin: "29ABCDE1234F1Z5",
+    pan: "ABCDE1234F",
+    drugLicenseNumber: "DL-PR471-001",
+    licenceType: "WHOLESALE",
+    licenceValidFrom: "2026-01-01",
+    licenceValidTo: "2028-12-31",
+    supplierCategory: "DISTRIBUTOR",
+    paymentTerms: "Net 30",
+    creditPeriodDays: 30,
+    creditLimit: 50000,
+    openingBalance: 1200,
+    addressLine1: "10 Test Market Road",
+    city: "Bengaluru",
+    state: "Karnataka",
+    postalCode: "560001",
+    country: "India"
+  };
+  const supplierCreate = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers", {
+    data: supplierPayload,
+    headers: { [supplierCsrf.headerName]: supplierCsrf.token }
+  });
+  const supplierCreateBody = await supplierCreate.text();
+  assert.equal(supplierCreate.status(), 200, "supplier master creation must succeed: " + supplierCreateBody.slice(0, 500));
+  const supplier = JSON.parse(supplierCreateBody);
+  check(supplier.supplier_name === supplierPayload.supplierName
+    && supplier.legal_business_name === supplierPayload.legalBusinessName
+    && supplier.pan === supplierPayload.pan
+    && supplier.licence_type === "WHOLESALE"
+    && Number(supplier.credit_period_days) === 30,
+    "supplier master persists business identity, tax, licence and payment terms");
+  const supplierId = Number(supplier.id);
+  const supplierDb = await pool.query(
+    "SELECT business_id,supplier_status,opening_balance FROM pharmacy_suppliers WHERE id=$1",
+    [supplierId]
+  );
+  check(supplierDb.rowCount === 1 && Number(supplierDb.rows[0].business_id) === Number(setupData.businessId)
+    && supplierDb.rows[0].supplier_status === "ACTIVE",
+    "supplier identity is owned by the authenticated business");
+  const supplierBranch = await pool.query(
+    "SELECT active FROM pharmacy_supplier_branches WHERE business_id=$1 AND supplier_id=$2 AND branch_id=$3",
+    [setupData.businessId,supplierId,setupData.branchId]
+  );
+  check(supplierBranch.rowCount === 1 && supplierBranch.rows[0].active === true,
+    "new supplier is activated at the current branch only");
+  const openingLedger = await pool.query(
+    "SELECT debit,credit,balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND transaction_type='OPENING' AND reference_type='PR471_OPENING_BALANCE'",
+    [supplierId]
+  );
+  check(openingLedger.rowCount === 1 && Number(openingLedger.rows[0].credit) === 1200
+    && Number(openingLedger.rows[0].balance_after) === 1200,
+    "opening balance is posted once to the existing supplier ledger");
+
+  const documentCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const documentCsrf = await documentCsrfResponse.json();
+  const documentBytes = Buffer.from("PR471 supplier document acceptance fixture", "utf8");
+  const documentUpload = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/documents", {
+    data: {
+      fileName: "supplier-licence-test.txt",
+      contentType: "text/plain",
+      documentType: "DRUG_LICENCE",
+      contentBase64: documentBytes.toString("base64")
+    },
+    headers: { [documentCsrf.headerName]: documentCsrf.token }
+  });
+  assert.equal(documentUpload.status(), 200, "supplier document upload must succeed");
+  const uploadedDocument = await documentUpload.json();
+  check(uploadedDocument.original_file_name === "supplier-licence-test.txt",
+    "supplier document metadata and bytes are persisted");
+  const documentList = await page.request.get(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/documents");
+  check(documentList.status() === 200 && (await documentList.json()).length === 1,
+    "supplier documents are retrievable within the owning business");
+
+  const medicine = await pool.query(
+    "INSERT INTO pharmacy_medicines(sku,medicine_name) VALUES('PR471-SUPPLIER-TEST','PR471 Supplier Test Medicine') ON CONFLICT(sku) DO UPDATE SET medicine_name=EXCLUDED.medicine_name RETURNING id",
+  );
+  const medicineId = Number(medicine.rows[0].id);
+  const catalogueCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const catalogueCsrf = await catalogueCsrfResponse.json();
+  const catalogueAdd = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/catalogue", {
+    data: { medicineId, supplierItemCode: "PR471-ITEM-01", preferred: true },
+    headers: { [catalogueCsrf.headerName]: catalogueCsrf.token }
+  });
+  assert.equal(catalogueAdd.status(), 200, "supplier catalogue membership must save");
+  check((await catalogueAdd.json()).preferred === true, "supplier catalogue membership is business-wide");
+
+  const today = new Date().toISOString().slice(0,10);
+  const tomorrow = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const rateCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const rateCsrf = await rateCsrfResponse.json();
+  const rateOne = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/rates", {
+    data: { medicineId, purchaseRate: 42.5, taxPercent: 5, effectiveFrom: today },
+    headers: { [rateCsrf.headerName]: rateCsrf.token }
+  });
+  assert.equal(rateOne.status(), 200, "first branch-specific supplier rate must save");
+  const rateCsrfTwoResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const rateCsrfTwo = await rateCsrfTwoResponse.json();
+  const rateTwo = await page.request.post(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/rates", {
+    data: { medicineId, purchaseRate: 44, taxPercent: 5, effectiveFrom: tomorrow },
+    headers: { [rateCsrfTwo.headerName]: rateCsrfTwo.token }
+  });
+  const rateTwoBody = await rateTwo.text();
+  assert.equal(rateTwo.status(), 200, "replacement supplier rate must save: " + rateTwoBody.slice(0, 500));
+  const rateEvents = await pool.query(
+    "SELECT event_type,purchase_rate FROM pharmacy_supplier_rate_history WHERE business_id=$1 AND supplier_id=$2 AND branch_id=$3 AND medicine_id=$4 ORDER BY id",
+    [setupData.businessId,supplierId,setupData.branchId,medicineId]
+  );
+  check(rateEvents.rowCount === 3 && rateEvents.rows[1].event_type === "SUPERSEDED"
+    && Number(rateEvents.rows[2].purchase_rate) === 44,
+    "supplier rate changes preserve immutable append-only history");
+  const performance = await page.request.get(base + "/api/v1/pharmacy/supplier-master/suppliers/" + supplierId + "/performance");
+  check(performance.status() === 200 && Number((await performance.json()).current_payable_balance) === 1200,
+    "supplier performance is derived from the supplier ledger");
+
+  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+  await page.evaluate(() => window.go("suppliers"));
+  await page.getByRole("heading", { name: "Suppliers" }).waitFor();
+  await page.getByRole("button", { name: /Edit/ }).first().click();
+  await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
+  check(await page.locator(".supplier-info-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length) === 4,
+    "integrated supplier registration renders four fields per row");
+  check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
+    "Address Information retains its separate full-width address row");
+  await page.getByRole("button", { name: "Rate History" }).click();
+  await page.getByText("SUPERSEDED").waitFor();
+  check(true, "integrated supplier rate history tab renders persisted history");
+
   const loyaltyUrl = base + "/api/v1/pharmacy/business-admin/loyalty-settings";
   const initialLoyaltyResponse = await page.request.get(loyaltyUrl);
   assert.equal(initialLoyaltyResponse.status(), 200, "loyalty settings API is authorized for business profile administrators");

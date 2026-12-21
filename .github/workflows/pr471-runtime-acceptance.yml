@@ -85,6 +85,8 @@ jobs:
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr471/assert-supplier-master-migration.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
           # Recreate the least-privileged application role expected by the RLS
           # isolation test. The disposable CI bootstrap account owns the schema;
