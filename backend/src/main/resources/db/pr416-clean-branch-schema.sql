@@ -1813,6 +1813,10 @@ CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_ledger (
   CHECK(NOT(debit>0 AND credit>0)),
   FOREIGN KEY(business_id,account_id) REFERENCES pharmacy_customer_credit_accounts(business_id,id)
 );
+ALTER TABLE pharmacy_customer_credit_accounts ADD CONSTRAINT uq_pr471_credit_account_business_id UNIQUE(business_id,id);
+ALTER TABLE pharmacy_online_orders ADD CONSTRAINT uq_pr471_online_order_business_branch_id UNIQUE(business_id,branch_id,id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_branch_business_id ON branches(business_id,id);
+ALTER TABLE pharmacy_customer_credit_ledger ADD CONSTRAINT fk_pr471_credit_ledger_branch_business FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
 CREATE INDEX IF NOT EXISTS ix_pr471_customer_credit_ledger_account ON pharmacy_customer_credit_ledger(business_id,account_id,created_at,id);
 
 CREATE TABLE IF NOT EXISTS pharmacy_online_orders (
