@@ -1749,3 +1749,123 @@ ALTER TABLE pharmacy_sale_lines ADD CONSTRAINT fk_pr471_sale_line_medicine_busin
 ALTER TABLE pharmacy_medicines ADD CONSTRAINT fk_pr471_medicine_preferred_supplier_business FOREIGN KEY (business_id,preferred_supplier_id) REFERENCES pharmacy_suppliers(business_id,id)@@
 ALTER TABLE medicine_catalogue DROP CONSTRAINT IF EXISTS medicine_catalogue_manufacturer_id_fkey@@
 ALTER TABLE pharmacy_medicines ADD CONSTRAINT fk_pr471_medicine_manufacturer_business FOREIGN KEY (business_id,manufacturer_id) REFERENCES pharmacy_manufacturers(business_id,id)@@
+
+
+-- PR471 follow-up: complete business-owned supporting masters, customer credit and online orders.
+ALTER TABLE pharmacy_categories ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id);
+ALTER TABLE pharmacy_customer_categories ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id);
+ALTER TABLE pharmacy_accounts ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id);
+ALTER TABLE pharmacy_profile ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id);
+
+ALTER TABLE pharmacy_categories ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_customer_categories ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_accounts ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+ALTER TABLE pharmacy_profile ALTER COLUMN business_id SET DEFAULT NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_category_business_name ON pharmacy_categories(business_id,LOWER(name)) WHERE business_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_customer_category_business_code ON pharmacy_customer_categories(business_id,category_code) WHERE business_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_accounts_business_code ON pharmacy_accounts(business_id,account_code) WHERE business_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pr471_profile_business ON pharmacy_profile(business_id) WHERE business_id IS NOT NULL;
+
+DO $pr471_supporting_master_rls$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['pharmacy_categories','pharmacy_customer_categories','pharmacy_accounts','pharmacy_profile'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_support_select ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_support_insert ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_support_update ON %I',t);
+    EXECUTE format('DROP POLICY IF EXISTS pr471_support_delete ON %I',t);
+    EXECUTE format('CREATE POLICY pr471_support_select ON %I FOR SELECT USING (business_id IS NULL OR business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT)',t);
+    EXECUTE format('CREATE POLICY pr471_support_insert ON %I FOR INSERT WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_support_update ON %I FOR UPDATE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'') WITH CHECK (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+    EXECUTE format('CREATE POLICY pr471_support_delete ON %I FOR DELETE USING (business_id=NULLIF(current_setting(''dlm.active_business_id'',TRUE),'''')::BIGINT AND current_setting(''dlm.active_branch_can_operate'',TRUE)=''true'')',t);
+  END LOOP;
+END
+$pr471_supporting_master_rls$;
+
+CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_accounts (
+  id BIGSERIAL PRIMARY KEY,
+  business_id BIGINT NOT NULL REFERENCES businesses(id),
+  customer_id BIGINT NOT NULL,
+  balance NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK(balance>=0),
+  credit_limit NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK(credit_limit>=0),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(business_id,customer_id),
+  FOREIGN KEY(business_id,customer_id) REFERENCES pharmacy_customers(business_id,id)
+);
+CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_ledger (
+  id BIGSERIAL PRIMARY KEY,
+  business_id BIGINT NOT NULL REFERENCES businesses(id),
+  branch_id BIGINT NOT NULL REFERENCES branches(id),
+  account_id BIGINT NOT NULL,
+  transaction_type VARCHAR(24) NOT NULL CHECK(transaction_type IN ('OPENING','SALE','PAYMENT','RETURN','ADJUSTMENT')),
+  reference_type VARCHAR(32) NOT NULL,
+  reference_id BIGINT,
+  debit NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK(debit>=0),
+  credit NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK(credit>=0),
+  balance_after NUMERIC(14,2) NOT NULL CHECK(balance_after>=0),
+  notes VARCHAR(500),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CHECK(NOT(debit>0 AND credit>0)),
+  FOREIGN KEY(business_id,account_id) REFERENCES pharmacy_customer_credit_accounts(business_id,id)
+);
+CREATE INDEX IF NOT EXISTS ix_pr471_customer_credit_ledger_account ON pharmacy_customer_credit_ledger(business_id,account_id,created_at,id);
+
+CREATE TABLE IF NOT EXISTS pharmacy_online_orders (
+  id BIGSERIAL PRIMARY KEY,
+  business_id BIGINT NOT NULL REFERENCES businesses(id),
+  branch_id BIGINT NOT NULL REFERENCES branches(id),
+  order_number VARCHAR(48) NOT NULL,
+  customer_id BIGINT,
+  order_source VARCHAR(24) NOT NULL DEFAULT 'EMPLOYEE' CHECK(order_source IN ('EMPLOYEE','MOBILE_APP','WEB')),
+  external_order_reference VARCHAR(120),
+  status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT','PLACED','CONFIRMED','READY','DISPATCHED','COMPLETED','CANCELLED')),
+  customer_name VARCHAR(200),
+  customer_phone VARCHAR(30),
+  delivery_address TEXT,
+  notes VARCHAR(1000),
+  created_by UUID REFERENCES app_users(id),
+  assigned_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(business_id,order_number),
+  FOREIGN KEY(business_id,customer_id) REFERENCES pharmacy_customers(business_id,id)
+);
+CREATE TABLE IF NOT EXISTS pharmacy_online_order_lines (
+  id BIGSERIAL PRIMARY KEY,
+  business_id BIGINT NOT NULL REFERENCES businesses(id),
+  branch_id BIGINT NOT NULL REFERENCES branches(id),
+  order_id BIGINT NOT NULL,
+  medicine_id BIGINT NOT NULL,
+  quantity NUMERIC(14,3) NOT NULL CHECK(quantity>0),
+  unit_price NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK(unit_price>=0),
+  notes VARCHAR(300),
+  FOREIGN KEY(business_id,branch_id,order_id) REFERENCES pharmacy_online_orders(business_id,branch_id,id) ON DELETE CASCADE,
+  FOREIGN KEY(business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)
+);
+CREATE INDEX IF NOT EXISTS ix_pr471_online_orders_branch_status ON pharmacy_online_orders(business_id,branch_id,status,created_at DESC);
+
+ALTER TABLE pharmacy_customer_credit_ledger ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_customer_credit_ledger FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_customer_credit_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_customer_credit_accounts FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_online_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_online_orders FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_online_order_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_online_order_lines FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY pr471_credit_account_select ON pharmacy_customer_credit_accounts FOR SELECT USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT);
+CREATE POLICY pr471_credit_account_insert ON pharmacy_customer_credit_accounts FOR INSERT WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_credit_account_update ON pharmacy_customer_credit_accounts FOR UPDATE USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true') WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_credit_ledger_select ON pharmacy_customer_credit_ledger FOR SELECT USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_view',TRUE)='true');
+CREATE POLICY pr471_credit_ledger_insert ON pharmacy_customer_credit_ledger FOR INSERT WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_online_orders_select ON pharmacy_online_orders FOR SELECT USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_view',TRUE)='true');
+CREATE POLICY pr471_online_orders_insert ON pharmacy_online_orders FOR INSERT WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_online_orders_update ON pharmacy_online_orders FOR UPDATE USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true') WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_online_order_lines_select ON pharmacy_online_order_lines FOR SELECT USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_view',TRUE)='true');
+CREATE POLICY pr471_online_order_lines_insert ON pharmacy_online_order_lines FOR INSERT WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
+CREATE POLICY pr471_online_order_lines_update ON pharmacy_online_order_lines FOR UPDATE USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true') WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND current_setting('dlm.active_branch_can_operate',TRUE)='true');
