@@ -1,0 +1,25 @@
+#app .loyalty-page{width:100%;min-height:100%;box-sizing:border-box;padding:18px 20px;color:#203f66;background:#f7f9fc;display:flex;flex-direction:column;gap:14px}
+#app .loyalty-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 2px 14px;border-bottom:1px solid #dce5ef}
+#app .loyalty-header h1{margin:0;color:#173d68;font-size:20px;font-weight:800}
+#app .loyalty-header p,#app .loyalty-card p{margin:5px 0 0;color:#63788e;font-size:12px}
+#app .loyalty-status{padding:6px 12px;border-radius:20px;font-size:11px;font-weight:800}
+#app .loyalty-status.is-enabled{background:#e5f6ed;color:#187447}
+#app .loyalty-status.is-disabled{background:#edf1f6;color:#5d7085}
+#app .loyalty-notice{padding:11px 14px;border:1px solid #d8e4ef;border-radius:8px;background:#fff;color:#49647e;font-size:12px}
+#app .loyalty-card{padding:16px;border:1px solid #dce5ef;border-radius:10px;background:#fff;box-shadow:0 3px 12px rgba(34,58,85,.04)}
+#app .loyalty-card h2{margin:0;color:#173d68;font-size:14px;font-weight:800}
+#app .loyalty-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+#app .loyalty-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#app .loyalty-field label{color:#405b75;font-size:11px;font-weight:800}
+#app .loyalty-field input{width:100%;height:38px;box-sizing:border-box;padding:0 10px;border:1px solid #cbd8e5;border-radius:7px;color:#203f66;background:#fff;font-size:13px}
+#app .loyalty-field input:focus{outline:2px solid #b9e5e1;border-color:#0b877b}
+#app .loyalty-field small{color:#71849a;font-size:10px;line-height:1.45}
+#app .loyalty-enable-card{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#app .loyalty-toggle{display:flex;align-items:center;gap:9px;color:#284a6b;font-size:12px;font-weight:800;white-space:nowrap}
+#app .loyalty-toggle input{width:17px;height:17px;accent-color:#0b877b}
+#app .loyalty-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
+#app .loyalty-scope{color:#71849a;font-size:11px}
+#app .loyalty-save{min-height:36px;padding:0 18px;border:1px solid #0b877b;border-radius:7px;background:#0b877b;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+#app .loyalty-save:disabled{opacity:.6;cursor:wait}
+#app .loyalty-error{color:#a12b2b;font-size:12px}
+@media(max-width:760px){#app .loyalty-grid{grid-template-columns:1fr}#app .loyalty-enable-card,#app .loyalty-actions{align-items:flex-start;flex-direction:column}#app .loyalty-page{padding:12px}}
