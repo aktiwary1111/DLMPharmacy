@@ -238,7 +238,16 @@ ALTER TABLE pharmacy_suppliers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmacy_suppliers FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS pr471_supplier_master_select ON pharmacy_suppliers;
 CREATE POLICY pr471_supplier_master_select ON pharmacy_suppliers FOR SELECT
-USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT);
+USING (
+  business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
+  AND EXISTS (
+    SELECT 1 FROM pharmacy_supplier_branches sb
+    WHERE sb.business_id=pharmacy_suppliers.business_id
+      AND sb.supplier_id=pharmacy_suppliers.id
+      AND sb.branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT
+      AND sb.active=TRUE
+  )
+);
 DROP POLICY IF EXISTS pr471_supplier_master_write ON pharmacy_suppliers;
 CREATE POLICY pr471_supplier_master_write ON pharmacy_suppliers FOR ALL
 USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT

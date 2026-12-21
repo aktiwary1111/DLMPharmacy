@@ -334,18 +334,7 @@ public class PharmacyMasterDataController {
         return Boolean.valueOf(value.toString());
     }
 
-    @GetMapping("/suppliers") public List<Map<String,Object>> suppliers(@RequestParam(required=false) String q) {
-        String term=q==null?"":q.trim();
-        return db.queryForList("""
-            SELECT s.* FROM pharmacy_suppliers s
-            JOIN pharmacy_supplier_branches sb ON sb.business_id=s.business_id AND sb.supplier_id=s.id
-              AND sb.branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT AND sb.active=TRUE
-            WHERE s.business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
-              AND s.active=TRUE AND s.supplier_status='ACTIVE'
-              AND (?='' OR s.supplier_name ILIKE '%'||?||'%' OR s.supplier_code ILIKE '%'||?||'%' OR s.gstin ILIKE '%'||?||'%')
-            ORDER BY s.supplier_name LIMIT 200
-            """,term,term,term,term);
-    }
+    @GetMapping("/suppliers") public List<Map<String,Object>> suppliers(@RequestParam(required=false) String q) { String term=q==null?"":q.trim(); return db.queryForList("SELECT * FROM pharmacy_suppliers WHERE active=TRUE AND (?='' OR supplier_name ILIKE '%'||?||'%' OR supplier_code ILIKE '%'||?||'%' OR gstin ILIKE '%'||?||'%') ORDER BY supplier_name LIMIT 200",term,term,term,term); }
     @GetMapping("/suppliers/{id}") public Map<String,Object> supplierById(@PathVariable long id) {
         if (!exists("SELECT COUNT(*) FROM pharmacy_suppliers WHERE id=?",id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Supplier not found");
         return db.queryForMap("SELECT * FROM pharmacy_suppliers WHERE id=?",id);
