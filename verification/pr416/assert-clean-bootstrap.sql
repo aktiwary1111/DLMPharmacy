@@ -50,7 +50,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pharmacy_customer_categories WHERE category_code='RETAIL') THEN
     RAISE EXCEPTION 'Required RETAIL customer category seed is missing';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM security_pages WHERE page_code='PHARMACY_ACCOUNTING') THEN
+  IF NOT EXISTS (SELECT 1 FROM security_pages WHERE page_code='ACCOUNTING') THEN
     RAISE EXCEPTION 'Required Pharmacy Accounting security page seed is missing';
   END IF;
 END $$;
