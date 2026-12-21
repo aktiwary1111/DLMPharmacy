@@ -52,7 +52,7 @@ try {
 
     $common = @('-X','-h',$HostName,'-p',"$Port",'-U',$AdminUser,'-d',$MaintenanceDatabase,'-v','ON_ERROR_STOP=1')
     $schemaSql = Get-Content -LiteralPath $schemaFile -Raw
-    $schemaSql = $schemaSql -replace '@@', "`r`n"
+    $schemaSql = $schemaSql -replace '@@', ";`r`n"
     [IO.File]::WriteAllText($psqlSchemaFile, $schemaSql, [Text.UTF8Encoding]::new($false))
     Invoke-Psql ($common + @('-c', "CREATE DATABASE `"$database`"")) "Creating disposable database $database"
     $target = @('-X','-h',$HostName,'-p',"$Port",'-U',$AdminUser,'-d',$database,'-v','ON_ERROR_STOP=1')
