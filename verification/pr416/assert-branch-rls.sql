@@ -1,4 +1,49 @@
 \set ON_ERROR_STOP on
+
+-- PR471 security audit: permissive PostgreSQL policies combine with OR. Reject any
+-- surviving legacy permissive policy on a protected table, and require FORCE RLS.
+DO $pr471_policy_audit$
+DECLARE
+  t TEXT;
+  r RECORD;
+  protected_tables TEXT[] := ARRAY[
+    'pharmacy_customers','pharmacy_doctors','pharmacy_suppliers','pharmacy_staff',
+    'pharmacy_medicines','pharmacy_manufacturers','pharmacy_categories',
+    'pharmacy_customer_categories','pharmacy_accounts','pharmacy_profile',
+    'pharmacy_opening_stock_entries','pharmacy_stock_count_sessions',
+    'pharmacy_purchase_invoices','pharmacy_sales','pharmacy_supplier_ledger',
+    'pharmacy_supplier_payments','pharmacy_purchase_returns','pharmacy_sale_payments',
+    'pharmacy_sales_returns','pharmacy_stock_batches','pharmacy_supplier_payment_allocations',
+    'pharmacy_accounting_audit','pharmacy_journal_entries','pharmacy_journal_lines',
+    'pharmacy_opening_stock_lines','pharmacy_purchase_lines','pharmacy_purchase_return_lines',
+    'pharmacy_sale_lines','pharmacy_stock_blocks','pharmacy_stock_count_lines',
+    'pharmacy_stock_ledger','pharmacy_sales_return_lines','pharmacy_audit_log','audit_events',
+    'pharmacy_customer_credit_accounts','pharmacy_customer_credit_ledger',
+    'pharmacy_online_orders','pharmacy_online_order_lines'
+  ];
+BEGIN
+  FOREACH t IN ARRAY protected_tables LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname=t AND c.relrowsecurity AND c.relforcerowsecurity
+    ) THEN
+      RAISE EXCEPTION 'PR471 RLS is not enabled and forced for protected table %',t;
+    END IF;
+    FOR r IN
+      SELECT policyname, permissive FROM pg_policies
+      WHERE schemaname='public' AND tablename=t
+    LOOP
+      IF r.permissive='PERMISSIVE' AND r.policyname NOT LIKE 'pr471_%' THEN
+        RAISE EXCEPTION 'Legacy permissive RLS policy remains on %: %',t,r.policyname;
+      END IF;
+    END LOOP;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename=t AND policyname LIKE 'pr471_%') THEN
+      RAISE EXCEPTION 'No PR471 policy exists for protected table %',t;
+    END IF;
+  END LOOP;
+END
+$pr471_policy_audit$;
+
 SET ROLE dlmclinicflow_pr17_app;
 BEGIN;
 DO $$
