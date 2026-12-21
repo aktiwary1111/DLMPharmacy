@@ -41,7 +41,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           source = Path("backend/src/main/resources/db/pr416-clean-branch-schema.sql").read_text(encoding="utf-8")
-          Path("/tmp/pr471-bootstrap.sql").write_text(source.replace("@@", "\n"), encoding="utf-8")
+          Path("/tmp/pr471-bootstrap.sql").write_text(source.replace("@@", ";\n"), encoding="utf-8")
           PY
       - name: Apply the actual fresh-install bootstrap schema
         run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f /tmp/pr471-bootstrap.sql
