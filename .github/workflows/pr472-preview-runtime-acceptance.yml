@@ -1,0 +1,134 @@
+name: PR472 Procurement Preview Runtime Acceptance
+
+on:
+  push:
+    branches: [PR472-preview-purchase-lifecycle]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr472-preview-runtime
+  cancel-in-progress: true
+
+jobs:
+  isolated-postgres-runtime-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dlm_pr472_runtime
+          POSTGRES_USER: pr472_test
+          POSTGRES_PASSWORD: pr472_test_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pr472_test -d dlm_pr472_runtime"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/dlm_pr472_runtime
+      DB_USERNAME: pr472_test
+      DB_PASSWORD: pr472_test_only_password
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_FLYWAY_ENABLED: "false"
+      DLM_PHARMACY_FIRST_RUN_SETUP_ENABLED: "true"
+      DLM_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://127.0.0.1:8081
+      DLM_TRUSTED_PROXY_ADDRESSES: 127.0.0.1
+      DLM_TRUSTED_PROXY_PATTERN: 127\\.0\\.0\\.1
+      DLM_BILL_EMAIL_SMTP_HOST: 127.0.0.1
+      DLM_BILL_EMAIL_SMTP_PORT: "1025"
+      DLM_BILL_EMAIL_SENDER: pr472-ci@example.invalid
+      DLM_BILL_EMAIL_SMTP_PASSWORD: pr472-ci-only-password
+      DLM_BILL_EMAIL_SMTP_STARTTLS: "false"
+      DLM_BILL_EMAIL_SMTP_SSL: "false"
+      DLM_BILL_EMAIL_ALLOW_INSECURE_SMTP: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+      SERVER_SERVLET_SESSION_COOKIE_HTTP_ONLY: "true"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: strict
+      SERVER_PORT: "8081"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build clean branch schema and apply approved preceding migrations
+        env:
+          PGPASSWORD: pr472_test_only_password
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("backend/src/main/resources/db/pr416-clean-branch-schema.sql").read_text(encoding="utf-8")
+          Path("/tmp/pr472-bootstrap.sql").write_text(source.replace("@@", ";\\n"), encoding="utf-8")
+          PY
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f /tmp/pr472-bootstrap.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR462_SHARED_SESSION_STORE.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dlmclinicflow_pr17_app') THEN
+              CREATE ROLE dlmclinicflow_pr17_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;
+          SQL
+      - name: Maven build and tests
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
+      - name: Install browser dependencies
+        run: |
+          npm install --no-save playwright@1.56.1 pg@8.16.3
+          npx playwright install --with-deps chromium
+      - name: Start two actual Spring Boot instances
+        run: |
+          nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr472-app1.log 2>&1 &
+          echo $! > /tmp/pr472-app1.pid
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8081/actuator/health >/dev/null || { tail -n 300 /tmp/pr472-app1.log; exit 1; }
+          nohup java -Dserver.port=8082 -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr472-app2.log 2>&1 &
+          echo $! > /tmp/pr472-app2.pid
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8082/actuator/health >/dev/null && exit 0; sleep 2; done
+          tail -n 300 /tmp/pr472-app2.log
+          exit 1
+      - name: Run authenticated Chromium, two-instance session and persisted-data acceptance
+        env:
+          BASE_URL: http://127.0.0.1:8081
+          SECOND_INSTANCE_URL: http://127.0.0.1:8082
+          TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
+        run: node verification/pr471/runtime-acceptance.mjs
+      - name: Upload browser preview artifact
+        if: always() && hashFiles('artifacts/pr471-supplier-registration.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr472-procurement-runtime-browser-preview
+          path: artifacts/pr471-supplier-registration.png
+          if-no-files-found: error
+      - name: Print application logs on failure
+        if: failure()
+        run: |
+          tail -n 400 /tmp/pr472-app1.log || true
+          tail -n 400 /tmp/pr472-app2.log || true
