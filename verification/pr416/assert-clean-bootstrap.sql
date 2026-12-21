@@ -29,8 +29,10 @@ BEGIN
   END IF;
 
   SELECT COUNT(*) INTO trigger_count
-  FROM information_schema.triggers
-  WHERE trigger_schema='public' AND trigger_name IN
+  FROM pg_trigger t
+  JOIN pg_class c ON c.oid=t.tgrelid
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND NOT t.tgisinternal AND t.tgname IN
     ('trg_pharmacy_stock_ledger_immutable','trg_pharmacy_journal_line_immutable','trg_pharmacy_journal_entry_immutable');
   IF trigger_count <> 3 THEN
     RAISE EXCEPTION 'Expected all 3 immutable-ledger triggers; found %', trigger_count;
