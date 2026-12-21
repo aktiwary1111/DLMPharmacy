@@ -1851,6 +1851,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_online_order_lines (
   FOREIGN KEY(business_id,branch_id,order_id) REFERENCES pharmacy_online_orders(business_id,branch_id,id) ON DELETE CASCADE,
   FOREIGN KEY(business_id,medicine_id) REFERENCES pharmacy_medicines(business_id,id)
 );
+ALTER TABLE pharmacy_online_orders ADD CONSTRAINT fk_pr471_online_order_branch_business FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
 CREATE INDEX IF NOT EXISTS ix_pr471_online_orders_branch_status ON pharmacy_online_orders(business_id,branch_id,status,created_at DESC);
 
 ALTER TABLE pharmacy_customer_credit_ledger ENABLE ROW LEVEL SECURITY;
