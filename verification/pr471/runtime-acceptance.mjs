@@ -65,9 +65,26 @@ try {
   const sessionCookies = (await page.context().cookies()).filter(c => ["JSESSIONID", "XSRF-TOKEN"].includes(c.name));
   const sessionCookie = sessionCookies.find(c => c.name === "JSESSIONID");
   check(Boolean(sessionCookie), "authenticated session cookie established");
+  const sessionProbe = await pool.query(
+    "SELECT primary_id, session_id, principal_name, expiry_time FROM spring_session WHERE session_id=$1",
+    [sessionCookie.value]
+  );
+  console.log("SESSION DIAGNOSTIC:", JSON.stringify({
+    cookieName: sessionCookie.name,
+    cookieSecure: sessionCookie.secure,
+    cookieSameSite: sessionCookie.sameSite,
+    persistedSessionRows: sessionProbe.rowCount,
+    persistedPrincipal: sessionProbe.rows[0]?.principal_name ?? null,
+    sessionExpiry: sessionProbe.rows[0]?.expiry_time ?? null
+  }));
   const secondMe = await fetch(second + "/api/v1/auth/me", {
     headers: { Cookie: "JSESSIONID=" + sessionCookie.value }
   });
+  const secondMeBody = await secondMe.text();
+  console.log("SECOND INSTANCE SESSION RESPONSE:", JSON.stringify({
+    status: secondMe.status,
+    body: secondMeBody.slice(0, 1000)
+  }));
   check(secondMe.status === 200, "second Spring Boot instance restores authenticated session");
   const secondIdentity = await secondMe.json();
   check(secondIdentity.username === username && Number(secondIdentity.activeBranchId) === Number(setupData.branchId),
