@@ -83,6 +83,19 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
+          DO $role$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dlmclinicflow_pr17_app') THEN
+              CREATE ROLE dlmclinicflow_pr17_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+            END IF;
+          END
+          $role$;
+          GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app;
+          GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;
+          SQL
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
           DO $role$
