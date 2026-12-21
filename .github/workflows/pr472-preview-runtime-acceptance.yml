@@ -138,11 +138,11 @@ jobs:
           TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
         run: node verification/pr471/runtime-acceptance.mjs
       - name: Upload browser preview artifact
-        if: always() && hashFiles('artifacts/pr471-supplier-registration.png') != ''
+        if: always() && hashFiles('artifacts/pr472-procurement.png') != ''
         uses: actions/upload-artifact@v4
         with:
           name: pr472-procurement-runtime-browser-preview
-          path: artifacts/pr471-supplier-registration.png
+          path: artifacts/pr472-procurement.png
           if-no-files-found: error
       - name: Print application logs on failure
         if: failure()
