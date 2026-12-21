@@ -1075,8 +1075,6 @@ CREATE INDEX IF NOT EXISTS idx_catalogue_identifiers_value ON medicine_catalogue
 
 CREATE INDEX IF NOT EXISTS idx_catalogue_aliases_text ON medicine_catalogue_aliases(LOWER(alias_text))@@
 
-CREATE INDEX IF NOT EXISTS idx_purchase_lines_batch_id ON pharmacy_purchase_lines(batch_id)@@
-
 CREATE UNIQUE INDEX IF NOT EXISTS uq_stock_ledger_idempotency ON pharmacy_stock_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL@@
 
 CREATE INDEX IF NOT EXISTS idx_stock_ledger_source_line ON pharmacy_stock_ledger(reference_type,reference_id,source_line_id)@@
@@ -1403,6 +1401,8 @@ ALTER TABLE pharmacy_purchase_lines
   ADD COLUMN IF NOT EXISTS base_unit_code VARCHAR(40),
   ADD COLUMN IF NOT EXISTS conversion_factor_snapshot NUMERIC(14,6),
   ADD COLUMN IF NOT EXISTS unit_cost_base_snapshot NUMERIC(14,4)@@
+
+CREATE INDEX IF NOT EXISTS idx_purchase_lines_batch_id ON pharmacy_purchase_lines(batch_id)@@
 
 ALTER TABLE pharmacy_stock_ledger
   ADD COLUMN IF NOT EXISTS source_line_id BIGINT,
