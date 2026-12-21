@@ -1,0 +1,106 @@
+import { chromium } from "playwright";
+import pg from "pg";
+import assert from "node:assert/strict";
+
+const base = process.env.BASE_URL;
+const second = process.env.SECOND_INSTANCE_URL;
+const pool = new pg.Pool({ connectionString: process.env.TEST_DB_URL });
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage();
+const password = "PR471-CI-Only!Pass2026";
+const username = "pr471admin";
+let checks = 0;
+const check = (condition, message) => { assert.ok(condition, message); checks++; console.log("PASS:", message); };
+
+try {
+  const health1 = await (await fetch(base + "/actuator/health")).json();
+  const health2 = await (await fetch(second + "/actuator/health")).json();
+  check(health1.status === "UP" && health2.status === "UP", "both Spring Boot instances are healthy");
+
+  await page.goto(base + "/login.html", { waitUntil: "domcontentloaded" });
+  const setupStatus = await page.request.get(base + "/api/v1/setup/status");
+  assert.equal(setupStatus.status(), 200);
+  assert.equal((await setupStatus.json()).setupStatus, "NOT_CONFIGURED");
+
+  const csrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  assert.equal(csrfResponse.status(), 200);
+  const csrf = await csrfResponse.json();
+  const cookies = await page.context().cookies();
+  const xsrf = cookies.find(c => c.name === "XSRF-TOKEN");
+  check(Boolean(xsrf && csrf.token), "anonymous CSRF token issued to browser");
+
+  const setupPayload = {
+    businessName: "PR471 Runtime Pharmacy",
+    businessPhone: "9876543210",
+    businessEmail: "business@pr471.invalid",
+    branchName: "Main Branch",
+    branchPhone: "9876543211",
+    branchEmail: "branch@pr471.invalid",
+    username,
+    adminEmail: "admin@pr471.invalid",
+    firstName: "PR471",
+    lastName: "Administrator",
+    adminPhone: "9876543212",
+    password
+  };
+  const setup = await page.request.post(base + "/api/v1/setup/first-admin", {
+    data: setupPayload,
+    headers: { [csrf.headerName]: csrf.token }
+  });
+  assert.equal(setup.status(), 200, "first-run bootstrap must succeed");
+  const setupData = await setup.json();
+  check(setupData.configured === true, "first-run setup creates business, branch and initial administrator");
+
+  const freshCsrfResponse = await page.request.get(base + "/api/v1/auth/csrf");
+  const freshCsrf = await freshCsrfResponse.json();
+  const login = await page.request.post(base + "/api/v1/auth/login", {
+    data: { username, password, loginIdentifierType: "EMPLOYEE_ID" },
+    headers: { [freshCsrf.headerName]: freshCsrf.token }
+  });
+  assert.equal(login.status(), 200, "administrator login must succeed");
+  const loginData = await login.json();
+  check(loginData.authenticated === true && loginData.activeBranch?.id === setupData.branchId,
+    "authenticated administrator receives the expected active branch");
+
+  const sessionCookies = (await page.context().cookies()).filter(c => ["JSESSIONID", "XSRF-TOKEN"].includes(c.name));
+  const sessionCookie = sessionCookies.find(c => c.name === "JSESSIONID");
+  check(Boolean(sessionCookie), "authenticated session cookie established");
+  const secondMe = await fetch(second + "/api/v1/auth/me", {
+    headers: { Cookie: "JSESSIONID=" + sessionCookie.value }
+  });
+  check(secondMe.status === 200, "second Spring Boot instance restores authenticated session");
+  const secondIdentity = await secondMe.json();
+  check(secondIdentity.username === username && Number(secondIdentity.activeBranchId) === Number(setupData.branchId),
+    "second instance restores same user and active branch context");
+
+  const me = await page.request.get(base + "/api/v1/auth/me");
+  assert.equal(me.status(), 200);
+  check((await me.json()).username === username, "browser-authenticated /auth/me returns expected identity");
+
+  const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
+  check(dbSetup.rows[0]?.setup_status === "CONFIGURED", "setup state persisted in PostgreSQL");
+  const dbBusiness = await pool.query("SELECT id FROM businesses WHERE id=$1", [setupData.businessId]);
+  check(dbBusiness.rowCount === 1, "business row persisted");
+  const dbBranch = await pool.query("SELECT id,business_id FROM branches WHERE id=$1", [setupData.branchId]);
+  check(dbBranch.rowCount === 1 && Number(dbBranch.rows[0].business_id) === Number(setupData.businessId),
+    "branch persisted under the created business");
+  const dbAdmin = await pool.query("SELECT id,business_id FROM app_users WHERE username=$1", [username]);
+  check(dbAdmin.rowCount === 1 && Number(dbAdmin.rows[0].business_id) === Number(setupData.businessId),
+    "administrator persisted under the created business");
+  const dbAccess = await pool.query("SELECT branch_id FROM user_branch_access WHERE user_id=$1", [dbAdmin.rows[0].id]);
+  check(dbAccess.rowCount === 1 && Number(dbAccess.rows[0].branch_id) === Number(setupData.branchId),
+    "administrator branch access persisted");
+
+  const replay = await page.request.post(base + "/api/v1/setup/first-admin", {
+    data: setupPayload,
+    headers: { [freshCsrf.headerName]: freshCsrf.token }
+  });
+  check(replay.status() === 409, "one-time setup rejects replay without creating another administrator");
+
+  const logs = await pool.query("SELECT COUNT(*)::int AS count FROM audit_events WHERE action='FIRST_SUPER_ADMIN_CREATED'");
+  check(logs.rows[0].count === 1, "one bootstrap audit event persisted");
+  console.log(`PR471 runtime acceptance passed: ${checks} assertions.`);
+} finally {
+  await browser.close();
+  await pool.end();
+}
