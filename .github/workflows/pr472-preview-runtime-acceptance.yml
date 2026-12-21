@@ -114,6 +114,7 @@ jobs:
         run: |
           node --check backend/src/main/resources/static/Procurement/Procurement.js
           node --check backend/src/main/resources/static/core/ApplicationRouter.js
+          node --check backend/src/main/resources/static/Purchases/Purchases.js
       - name: Maven build and tests
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
       - name: Install browser dependencies
