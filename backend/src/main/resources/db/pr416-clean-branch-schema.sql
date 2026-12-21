@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_customers (
     id BIGSERIAL PRIMARY KEY, customer_code VARCHAR(80) NOT NULL UNIQUE, customer_name VARCHAR(200) NOT NULL,
     phone VARCHAR(30), email VARCHAR(200), date_of_birth DATE, gender VARCHAR(30),
     address_line1 VARCHAR(250), city VARCHAR(100), state VARCHAR(100), postal_code VARCHAR(20),
-    active BOOLEAN NOT NULL DEFAULT TRUE,
+    credit_balance NUMERIC(14,2) NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 )@@
 
@@ -790,6 +790,8 @@ ALTER TABLE pharmacy_customers ADD COLUMN IF NOT EXISTS pan VARCHAR(10)@@
 ALTER TABLE pharmacy_customers ADD COLUMN IF NOT EXISTS business_name VARCHAR(200)@@
 
 ALTER TABLE pharmacy_customers ADD COLUMN IF NOT EXISTS customer_type VARCHAR(20) NOT NULL DEFAULT 'Individual'@@
+
+ALTER TABLE pharmacy_customers ADD COLUMN IF NOT EXISTS credit_balance NUMERIC(14,2) NOT NULL DEFAULT 0@@
 
 ALTER TABLE pharmacy_customers DROP COLUMN IF EXISTS marital_status@@
 
