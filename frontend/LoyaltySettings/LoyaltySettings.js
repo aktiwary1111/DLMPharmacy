@@ -14,13 +14,13 @@ ${field('earningPointsPerCurrency','Points earned per ₹1',settings.earning_poi
 ${field('redemptionValuePerPoint','₹ value of 1 point',settings.redemption_value_per_point,'0.0001','0.0001',null,'Defines the cash value applied when a customer redeems one point.')}
 ${field('maximumRedemptionPercent','Maximum bill value payable with points (%)',settings.maximum_redemption_percent,'0.01','0','100','Caps the share of an eligible bill that can be paid using points.')}
 </div></section>
-<section class="loyalty-card loyalty-enable-card"><div><h2>Programme status</h2><p>Keep disabled while deciding rates. Enabling is blocked until all three values are valid.</p></div><label class="loyalty-toggle"><input type="checkbox" id="loyalty-enabled" ${settings.enabled?'checked':''}><span>Enable loyalty for this business</span></label></section>
+<section class="loyalty-card loyalty-enable-card"><div><h2>Programme status</h2><p>Keep disabled while deciding rates. Enabling is blocked until all three values are valid.</p></div><label class="loyalty-toggle"><input type="checkbox" id="loyalty-enabled" name="loyaltyEnabled" ${settings.enabled?'checked':''}><span>Enable loyalty for this business</span></label></section>
 <footer class="loyalty-actions"><span class="loyalty-scope">Business-wide settings · Shared across branches</span><button type="submit" class="loyalty-save">Save Settings</button></footer>
 </form></section>`;
 root.querySelector('#loyalty-form').addEventListener('submit',save);
 }
 async function save(event){event.preventDefault();const form=event.currentTarget;const payload={enabled:form.elements.loyaltyEnabled.checked,earningPointsPerCurrency:form.elements.earningPointsPerCurrency.value.trim()||null,redemptionValuePerPoint:form.elements.redemptionValuePerPoint.value.trim()||null,maximumRedemptionPercent:form.elements.maximumRedemptionPercent.value.trim()||null};
-if(payload.enabled&&Object.values(payload).some((v,i)=>i>0&&(v===null||!Number.isFinite(Number(v))||Number(v)<=0))){window.toast?.('Enter all three positive loyalty values before enabling.',true);return;}
+if(payload.enabled&&[payload.earningPointsPerCurrency,payload.redemptionValuePerPoint].some(v=>v===null||!Number.isFinite(Number(v))||Number(v)<=0)){window.toast?.('Enter all three positive loyalty values before enabling.',true);return;}
 if(payload.maximumRedemptionPercent!==null&&(Number(payload.maximumRedemptionPercent)<0||Number(payload.maximumRedemptionPercent)>100)){window.toast?.('Maximum redemption must be between 0 and 100%.',true);return;}
 const button=form.querySelector('[type="submit"]');button.disabled=true;button.textContent='Saving…';
 try{settings=await api('PUT',payload);render('Loyalty settings saved for this business.');window.toast?.('Loyalty settings saved.');}
