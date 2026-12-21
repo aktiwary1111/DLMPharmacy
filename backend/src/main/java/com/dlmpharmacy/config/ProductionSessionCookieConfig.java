@@ -3,6 +3,7 @@ package com.dlmpharmacy.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.session.web.http.CookieHttpSessionIdResolver;
@@ -20,12 +21,15 @@ public class ProductionSessionCookieConfig {
     }
 
     @Bean
-    CookieSerializer cookieSerializer() {
+    CookieSerializer cookieSerializer(
+            @Value("${server.servlet.session.cookie.secure:true}") boolean secureCookie) {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
         serializer.setCookieName("JSESSIONID");
         serializer.setCookiePath("/");
         serializer.setUseHttpOnlyCookie(true);
-        serializer.setUseSecureCookie(true);
+        // Keep secure cookies enabled by default in production, while allowing
+        // explicitly configured local/CI HTTP deployments to opt out.
+        serializer.setUseSecureCookie(secureCookie);
         serializer.setSameSite("Strict");
         return serializer;
     }
