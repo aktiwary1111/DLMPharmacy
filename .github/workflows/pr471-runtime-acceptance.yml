@@ -103,7 +103,21 @@ jobs:
           GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;
           SQL
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
-          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -c "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_customers' AND column_name='credit_balance') THEN 1 ELSE 1/0 END; SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='pharmacy_customer_loyalty_accounts') THEN 1 ELSE 1/0 END;"
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 <<'SQL'
+          DO $pr471_release_assertions$
+          BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='pharmacy_customers' AND column_name='credit_balance') THEN
+              RAISE EXCEPTION 'PR471 credit consolidation incomplete: legacy pharmacy_customers.credit_balance column still exists';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='pharmacy_customer_loyalty_accounts') THEN
+              RAISE EXCEPTION 'PR471 loyalty foundation missing: pharmacy_customer_loyalty_accounts was not created';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='pharmacy_loyalty_settings') THEN
+              RAISE EXCEPTION 'PR471 loyalty settings table was not created';
+            END IF;
+          END
+          $pr471_release_assertions$;
+          SQL
       - name: Build backend and run automated tests
         run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
       - name: Install Chromium and database test dependencies
