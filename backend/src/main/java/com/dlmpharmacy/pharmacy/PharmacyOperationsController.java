@@ -131,7 +131,7 @@ public class PharmacyOperationsController {
             if(limit.signum()>0 && current.add(creditDue).compareTo(limit)>0) bad("Customer credit limit would be exceeded.");
             BigDecimal next=current.add(creditDue);
             db.update("UPDATE pharmacy_customer_credit_accounts SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,credit.get("id"));
-            db.update("INSERT INTO pharmacy_customer_credit_ledger(branch_id,account_id,transaction_type,reference_type,reference_id,debit,balance_after,notes) VALUES(NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT,?,'SALE','SALE',?,?,?,'Credit sale '+?)",
+            db.update("INSERT INTO pharmacy_customer_credit_ledger(branch_id,account_id,transaction_type,reference_type,reference_id,debit,balance_after,notes) VALUES(NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT,?,'SALE','SALE',?,?,?,'Credit sale '||?)",
                 credit.get("id"),saleId,creditDue,next,invoice);
         } else if(creditDue.signum()>0) {
             bad("The invoice is not fully paid. Select Credit as the payment mode to record the outstanding balance.");
