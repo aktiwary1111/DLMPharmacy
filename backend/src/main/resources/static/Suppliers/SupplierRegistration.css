@@ -48,7 +48,7 @@
 #app .supplier-registration-page.pharmacy-master-registration .patient-section{height:auto;min-height:0;overflow:visible}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(58px,auto);flex:none;align-items:center}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));flex:none;align-items:center}
-#app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid .patient-field:first-child{grid-column:auto}
+
 #app .supplier-registration-page .supplier-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid #e1e8f0}
 #app .supplier-registration-page .supplier-tabs button{border:1px solid #cbdbea;border-radius:6px;background:#fff;color:#244665;padding:7px 12px;font-size:10px;font-weight:750;cursor:pointer}
 #app .supplier-registration-page .supplier-tabs button.active{background:#0b877b;border-color:#0b877b;color:#fff}
