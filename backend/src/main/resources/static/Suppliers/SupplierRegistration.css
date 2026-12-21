@@ -45,7 +45,7 @@
  #app .supplier-registration-page.pharmacy-master-registration .supplier-tax-grid{grid-template-rows:none;grid-auto-rows:minmax(54px,auto)}
 }
 
-#app .supplier-registration-page.pharmacy-master-registration .patient-section{height:auto;min-height:0;overflow:visible}
+#app .supplier-registration-page.pharmacy-master-registration .patient-section{flex:0 0 auto;height:auto;min-height:0;overflow:visible}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-person-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(58px,auto);flex:none;align-items:center}
 #app .supplier-registration-page.pharmacy-master-registration .pharmacy-address-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(58px,auto);flex:none;align-items:center}
 
