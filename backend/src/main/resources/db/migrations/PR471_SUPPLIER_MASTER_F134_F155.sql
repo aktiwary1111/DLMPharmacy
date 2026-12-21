@@ -165,7 +165,7 @@ CREATE INDEX IF NOT EXISTS ix_pr471_supplier_rate_history
   ON pharmacy_supplier_rates(business_id,supplier_id,branch_id,medicine_id,effective_from DESC);
 
 CREATE OR REPLACE FUNCTION pharmacy_pr471_reject_supplier_rate_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $pr471_rate_guard$
 BEGIN
   IF TG_OP='DELETE' THEN
     RAISE EXCEPTION 'Supplier rate history cannot be deleted';
@@ -180,7 +180,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$pr471_rate_guard$;
 DROP TRIGGER IF EXISTS trg_pr471_supplier_rate_immutable ON pharmacy_supplier_rates;
 CREATE TRIGGER trg_pr471_supplier_rate_immutable
 BEFORE UPDATE OR DELETE ON pharmacy_supplier_rates
@@ -207,11 +207,11 @@ CREATE INDEX IF NOT EXISTS ix_pr471_supplier_rate_events
   ON pharmacy_supplier_rate_history(business_id,supplier_id,branch_id,medicine_id,recorded_at DESC);
 
 CREATE OR REPLACE FUNCTION pharmacy_pr471_reject_supplier_rate_history_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $$
+RETURNS trigger LANGUAGE plpgsql AS $pr471_rate_history_guard$
 BEGIN
   RAISE EXCEPTION 'Supplier rate history is append-only';
 END;
-$$;
+$pr471_rate_history_guard$;
 DROP TRIGGER IF EXISTS trg_pr471_supplier_rate_history_immutable ON pharmacy_supplier_rate_history;
 CREATE TRIGGER trg_pr471_supplier_rate_history_immutable
 BEFORE UPDATE OR DELETE ON pharmacy_supplier_rate_history
