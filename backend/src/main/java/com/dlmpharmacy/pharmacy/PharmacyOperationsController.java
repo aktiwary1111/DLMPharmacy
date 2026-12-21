@@ -122,6 +122,20 @@ public class PharmacyOperationsController {
                 saleId,required(p,"paymentMode"),amount,str(p,"referenceNumber"),str(p,"paymentDate").isBlank()?null:Date.valueOf(str(p,"paymentDate")));
         }
         if (paid.compareTo(grandTotal)>0) bad("Total payments cannot exceed the invoice total.");
+        BigDecimal creditDue=grandTotal.subtract(paid);
+        if(creditDue.signum()>0 && "Credit".equalsIgnoreCase(paymentMode)) {
+            if(customerId==null) bad("Select a customer before posting a credit sale.");
+            db.update("INSERT INTO pharmacy_customer_credit_accounts(business_id,customer_id) VALUES(NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT,?) ON CONFLICT(business_id,customer_id) DO NOTHING",customerId);
+            Map<String,Object> credit=db.queryForMap("SELECT id,balance,credit_limit FROM pharmacy_customer_credit_accounts WHERE business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND customer_id=? FOR UPDATE",customerId);
+            BigDecimal current=(BigDecimal)credit.get("balance"),limit=(BigDecimal)credit.get("credit_limit");
+            if(limit.signum()>0 && current.add(creditDue).compareTo(limit)>0) bad("Customer credit limit would be exceeded.");
+            BigDecimal next=current.add(creditDue);
+            db.update("UPDATE pharmacy_customer_credit_accounts SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,credit.get("id"));
+            db.update("INSERT INTO pharmacy_customer_credit_ledger(branch_id,account_id,transaction_type,reference_type,reference_id,debit,balance_after,notes) VALUES(NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT,?,'SALE','SALE',?,?,?,'Credit sale '+?)",
+                credit.get("id"),saleId,creditDue,next,invoice);
+        } else if(creditDue.signum()>0) {
+            bad("The invoice is not fully paid. Select Credit as the payment mode to record the outstanding balance.");
+        }
         audit("SALE",saleId,"POSTED",Map.of("invoiceNumber",invoice,"total",grandTotal.toPlainString()));
         Map<String,Object> result=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=?",saleId);
         result.put("payments",db.queryForList("SELECT * FROM pharmacy_sale_payments WHERE sale_id=?",saleId));
