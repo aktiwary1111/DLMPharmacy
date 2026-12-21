@@ -1800,6 +1800,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_accounts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(business_id,customer_id),
+  UNIQUE(business_id,id),
   FOREIGN KEY(business_id,customer_id) REFERENCES pharmacy_customers(business_id,id)
 );
 CREATE TABLE IF NOT EXISTS pharmacy_customer_credit_ledger (
