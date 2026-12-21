@@ -47,10 +47,16 @@ jobs:
         run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f /tmp/pr471-bootstrap.sql
       - name: Verify fresh schema ownership and security contracts
         run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
-      - name: Create non-owner application test role and grant table access
+      - name: Apply approved PR468, PR470 and PR471 migrations to disposable database
         run: |
-          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "CREATE ROLE dlmclinicflow_pr17_app NOLOGIN"
-          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app;"
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR468_MEDICINE_FAMILY_VARIANTS_AND_SUBSTITUTES.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR470_MEDICINE_MASTER_PRODUCT_CATALOGUE.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
+      - name: Create least-privileged non-owner application test role
+        run: |
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "CREATE ROLE dlmclinicflow_pr17_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
+          psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO dlmclinicflow_pr17_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dlmclinicflow_pr17_app; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dlmclinicflow_pr17_app; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO dlmclinicflow_pr17_app;"
       - name: Verify same-business shared masters, cross-business isolation and branch transaction RLS
         run: psql -h localhost -U postgres -d dlm_pr471_test -v ON_ERROR_STOP=1 -f verification/pr416/assert-branch-rls.sql
 
