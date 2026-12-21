@@ -148,7 +148,16 @@ jobs:
           BASE_URL: http://127.0.0.1:8081
           SECOND_INSTANCE_URL: http://127.0.0.1:8082
           TEST_DB_URL: postgres://pr471_test:pr471_test_only_password@127.0.0.1:5432/dlm_pr471_runtime
-        run: node verification/pr471/runtime-acceptance.mjs
+        run: |
+          mkdir -p artifacts
+          node verification/pr471/runtime-acceptance.mjs
+      - name: Upload integrated Supplier Registration Chromium preview
+        if: always() && hashFiles('artifacts/pr471-supplier-registration.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr471-supplier-registration-chromium-preview
+          path: artifacts/pr471-supplier-registration.png
+          if-no-files-found: error
       - name: Print both application logs on failure
         if: failure()
         run: |

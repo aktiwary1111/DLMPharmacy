@@ -224,6 +224,7 @@ try {
   await page.getByRole("heading", { name: "Suppliers" }).waitFor();
   await page.getByRole("button", { name: /Edit/ }).first().click();
   await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
+  await page.screenshot({ path: "artifacts/pr471-supplier-registration.png", fullPage: true });
   check(await page.locator(".supplier-info-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length) === 4,
     "integrated supplier registration renders four fields per row");
   check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
