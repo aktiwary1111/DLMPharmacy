@@ -230,6 +230,13 @@ try {
     "integrated supplier registration renders four fields per row");
   check(await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnStart) === "1" && await page.locator(".pharmacy-address-grid .patient-field:first-child").evaluate(el => getComputedStyle(el).gridColumnEnd) === "-1",
     "Address Information retains its separate full-width address row");
+  check(await page.locator(".pharmacy-address-grid").evaluate(el => el.getBoundingClientRect().height > 100)
+    && await page.locator("#supplier-addressLine1").isVisible()
+    && await page.locator("#supplier-city").isVisible()
+    && await page.locator("#supplier-state").isVisible()
+    && await page.locator("#supplier-postalCode").isVisible()
+    && await page.locator("#supplier-country").isVisible(),
+    "Edit Supplier displays all five Address Information fields instead of a collapsed section");
   await page.getByRole("button", { name: "Branch Activation" }).click();
   await page.getByText("Main Branch", { exact: true }).first().waitFor();
   check(true, "branch activation tab renders authorized branch state");
