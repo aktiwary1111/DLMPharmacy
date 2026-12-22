@@ -55,6 +55,16 @@ public class PharmacyProcurementController {
  @GetMapping("/requisitions") public List<Map<String,Object>> requisitions(HttpServletRequest req){
   auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_purchase_requisitions WHERE business_id=? AND branch_id=? ORDER BY created_at DESC",auth.businessId(req),auth.activeBranch(req));
  }
+ @GetMapping("/requisitions/{id}") public Map<String,Object> getRequisition(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return requisition(id,auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/requisitions/estimate/{medicineId}") public Map<String,Object> estimateRequisitionLine(HttpServletRequest req,@PathVariable long medicineId){
+  auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
+  Map<String,Object> m=db.queryForMap("SELECT reorder_level,reorder_quantity FROM pharmacy_medicines WHERE id=? AND active=TRUE",medicineId);
+  BigDecimal stock=db.queryForObject("SELECT COALESCE(SUM(GREATEST(0,b.quantity_on_hand-COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0))),0) FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.business_id=? AND b.branch_id=? AND b.medicine_id=? AND b.expiry_date>CURRENT_DATE AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED')",BigDecimal.class,b,br,medicineId);
+  BigDecimal sold=db.queryForObject("SELECT COALESCE(SUM(sl.quantity),0) FROM pharmacy_sales s JOIN pharmacy_sale_lines sl ON sl.sale_id=s.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND s.invoice_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND sl.medicine_id=?",BigDecimal.class,b,br,medicineId);
+  BigDecimal returned=db.queryForObject("SELECT COALESCE(SUM(rl.quantity),0) FROM pharmacy_sales_returns r JOIN pharmacy_sales s ON s.id=r.sale_id JOIN pharmacy_sales_return_lines rl ON rl.return_id=r.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND r.status='POSTED' AND r.return_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND rl.medicine_id=?",BigDecimal.class,b,br,medicineId);
+  BigDecimal net=sold.subtract(returned).max(BigDecimal.ZERO),minimum=(BigDecimal)m.get("reorder_level"),reorder=(BigDecimal)m.get("reorder_quantity");
+  return Map.of("availableStock",stock,"minimumStock",minimum,"netSales",net,"reorderQuantity",reorder,"suggestedReorderQuantity",net.add(minimum).subtract(stock).max(BigDecimal.ZERO));
+ }
  @PostMapping("/requisitions") @Transactional public Map<String,Object> createRequisition(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   UUID actor=auth.userId(req);List<?> requestedLines=(List<?>)body.getOrDefault("lines",List.of());if(requestedLines.isEmpty())bad("A purchase requisition must contain at least one medicine line");String no=required(body,"requisitionNumber");
