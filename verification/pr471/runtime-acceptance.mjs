@@ -247,6 +247,17 @@ try {
     assert.equal(historyResponse.status(), 200, "purchase order history must be branch-authorized: " + historyBody.slice(0, 300));
     const initialHistory = JSON.parse(historyBody);
     check(initialHistory.some(event => event.action === "CREATED"), "purchase order history includes its creation audit event");
+    const amended = await procurementPut("/api/v1/pharmacy/procurement/orders/" + order.id, {
+      expectedDeliveryDate: today, termsConditions: "Runtime amendment verification",
+      reason: "Verify editable draft line pricing and quantity",
+      lines: [{ medicineId, quantity: quantity + 5, freeQuantity: 2, ptr: 43.5, pts: 45,
+        discountPct: 2, schemeCode: "PR472-TEST", schemeAmount: 1, gstRate: 5 }]
+    });
+    const amendedBody = await amended.text();
+    assert.equal(amended.status(), 200, "draft PO line amendment must persist: " + amendedBody.slice(0, 500));
+    const amendedOrder = JSON.parse(amendedBody);
+    check(Number(amendedOrder.lines[0].ordered_quantity) === quantity + 5, "PO amendment persists revised ordered quantity");
+    check(Number(amendedOrder.lines[0].ptr) === 43.5, "PO amendment persists revised PTR");
     const submitted = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/submit", {});
     const submitBody = await submitted.text();
     assert.equal(submitted.status(), 200, "purchase order must be submitted for approval: " + submitBody.slice(0, 500));
