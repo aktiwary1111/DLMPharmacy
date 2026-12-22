@@ -273,15 +273,15 @@ try {
   const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
     orderId: partialOrder.orderId, supplierId,
     lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
-      damagedQuantity: 2, shortQuantity: 95, excessQuantity: 0, wrongMedicine: false,
+      damagedQuantity: 2, shortQuantity: 90, excessQuantity: 0, wrongMedicine: false,
       batchNumber: partialBatch, manufacturingDate: today,
       expiryDate: "2028-12-31", mrp: 60 },
       { orderLineId: partialOrder.secondLineId, receivedQuantity: 3, rejectedQuantity: 0,
-        damagedQuantity: 0, shortQuantity: 102, excessQuantity: 0, wrongMedicine: false,
+        damagedQuantity: 0, shortQuantity: 97, excessQuantity: 0, wrongMedicine: false,
         batchNumber: partialBatch + "-2", manufacturingDate: today,
         expiryDate: "2028-12-31", mrp: 60 },
       { orderLineId: partialOrder.thirdLineId, receivedQuantity: 4, rejectedQuantity: 1,
-        damagedQuantity: 1, shortQuantity: 100, excessQuantity: 0, wrongMedicine: false,
+        damagedQuantity: 1, shortQuantity: 96, excessQuantity: 0, wrongMedicine: false,
         batchNumber: partialBatch + "-3", manufacturingDate: today,
         expiryDate: "2028-12-31", mrp: 60 }]
   });
