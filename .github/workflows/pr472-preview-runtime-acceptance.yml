@@ -81,8 +81,6 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
-          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_NUMBER_SEQUENCE.sql
-          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_INVOICE_BRANCH_UNIQUENESS.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_REQUISITION_BRANCH_ATTRIBUTION_F156_F166.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
@@ -157,7 +155,7 @@ jobs:
           BASE_URL: http://127.0.0.1:8081
           SECOND_INSTANCE_URL: http://127.0.0.1:8082
           TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
-        run: node verification/pr471/runtime-acceptance.mjs
+        run: node verification/pr472/requisition-runtime-acceptance.mjs
       - name: Upload browser preview artifact
         if: always() && hashFiles('artifacts/pr472-procurement.png') != ''
         uses: actions/upload-artifact@v4
