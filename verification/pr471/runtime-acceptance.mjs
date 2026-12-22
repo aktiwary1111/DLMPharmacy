@@ -277,6 +277,31 @@ try {
   const partialGrnBody = await partialGrnResponse.text();
   assert.equal(partialGrnResponse.status(), 200, "partial GRN must be created: " + partialGrnBody.slice(0, 500));
   const partialGrn = JSON.parse(partialGrnBody);
+  const unpostedGrnInvoiceNumber = "PR472-UNPOSTED-GRN-INVOICE-" + Date.now();
+  const unpostedGrnInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
+    supplierId, supplierInvoiceNumber: unpostedGrnInvoiceNumber, invoiceDate: today,
+    goodsReceiptId: Number(partialGrn.id),
+    lines: [{ medicineId, batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(),
+      expiryDate: "2028-12-31", quantity: 6, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 }]
+  });
+  const unpostedGrnInvoiceBody = await unpostedGrnInvoiceResponse.text();
+  assert.equal(unpostedGrnInvoiceResponse.status(), 200,
+    "invoice draft creation must accept an existing unposted GRN: " + unpostedGrnInvoiceBody.slice(0, 500));
+  const unpostedGrnInvoice = JSON.parse(unpostedGrnInvoiceBody);
+  check(unpostedGrnInvoice.intake_status === "DRAFT"
+    && Number(unpostedGrnInvoice.goods_receipt_id) === Number(partialGrn.id),
+    "invoice is saved as a draft against the unposted GRN");
+  const prematureInvoicePost = await procurementPost(
+    "/api/v1/pharmacy/purchases/" + unpostedGrnInvoice.id + "/post", {});
+  check(prematureInvoicePost.status() === 400,
+    "invoice posting remains blocked while its linked GRN is unposted");
+  const prematureFinancialRows = await pool.query(
+    "SELECT (SELECT COUNT(*)::int FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE' AND reference_id=$1) AS payable_rows, (SELECT COUNT(*)::int FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$2) AS stock_rows",
+    [unpostedGrnInvoice.id, partialGrn.id]
+  );
+  check(prematureFinancialRows.rows[0].payable_rows === 0
+    && prematureFinancialRows.rows[0].stock_rows === 0,
+    "unposted GRN and invoice draft create neither stock nor supplier payable");
   const pendingPost = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   check(pendingPost.status() === 409, "GRN posting is blocked while inspection remains pending");
   const partialLineId = Number(partialGrn.lines[0].id);
@@ -297,6 +322,16 @@ try {
   const postedPartial = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   const postedPartialBody = await postedPartial.text();
   assert.equal(postedPartial.status(), 200, "inspected partial GRN must post: " + postedPartialBody.slice(0, 500));
+  const releasedInvoice = await procurementPost(
+    "/api/v1/pharmacy/purchases/" + unpostedGrnInvoice.id + "/post", {});
+  const releasedInvoiceBody = await releasedInvoice.text();
+  assert.equal(releasedInvoice.status(), 200,
+    "invoice can post after its linked GRN is posted: " + releasedInvoiceBody.slice(0, 500));
+  const releasedInvoiceLedger = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE' AND reference_id=$1",
+    [unpostedGrnInvoice.id]);
+  check(releasedInvoiceLedger.rows[0].count === 1,
+    "supplier payable is recognised exactly once after invoice posting");
   const partialOrderDb = await pool.query(
     "SELECT received_quantity,rejected_quantity,outstanding_quantity FROM pharmacy_purchase_order_lines WHERE id=$1",
     [partialOrder.lineId]
