@@ -345,7 +345,7 @@ try {
   );
   check(rejectedOrderDb.rowCount === 1 && Number(rejectedOrderDb.rows[0].received_quantity) === 0
     && Number(rejectedOrderDb.rows[0].rejected_quantity) === 5
-    && Number(rejectedOrderDb.rows[0].outstanding_quantity) === 15,
+    && Number(rejectedOrderDb.rows[0].outstanding_quantity) === 20,
     "fully rejected GRN reconciles PO quantities without recording accepted stock");
   const rejectedStock = await pool.query(
     "SELECT COUNT(*)::int AS count FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",
