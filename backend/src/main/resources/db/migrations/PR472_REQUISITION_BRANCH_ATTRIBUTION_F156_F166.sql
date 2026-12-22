@@ -56,8 +56,8 @@ ALTER TABLE pharmacy_purchase_requisition_lines
 
 ALTER TABLE pharmacy_stock_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmacy_stock_batches FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS pr472_business_branch_isolation ON pharmacy_stock_batches;
-CREATE POLICY pr472_business_branch_isolation ON pharmacy_stock_batches
+DROP POLICY IF EXISTS pr471_pr472_branch_isolation ON pharmacy_stock_batches;
+CREATE POLICY pr471_pr472_branch_isolation ON pharmacy_stock_batches
  USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
     AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT)
  WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
@@ -66,8 +66,8 @@ CREATE POLICY pr472_business_branch_isolation ON pharmacy_stock_batches
 
 ALTER TABLE pharmacy_sales ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmacy_sales FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS pr472_business_branch_isolation ON pharmacy_sales;
-CREATE POLICY pr472_business_branch_isolation ON pharmacy_sales
+DROP POLICY IF EXISTS pr471_pr472_branch_isolation ON pharmacy_sales;
+CREATE POLICY pr471_pr472_branch_isolation ON pharmacy_sales
  USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
     AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT)
  WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT
