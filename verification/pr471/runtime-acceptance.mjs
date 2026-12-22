@@ -319,7 +319,7 @@ try {
     "loyalty settings page module is loaded in the application shell");
   check(await page.evaluate(() => window.DLMApplicationRouter.canView("BUSINESS_PROFILE")),
     "administrator has business profile page access before loyalty navigation");
-  await page.evaluate(() => window.go("loyaltySettings"));
+  await page.evaluate(async () => await window.go("loyaltySettings"));
   await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor();
   check(await page.locator("#loyalty-earningPointsPerCurrency").inputValue() === "2.5",
     "Administration loyalty settings page renders persisted business rates");
