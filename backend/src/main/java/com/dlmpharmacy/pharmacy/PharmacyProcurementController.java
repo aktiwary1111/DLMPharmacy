@@ -79,7 +79,7 @@ public class PharmacyProcurementController {
   if(accepted.signum()<0||rejected.signum()<0||damaged.signum()<0)bad("Inspection quantities cannot be negative");if(accepted.add(rejected).add(damaged).compareTo(received)>0)bad("Accepted, rejected and damaged quantities cannot exceed received quantity");
   boolean wrong=Boolean.TRUE.equals(body.get("wrongMedicine"));if(wrong&&accepted.signum()>0)bad("Wrong medicine cannot be accepted into stock");
   String status=accepted.signum()>0?"ACCEPTED":(rejected.add(damaged).compareTo(received)>=0?"REJECTED":"PENDING");
-  db.update("UPDATE pharmacy_goods_receipt_lines SET accepted_quantity=?,rejected_quantity=?,damaged_quantity=?,wrong_medicine=?,inspection_status=?,notes=? WHERE id=? AND grn_id=?",accepted,rejected,damaged,wrong,status,str(body,"notes"),lineId,id);
+  db.update("UPDATE pharmacy_goods_receipt_lines SET barcode=?,batch_number=?,manufacturing_date=?,expiry_date=?,mrp=?,accepted_quantity=?,rejected_quantity=?,damaged_quantity=?,wrong_medicine=?,inspection_status=?,photo_paths=?,notes=? WHERE id=? AND grn_id=?",str(body,"barcode"),str(body,"batchNumber"),date(body.get("manufacturingDate")),date(body.get("expiryDate")),dec(body,"mrp"),accepted,rejected,damaged,wrong,status,body.get("photoPaths"),str(body,"notes"),lineId,id);
   audit(b,br,"GRN",id,"LINE_INSPECTED",auth.userId(req),line,body,null);return grn(id,b,br);
  }
  @PostMapping("/grns/{id}/approve-and-post") @Transactional public Map<String,Object> approveAndPostGrn(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
