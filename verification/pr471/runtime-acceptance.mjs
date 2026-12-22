@@ -656,8 +656,19 @@ try {
   await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Receive Purchase Order" }).click();
   await page.getByRole("heading", { name: "Receive Purchase Order" }).waitFor({ timeout: 15000 });
-  check(await page.locator(".proc-workspace input[name=receivedQuantity]").count() === 1, "GRN receipt form renders receipt quantity");
-  check(await page.locator(".proc-workspace input[name=batchNumber]").count() === 1, "GRN receipt form renders batch capture");
+  check(await page.locator(".proc-workspace input[name=receivedQuantity]").count() === 1, "GRN receipt form starts with one receipt line");
+  check(await page.locator(".proc-workspace input[name=batchNumber]").count() === 1, "GRN receipt form renders per-line batch capture");
+  check(await page.locator(".proc-workspace input[name=manufacturingDate]").count() === 1
+    && await page.locator(".proc-workspace input[name=expiryDate]").count() === 1
+    && await page.locator(".proc-workspace input[name=mrp]").count() === 1,
+    "GRN receipt line renders manufacturing, expiry and MRP fields");
+  await page.getByRole("button", { name: "Add another medicine" }).click();
+  check(await page.locator(".proc-workspace input[name=receivedQuantity]").count() === 2
+    && await page.locator(".proc-workspace input[name=batchNumber]").count() === 2
+    && await page.locator(".proc-workspace input[name=inspectionNotes], .proc-workspace input[name=notes]").count() >= 2,
+    "one GRN form supports independent receipt, batch and inspection details for multiple medicine lines");
+  check(await page.locator(".proc-workspace input[name=acceptedQuantity][readonly]").count() === 2,
+    "accepted quantity is calculated independently for each GRN line");
   await page.screenshot({ path: "artifacts/pr472-procurement.png", fullPage: false });
 
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
