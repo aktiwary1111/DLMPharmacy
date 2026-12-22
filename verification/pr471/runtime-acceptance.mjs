@@ -267,11 +267,12 @@ try {
   };
 
   const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100);
+  const partialBatch = "PR472-BATCH-PARTIAL-" + Date.now();
   const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
     orderId: partialOrder.orderId, supplierId, grnNumber: "PR472-GRN-PARTIAL-" + Date.now(),
     lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
       damagedQuantity: 2, shortQuantity: 95, excessQuantity: 0, wrongMedicine: false,
-      batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(), manufacturingDate: today,
+      batchNumber: partialBatch, manufacturingDate: today,
       expiryDate: "2028-12-31", mrp: 60 }]
   });
   const partialGrnBody = await partialGrnResponse.text();
@@ -281,7 +282,7 @@ try {
   const unpostedGrnInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
     supplierId, supplierInvoiceNumber: unpostedGrnInvoiceNumber, invoiceDate: today,
     goodsReceiptId: Number(partialGrn.id),
-    lines: [{ medicineId, batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(),
+    lines: [{ medicineId, batchNumber: partialBatch,
       expiryDate: "2028-12-31", quantity: 6, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 }]
   });
   const unpostedGrnInvoiceBody = await unpostedGrnInvoiceResponse.text();
@@ -311,7 +312,6 @@ try {
       batchNumber: "PR472-BATCH-WRONG", expiryDate: "2028-12-31", mrp: 60 }
   );
   check(wrongMedicineAttempt.status() === 400, "wrong medicine cannot be accepted into stock");
-  const partialBatch = "PR472-BATCH-PARTIAL-" + Date.now();
   const inspectedPartial = await procurementPut(
     "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
     { acceptedQuantity: 6, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: false,
