@@ -27,6 +27,8 @@ ALTER TABLE pharmacy_sales
  ALTER COLUMN business_id SET NOT NULL,
  ALTER COLUMN branch_id SET NOT NULL;
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_branches_business_id_id ON branches(business_id,id);
+
 ALTER TABLE pharmacy_stock_batches
  ADD CONSTRAINT fk_pr472_stock_business_branch FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id);
 ALTER TABLE pharmacy_sales
