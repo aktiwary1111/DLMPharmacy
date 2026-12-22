@@ -30,6 +30,22 @@ public class PharmacyPurchaseController {
  if(grn==null||invoice.get("business_id")==null||invoice.get("branch_id")==null||!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND supplier_id=? AND business_id=? AND branch_id=?",grn,invoice.get("supplier_id"),invoice.get("business_id"),invoice.get("branch_id")))
   bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting. Direct receipts and PO-based receipts are both supported.");
  Long supplier=((Number)invoice.get("supplier_id")).longValue(); BigDecimal payable=(BigDecimal)invoice.get("grand_total");
+ Integer mismatch=db.queryForObject("""
+  WITH invoice_lines AS (
+   SELECT medicine_id,batch_number,expiry_date,SUM(quantity) quantity,SUM(free_quantity) free_quantity
+   FROM pharmacy_purchase_lines WHERE purchase_id=? GROUP BY medicine_id,batch_number,expiry_date
+  ), receipt_lines AS (
+   SELECT medicine_id,batch_number,expiry_date,SUM(accepted_quantity) quantity,SUM(free_quantity) free_quantity
+   FROM pharmacy_goods_receipt_lines WHERE grn_id=? GROUP BY medicine_id,batch_number,expiry_date
+  )
+  SELECT COUNT(*) FROM (
+   (SELECT * FROM invoice_lines EXCEPT SELECT * FROM receipt_lines)
+   UNION ALL
+   (SELECT * FROM receipt_lines EXCEPT SELECT * FROM invoice_lines)
+  ) differences
+  """,Integer.class,id,grn);
+ if(mismatch==null||mismatch>0)bad("Invoice lines must match the posted GRN by medicine, batch, expiry, accepted quantity and free quantity before posting.");
+ if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_purchase_lines WHERE purchase_id=?",Integer.class,id)==0)bad("A purchase invoice must contain at least one reconciled line.");
  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=NULL WHERE id=?",id);
  BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
  db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PURCHASE','PURCHASE',?, ?,0,?,?)",supplier,id,payable,previous.add(payable),"Reconciled purchase invoice posted; stock was posted by GRN.");
