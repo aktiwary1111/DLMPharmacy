@@ -2,7 +2,7 @@ name: PR472 Procurement Preview Runtime Acceptance
 
 on:
   push:
-    branches: [PR472-preview-purchase-lifecycle]
+    branches: [PR472-preview-purchase-lifecycle, PR472-no-popup-preview]
   workflow_dispatch:
 
 permissions:
