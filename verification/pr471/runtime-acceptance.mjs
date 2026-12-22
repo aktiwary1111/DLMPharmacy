@@ -242,6 +242,11 @@ try {
     const body = await created.text();
     assert.equal(created.status(), 200, "purchase order must be created: " + body.slice(0, 500));
     const order = JSON.parse(body);
+    const historyResponse = await page.request.get(base + "/api/v1/pharmacy/procurement/orders/" + order.id + "/history");
+    const historyBody = await historyResponse.text();
+    assert.equal(historyResponse.status(), 200, "purchase order history must be branch-authorized: " + historyBody.slice(0, 300));
+    const initialHistory = JSON.parse(historyBody);
+    check(initialHistory.some(event => event.action === "CREATED"), "purchase order history includes its creation audit event");
     const submitted = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/submit", {});
     const submitBody = await submitted.text();
     assert.equal(submitted.status(), 200, "purchase order must be submitted for approval: " + submitBody.slice(0, 500));
