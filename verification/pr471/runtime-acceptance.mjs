@@ -263,7 +263,7 @@ try {
     assert.equal(submitted.status(), 200, "purchase order must be submitted for approval: " + submitBody.slice(0, 500));
     const approved = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/approve", { approve: true });
     assert.equal(approved.status(), 200, "purchase order must be approved");
-    return { orderId: Number(order.id), lineId: Number(order.lines[0].id) };
+    return { orderId: Number(order.id), lineId: Number(amendedOrder.lines[0].id) };
   };
 
   const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100);
