@@ -86,6 +86,11 @@ public class PharmacyProcurementController {
   db.update("UPDATE pharmacy_purchase_orders SET subtotal=x.sub,discount_total=x.dis,tax_total=x.tax,expected_total=x.total,status='DRAFT' FROM (SELECT COALESCE(SUM(ordered_quantity*ptr),0) sub,COALESCE(SUM(ordered_quantity*ptr*discount_pct/100+scheme_amount),0) dis,COALESCE(SUM(line_total),0)-COALESCE(SUM(ordered_quantity*ptr* (1-discount_pct/100)),0) tax,COALESCE(SUM(line_total),0) total FROM pharmacy_purchase_order_lines WHERE order_id=?) x WHERE id=?",id,id);
   audit(b,br,"PURCHASE_ORDER",id,"CREATED",actor,null,body,null);return order(id,b,br);
  }
+ @PostMapping("/orders/{id}/submit") @Transactional public Map<String,Object> submitOrder(HttpServletRequest req,@PathVariable long id){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  int n=db.update("UPDATE pharmacy_purchase_orders SET status='PENDING_APPROVAL',updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='DRAFT' AND EXISTS(SELECT 1 FROM pharmacy_purchase_order_lines l WHERE l.order_id=pharmacy_purchase_orders.id)",id,b,br);
+  if(n!=1)conflict("Only a non-empty draft purchase order in the active branch can be submitted");audit(b,br,"PURCHASE_ORDER",id,"SUBMITTED",auth.userId(req),null,null,null);return order(id,b,br);
+ }
  @PostMapping("/orders/{id}/approve") @Transactional public Map<String,Object> approveOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   int n=db.update("UPDATE pharmacy_purchase_orders SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='PENDING_APPROVAL'",Boolean.FALSE.equals(body.get("approve"))?"CANCELLED":"APPROVED",auth.userId(req),id,b,br);
