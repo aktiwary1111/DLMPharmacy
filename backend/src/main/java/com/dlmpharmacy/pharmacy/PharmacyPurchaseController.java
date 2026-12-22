@@ -25,10 +25,10 @@ public class PharmacyPurchaseController {
  @GetMapping("/purchases/{id}") public Map<String,Object> detail(@PathVariable long id){Map<String,Object> h=db.queryForMap("SELECT p.*,s.supplier_name FROM pharmacy_purchase_invoices p JOIN pharmacy_suppliers s ON s.id=p.supplier_id WHERE p.id=?",id);h.put("lines",db.queryForList("SELECT l.*,m.medicine_name,m.sku FROM pharmacy_purchase_lines l JOIN pharmacy_medicines m ON m.id=l.medicine_id WHERE l.purchase_id=? ORDER BY l.id",id));return h;}
  @PostMapping("/purchases/{id}/post") @Transactional public Map<String,Object> post(@PathVariable long id){
  db.queryForMap("SELECT id FROM pharmacy_purchase_invoices WHERE id=? FOR UPDATE",id);ensureDraft(id);
- Map<String,Object> invoice=db.queryForMap("SELECT supplier_id,grand_total,goods_receipt_id FROM pharmacy_purchase_invoices WHERE id=?",id);
+ Map<String,Object> invoice=db.queryForMap("SELECT supplier_id,grand_total,goods_receipt_id,business_id,branch_id FROM pharmacy_purchase_invoices WHERE id=?",id);
  Object grn=invoice.get("goods_receipt_id");
- if(grn==null||!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND order_id IN (SELECT id FROM pharmacy_purchase_orders WHERE supplier_id=?)",grn,invoice.get("supplier_id")))
-  bad("An approved and posted Goods Receipt Note matching this supplier is required before invoice posting.");
+ if(grn==null||invoice.get("business_id")==null||invoice.get("branch_id")==null||!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND supplier_id=? AND business_id=? AND branch_id=?",grn,invoice.get("supplier_id"),invoice.get("business_id"),invoice.get("branch_id")))
+  bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting. Direct receipts and PO-based receipts are both supported.");
  Long supplier=((Number)invoice.get("supplier_id")).longValue(); BigDecimal payable=(BigDecimal)invoice.get("grand_total");
  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=NULL WHERE id=?",id);
  BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
