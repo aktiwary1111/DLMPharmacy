@@ -249,7 +249,7 @@ try {
 
   const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100);
   const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
-    orderId: partialOrder.orderId, grnNumber: "PR472-GRN-PARTIAL-" + Date.now(),
+    orderId: partialOrder.orderId, supplierId, grnNumber: "PR472-GRN-PARTIAL-" + Date.now(),
     lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
       damagedQuantity: 2, shortQuantity: 90, excessQuantity: 0, wrongMedicine: false,
       batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(), manufacturingDate: today,
@@ -302,7 +302,7 @@ try {
 
   const rejectedOrder = await createApprovedOrder("PR472-GRN-REJECTED-" + Date.now(), 20);
   const rejectedGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
-    orderId: rejectedOrder.orderId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
+    orderId: rejectedOrder.orderId, supplierId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
     lines: [{ orderLineId: rejectedOrder.lineId, receivedQuantity: 5, rejectedQuantity: 5,
       damagedQuantity: 0, shortQuantity: 15, excessQuantity: 0, wrongMedicine: true,
       batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }]

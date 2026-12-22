@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_purchase_order_lines (
 
 CREATE TABLE IF NOT EXISTS pharmacy_goods_receipts (
  id BIGSERIAL PRIMARY KEY, business_id BIGINT NOT NULL REFERENCES businesses(id), branch_id BIGINT NOT NULL,
- order_id BIGINT NOT NULL REFERENCES pharmacy_purchase_orders(id), grn_number VARCHAR(40) NOT NULL,
+ order_id BIGINT REFERENCES pharmacy_purchase_orders(id), supplier_id BIGINT REFERENCES pharmacy_suppliers(id), grn_number VARCHAR(40) NOT NULL,
  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT','PENDING_INSPECTION','PENDING_APPROVAL','APPROVED','POSTED','REJECTED','CANCELLED')),
  supplier_document_name VARCHAR(255), supplier_document_path TEXT, inspection_notes VARCHAR(1000),
  cold_chain_status VARCHAR(30) NOT NULL DEFAULT 'NOT_APPLICABLE',
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_goods_receipts (
 );
 CREATE TABLE IF NOT EXISTS pharmacy_goods_receipt_lines (
  id BIGSERIAL PRIMARY KEY, grn_id BIGINT NOT NULL REFERENCES pharmacy_goods_receipts(id) ON DELETE CASCADE,
- order_line_id BIGINT REFERENCES pharmacy_purchase_order_lines(id), medicine_id BIGINT NOT NULL REFERENCES pharmacy_medicines(id),
+ order_line_id BIGINT REFERENCES pharmacy_purchase_order_lines(id), purchase_rate NUMERIC(14,4) NOT NULL DEFAULT 0 CHECK(purchase_rate>=0), medicine_id BIGINT NOT NULL REFERENCES pharmacy_medicines(id),
  barcode VARCHAR(80), batch_number VARCHAR(100), manufacturing_date DATE, expiry_date DATE, mrp NUMERIC(14,2) NOT NULL DEFAULT 0,
  received_quantity NUMERIC(14,3) NOT NULL DEFAULT 0, free_quantity NUMERIC(14,3) NOT NULL DEFAULT 0,
  damaged_quantity NUMERIC(14,3) NOT NULL DEFAULT 0, short_quantity NUMERIC(14,3) NOT NULL DEFAULT 0,
@@ -68,6 +68,12 @@ CREATE TABLE IF NOT EXISTS pharmacy_goods_receipt_lines (
  photo_paths TEXT[], notes VARCHAR(500),
  CHECK(accepted_quantity>=0 AND rejected_quantity>=0 AND damaged_quantity>=0 AND short_quantity>=0 AND excess_quantity>=0)
 );
+
+ALTER TABLE pharmacy_goods_receipts ADD COLUMN IF NOT EXISTS supplier_id BIGINT REFERENCES pharmacy_suppliers(id);
+UPDATE pharmacy_goods_receipts g SET supplier_id=o.supplier_id FROM pharmacy_purchase_orders o WHERE o.id=g.order_id AND g.supplier_id IS NULL;
+ALTER TABLE pharmacy_goods_receipts ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE pharmacy_goods_receipts ALTER COLUMN supplier_id SET NOT NULL;
+ALTER TABLE pharmacy_goods_receipt_lines ADD COLUMN IF NOT EXISTS purchase_rate NUMERIC(14,4) NOT NULL DEFAULT 0 CHECK(purchase_rate>=0);
 
 ALTER TABLE pharmacy_purchase_invoices
  ADD COLUMN IF NOT EXISTS business_id BIGINT REFERENCES businesses(id),
