@@ -79,7 +79,7 @@ try{
   check(await page.locator("input[name=requiredByDate]").count()===1&&await page.locator("input[name=requisitionNumber]").isDisabled()===false&&await page.locator("input[name=requisitionNumber]").isEditable()===false,"UI displays required-by date and non-editable generated requisition number");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurementRegister"));
- await page.getByRole("heading",{name:"Procurement Register"}).waitFor({timeout:15000});
+ await page.getByRole("heading",{name:"Procurement Register",level:1}).waitFor({timeout:15000});
  await page.getByRole("heading",{name:"Procurement Records"}).waitFor({timeout:10000});
  const registerHeaders=await page.locator(".procurement-table thead th").allTextContents();
  check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.includes(h)),"Procurement Register renders all six required columns");
