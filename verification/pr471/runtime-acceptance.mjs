@@ -489,7 +489,20 @@ try {
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
   await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
-  await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
+  try {
+    await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      url: location.href,
+      appText: document.querySelector("#app")?.innerText || "",
+      appHtml: document.querySelector("#app")?.innerHTML?.slice(0, 10000) || "",
+      supplierModule: typeof window.DLMSuppliers,
+      access: window.EFFECTIVE_ACCESS,
+      router: typeof window.DLMApplicationRouter
+    }));
+    console.error("SUPPLIER ROUTE RENDER DIAGNOSTIC:", JSON.stringify(diagnostic, null, 2));
+    throw error;
+  }
   await page.getByRole("button", { name: /Edit/ }).first().click();
   await page.getByRole("heading", { name: "Edit Supplier" }).waitFor();
   await page.locator(".pharmacy-address-grid").scrollIntoViewIfNeeded();
