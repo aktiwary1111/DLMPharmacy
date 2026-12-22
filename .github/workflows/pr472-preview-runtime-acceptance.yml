@@ -115,6 +115,8 @@ jobs:
         run: |
           node --check backend/src/main/resources/static/Procurement/Procurement.js
           node --check frontend/Procurement/Procurement.js
+          node --check frontend/ProcurementRegister/ProcurementRegister.js
+          node --check backend/src/main/resources/static/ProcurementRegister/ProcurementRegister.js
           node --check backend/src/main/resources/static/core/ApplicationRouter.js
           node --check backend/src/main/resources/static/Purchases/Purchases.js
       - name: Maven build and tests
@@ -157,11 +159,13 @@ jobs:
           TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
         run: node verification/pr472/requisition-runtime-acceptance.mjs
       - name: Upload browser preview artifact
-        if: always() && hashFiles('artifacts/pr472-requisition-f156-f166.png') != ''
+        if: always() && hashFiles('artifacts/pr472-requisition-f156-f166.png', 'artifacts/pr472-procurement-register.png') != ''
         uses: actions/upload-artifact@v4
         with:
           name: pr472-requisition-f156-f166-browser-preview
-          path: artifacts/pr472-requisition-f156-f166.png
+          path: |
+            artifacts/pr472-requisition-f156-f166.png
+            artifacts/pr472-procurement-register.png
           if-no-files-found: error
       - name: Print application logs on failure
         if: failure()
