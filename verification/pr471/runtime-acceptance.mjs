@@ -270,7 +270,7 @@ try {
   const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
     orderId: partialOrder.orderId, supplierId, grnNumber: "PR472-GRN-PARTIAL-" + Date.now(),
     lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
-      damagedQuantity: 2, shortQuantity: 90, excessQuantity: 0, wrongMedicine: false,
+      damagedQuantity: 2, shortQuantity: 95, excessQuantity: 0, wrongMedicine: false,
       batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(), manufacturingDate: today,
       expiryDate: "2028-12-31", mrp: 60 }]
   });
