@@ -6,7 +6,7 @@ BEGIN
   'pharmacy_purchase_orders','pharmacy_purchase_order_lines',
   'pharmacy_goods_receipts','pharmacy_goods_receipt_lines',
   'pharmacy_supplier_schemes','pharmacy_supplier_payment_vouchers',
-  'pharmacy_supplier_payment_invoice_allocations','pharmacy_procurement_attachments','pharmacy_procurement_audit'
+  'pharmacy_supplier_payment_invoice_allocations','pharmacy_grn_number_counters','pharmacy_procurement_attachments','pharmacy_procurement_audit'
  ] LOOP
   IF to_regclass('public.'||t) IS NULL THEN RAISE EXCEPTION 'PR472 missing required table: %',t; END IF;
  END LOOP;
