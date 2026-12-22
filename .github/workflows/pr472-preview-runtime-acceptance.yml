@@ -2,7 +2,7 @@ name: PR472 Procurement Preview Runtime Acceptance
 
 on:
   push:
-    branches: [PR472-preview-purchase-lifecycle, PR472-no-popup-preview]
+    branches: [PR472-preview-purchase-lifecycle, PR472-no-popup-preview, PR472-F156-F166-requisition-preview]
   workflow_dispatch:
 
 permissions:
@@ -83,6 +83,7 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_NUMBER_SEQUENCE.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_INVOICE_BRANCH_UNIQUENESS.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_REQUISITION_BRANCH_ATTRIBUTION_F156_F166.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
@@ -115,6 +116,7 @@ jobs:
       - name: Check PR472 browser module syntax
         run: |
           node --check backend/src/main/resources/static/Procurement/Procurement.js
+          node --check frontend/Procurement/Procurement.js
           node --check backend/src/main/resources/static/core/ApplicationRouter.js
           node --check backend/src/main/resources/static/Purchases/Purchases.js
       - name: Maven build and tests
