@@ -323,7 +323,7 @@ try {
   const rejectedGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
     orderId: rejectedOrder.orderId, supplierId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
     lines: [{ orderLineId: rejectedOrder.lineId, receivedQuantity: 5, rejectedQuantity: 5,
-      damagedQuantity: 0, shortQuantity: 15, excessQuantity: 0, wrongMedicine: true,
+      damagedQuantity: 0, shortQuantity: 20, excessQuantity: 0, wrongMedicine: true,
       batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }]
   });
   const rejectedGrnBody = await rejectedGrnResponse.text();
