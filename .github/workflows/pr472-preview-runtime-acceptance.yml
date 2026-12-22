@@ -120,7 +120,23 @@ jobs:
           node --check backend/src/main/resources/static/core/ApplicationRouter.js
           node --check backend/src/main/resources/static/Purchases/Purchases.js
       - name: Maven build and tests
-        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
+        shell: bash
+        run: |
+          # Maven Central can temporarily rate-limit shared GitHub-hosted runners.
+          # Retry the full resolution/build while retaining setup-java's Maven cache.
+          for attempt in 1 2 3; do
+            echo "Maven verification attempt ${attempt}/3"
+            if mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Maven verification failed; retrying in ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "Maven verification failed after three attempts."
+          exit 1
       - name: Install browser dependencies
         run: |
           npm install --no-save playwright@1.56.1 pg@8.16.3
