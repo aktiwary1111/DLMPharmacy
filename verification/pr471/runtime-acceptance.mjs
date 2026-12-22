@@ -219,6 +219,121 @@ try {
   check(performance.status() === 200 && Number((await performance.json()).current_payable_balance) === 1200,
     "supplier performance is derived from the supplier ledger");
 
+
+  // PR472 GRN API and persisted inventory acceptance.
+  const procurementCsrf = async () => {
+    const response = await page.request.get(base + "/api/v1/auth/csrf");
+    assert.equal(response.status(), 200, "procurement CSRF token must be available");
+    return response.json();
+  };
+  const procurementPost = async (path, data) => {
+    const token = await procurementCsrf();
+    return page.request.post(base + path, { data, headers: { [token.headerName]: token.token } });
+  };
+  const procurementPut = async (path, data) => {
+    const token = await procurementCsrf();
+    return page.request.put(base + path, { data, headers: { [token.headerName]: token.token } });
+  };
+  const createApprovedOrder = async (orderNumber, quantity) => {
+    const created = await procurementPost("/api/v1/pharmacy/procurement/orders", {
+      supplierId, orderNumber, orderDate: today,
+      lines: [{ medicineId, quantity, ptr: 42.5, pts: 45, gstRate: 5 }]
+    });
+    const body = await created.text();
+    assert.equal(created.status(), 200, "purchase order must be created: " + body.slice(0, 500));
+    const order = JSON.parse(body);
+    const approved = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/approve", { approve: true });
+    assert.equal(approved.status(), 200, "purchase order must be approved");
+    return { orderId: Number(order.id), lineId: Number(order.lines[0].id) };
+  };
+
+  const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100);
+  const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
+    orderId: partialOrder.orderId, grnNumber: "PR472-GRN-PARTIAL-" + Date.now(),
+    lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
+      damagedQuantity: 2, shortQuantity: 90, excessQuantity: 0, wrongMedicine: false,
+      batchNumber: "PR472-BATCH-PARTIAL-" + Date.now(), manufacturingDate: today,
+      expiryDate: "2028-12-31", mrp: 60 }]
+  });
+  const partialGrnBody = await partialGrnResponse.text();
+  assert.equal(partialGrnResponse.status(), 200, "partial GRN must be created: " + partialGrnBody.slice(0, 500));
+  const partialGrn = JSON.parse(partialGrnBody);
+  const pendingPost = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
+  check(pendingPost.status() === 409, "GRN posting is blocked while inspection remains pending");
+  const partialLineId = Number(partialGrn.lines[0].id);
+  const wrongMedicineAttempt = await procurementPut(
+    "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
+    { acceptedQuantity: 1, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: true,
+      batchNumber: "PR472-BATCH-WRONG", expiryDate: "2028-12-31", mrp: 60 }
+  );
+  check(wrongMedicineAttempt.status() === 400, "wrong medicine cannot be accepted into stock");
+  const partialBatch = "PR472-BATCH-PARTIAL-" + Date.now();
+  const inspectedPartial = await procurementPut(
+    "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
+    { acceptedQuantity: 6, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: false,
+      batchNumber: partialBatch, manufacturingDate: today, expiryDate: "2028-12-31", mrp: 60 }
+  );
+  const inspectedPartialBody = await inspectedPartial.text();
+  assert.equal(inspectedPartial.status(), 200, "partial GRN inspection must save: " + inspectedPartialBody.slice(0, 500));
+  const postedPartial = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
+  const postedPartialBody = await postedPartial.text();
+  assert.equal(postedPartial.status(), 200, "inspected partial GRN must post: " + postedPartialBody.slice(0, 500));
+  const partialOrderDb = await pool.query(
+    "SELECT received_quantity,rejected_quantity,outstanding_quantity FROM pharmacy_purchase_order_lines WHERE id=$1",
+    [partialOrder.lineId]
+  );
+  check(partialOrderDb.rowCount === 1 && Number(partialOrderDb.rows[0].received_quantity) === 6
+    && Number(partialOrderDb.rows[0].rejected_quantity) === 4
+    && Number(partialOrderDb.rows[0].outstanding_quantity) === 90,
+    "partial GRN reconciles accepted, rejected/damaged and outstanding PO quantities");
+  const partialStock = await pool.query(
+    "SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE medicine_id=$1 AND batch_number=$2",
+    [medicineId, partialBatch]
+  );
+  check(partialStock.rowCount === 1 && Number(partialStock.rows[0].quantity_on_hand) === 6,
+    "only accepted GRN quantity is added to the stock batch");
+  const partialLedger = await pool.query(
+    "SELECT quantity_in,balance_after FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1 AND medicine_id=$2",
+    [partialGrn.id, medicineId]
+  );
+  check(partialLedger.rowCount === 1 && Number(partialLedger.rows[0].quantity_in) === 6
+    && Number(partialLedger.rows[0].balance_after) === 6,
+    "GRN stock ledger records only accepted quantity");
+
+  const rejectedOrder = await createApprovedOrder("PR472-GRN-REJECTED-" + Date.now(), 20);
+  const rejectedGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
+    orderId: rejectedOrder.orderId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
+    lines: [{ orderLineId: rejectedOrder.lineId, receivedQuantity: 5, rejectedQuantity: 5,
+      damagedQuantity: 0, shortQuantity: 15, excessQuantity: 0, wrongMedicine: true,
+      batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }]
+  });
+  const rejectedGrnBody = await rejectedGrnResponse.text();
+  assert.equal(rejectedGrnResponse.status(), 200, "fully rejected GRN must be created: " + rejectedGrnBody.slice(0, 500));
+  const rejectedGrn = JSON.parse(rejectedGrnBody);
+  const rejectedLineId = Number(rejectedGrn.lines[0].id);
+  const inspectedRejected = await procurementPut(
+    "/api/v1/pharmacy/procurement/grns/" + rejectedGrn.id + "/lines/" + rejectedLineId + "/inspection",
+    { acceptedQuantity: 0, rejectedQuantity: 5, damagedQuantity: 0, wrongMedicine: true,
+      batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }
+  );
+  assert.equal(inspectedRejected.status(), 200, "fully rejected line inspection must save");
+  const postedRejected = await procurementPost("/api/v1/pharmacy/procurement/grns/" + rejectedGrn.id + "/approve-and-post", { approve: true });
+  const postedRejectedBody = await postedRejected.text();
+  assert.equal(postedRejected.status(), 200, "fully rejected inspected GRN must post: " + postedRejectedBody.slice(0, 500));
+  const rejectedOrderDb = await pool.query(
+    "SELECT received_quantity,rejected_quantity,outstanding_quantity FROM pharmacy_purchase_order_lines WHERE id=$1",
+    [rejectedOrder.lineId]
+  );
+  check(rejectedOrderDb.rowCount === 1 && Number(rejectedOrderDb.rows[0].received_quantity) === 0
+    && Number(rejectedOrderDb.rows[0].rejected_quantity) === 5
+    && Number(rejectedOrderDb.rows[0].outstanding_quantity) === 15,
+    "fully rejected GRN reconciles PO quantities without recording accepted stock");
+  const rejectedStock = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",
+    [rejectedGrn.id]
+  );
+  check(rejectedStock.rows[0].count === 0, "fully rejected GRN creates no stock ledger entry");
+
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
   await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
