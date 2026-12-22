@@ -30,10 +30,11 @@ public class PharmacyPurchaseController {
  auth.requireOperation(req,"PURCHASE_INVOICES","APPROVE");long business=auth.businessId(req),branch=auth.activeBranch(req);auth.requireBranchOperate(req,branch);
  db.queryForMap("SELECT id FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,business,branch);ensureDraft(id);
  Map<String,Object> invoice=db.queryForMap("SELECT supplier_id,grand_total,goods_receipt_id,business_id,branch_id FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?",id,business,branch);
- long grnId=((Number)invoice.get("goods_receipt_id")).longValue();db.queryForObject("SELECT id FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",Long.class,grnId,business,branch);
- if(exists("SELECT COUNT(*) FROM pharmacy_purchase_invoices WHERE goods_receipt_id=? AND id<>? AND intake_status='POSTED'",grnId,id))throw new ResponseStatusException(HttpStatus.CONFLICT,"The linked GRN has already been invoiced; a second posted invoice is not allowed.");
  Object grn=invoice.get("goods_receipt_id");
- if(grn==null||invoice.get("business_id")==null||invoice.get("branch_id")==null||!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND supplier_id=? AND business_id=? AND branch_id=?",grn,invoice.get("supplier_id"),invoice.get("business_id"),invoice.get("branch_id")))
+ if(grn==null||invoice.get("business_id")==null||invoice.get("branch_id")==null)bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting.");
+ long grnId=((Number)grn).longValue();db.queryForObject("SELECT id FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",Long.class,grnId,business,branch);
+ if(exists("SELECT COUNT(*) FROM pharmacy_purchase_invoices WHERE goods_receipt_id=? AND id<>? AND intake_status='POSTED'",grnId,id))throw new ResponseStatusException(HttpStatus.CONFLICT,"The linked GRN has already been invoiced; a second posted invoice is not allowed.");
+ if(!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND supplier_id=? AND business_id=? AND branch_id=?",grn,invoice.get("supplier_id"),invoice.get("business_id"),invoice.get("branch_id")))
   bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting. Direct receipts and PO-based receipts are both supported.");
  Long supplier=((Number)invoice.get("supplier_id")).longValue(); BigDecimal payable=(BigDecimal)invoice.get("grand_total");
  Integer mismatch=db.queryForObject("""
