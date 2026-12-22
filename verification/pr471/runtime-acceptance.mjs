@@ -524,8 +524,8 @@ try {
   await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Receive Purchase Order" }).click();
   await page.getByRole("heading", { name: "Receive Purchase Order" }).waitFor({ timeout: 15000 });
-  check(await page.locator(".proc-modal input[name=receivedQuantity]").count() === 1, "GRN receipt form renders receipt quantity");
-  check(await page.locator(".proc-modal input[name=batchNumber]").count() === 1, "GRN receipt form renders batch capture");
+  check(await page.locator(".proc-workspace input[name=receivedQuantity]").count() === 1, "GRN receipt form renders receipt quantity");
+  check(await page.locator(".proc-workspace input[name=batchNumber]").count() === 1, "GRN receipt form renders batch capture");
   await page.screenshot({ path: "artifacts/pr472-procurement.png", fullPage: false });
 
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
