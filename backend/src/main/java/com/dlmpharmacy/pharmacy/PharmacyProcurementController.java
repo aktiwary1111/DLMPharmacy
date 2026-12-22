@@ -166,8 +166,13 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/invoices/{id}/cancel") @Transactional public Map<String,Object> cancelInvoice(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> p=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
-  if(!"POSTED".equals(p.get("intake_status"))){db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",required(body,"reason"),id);}
-  else{BigDecimal amount=(BigDecimal)p.get("grand_total");long supplier=((Number)p.get("supplier_id")).longValue();BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'ADJUSTMENT','PURCHASE_INVOICE_REVERSAL',?,0,?,?,?)",supplier,id,amount,previous.subtract(amount),"Invoice cancellation: "+required(body,"reason"));db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),required(body,"reason"),id);}
+  String reason=required(body,"reason");
+  if("POSTED".equals(p.get("intake_status"))){
+   conflict("A posted purchase invoice cannot be cancelled until its linked GRN stock and supplier-payment allocations are reversed through an approved inventory and finance reversal workflow. No ledger-only reversal was applied.");
+  }
+  if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_supplier_payment_invoice_allocations a JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id WHERE a.purchase_invoice_id=? AND v.status IN ('PENDING_APPROVAL','APPROVED','POSTED')",Integer.class,id)>0)
+   conflict("Remove or reverse supplier payment allocations before cancelling this invoice.");
+  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),reason,id);
   audit(b,br,"PURCHASE_INVOICE",id,"CANCELLED",auth.userId(req),p,body,str(body,"reason"));return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",id);
  }
  @GetMapping("/schemes") public List<Map<String,Object>> schemes(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_supplier_schemes WHERE business_id=? ORDER BY active DESC,valid_from DESC",auth.businessId(req));}
