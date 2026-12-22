@@ -334,6 +334,55 @@ try {
   );
   check(rejectedStock.rows[0].count === 0, "fully rejected GRN creates no stock ledger entry");
 
+
+  const directCsrf = await procurementCsrf();
+  const docBytes = Buffer.from("%PDF-1.4 PR472 secure attachment fixture", "utf8");
+  const docUpload = await page.request.post(base + "/api/v1/pharmacy/procurement/attachments", {
+    multipart: { kind: "SUPPLIER_DOCUMENT", file: { name: "supplier-invoice.pdf", mimeType: "application/pdf", buffer: docBytes } },
+    headers: { [directCsrf.headerName]: directCsrf.token }
+  });
+  const docBody = await docUpload.text();
+  assert.equal(docUpload.status(), 200, "secure supplier document upload must succeed: " + docBody.slice(0, 300));
+  const documentAttachmentId = Number(JSON.parse(docBody).attachmentId);
+  const photoCsrf = await procurementCsrf();
+  const photoUpload = await page.request.post(base + "/api/v1/pharmacy/procurement/attachments", {
+    multipart: { kind: "INSPECTION_PHOTO", file: { name: "receipt-photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from([255,216,255,217]) } },
+    headers: { [photoCsrf.headerName]: photoCsrf.token }
+  });
+  const photoBody = await photoUpload.text();
+  assert.equal(photoUpload.status(), 200, "secure inspection photo upload must succeed: " + photoBody.slice(0, 300));
+  const photoAttachmentId = Number(JSON.parse(photoBody).attachmentId);
+  const directGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
+    orderId: null, supplierId, supplierDocumentAttachmentId: documentAttachmentId,
+    grnNumber: "PR472-GRN-DIRECT-" + Date.now(),
+    lines: [{ medicineId, purchaseRate: 37.25, receivedQuantity: 4, rejectedQuantity: 1,
+      damagedQuantity: 1, shortQuantity: 0, excessQuantity: 0, wrongMedicine: false,
+      batchNumber: "PR472-BATCH-DIRECT-" + Date.now(), manufacturingDate: today,
+      expiryDate: "2028-12-31", mrp: 55 }]
+  });
+  const directGrnBody = await directGrnResponse.text();
+  assert.equal(directGrnResponse.status(), 200, "direct supplier GRN must be created without a PO: " + directGrnBody.slice(0, 300));
+  const directGrn = JSON.parse(directGrnBody);
+  check(directGrn.order_id == null && Number(directGrn.supplier_id) === supplierId
+    && String(directGrn.supplier_document_path) === String(documentAttachmentId),
+    "direct GRN retains supplier and secure document attachment");
+  const directLineId = Number(directGrn.lines[0].id);
+  const incompleteDirect = await procurementPut("/api/v1/pharmacy/procurement/grns/" + directGrn.id + "/lines/" + directLineId + "/inspection",
+    { acceptedQuantity: 2, rejectedQuantity: 0, damagedQuantity: 1, wrongMedicine: false, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31", mrp: 55 });
+  check(incompleteDirect.status() === 400, "inspection blocks unaccounted received quantity");
+  const directInspection = await procurementPut("/api/v1/pharmacy/procurement/grns/" + directGrn.id + "/lines/" + directLineId + "/inspection",
+    { acceptedQuantity: 2, rejectedQuantity: 1, damagedQuantity: 1, wrongMedicine: false, batchNumber: "PR472-BATCH-DIRECT", manufacturingDate: today, expiryDate: "2028-12-31", mrp: 55, photoPaths: [photoAttachmentId] });
+  const directInspectionBody = await directInspection.text();
+  assert.equal(directInspection.status(), 200, "direct GRN inspection must save: " + directInspectionBody.slice(0, 300));
+  const directPost = await procurementPost("/api/v1/pharmacy/procurement/grns/" + directGrn.id + "/approve-and-post", { approve: true });
+  const directPostBody = await directPost.text();
+  assert.equal(directPost.status(), 200, "direct GRN must post: " + directPostBody.slice(0, 300));
+  const directStock = await pool.query("SELECT quantity_on_hand,purchase_rate FROM pharmacy_stock_batches WHERE medicine_id=$1 AND batch_number=$2", [medicineId, "PR472-BATCH-DIRECT"]);
+  check(directStock.rowCount === 1 && Number(directStock.rows[0].quantity_on_hand) === 2
+    && Number(directStock.rows[0].purchase_rate) === 37.25, "direct GRN posts accepted quantity at the stored purchase rate");
+  const attachmentDb = await pool.query("SELECT COUNT(*)::int AS count FROM pharmacy_procurement_attachments WHERE business_id=$1 AND branch_id=$2 AND id=ANY($3::bigint[])", [setupData.businessId, setupData.branchId, [documentAttachmentId, photoAttachmentId]]);
+  check(attachmentDb.rows[0].count === 2, "supplier document and inspection photo metadata are branch scoped");
+
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
   await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
