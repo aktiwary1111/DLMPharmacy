@@ -51,7 +51,7 @@ public class PharmacyPurchaseController {
  if(mismatch==null||mismatch>0)bad("Invoice lines must match the posted GRN by medicine, batch, expiry, accepted quantity and free quantity before posting.");
  if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_purchase_lines WHERE purchase_id=?",Integer.class,id)==0)bad("A purchase invoice must contain at least one reconciled line.");
  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=? WHERE id=?",auth.userId(req),id);
- BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
+ db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
  db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PURCHASE','PURCHASE',?, ?,0,?,?)",supplier,id,payable,previous.add(payable),"Reconciled purchase invoice posted; stock was posted by GRN.");
  return detail(id,business,branch);
 }
