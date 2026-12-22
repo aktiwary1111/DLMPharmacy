@@ -46,7 +46,11 @@ ALTER TABLE pharmacy_purchase_requisitions
  CHECK(status IN ('DRAFT','SUBMITTED','RETURNED','APPROVED','REJECTED','CANCELLED','ORDERED'));
 ALTER TABLE pharmacy_purchase_requisitions
  ADD COLUMN IF NOT EXISTS revision_number INTEGER NOT NULL DEFAULT 1,
- ADD COLUMN IF NOT EXISTS decision_reason VARCHAR(500);
+ ADD COLUMN IF NOT EXISTS decision_reason VARCHAR(500),
+ ADD COLUMN IF NOT EXISTS required_by_date DATE;
+
+-- A database sequence guarantees unique, non-editable requisition references.
+CREATE SEQUENCE IF NOT EXISTS pharmacy_purchase_requisition_number_seq START WITH 1 INCREMENT BY 1;
 
 ALTER TABLE pharmacy_purchase_requisition_lines
  ADD COLUMN IF NOT EXISTS system_expected_demand NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK(system_expected_demand>=0),
