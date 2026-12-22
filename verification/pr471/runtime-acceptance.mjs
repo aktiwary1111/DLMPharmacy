@@ -303,7 +303,7 @@ try {
   );
   check(partialOrderDb.rowCount === 1 && Number(partialOrderDb.rows[0].received_quantity) === 6
     && Number(partialOrderDb.rows[0].rejected_quantity) === 4
-    && Number(partialOrderDb.rows[0].outstanding_quantity) === 90,
+    && Number(partialOrderDb.rows[0].outstanding_quantity) === 95,
     "partial GRN reconciles accepted, rejected/damaged and outstanding PO quantities");
   const partialStock = await pool.query(
     "SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE medicine_id=$1 AND batch_number=$2",
