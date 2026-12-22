@@ -44,7 +44,8 @@ async function create(){
     '<label>Forecast demand (optional)<input name="expectedDemand" type="number" min="0" step="0.001" placeholder="Use 60-day net sales"></label>'+
     '<label>Current Available Stock<input data-stock readonly value="Calculated on selection"></label><label>Minimum Stock Level<input data-minimum readonly value="Calculated on selection"></label><label>System Expected Demand (60-day net sales less posted returns)<input data-system-demand readonly value="Calculated on selection"></label><label>Reorder Quantity (suggested)<input data-reorder readonly value="Calculated on selection"></label>'+
     '<label class="proc-line-notes">Line notes<input name="notes"></label></div>';
-   node.querySelector('[name=medicineId]').value=line.medicine_id||line.medicineId||'';\n   const search=node.querySelector('[data-medicine-search]');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();[...node.querySelector('[name=medicineId]').options].forEach((o,i)=>{if(i)o.hidden=!o.textContent.toLowerCase().includes(q)});});
+   node.querySelector('[name=medicineId]').value=line.medicine_id||line.medicineId||'';
+   const search=node.querySelector('[data-medicine-search]');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();[...node.querySelector('[name=medicineId]').options].forEach((o,i)=>{if(i)o.hidden=!o.textContent.toLowerCase().includes(q)});});
    node.querySelector('[name=preferredSupplierId]').value=line.preferred_supplier_id||line.preferredSupplierId||'';
    node.querySelector('[name=requestedQuantity]').value=line.requested_quantity||line.requestedQuantity||'';
    node.querySelector('[name=demandAdjustment]').value=line.demand_adjustment||line.demandAdjustment||0;
@@ -52,7 +53,8 @@ async function create(){
    node.querySelector('[name=notes]').value=line.notes||'';
    node.querySelector('[data-remove-line]').onclick=()=>{if(rows.children.length>1)node.remove();else toast('A requisition needs at least one medicine line',true)};
    node.querySelector('[name=medicineId]').onchange=async e=>{
-    const display=node.querySelector('.proc-line-snapshot');if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Select medicine');return;}\n    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;node.querySelector('[data-reorder]').value=q.suggestedReorderQuantity;}
+    if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Select medicine');return;}
+    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;node.querySelector('[data-reorder]').value=q.suggestedReorderQuantity;}
     catch(err){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Unable to calculate');toast(err.message,true)}
    };
    rows.appendChild(node);if(node.querySelector('[name=medicineId]').value)node.querySelector('[name=medicineId]').dispatchEvent(new Event('change'));
