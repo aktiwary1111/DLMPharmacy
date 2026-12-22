@@ -31,9 +31,9 @@ try{
  const medicineId=Number(m1.rows[0].id),medicine2=Number(m2.rows[0].id);
  const er=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/estimate/"+medicineId),et=await er.text();assert.equal(er.status(),200,"requisition estimate: "+et.slice(0,300));const estimate=JSON.parse(et);
  check(+estimate.availableStock===0&&+estimate.netSales===0&&+estimate.minimumStock===5&&+estimate.suggestedReorderQuantity===5,"F-156-F160 estimate uses branch stock, 60-day net demand and reorder formula");
- const cr=await post("/api/v1/pharmacy/procurement/requisitions",{requisitionNumber:"REQ-"+Date.now(),notes:"F156-F166 isolated",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},{medicineId:medicine2,requestedQuantity:4,demandAdjustment:0}]});
+ const cr=await post("/api/v1/pharmacy/procurement/requisitions",{requiredByDate:"2027-01-15",notes:"F156-F166 isolated",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},{medicineId:medicine2,requestedQuantity:4,demandAdjustment:0}]});
  const cb=await cr.text();assert.equal(cr.status(),200,"multi-line requisition created: "+cb.slice(0,300));const req=JSON.parse(cb),id=Number(req.id);
- check(req.lines.length===2&&+req.lines[0].available_stock===0&&+req.lines[0].system_expected_demand===0&&+req.lines[0].reorder_quantity===5,"F-156-F162 save multi-line quantities and calculated demand baseline");
+ check(/^PR-\\d{4}-\\d{6}$/.test(req.requisition_number)&&req.required_by_date?.startsWith("2027-01-15"),"requisition number is system-generated and required-by date persists");\n  check(req.lines.length===2&&+req.lines[0].available_stock===0&&+req.lines[0].system_expected_demand===0&&+req.lines[0].reorder_quantity===5,"F-156-F162 save multi-line quantities and calculated demand baseline");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"draft submits");
  const ret=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"RETURN",reason:"Correct requested quantity"});assert.equal(ret.status(),200,"return decision succeeds");const rd=await ret.json();
  check(rd.status==="RETURNED"&&rd.decision_reason==="Correct requested quantity","F-165 return reason and status persist");
@@ -44,7 +44,7 @@ try{
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
  check(["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>events.some(e=>e.action===a)),"F-166 complete decision and revision history persists");
- const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{requisitionNumber:"REJ-"+Date.now(),lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
+ const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/submit",{})).status(),200);
  check((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT"})).status()===400,"reject without mandatory reason is blocked");
  const rej=await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT",reason:"Demand not justified"});
@@ -72,9 +72,9 @@ try{
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});await page.getByRole("button",{name:"New Requisition"}).click();
  await page.getByRole("heading",{name:"New Purchase Requisition"}).waitFor({timeout:15000});
  check(await page.locator(".proc-grn-lines .proc-grn-line").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
- await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-grn-line input[name=requestedQuantity]").first().fill("6");
+ await page.locator(".proc-grn-line input[data-medicine-search]").first().fill("Requisition Medicine One");await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-grn-line input[name=requestedQuantity]").first().fill("6");
  await page.getByRole("button",{name:"Add medicine"}).click();await page.locator(".proc-grn-line select[name=medicineId]").nth(1).selectOption(String(medicine2));await page.locator(".proc-grn-line input[name=requestedQuantity]").nth(1).fill("3");
- await page.locator(".proc-grn-line .proc-line-snapshot").first().waitFor();check(await page.locator(".proc-line-snapshot").count()===2,"UI renders separate stock and demand snapshots for both medicine lines");
+ await page.locator(".proc-grn-line input[data-system-demand]").first().waitFor();check(await page.locator(".proc-grn-line input[data-stock]").count()===2&&await page.locator(".proc-grn-line input[data-minimum]").count()===2&&await page.locator(".proc-grn-line input[data-system-demand]").count()===2&&await page.locator(".proc-grn-line input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");\n  check(await page.locator("input[name=requiredByDate]").count()===1&&await page.locator("input[name=requisitionNumber]").isDisabled()===false&&await page.locator("input[name=requisitionNumber]").isEditable()===false,"UI displays required-by date and non-editable generated requisition number");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
