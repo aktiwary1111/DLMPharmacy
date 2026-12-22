@@ -78,6 +78,13 @@ try{
  await page.locator(".proc-grn-line input[data-system-demand]").first().waitFor();check(await page.locator(".proc-grn-line input[data-stock]").count()===2&&await page.locator(".proc-grn-line input[data-minimum]").count()===2&&await page.locator(".proc-grn-line input[data-system-demand]").count()===2&&await page.locator(".proc-grn-line input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");
   check(await page.locator("input[name=requiredByDate]").count()===1&&await page.locator("input[name=requisitionNumber]").isDisabled()===false&&await page.locator("input[name=requisitionNumber]").isEditable()===false,"UI displays required-by date and non-editable generated requisition number");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
+ await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurementRegister"));
+ await page.getByRole("heading",{name:"Procurement Register"}).waitFor({timeout:15000});
+ await page.getByRole("heading",{name:"Procurement Records"}).waitFor({timeout:10000});
+ const registerHeaders=await page.locator(".procurement-table thead th").allTextContents();
+ check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.includes(h)),"Procurement Register renders all six required columns");
+ check(await page.locator("#prRows tr").count()>=1,"Procurement Register displays branch-scoped requisition record");
+ await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
