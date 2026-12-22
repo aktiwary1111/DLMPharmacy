@@ -80,6 +80,6 @@ CREATE INDEX IF NOT EXISTS ix_pr472_sales_branch_date
  ON pharmacy_sales(business_id,branch_id,invoice_date,status);
 
 INSERT INTO dlm_schema_migrations(version,status)
-VALUES ('PR472_REQUISITION_BRANCH_ATTRIBUTION_F156_F166','APPLIED')
+VALUES ('PR472_REQ_BRANCH_F156_F166','APPLIED')
 ON CONFLICT(version) DO NOTHING;
 COMMIT;
