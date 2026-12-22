@@ -762,7 +762,7 @@ try {
   check(await page.locator(".proc-line-snapshot").count()===2,
     "Requisitions UI renders independent branch stock and 60-day demand estimates for each line");
   await page.screenshot({path:"artifacts/pr472-procurement.png",fullPage:false});
-  await page.screenshot({ path: "artifacts/pr472-procurement.png", fullPage: false });
+  // Keep the PR472 artifact focused on the Purchase Requisitions UI preview captured above.
 
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
   check(dbSetup.rows[0]?.setup_status === "CONFIGURED", "setup state persisted in PostgreSQL");
