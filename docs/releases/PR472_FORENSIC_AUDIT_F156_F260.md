@@ -1,0 +1,113 @@
+# PR472 Forensic Audit — F-156–F-260
+
+**Audit date:** 2026-12-22  
+**Audited implementation head:** `9f2587901803641f5a01b8bee0ba8eeb7ddaf913`  
+**Scope:** Work delivered since the PR472 F-156–F-260 implementation began, including the procurement migration, API controller, browser UI, runtime acceptance workflow, and architecture baseline.  
+**Method:** Static source inspection plus review of GitHub Actions run #134 and the failed inherited PR471 acceptance run. This is an evidence-based source audit, not a claim that every scenario was exercised at runtime.
+
+## Executive finding
+
+PR472 has a real, successful isolated runtime/browser acceptance run (#134), but that run does **not** prove full completion of all 105 feature IDs. The inspected implementation contains material requirement gaps and several correctness/security risks. The implementation must not be described as fully complete for F-156–F-260.
+
+## Evidence reviewed
+
+- `backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql`
+- `backend/src/main/resources/db/migrations/PR472_PURCHASE_INVOICE_BRANCH_UNIQUENESS.sql`
+- `backend/src/main/java/com/dlmpharmacy/pharmacy/PharmacyProcurementController.java`
+- `backend/src/main/java/com/dlmpharmacy/pharmacy/PharmacyPurchaseController.java`
+- `frontend/Procurement/Procurement.js`
+- `frontend/Procurement/Procurement.css`
+- `docs/architecture/PR472_PROCUREMENT_AND_SUPPLIER_FINANCIAL_ARCHITECTURE.md`
+- `verification/pr472/assert-procurement-schema.sql`
+- `verification/pr471/runtime-acceptance.mjs`
+- `.github/workflows/pr471-runtime-acceptance.yml`
+- `.github/workflows/pr472-preview-runtime-acceptance.yml`
+- Actions run #134 and PR-triggered PR471 runtime run #80.
+
+## Requirement-by-requirement findings
+
+| Feature range | Area | Evidence-based status | Findings |
+|---|---|---|---|
+| F-156–166 | Requisitions | **Partial** | Header/line persistence, submit/approve/reject transitions and audit events exist. UI captures one medicine line. Available stock, minimum stock, demand and reorder quantity are accepted from the browser rather than derived from branch stock/reorder/demand sources. Requisition history endpoint exists and UI exposes it. |
+| F-167–186 | Purchase orders | **Partial / high risk** | Header/line persistence, submission, approval, draft amendment and cancellation exist. UI captures one medicine line. Amendment is restricted to DRAFT and only exposes expected delivery date/terms. History endpoint exists but the UI does not expose it. Rejection currently maps the database status to CANCELLED while the audit action says REJECTED; the schema status constraint has no REJECTED value. This conflates rejection with cancellation. |
+| F-187–206 | GRN and inspection | **Partial** | Direct and PO-based receipt paths, line-level inspection, accepted/rejected/damaged quantities and posting are present. UI creates one receipt line; no demonstrated multi-line entry or hardware/scanner barcode workflow. Short/excess handling is constrained and not a full variance-resolution workflow. |
+| F-207–221 | OCR and invoice intake | **Partial / blocked workflow** | OCR payload/document fields and a separate OCR implementation exist, but the inspected purchase API does not establish robust field-by-field OCR confidence review and supplier/catalogue matching acceptance. More importantly, invoice draft creation requires an already-posted GRN, contradicting the architecture's invoice-before-arrival draft requirement. |
+| F-222–230 | Invoice matching, validation and posting | **Partial / high risk** | Duplicate branch-scoped invoice number protection and GRN line matching exist. PO is checked only for supplier/business/branch; invoice posting does not reconcile invoice lines against PO lines/ordered/received/outstanding quantities or PO values. No supplier-entered invoice grand-total comparison was found. A posted invoice is limited to one GRN. Cancellation/reversal is deliberately blocked when safe stock/financial reversal is not available, rather than providing the full authorised reversal lifecycle. |
+| F-231–244 | Schemes and landed cost | **Partial / high risk** | Scheme records and scheme fields on order/invoice lines exist. The inspected flow does not automatically select/apply eligible supplier schemes to PO/invoice lines. Freight/other charges are added to invoice payable total, but no verified allocation to accepted stock batches/effective unit cost was found. Profitability and supplier price comparison were not evidenced in the inspected UI/API. |
+| F-245–260 | Supplier payments | **Partial** | Voucher creation, approval/posting, invoice allocations, reversal endpoint, and supplier outstanding API exist. The inspected UI offers a generic reference field rather than a complete cheque/bank reconciliation workflow. Supplier-wide versus branch-scoped outstanding semantics, maker-checker separation, statement ageing and bank reconciliation were not established by the inspected acceptance evidence. |
+
+## Confirmed defects and risks
+
+### P0/P1 — fix before production
+
+1. **Invoice-before-GRN contradiction.** `PharmacyPurchaseController.create()` rejects invoice draft creation unless a posted GRN already exists. This prevents the documented invoice-first workflow and draft preservation.
+2. **PO matching is incomplete.** Invoice creation validates PO ownership, but posting compares invoice lines only with GRN lines. It does not enforce PO-line quantity/value matching.
+3. **PO rejection state is inconsistent.** The controller writes `CANCELLED` for a rejected PO while audit records `REJECTED`; the migration status check does not include a rejected state.
+4. **Invoice total reconciliation is absent.** No separately captured supplier-entered total versus calculated subtotal/tax/freight/other total validation was found.
+5. **Landed-cost inventory valuation is incomplete.** Freight/other charges affect invoice payable but are not shown allocated to accepted batch costs/effective unit costs.
+6. **Scheme application is not evidenced.** Scheme master CRUD is not equivalent to scheme eligibility evaluation, application, benefit accounting and audit.
+7. **Insufficient feature-level acceptance coverage.** Run #134 proves its scripted happy/negative paths only; it does not demonstrate the complete 105-feature acceptance matrix.
+
+### P2 — completeness and usability
+
+8. Requisition, PO and GRN forms submit one medicine line despite multi-line persistence structures.
+9. Requisition stock/minimum/demand/reorder values are manually supplied by the client, so they can be stale or misleading.
+10. PO amendment/history and GRN/payment audit history are not fully exposed as user workflows.
+11. Barcode is a text field; scanner integration was not evidenced.
+12. Supplier payment references, cheque handling, reconciliation, ageing and statement views need explicit end-to-end evidence.
+
+### Security and data-integrity checks still required
+
+13. Verify every procurement endpoint applies both business and branch scope, including nested line IDs and attachments; static inspection alone is not sufficient.
+14. Verify child-table RLS policies cannot be bypassed through parent-row lookups and that app-role grants match the production role.
+15. Verify attachment upload rollback/cleanup when database insertion fails, file content signatures (not only MIME/extension), and access isolation on downloads.
+16. Verify audit events are append-only at the database boundary; the migration creates an audit table but does not itself establish immutable update/delete prevention.
+17. Verify supplier ledger balance calculations are correctly scoped and serialized across concurrent postings, and payment allocation cannot over-allocate under concurrency.
+18. Verify all posting and reversal operations are atomic and idempotent under retries and concurrent requests.
+
+## Runtime and workflow findings
+
+### PR472 run #134 — passed
+
+The PR472-specific workflow completed successfully on commit `9f2587901803641f5a01b8bee0ba8eeb7ddaf913`. Its job passed:
+- isolated PostgreSQL baseline and approved migrations;
+- browser-module syntax check;
+- Maven build and tests;
+- two actual Spring Boot instances;
+- authenticated Chromium, cross-instance session and persisted-data acceptance;
+- browser preview artifact upload.
+
+This is valid positive evidence for the scenarios in that workflow. It is not proof that all F-156–F-260 acceptance criteria pass.
+
+### Inherited PR471 run #80 — failure diagnosed
+
+The PR-triggered PR471 runtime workflow failed in its browser/API acceptance step. The PostgreSQL log reports:
+
+```
+ERROR: relation "pharmacy_purchase_orders" does not exist
+INSERT INTO pharmacy_purchase_orders(...)
+```
+
+The workflow built the PR471 schema through the PR471 supplier migration, but did not apply the additive PR472 procurement migration before running an acceptance script that exercises purchase orders. This is a test-fixture/schema-baseline defect in the inherited PR471 workflow, not a failure of PR472 run #134.
+
+**Correction committed in this audit:** the PR471 workflow now applies the PR472 lifecycle migration and invoice uniqueness migration to its disposable CI database and runs `verification/pr472/assert-procurement-schema.sql` before starting the application. The workflow must be rerun and pass before this CI integration issue is considered closed.
+
+## Priority remediation plan
+
+| Priority | Required change | Acceptance evidence |
+|---|---|---|
+| 1 | Repair and rerun inherited PR471 workflow against PR472 merge ref | PR-triggered workflow green; migration/assertion step visible |
+| 2 | Allow invoice draft/OCR intake before GRN; defer stock/payable posting until receipt and matching | Invoice-first browser/API test; no stock or payable before posting |
+| 3 | Implement complete PO ↔ GRN ↔ invoice line/quantity/value reconciliation and variance resolution | Full/partial/over/short/rejected and mismatch tests with persisted rows |
+| 4 | Add supplier-entered invoice totals and tax/charge reconciliation | Rounding, tax, freight, other-charge and mismatch tests |
+| 5 | Implement scheme eligibility/application and landed-cost allocation to accepted batches | Effective unit-cost and margin calculation tests; no double-counting |
+| 6 | Correct PO rejection lifecycle and expose immutable PO/GRN/payment history | Rejection/cancellation distinction and audit assertions |
+| 7 | Complete multi-line requisition, PO and GRN browser workflows; derive stock/reorder data server-side | Multi-line browser tests and source-of-truth DB assertions |
+| 8 | Complete payment maker-checker, bank/cheque reference, supplier statement, ageing and reconciliation | Concurrent allocation, reversal, ageing and reconciliation tests |
+| 9 | Complete security/RLS/attachment/audit immutability and multi-instance tests | Cross-business/branch negative tests and DB integrity checks |
+
+## Audit conclusion
+
+**PR472 is not yet proven complete for F-156–F-260.** The successful Run #134 is retained as valid evidence. The inherited PR471 workflow failure has a specific schema-fixture cause and a corrective workflow commit has been made; closure depends on the rerun. The functional gaps above remain open until implemented and tested.
+
+No live database was modified. No production migration was run. No PR merge was performed. The PR remains open for review; merge still requires separate explicit approval.
