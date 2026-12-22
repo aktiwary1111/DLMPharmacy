@@ -242,6 +242,9 @@ try {
     const body = await created.text();
     assert.equal(created.status(), 200, "purchase order must be created: " + body.slice(0, 500));
     const order = JSON.parse(body);
+    const submitted = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/submit", {});
+    const submitBody = await submitted.text();
+    assert.equal(submitted.status(), 200, "purchase order must be submitted for approval: " + submitBody.slice(0, 500));
     const approved = await procurementPost("/api/v1/pharmacy/procurement/orders/" + order.id + "/approve", { approve: true });
     assert.equal(approved.status(), 200, "purchase order must be approved");
     return { orderId: Number(order.id), lineId: Number(order.lines[0].id) };
