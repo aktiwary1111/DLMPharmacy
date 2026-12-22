@@ -419,6 +419,17 @@ try {
   check(supplierLedger.rowCount === 1 && supplierLedger.rows[0].transaction_type === "PURCHASE"
     && Number(supplierLedger.rows[0].debit) === 89.5,
     "supplier ledger records the reconciled invoice payable exactly once");
+  const secondGrnInvoice = await procurementPost("/api/v1/pharmacy/purchases", {
+    supplierId, supplierInvoiceNumber: "PR472-SECOND-" + Date.now(), invoiceDate: today,
+    goodsReceiptId: Number(directGrn.id),
+    lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31",
+      quantity: 2, freeQuantity: 0, purchaseRate: 37.25, mrp: 55, gstRate: 0 }]
+  });
+  assert.equal(secondGrnInvoice.status(), 200, "second draft can be prepared for explicit duplicate-posting validation");
+  const secondGrnInvoiceBody = await secondGrnInvoice.json();
+  const duplicateGrnPost = await procurementPost("/api/v1/pharmacy/purchases/" + secondGrnInvoiceBody.id + "/post", {});
+  check(duplicateGrnPost.status() === 409, "a posted GRN cannot be invoiced a second time");
+
 
 
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
