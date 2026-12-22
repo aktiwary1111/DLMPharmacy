@@ -1,4 +1,4 @@
-/* procurement landing and registration are owned by procurements.js. */
+/* Procurement landing and registration are owned by Procurements.js. */
 .procurement-register{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0 10px 0;color:#173f69;background:#f6fbff}
 .procurement-register>.page-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 10px 10px;margin:0;border-bottom:1px solid #d9e6f2}
 .procurement-register>.page-head h1{font-size:22px;margin:0;color:#123f70}
@@ -74,33 +74,11 @@
 .procurement-pagination .btn{height:24px!important;min-width:24px!important;min-height:24px!important;font-size:8px}
 .procurement-pagination select{height:24px!important;min-height:24px!important;font-size:8px}
 
-.procurement-register{padding:0!important;background:#fff!important;color:#173b63!important}
-.procurement-register>.page-head{height:38px;min-height:38px;max-height:38px;flex:0 0 38px;box-sizing:border-box;padding:0 20px!important;margin:0!important;border-bottom:1px solid #e1e8f0!important;background:#fff;overflow:hidden}
-.procurement-register>.page-head h1{margin:0!important;font-size:20px!important;line-height:1.15!important;font-weight:800!important;color:#173d68!important}
-.procurement-register>.page-head .eyebrow,.procurement-register>.page-head .muted{display:none!important}
-.procurement-register>.page-head .btn{height:28px;min-height:28px;padding:0 10px;font-size:9px}
-.procurement-list-panel{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff}
-.procurement-list-heading{height:34px;min-height:34px;max-height:34px;box-sizing:border-box;padding:0 10px!important;gap:8px}
-.procurement-list-heading h2{font-size:11px!important;font-weight:800}
-.procurement-list-heading .muted{font-size:9px!important}
-.procurement-list-tools{gap:4px!important}
-.procurement-list-tools .btn{height:25px;min-height:25px;padding:0 8px;font-size:9px}
-.procurement-global-search input{height:25px!important;font-size:9px!important}
-.procurement-table-wrap{flex:1 1 auto;min-height:0;overflow:auto!important;overscroll-behavior:contain}
-.procurement-table{width:100%;height:100%;table-layout:fixed;border-collapse:collapse}
-.procurement-table th{height:26px;box-sizing:border-box;padding:0 7px!important;font-size:9px;overflow:visible}
-.procurement-table td{box-sizing:border-box;padding:0 7px!important;font-size:9px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Procurement-specific document links and transaction history dialog. */
 .procurement-table td a{color:#087f83;text-decoration:none;font-weight:700}
 .procurement-table td a:hover{text-decoration:underline}
 .procurement-table .pr-id{font-weight:750;color:#173d68}
 .procurement-table .pr-history{height:23px;min-height:23px;padding:0 7px;font-size:9px}
-.procurement-empty-row td{border:0!important;box-shadow:none!important;background:#fff!important}
-.procurement-pagination{height:28px;min-height:28px;max-height:28px;box-sizing:border-box;padding:1px 8px!important;border-top:1px solid #e1e8f0!important;font-size:8px!important}
-.procurement-pagination .btn{height:24px!important;min-width:24px!important;min-height:24px!important;font-size:8px}
-.procurement-pagination select{height:24px!important;min-height:24px!important;font-size:8px}
-.procurement-list-tools{position:relative}
-.procurement-columns-menu{right:0;top:calc(100% + 5px)}
-.procurement-filter-pop{top:100%;left:5px}
 .pr-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:#102b4688}
 .pr-history-modal{width:min(1000px,96vw);max-height:85vh;display:flex;flex-direction:column;overflow:hidden;border-radius:10px;background:#fff;box-shadow:0 18px 60px #102b4650}
 .pr-history-modal>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #dce7f1}
@@ -110,4 +88,3 @@
 .pr-history-table th,.pr-history-table td{padding:9px 12px;text-align:left;border-bottom:1px solid #e5edf4;white-space:nowrap}
 .pr-history-table th{position:sticky;top:0;background:#f3f7fb;color:#173d68}
 .pr-error{color:#a32d2d}
-@media(max-width:760px){.procurement-list-heading{height:auto;max-height:none;min-height:34px;flex-wrap:wrap;padding:7px!important}.procurement-list-tools{width:100%;flex-wrap:wrap}.procurement-global-search input{width:100%}.procurement-table-wrap{overflow:auto!important}}
