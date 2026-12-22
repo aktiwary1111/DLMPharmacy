@@ -3,6 +3,18 @@ package com.dlmpharmacy.pharmacy;
 import com.dlmpharmacy.core.AuthorizationService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import java.sql.Date;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +32,25 @@ public class PharmacyProcurementController {
  private static final String PAGE="PURCHASE_INVOICES";
  private final JdbcTemplate db;
  private final AuthorizationService auth;
+ @Value("${dlm.pharmacy.procurement-storage:${user.home}/.dlm-pharmacy/procurement}") private String attachmentStorage;
  public PharmacyProcurementController(JdbcTemplate db,AuthorizationService auth){this.db=db;this.auth=auth;}
+
+ @PostMapping(value="/attachments",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+ public Map<String,Object> uploadAttachment(HttpServletRequest req,@RequestParam("file") MultipartFile file,@RequestParam("kind") String kind){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  if(file==null||file.isEmpty())bad("Choose a document or inspection photo first");
+  if(!Set.of("SUPPLIER_DOCUMENT","INSPECTION_PHOTO").contains(kind))bad("Unsupported procurement attachment type");
+  if(file.getSize()>10L*1024*1024)bad("Procurement attachments must be 10 MB or smaller");
+  String name=String.valueOf(file.getOriginalFilename()==null?"attachment":file.getOriginalFilename());String ext=name.contains(".")?name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT):"";
+  String mime=String.valueOf(file.getContentType()==null?"":file.getContentType()).toLowerCase(java.util.Locale.ROOT);
+  boolean allowed=(kind.equals("SUPPLIER_DOCUMENT")&&Set.of("pdf","png","jpg","jpeg").contains(ext)&&Set.of("application/pdf","image/png","image/jpeg").contains(mime))||(kind.equals("INSPECTION_PHOTO")&&Set.of("png","jpg","jpeg","webp").contains(ext)&&Set.of("image/png","image/jpeg","image/webp").contains(mime));
+  if(!allowed)bad("File type does not match the permitted procurement attachment formats");
+  try{Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Files.createDirectories(root);String stored=UUID.randomUUID().toString()+"."+ext;Path target=root.resolve(stored).normalize();if(!target.startsWith(root))bad("Invalid attachment path");file.transferTo(target);long id=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,kind,name,stored,mime,file.getSize(),auth.userId(req));return Map.of("attachmentId",id,"fileName",name,"kind",kind,"size",file.getSize());}
+  catch(IOException ex){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not securely store the procurement attachment",ex);}
+ }
+ @GetMapping("/attachments/{id}")
+ public ResponseEntity<Resource> downloadAttachment(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);Map<String,Object> a=db.queryForMap("SELECT * FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=?",id,b,br);Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Path target=root.resolve(String.valueOf(a.get("stored_name"))).normalize();if(!target.startsWith(root)||!Files.isRegularFile(target))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Attachment not found");Resource resource=new FileSystemResource(target);return ResponseEntity.ok().contentType(MediaType.parseMediaType(String.valueOf(a.get("mime_type")))).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+String.valueOf(a.get("original_name")).replaceAll("[\\\"\\r\\n]","_")+"\"").body(resource);}
+
 
  @GetMapping("/requisitions") public List<Map<String,Object>> requisitions(HttpServletRequest req){
   auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_purchase_requisitions WHERE business_id=? AND branch_id=? ORDER BY created_at DESC",auth.businessId(req),auth.activeBranch(req));
@@ -68,7 +98,7 @@ public class PharmacyProcurementController {
   Long order=nullableLong(body.get("orderId"));long supplier=num(body,"supplierId");
   if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
   if(order!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_orders WHERE id=? AND supplier_id=? AND business_id=? AND branch_id=? AND status IN ('APPROVED','PARTIALLY_RECEIVED'))",order,supplier,b,br))bad("Select an approved order for this supplier with outstanding quantities");
-  long id=db.queryForObject("INSERT INTO pharmacy_goods_receipts(business_id,branch_id,order_id,supplier_id,grn_number,supplier_document_name,supplier_document_path,cold_chain_status,received_by,inspection_notes) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,order,supplier,required(body,"grnNumber"),str(body,"supplierDocumentName"),str(body,"supplierDocumentPath"),body.getOrDefault("coldChainStatus","NOT_APPLICABLE"),actor,str(body,"inspectionNotes"));
+  long id=db.queryForObject("INSERT INTO pharmacy_goods_receipts(business_id,branch_id,order_id,supplier_id,grn_number,supplier_document_name,supplier_document_path,cold_chain_status,received_by,inspection_notes) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,order,supplier,required(body,"grnNumber"),str(body,"supplierDocumentName"),attachmentPath(body.get("supplierDocumentAttachmentId"),b,br,"SUPPLIER_DOCUMENT"),body.getOrDefault("coldChainStatus","NOT_APPLICABLE"),actor,str(body,"inspectionNotes"));
   List<?> items=(List<?>)body.getOrDefault("lines",List.of());if(items.isEmpty())bad("At least one receipt line is required");
   for(Object x:items){Map<String,Object> l=map(x);Long line=nullableLong(l.get("orderLineId"));long medicine;BigDecimal rate,remaining=BigDecimal.ZERO;
    if(order!=null){if(line==null)bad("Order line is required for an order-based receipt");Map<String,Object> ol=db.queryForMap("SELECT medicine_id,ptr,ordered_quantity,received_quantity,rejected_quantity FROM pharmacy_purchase_order_lines WHERE id=? AND order_id=? FOR UPDATE",line,order);medicine=((Number)ol.get("medicine_id")).longValue();rate=(BigDecimal)ol.get("ptr");remaining=((BigDecimal)ol.get("ordered_quantity")).subtract((BigDecimal)ol.get("received_quantity")).subtract((BigDecimal)ol.get("rejected_quantity"));}
@@ -155,6 +185,7 @@ public class PharmacyProcurementController {
  }
  private Map<String,Object> requisition(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_requisition_lines WHERE requisition_id=?",id));return h;}
  private Map<String,Object> order(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_order_lines WHERE order_id=?",id));return h;}
+ private String attachmentPath(Object value,long b,long br,String kind){if(value==null||String.valueOf(value).isBlank())return null;long id=Long.parseLong(String.valueOf(value));Map<String,Object> a=db.queryForMap("SELECT stored_name FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=? AND kind=?",id,b,br,kind);return String.valueOf(id);}
  private Map<String,Object> grn(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_goods_receipt_lines WHERE grn_id=?",id));return h;}
  private void audit(long b,long br,String type,long id,String action,UUID actor,Object before,Object after,String reason){db.update("INSERT INTO pharmacy_procurement_audit(business_id,branch_id,entity_type,entity_id,action,actor_id,before_state,after_state,reason) VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?)",b,br,type,id,action,actor,before==null?null:json(before),after==null?null:json(after),reason);}
  private String json(Object v){try{return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(v);}catch(Exception e){throw new IllegalArgumentException("Invalid audit payload",e);}}

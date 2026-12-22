@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS pharmacy_goods_receipts (
  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  UNIQUE(business_id,branch_id,grn_number), FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id)
 );
+CREATE TABLE IF NOT EXISTS pharmacy_procurement_attachments (
+ id BIGSERIAL PRIMARY KEY,business_id BIGINT NOT NULL REFERENCES businesses(id),branch_id BIGINT NOT NULL,kind VARCHAR(24) NOT NULL CHECK(kind IN ('SUPPLIER_DOCUMENT','INSPECTION_PHOTO')),original_name VARCHAR(255) NOT NULL,stored_name VARCHAR(100) NOT NULL UNIQUE,mime_type VARCHAR(100) NOT NULL,file_size BIGINT NOT NULL CHECK(file_size>0 AND file_size<=10485760),uploaded_by UUID NOT NULL REFERENCES app_users(id),created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(business_id,branch_id) REFERENCES branches(business_id,id)
+);
+CREATE INDEX IF NOT EXISTS ix_pr472_attachment_scope ON pharmacy_procurement_attachments(business_id,branch_id,kind);
+
 CREATE TABLE IF NOT EXISTS pharmacy_goods_receipt_lines (
  id BIGSERIAL PRIMARY KEY, grn_id BIGINT NOT NULL REFERENCES pharmacy_goods_receipts(id) ON DELETE CASCADE,
  order_line_id BIGINT REFERENCES pharmacy_purchase_order_lines(id), purchase_rate NUMERIC(14,4) NOT NULL DEFAULT 0 CHECK(purchase_rate>=0), medicine_id BIGINT NOT NULL REFERENCES pharmacy_medicines(id),
@@ -157,6 +162,10 @@ BEGIN
  CREATE POLICY pr472_parent_branch ON pharmacy_purchase_order_lines
   USING (EXISTS(SELECT 1 FROM pharmacy_purchase_orders p WHERE p.id=order_id))
   WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_purchase_orders p WHERE p.id=order_id));
+ ALTER TABLE pharmacy_procurement_attachments ENABLE ROW LEVEL SECURITY;
+ ALTER TABLE pharmacy_procurement_attachments FORCE ROW LEVEL SECURITY;
+ DROP POLICY IF EXISTS pr472_business_scope ON pharmacy_procurement_attachments;
+ CREATE POLICY pr472_business_scope ON pharmacy_procurement_attachments USING (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT) WITH CHECK (business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT AND branch_id=NULLIF(current_setting('dlm.active_branch_id',TRUE),'')::BIGINT);
  ALTER TABLE pharmacy_goods_receipt_lines ENABLE ROW LEVEL SECURITY;
  ALTER TABLE pharmacy_goods_receipt_lines FORCE ROW LEVEL SECURITY;
  DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_goods_receipt_lines;
