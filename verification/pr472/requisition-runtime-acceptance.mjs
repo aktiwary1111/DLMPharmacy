@@ -56,8 +56,17 @@ try{
  const accessDiagnostic=await page.evaluate(()=>({superAdmin:window.EFFECTIVE_ACCESS?.superAdmin,procurementLevel:window.EFFECTIVE_ACCESS?.pages?.PURCHASE_INVOICES?.accessLevel,moduleLoaded:typeof window.DLMProcurement?.openLanding}));
  assert.equal(accessDiagnostic.superAdmin,true,"first-run administrator must retain Platform Super Admin authority: "+JSON.stringify(accessDiagnostic));
  assert.equal(accessDiagnostic.moduleLoaded,"function","existing Procurement module must be loaded: "+JSON.stringify(accessDiagnostic));
+ const pageErrors=[];const consoleErrors=[];
+ page.on("pageerror",e=>pageErrors.push(e.message));
+ page.on("console",m=>{if(m.type()==="error")consoleErrors.push(m.text())});
  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
- await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:30000});
+ try {
+  await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
+ } catch(error) {
+  const diagnostic=await page.evaluate(()=>({appText:document.querySelector("#app")?.innerText||"",appHtml:document.querySelector("#app")?.innerHTML?.slice(0,10000)||"",pageAccess:document.querySelector("#app")?.dataset.pageAccess,procurementModule:typeof window.DLMProcurement?.openLanding}));
+  console.error("PR472 PROCUREMENT UI DIAGNOSTIC:",JSON.stringify({...diagnostic,pageErrors,consoleErrors},null,2));
+  throw error;
+ }
  assert.equal(await page.locator("#app").getAttribute("data-page-access"),"OPERATE","Procurement route opens with normal router authorization");
  await page.getByRole("button",{name:"Requisitions"}).click();
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});await page.getByRole("button",{name:"New Requisition"}).click();
