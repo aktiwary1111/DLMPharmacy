@@ -4,6 +4,8 @@ import java.math.*;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.*;
+import com.dlmpharmacy.core.AuthorizationService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +22,14 @@ public class PharmacyOperationsController {
     private static final int SCALE = 2;
     private static final RoundingMode ROUND = RoundingMode.HALF_UP;
     private final JdbcTemplate db;
+    private final AuthorizationService auth;
 
-    public PharmacyOperationsController(JdbcTemplate db) { this.db = db; }
+    public PharmacyOperationsController(JdbcTemplate db, AuthorizationService auth) { this.db = db; this.auth = auth; }
 
     @PostMapping("/sales")
     @Transactional
-    public Map<String,Object> createSale(@RequestBody Map<String,Object> request) {
+    public Map<String,Object> createSale(HttpServletRequest http, @RequestBody Map<String,Object> request) {
+        long businessId=auth.businessId(http), branchId=auth.activeBranch(http); auth.requireBranchOperate(http,branchId);
         List<?> lines = list(request,"lines");
         if (lines.isEmpty()) bad("Add at least one medicine to the sale.");
         String pharmacyState = str(request,"pharmacyState");
@@ -43,8 +47,8 @@ public class PharmacyOperationsController {
 
         String invoice = "SI-" + UUID.randomUUID().toString().substring(0,10).toUpperCase(Locale.ROOT);
         long saleId = db.queryForObject(
-            "INSERT INTO pharmacy_sales(invoice_number,customer_id,place_of_supply_state,pharmacy_state,tax_type) VALUES(?,?,?,?,?) RETURNING id",
-            Long.class,invoice,customerId,placeState,pharmacyState,taxType);
+            "INSERT INTO pharmacy_sales(business_id,branch_id,invoice_number,customer_id,place_of_supply_state,pharmacy_state,tax_type) VALUES(?,?,?,?,?,?,?) RETURNING id",
+            Long.class,businessId,branchId,invoice,customerId,placeState,pharmacyState,taxType);
         BigDecimal subtotal=BigDecimal.ZERO, discountTotal=BigDecimal.ZERO, taxableTotal=BigDecimal.ZERO;
         BigDecimal cgstTotal=BigDecimal.ZERO, sgstTotal=BigDecimal.ZERO, igstTotal=BigDecimal.ZERO, grandTotal=BigDecimal.ZERO;
 
@@ -74,9 +78,9 @@ public class PharmacyOperationsController {
             // FEFO: lock all eligible batches in expiry order and consume atomically.
             List<Map<String,Object>> batches=db.queryForList(
                 "SELECT b.id,b.batch_number,b.expiry_date,b.quantity_on_hand,b.mrp,b.recalled,b.quarantined,COALESCE(c.batch_status,'AVAILABLE') compliance_status,COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) blocked_quantity " +
-                "FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
+                "FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.business_id=? AND b.branch_id=? AND b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
                 "AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED') AND b.quantity_on_hand>0 " +
-                "ORDER BY b.expiry_date,b.id FOR UPDATE OF b",medicineId);
+                "ORDER BY b.expiry_date,b.id FOR UPDATE OF b",businessId,branchId,medicineId);
             BigDecimal requested=remaining;
             BigDecimal allocated=BigDecimal.ZERO;
             BigDecimal taxableAssigned=BigDecimal.ZERO, cgstAssigned=BigDecimal.ZERO, sgstAssigned=BigDecimal.ZERO, igstAssigned=BigDecimal.ZERO, totalAssigned=BigDecimal.ZERO;
@@ -144,8 +148,9 @@ public class PharmacyOperationsController {
 
     @PostMapping("/sales/{saleId}/returns")
     @Transactional
-    public Map<String,Object> createSalesReturn(@PathVariable long saleId,@RequestBody Map<String,Object> request) {
-        Map<String,Object> sale=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=? FOR UPDATE",saleId);
+    public Map<String,Object> createSalesReturn(HttpServletRequest http,@PathVariable long saleId,@RequestBody Map<String,Object> request) {
+        long businessId=auth.businessId(http), branchId=auth.activeBranch(http); auth.requireBranchOperate(http,branchId);
+        Map<String,Object> sale=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",saleId,businessId,branchId);
         if (!"POSTED".equals(sale.get("status"))) bad("Only a posted sale can be returned.");
         String reason=required(request,"reason");
         List<?> lines=list(request,"lines"); if(lines.isEmpty()) bad("Select at least one sale line to return.");
