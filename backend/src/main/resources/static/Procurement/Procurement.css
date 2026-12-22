@@ -57,3 +57,11 @@
 .proc-order-line>[data-remove-order-line]{align-self:end;justify-self:start}
 @media(max-width:900px){.proc-order-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.proc-order-lines{grid-column:1}.proc-order-line{grid-template-columns:1fr}}
+
+/* GRN multi-medicine receipt lines */
+.proc-grn-lines>.proc-toolbar h3{font-size:12px}
+.proc-grn-line{background:#fbfdff;border:1px solid #e1e9f1;border-radius:6px;padding:10px;margin:8px 0}
+.proc-grn-line>.proc-toolbar{grid-column:1/-1;margin:0 0 4px}
+.proc-grn-line>.proc-toolbar h4{margin:0;color:#234d70;font-size:11px}
+.proc-grn-line>[data-remove-grn-line]{justify-self:start}
+.proc-grn-line input[readonly]{background:#f0f4f8;color:#49657d}
