@@ -60,7 +60,7 @@ async function create(){
     '<label>Wrong medicine?<select name="wrongMedicine"><option value="false">No</option><option value="true">Yes</option></select></label>'+
     '<label>Inspection details / notes<input name="notes" type="text"></label>';
    const el=n=>line.querySelector('[name="'+n+'"]');
-   const recalc=()=>{const received=Number(el('receivedQuantity').value||0),rej=Number(el('rejectedQuantity').value||0),dam=Number(el('damagedQuantity').value||0);el('acceptedQuantity').value=Math.max(0,received-rej-dam).toFixed(3);};
+   const recalc=()=>{const received=Number(el('receivedQuantity').value||0),rej=Number(el('rejectedQuantity').value||0),dam=Number(el('damagedQuantity').value||0);el('acceptedQuantity').value=Math.max(0,received-rej-dam).toFixed(3);const selected=(orderData?.lines||[]).find(x=>String(x.id)===el('orderLineId').value);if(selected)el('shortQuantity').value=Math.max(0,Number(selected.outstanding_quantity||0)-received).toFixed(3);};
    ['receivedQuantity','rejectedQuantity','damagedQuantity'].forEach(n=>el(n).addEventListener('input',recalc));
    el('orderLineId').addEventListener('change',()=>{
     const selected=(orderData?.lines||[]).find(x=>String(x.id)===el('orderLineId').value);
@@ -69,7 +69,7 @@ async function create(){
    });
    el('medicineId').addEventListener('change',()=>{if(f.elements.receiptSource.value==='DIRECT')el('purchaseRate').required=true;});
    line.querySelector('[data-remove-grn-line]').onclick=()=>{if(rows.children.length===1){toast('A GRN must contain at least one medicine line',true);return;}line.remove();[...rows.children].forEach((x,i)=>x.querySelector('h4').textContent='Medicine line '+(i+1));};
-   rows.append(line);syncMode();
+   rows.append(line);if(orderData){const sel=line.querySelector('[name="orderLineId"]');sel.innerHTML='<option value="">Select PO line</option>'+(orderData.lines||[]).filter(x=>Number(x.outstanding_quantity)>0).map(x=>'<option value="'+esc(x.id)+'">Medicine '+esc(x.medicine_id)+' · Ordered '+esc(x.ordered_quantity)+' · Outstanding '+esc(x.outstanding_quantity)+'</option>').join('');}syncMode();
   };
   const syncMode=()=>{const direct=f.elements.receiptSource.value==='DIRECT';f.elements.orderId.disabled=direct;f.elements.orderId.required=!direct;[...rows.children].forEach(line=>{line.querySelector('[name="orderLineId"]').disabled=direct;line.querySelector('[name="orderLineId"]').required=!direct;line.querySelector('[name="medicineId"]').disabled=!direct;line.querySelector('[name="medicineId"]').required=direct;line.querySelector('[name="purchaseRate"]').required=direct;});};
   f.querySelector('#procAddGrnLine').onclick=addLine;
