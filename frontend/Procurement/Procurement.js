@@ -53,7 +53,7 @@ async function create(){
    node.querySelector('[data-remove-line]').onclick=()=>{if(rows.children.length>1)node.remove();else toast('A requisition needs at least one medicine line',true)};
    node.querySelector('[name=medicineId]').onchange=async e=>{
     const display=node.querySelector('.proc-line-snapshot');if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Select medicine');return;}\n    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;node.querySelector('[data-reorder]').value=q.suggestedReorderQuantity;}
-    catch(err){display.textContent=err.message;toast(err.message,true)}
+    catch(err){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Unable to calculate');toast(err.message,true)}
    };
    rows.appendChild(node);if(node.querySelector('[name=medicineId]').value)node.querySelector('[name=medicineId]').dispatchEvent(new Event('change'));
   };
