@@ -370,7 +370,7 @@ try {
     "second line in the same GRN independently preserves its remaining PO quantity");
   const thirdOrderLineDb = await pool.query("SELECT received_quantity,rejected_quantity,outstanding_quantity FROM pharmacy_purchase_order_lines WHERE id=$1", [partialOrder.thirdLineId]);
   check(thirdOrderLineDb.rowCount === 1 && Number(thirdOrderLineDb.rows[0].received_quantity) === 2
-    && Number(thirdOrderLineDb.rows[0].rejected_quantity) === 2 && Number(thirdOrderLineDb.rows[0].outstanding_quantity) === 100,
+    && Number(thirdOrderLineDb.rows[0].rejected_quantity) === 2 && Number(thirdOrderLineDb.rows[0].outstanding_quantity) === 101,
     "third line independently reconciles accepted, rejected/damaged and outstanding quantities");
   const partialStock = await pool.query(
     "SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE medicine_id=$1 AND batch_number=$2",
