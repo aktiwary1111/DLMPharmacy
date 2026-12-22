@@ -471,6 +471,12 @@ try {
   await page.evaluate(() => window.go("procurement"));
   await page.getByRole("heading", { name: "Procurement Lifecycle" }).waitFor({ timeout: 30000 });
   check(await page.locator(".proc-tabs button").count() === 5, "Procurement Lifecycle renders five work areas");
+  await page.getByRole("button", { name: "Goods Receipt" }).click();
+  await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Receive Purchase Order" }).click();
+  await page.getByRole("heading", { name: "Receive Purchase Order" }).waitFor({ timeout: 15000 });
+  check(await page.locator(".proc-modal input[name=receivedQuantity]").count() === 1, "GRN receipt form renders receipt quantity");
+  check(await page.locator(".proc-modal input[name=batchNumber]").count() === 1, "GRN receipt form renders batch capture");
   await page.screenshot({ path: "artifacts/pr472-procurement.png", fullPage: false });
 
   const dbSetup = await pool.query("SELECT setup_status FROM platform_setup_state WHERE singleton_id=1");
