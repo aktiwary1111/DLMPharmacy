@@ -742,6 +742,21 @@ try {
   const reqEvents=await reqHistory.json();
   check(reqHistory.status()===200 && ["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>reqEvents.some(e=>e.action===a)),
     "requisition history preserves creation, return, amendment, resubmission and approval decisions");
+  const rejectionDraft=await procurementPost("/api/v1/pharmacy/procurement/requisitions",{
+    requisitionNumber:"PR472-REJECT-"+Date.now(),
+    lines:[{medicineId,requestedQuantity:1}]
+  });
+  assert.equal(rejectionDraft.status(),200,"rejection test requisition is created");
+  const rejectionId=Number((await rejectionDraft.json()).id);
+  const missingReason=await procurementPost("/api/v1/pharmacy/procurement/requisitions/"+rejectionId+"/submit",{});
+  assert.equal(missingReason.status(),200,"rejection test requisition submits");
+  const rejectedWithoutReason=await procurementPost("/api/v1/pharmacy/procurement/requisitions/"+rejectionId+"/approve",{decision:"REJECT"});
+  check(rejectedWithoutReason.status()===400,"rejection without a reason is rejected");
+  const rejected=await procurementPost("/api/v1/pharmacy/procurement/requisitions/"+rejectionId+"/approve",{
+    decision:"REJECT",reason:"Demand is not justified"
+  });
+  check(rejected.status()===200 && (await rejected.json()).status==="REJECTED",
+    "approver can reject with a mandatory recorded reason");
   const stockAndSales=await pool.query("SELECT (SELECT COUNT(*) FROM pharmacy_stock_batches) AS stock_rows,(SELECT COUNT(*) FROM pharmacy_sales) AS sales_rows");
   check(Number(stockAndSales.rows[0].stock_rows)===0 && Number(stockAndSales.rows[0].sales_rows)===0,
     "requisition acceptance creates no stock batches or sales records");
