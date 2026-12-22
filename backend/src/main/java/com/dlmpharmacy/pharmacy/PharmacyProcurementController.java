@@ -178,7 +178,6 @@ public class PharmacyProcurementController {
   if(changed!=1)conflict("Invoice must be a draft from the same supplier and active branch as the posted GRN");audit(b,br,"PURCHASE_INVOICE",invoiceId,"GRN_LINKED",auth.userId(req),null,body,null);
   return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",invoiceId);
  }
- @GetMapping("/requisitions/{id}/history") public List<Map<String,Object>> requisitionHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return db.queryForList("SELECT a.* FROM pharmacy_procurement_audit a JOIN pharmacy_purchase_requisitions r ON r.id=a.entity_id AND a.entity_type='REQUISITION' WHERE r.id=? AND r.business_id=? AND r.branch_id=? ORDER BY a.created_at,a.id",id,auth.businessId(req),auth.activeBranch(req));}
  @PutMapping("/orders/{id}") @Transactional public Map<String,Object> amendOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);
   int n=db.update("UPDATE pharmacy_purchase_orders SET expected_delivery_date=?,terms_conditions=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='DRAFT' AND business_id=? AND branch_id=?",date(body.get("expectedDeliveryDate")),str(body,"termsConditions"),id,b,br);
