@@ -319,8 +319,27 @@ try {
     "loyalty settings page module is loaded in the application shell");
   check(await page.evaluate(() => window.DLMApplicationRouter.canView("BUSINESS_PROFILE")),
     "administrator has business profile page access before loyalty navigation");
+  const loyaltyPageErrors = [];
+  const loyaltyConsoleErrors = [];
+  page.on("pageerror", error => loyaltyPageErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") loyaltyConsoleErrors.push(message.text()); });
   await page.evaluate(async () => await window.go("loyaltySettings"));
-  await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor();
+  try {
+    await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor({ state: "visible", timeout: 10000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      url: location.href,
+      pageText: document.querySelector("#app")?.innerText || "",
+      pageHtml: document.querySelector("#app")?.innerHTML?.slice(0, 12000) || "",
+      loyaltyModule: typeof window.DLMLoyaltySettings?.open,
+      access: window.EFFECTIVE_ACCESS,
+      appPageAccess: document.querySelector("#app")?.dataset.pageAccess
+    }));
+    console.error("LOYALTY PAGE RENDER DIAGNOSTIC:", JSON.stringify({
+      ...diagnostic, pageErrors: loyaltyPageErrors, consoleErrors: loyaltyConsoleErrors
+    }, null, 2));
+    throw error;
+  }
   check(await page.locator("#loyalty-earningPointsPerCurrency").inputValue() === "2.5",
     "Administration loyalty settings page renders persisted business rates");
 
