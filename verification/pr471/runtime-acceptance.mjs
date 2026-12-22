@@ -382,6 +382,44 @@ try {
     && Number(directStock.rows[0].purchase_rate) === 37.25, "direct GRN posts accepted quantity at the stored purchase rate");
   const attachmentDb = await pool.query("SELECT COUNT(*)::int AS count FROM pharmacy_procurement_attachments WHERE business_id=$1 AND branch_id=$2 AND id=ANY($3::bigint[])", [setupData.businessId, setupData.branchId, [documentAttachmentId, photoAttachmentId]]);
   check(attachmentDb.rows[0].count === 2, "supplier document and inspection photo metadata are branch scoped");
+  const invoiceNumber = "PR472-INVOICE-" + Date.now();
+  const purchaseInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
+    supplierId, supplierInvoiceNumber: invoiceNumber, invoiceDate: today,
+    goodsReceiptId: Number(directGrn.id), freightAmount: 10, otherLandedCost: 5,
+    invoiceKind: "TAX_INVOICE", placeOfSupply: "Karnataka",
+    lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31",
+      quantity: 2, freeQuantity: 0, purchaseRate: 37.25, mrp: 55, gstRate: 0 }]
+  });
+  const purchaseInvoiceBody = await purchaseInvoiceResponse.text();
+  assert.equal(purchaseInvoiceResponse.status(), 200, "branch-authorized invoice creation succeeds: " + purchaseInvoiceBody.slice(0, 500));
+  const purchaseInvoice = JSON.parse(purchaseInvoiceBody);
+  check(Number(purchaseInvoice.business_id) === Number(setupData.businessId)
+    && Number(purchaseInvoice.branch_id) === Number(setupData.branchId)
+    && Number(purchaseInvoice.goods_receipt_id) === Number(directGrn.id),
+    "purchase invoice is persisted with authenticated business, branch and posted GRN");
+  check(Number(purchaseInvoice.grand_total) === 89.5,
+    "freight and other landed costs are included in invoice payable total");
+  const duplicateInvoice = await procurementPost("/api/v1/pharmacy/purchases", {
+    supplierId, supplierInvoiceNumber: invoiceNumber, invoiceDate: today,
+    goodsReceiptId: Number(directGrn.id),
+    lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31", quantity: 2, purchaseRate: 37.25 }]
+  });
+  check(duplicateInvoice.status() === 409, "duplicate supplier invoice number is rejected within the same branch");
+  const postedInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases/" + purchaseInvoice.id + "/post", {});
+  const postedInvoiceBody = await postedInvoiceResponse.text();
+  assert.equal(postedInvoiceResponse.status(), 200, "reconciled purchase invoice posts against a direct posted GRN: " + postedInvoiceBody.slice(0, 500));
+  const invoiceDb = await pool.query("SELECT intake_status,grand_total,invoice_posted_by,business_id,branch_id FROM pharmacy_purchase_invoices WHERE id=$1", [purchaseInvoice.id]);
+  check(invoiceDb.rowCount === 1 && invoiceDb.rows[0].intake_status === "POSTED"
+    && Number(invoiceDb.rows[0].grand_total) === 89.5
+    && invoiceDb.rows[0].invoice_posted_by === setupData.userId
+    && Number(invoiceDb.rows[0].business_id) === Number(setupData.businessId)
+    && Number(invoiceDb.rows[0].branch_id) === Number(setupData.branchId),
+    "posted invoice persists payable total and authenticated posting actor");
+  const supplierLedger = await pool.query("SELECT transaction_type,debit,reference_id FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type='PURCHASE' AND reference_id=$2", [supplierId, purchaseInvoice.id]);
+  check(supplierLedger.rowCount === 1 && supplierLedger.rows[0].transaction_type === "PURCHASE"
+    && Number(supplierLedger.rows[0].debit) === 89.5,
+    "supplier ledger records the reconciled invoice payable exactly once");
+
 
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
