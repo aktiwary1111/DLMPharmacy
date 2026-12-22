@@ -51,7 +51,15 @@ try{
  check(rej.status()===200&&(await rej.json()).status==="REJECTED","reject with reason is recorded");
  const inv=await pool.query("SELECT (SELECT COUNT(*) FROM pharmacy_stock_batches) a,(SELECT COUNT(*) FROM pharmacy_sales) b");
  check(+inv.rows[0].a===0&&+inv.rows[0].b===0,"requisition lifecycle creates no stock or sales records");
- await page.goto(base+"/",{waitUntil:"domcontentloaded"});await page.waitForFunction(()=>typeof window.go==="function"&&window.EFFECTIVE_ACCESS?.username==="pr472admin",{timeout:30000});await page.evaluate(()=>window.go("procurement"));await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:30000});await page.getByRole("button",{name:"Requisitions"}).click();
+ await page.goto(base+"/",{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>typeof window.DLMApplicationRouter?.navigate==="function"&&window.EFFECTIVE_ACCESS?.username==="pr472admin",{timeout:30000});
+ const accessDiagnostic=await page.evaluate(()=>({superAdmin:window.EFFECTIVE_ACCESS?.superAdmin,procurementLevel:window.EFFECTIVE_ACCESS?.pages?.PURCHASE_INVOICES?.accessLevel,moduleLoaded:typeof window.DLMProcurement?.openLanding}));
+ assert.equal(accessDiagnostic.superAdmin,true,"first-run administrator must retain Platform Super Admin authority: "+JSON.stringify(accessDiagnostic));
+ assert.equal(accessDiagnostic.moduleLoaded,"function","existing Procurement module must be loaded: "+JSON.stringify(accessDiagnostic));
+ await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
+ await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:30000});
+ assert.equal(await page.locator("#app").getAttribute("data-page-access"),"OPERATE","Procurement route opens with normal router authorization");
+ await page.getByRole("button",{name:"Requisitions"}).click();
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});await page.getByRole("button",{name:"New Requisition"}).click();
  await page.getByRole("heading",{name:"New Purchase Requisition"}).waitFor({timeout:15000});
  check(await page.locator(".proc-grn-lines .proc-grn-line").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
