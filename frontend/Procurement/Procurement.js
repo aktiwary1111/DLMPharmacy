@@ -10,7 +10,7 @@ function shell(){return `<section class="dlm-procurement"><header class="proc-he
 function table(headers,rows){return `<div class="proc-table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${headers.length}" class="proc-empty">No records yet</td></tr>`}</tbody></table></div>`}
 function action(label,id,kind){return `<button class="btn secondary proc-action" data-proc-action="${kind}" data-id="${id}">${label}</button>`}
 async function load(){const host=document.getElementById('procContent');if(!host)return;try{
- if(active==='requisitions'){cache.requisitions=await req('/requisitions');host.innerHTML=`<div class="proc-toolbar"><h2>Purchase Requisitions</h2><button class="btn" id="procCreate">New Requisition</button></div>`+table(['Number','Status','Requested','Notes',''],cache.requisitions.map(x=>`<tr><td>${esc(x.requisition_number)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${esc(x.requested_at||'—')}</td><td>${esc(x.notes)}</td><td>${x.status==='DRAFT'||x.status==='RETURNED'?action('Edit',x.id,'edit-requisition'):''} ${x.status==='DRAFT'||x.status==='RETURNED'?action('Submit',x.id,'submit-requisition'):''} ${x.status==='SUBMITTED'?action('Approve',x.id,'approve-requisition')+' '+action('Reject',x.id,'reject-requisition')+' '+action('Return',x.id,'return-requisition'):''} ${action('History',x.id,'requisition-history')}</td></tr>`).join(''));}
+ if(active==='requisitions'){cache.requisitions=await req('/requisitions');host.innerHTML=`<div class="proc-toolbar"><h2>Purchase Requisitions</h2><button class="btn" id="procCreate">New Requisition</button></div>`+table(['Number','Status','Created','Required By','Notes',''],cache.requisitions.map(x=>`<tr><td>${esc(x.requisition_number)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${esc(x.created_at||'—')}</td><td>${esc(x.required_by_date||'—')}</td><td>${esc(x.notes)}</td><td>${x.status==='DRAFT'||x.status==='RETURNED'?action('Edit',x.id,'edit-requisition'):''} ${x.status==='DRAFT'||x.status==='RETURNED'?action('Submit',x.id,'submit-requisition'):''} ${x.status==='SUBMITTED'?action('Approve',x.id,'approve-requisition')+' '+action('Reject',x.id,'reject-requisition')+' '+action('Return',x.id,'return-requisition'):''} ${action('History',x.id,'requisition-history')}</td></tr>`).join(''));}
  if(active==='orders'){cache.orders=await req('/orders');host.innerHTML=`<div class="proc-toolbar"><h2>Purchase Orders</h2><button class="btn" id="procCreate">New Purchase Order</button></div>`+table(['Order No.','Supplier','Order Date','Expected Delivery','Status','Expected Total',''],cache.orders.map(x=>`<tr><td>${esc(x.order_number)}</td><td>${esc(x.supplier_name)}</td><td>${esc(x.order_date)}</td><td>${esc(x.expected_delivery_date||'—')}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>₹${esc(x.expected_total)}</td><td>${x.status==='PENDING_APPROVAL'?action('Approve',x.id,'approve-order'):''} ${x.status==='DRAFT'?action('Amend',x.id,'amend-order'):''} ${['DRAFT','PENDING_APPROVAL','APPROVED'].includes(x.status)?action('Cancel',x.id,'cancel-order'):''}</td></tr>`).join(''));}
  if(active==='grns'){cache.orders=await req('/orders');cache.grns=await req('/grns');host.innerHTML=`<div class="proc-toolbar"><h2>Goods Receipt Notes</h2><button class="btn" id="procCreate">Receive Purchase Order</button></div><p class="proc-hint">Only approved orders with outstanding quantities can be received. Inventory is updated only after GRN approval and posting.</p>`+table(['GRN','Order No.','Supplier','Status','Received'],cache.grns.map(x=>`<tr><td>${esc(x.grn_number)}</td><td>${esc(x.order_number)}</td><td>${esc(x.supplier_name)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${x.status==='PENDING_INSPECTION'?action('Inspect',x.id,'inspect-grn')+' '+action('Approve & Post',x.id,'approve-grn'):esc(x.posted_at||'—')}</td></tr>`).join(''));}
  if(active==='schemes'){cache.schemes=await req('/schemes');host.innerHTML=`<div class="proc-toolbar"><h2>Bulk Purchase & Schemes</h2><button class="btn" id="procCreate">Add Scheme</button></div>`+table(['Scheme','Code','Type','Supplier','Buy Qty','Free Qty','Discount','Validity','Source'],cache.schemes.map(x=>`<tr><td>${esc(x.scheme_name)}</td><td>${esc(x.scheme_code)}</td><td>${esc(x.scheme_type)}</td><td>${esc(x.supplier_id)}</td><td>${esc(x.buy_quantity)}</td><td>${esc(x.free_quantity)}</td><td>${esc(x.discount_value)}</td><td>${esc(x.valid_from)} – ${esc(x.valid_to||'—')}</td><td>${esc(x.promotion_source)}</td></tr>`).join(''));}
@@ -26,25 +26,25 @@ async function create(){
   const editing=window.__dlmEditingRequisition||null;window.__dlmEditingRequisition=null;
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
-   input('Requisition Number','requisitionNumber')+input('Notes','notes','text',false)+
+   `<label>Requisition Number<input name="requisitionNumber" value="Generated automatically when saved" readonly></label>`+input('Required By Date','requiredByDate','date',true)+input('Notes','notes','text',false)+
    '<section class="proc-grn-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div id="reqLines"></div></section>',
    editing?'Save Changes':'Save Draft');
-  f.elements.requisitionNumber.value=existing?.requisition_number||'PR-'+Date.now();
-  f.elements.requisitionNumber.readOnly=!!editing;f.elements.notes.value=existing?.notes||'';
+  f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically when saved';
+  f.elements.requisitionNumber.readOnly=true;f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
   const rows=f.querySelector('#reqLines');
   const medicineOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const supplierOptions=suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.supplier_name)+'</option>').join('');
   const addLine=(line={})=>{
    const node=document.createElement('section');node.className='proc-grn-line';
    node.innerHTML='<header><strong>Medicine line</strong><button type="button" class="btn secondary" data-remove-line>Remove</button></header>'+
-    '<div class="proc-grn-line-grid"><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
+    '<div class="proc-grn-line-grid"><label>Search medicine<input type="search" data-medicine-search placeholder="Type medicine name or SKU"></label><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
     '<label>Preferred supplier (optional)<select name="preferredSupplierId"><option value="">No preference</option>'+supplierOptions+'</select></label>'+
     '<label>Requested quantity<input name="requestedQuantity" type="number" min="0.001" step="0.001" required></label>'+
     '<label>Demand adjustment<input name="demandAdjustment" type="number" min="0" step="0.001" value="0"></label>'+
     '<label>Forecast demand (optional)<input name="expectedDemand" type="number" min="0" step="0.001" placeholder="Use 60-day net sales"></label>'+
-    '<label class="proc-line-snapshot">Branch stock / minimum / 60-day net sales / suggested reorder: select a medicine to calculate.</label>'+
+    '<label>Current Available Stock<input data-stock readonly value="Calculated on selection"></label><label>Minimum Stock Level<input data-minimum readonly value="Calculated on selection"></label><label>System Expected Demand (60-day net sales less posted returns)<input data-system-demand readonly value="Calculated on selection"></label><label>Reorder Quantity (suggested)<input data-reorder readonly value="Calculated on selection"></label>'+
     '<label class="proc-line-notes">Line notes<input name="notes"></label></div>';
-   node.querySelector('[name=medicineId]').value=line.medicine_id||line.medicineId||'';
+   node.querySelector('[name=medicineId]').value=line.medicine_id||line.medicineId||'';\n   const search=node.querySelector('[data-medicine-search]');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();[...node.querySelector('[name=medicineId]').options].forEach((o,i)=>{if(i)o.hidden=!o.textContent.toLowerCase().includes(q)});});
    node.querySelector('[name=preferredSupplierId]').value=line.preferred_supplier_id||line.preferredSupplierId||'';
    node.querySelector('[name=requestedQuantity]').value=line.requested_quantity||line.requestedQuantity||'';
    node.querySelector('[name=demandAdjustment]').value=line.demand_adjustment||line.demandAdjustment||0;
@@ -52,8 +52,7 @@ async function create(){
    node.querySelector('[name=notes]').value=line.notes||'';
    node.querySelector('[data-remove-line]').onclick=()=>{if(rows.children.length>1)node.remove();else toast('A requisition needs at least one medicine line',true)};
    node.querySelector('[name=medicineId]').onchange=async e=>{
-    const display=node.querySelector('.proc-line-snapshot');if(!e.target.value){display.textContent='Select a medicine to calculate branch stock and demand.';return;}
-    try{const q=await req('/requisitions/estimate/'+e.target.value);display.textContent='Available stock: '+q.availableStock+' · Minimum: '+q.minimumStock+' · 60-day net sales: '+q.netSales+' · Suggested reorder: '+q.suggestedReorderQuantity;}
+    const display=node.querySelector('.proc-line-snapshot');if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Select medicine');return;}\n    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;node.querySelector('[data-reorder]').value=q.suggestedReorderQuantity;}
     catch(err){display.textContent=err.message;toast(err.message,true)}
    };
    rows.appendChild(node);if(node.querySelector('[name=medicineId]').value)node.querySelector('[name=medicineId]').dispatchEvent(new Event('change'));
@@ -62,7 +61,7 @@ async function create(){
   f.onsubmit=async e=>{
    e.preventDefault();const normalized=[...rows.children].map(n=>({medicineId:n.querySelector('[name=medicineId]').value,preferredSupplierId:n.querySelector('[name=preferredSupplierId]').value||null,requestedQuantity:n.querySelector('[name=requestedQuantity]').value,demandAdjustment:n.querySelector('[name=demandAdjustment]').value,expectedDemand:n.querySelector('[name=expectedDemand]').value||null,notes:n.querySelector('[name=notes]').value}));
    if(normalized.some(l=>!l.medicineId||!l.requestedQuantity)){toast('Select a medicine and requested quantity for every line',true);return;}
-   const payload={requisitionNumber:f.elements.requisitionNumber.value,notes:f.elements.notes.value,lines:normalized};
+   const payload={requiredByDate:f.elements.requiredByDate.value,notes:f.elements.notes.value,lines:normalized};
    if(editing)await req('/requisitions/'+editing,{method:'PUT',body:JSON.stringify(payload)});else await req('/requisitions',{method:'POST',body:JSON.stringify(payload)});
    load();toast(editing?'Requisition updated':'Requisition saved');load();
   };
