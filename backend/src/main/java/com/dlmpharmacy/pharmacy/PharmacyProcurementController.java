@@ -153,7 +153,17 @@ public class PharmacyProcurementController {
  @PutMapping("/orders/{id}") @Transactional public Map<String,Object> amendOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);
   int n=db.update("UPDATE pharmacy_purchase_orders SET expected_delivery_date=?,terms_conditions=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='DRAFT' AND business_id=? AND branch_id=?",date(body.get("expectedDeliveryDate")),str(body,"termsConditions"),id,b,br);
-  if(n!=1)conflict("Only draft purchase orders can be amended");audit(b,br,"PURCHASE_ORDER",id,"AMENDED",auth.userId(req),before,body,str(body,"reason"));return order(id,b,br);
+  if(n!=1)conflict("Only draft purchase orders can be amended");
+  if(body.containsKey("lines")){List<?> items=(List<?>)body.get("lines");if(items==null||items.isEmpty())bad("An amended purchase order must contain at least one medicine line");
+   if(exists("SELECT EXISTS(SELECT 1 FROM pharmacy_goods_receipts WHERE order_id=? AND status='POSTED')",id))conflict("Purchase order lines cannot be amended after goods receipt posting");
+   db.update("DELETE FROM pharmacy_purchase_order_lines WHERE order_id=?",id);java.util.Set<Long> medicines=new java.util.HashSet<>();
+   for(Object item:items){Map<String,Object> l=map(item);long medicine=num(l,"medicineId");if(!medicines.add(medicine))bad("A medicine can appear only once in a purchase order");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=?)",medicine))bad("Select a valid medicine");
+    BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),gst=dec(l,"gstRate");if(free.signum()<0||discount.signum()<0||discount.compareTo(new BigDecimal("100"))>0||gst.signum()<0||gst.compareTo(new BigDecimal("100"))>0)bad("Invalid free quantity, discount or GST");
+    BigDecimal total=q.multiply(rate).multiply(BigDecimal.ONE.subtract(discount.divide(new BigDecimal("100")))).multiply(BigDecimal.ONE.add(gst.divide(new BigDecimal("100"))));
+    db.update("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,free_quantity,outstanding_quantity,ptr,pts,discount_pct,scheme_code,scheme_amount,gst_rate,line_total,batch_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",id,medicine,q,free,q,rate,dec(l,"pts"),discount,str(l,"schemeCode"),dec(l,"schemeAmount"),gst,total,str(l,"batchNumber"));}
+   db.update("UPDATE pharmacy_purchase_orders SET subtotal=x.sub,discount_total=x.dis,tax_total=x.tax,expected_total=x.total WHERE id=? FROM (SELECT COALESCE(SUM(ordered_quantity*ptr),0) sub,COALESCE(SUM(ordered_quantity*ptr*discount_pct/100+scheme_amount),0) dis,COALESCE(SUM(line_total),0)-COALESCE(SUM(ordered_quantity*ptr*(1-discount_pct/100)),0) tax,COALESCE(SUM(line_total),0) total FROM pharmacy_purchase_order_lines WHERE order_id=?) x",id,id);
+  }
+  audit(b,br,"PURCHASE_ORDER",id,"AMENDED",auth.userId(req),before,body,str(body,"reason"));return order(id,b,br);
  }
  @PostMapping("/orders/{id}/cancel") @Transactional public Map<String,Object> cancelOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
