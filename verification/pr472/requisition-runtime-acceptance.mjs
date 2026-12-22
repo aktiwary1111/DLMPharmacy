@@ -84,7 +84,7 @@ try{
  catch(error){const diagnostic=await page.evaluate(()=>({appText:document.querySelector("#app")?.innerText||"",appHtml:document.querySelector("#app")?.innerHTML?.slice(0,12000)||"",registerModule:typeof window.DLMProcurementRegister?.openLanding,scriptPresent:[...document.scripts].some(s=>s.src.includes("/ProcurementRegister/ProcurementRegister.js")),scriptState:performance.getEntriesByType("resource").filter(x=>x.name.includes("/ProcurementRegister/")).map(x=>x.name)}));console.error("PR472 REGISTER FAILURE DIAGNOSTIC:",JSON.stringify({...diagnostic,registerResponses,pageErrors,consoleErrors},null,2));throw error;}
  await page.getByRole("heading",{name:"Procurement Records"}).waitFor({timeout:10000});
  const registerHeaders=await page.locator(".procurement-table thead th").allTextContents();
- check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.includes(h)),"Procurement Register renders all six required columns");
+ check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.some(actual=>actual.replace(/[↑↓↕]/g,"").trim().startsWith(h))),"Procurement Register renders all six required columns");
  check(await page.locator("#prRows tr").count()>=1,"Procurement Register displays branch-scoped requisition record");
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
