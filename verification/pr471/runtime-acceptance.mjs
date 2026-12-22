@@ -536,7 +536,7 @@ try {
   const loyaltyConsoleErrors = [];
   page.on("pageerror", error => loyaltyPageErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") loyaltyConsoleErrors.push(message.text()); });
-  await page.evaluate(async () => await window.go("loyaltySettings"));
+  await page.evaluate(async () => await window.DLMApplicationRouter.navigate("loyaltySettings"));
   try {
     await page.getByRole("heading", { name: "Loyalty Programme Settings" }).waitFor({ state: "visible", timeout: 10000 });
   } catch (error) {
