@@ -259,8 +259,8 @@ public class PharmacyProcurementController {
    BigDecimal returns=db.queryForObject("SELECT COALESCE(SUM(rl.quantity),0) FROM pharmacy_sales_returns r JOIN pharmacy_sales s ON s.id=r.sale_id JOIN pharmacy_sales_return_lines rl ON rl.return_id=r.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND r.status='POSTED' AND r.return_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND rl.medicine_id=?",BigDecimal.class,businessId,branchId,medicine);
    BigDecimal netSales=sales.subtract(returns).max(BigDecimal.ZERO);
    BigDecimal demand=netSales;BigDecimal adjustment=dec(line,"demandAdjustment");BigDecimal forecast=dec(line,"expectedDemand");if(forecast.signum()==0)forecast=demand.add(adjustment).max(BigDecimal.ZERO);
-   BigDecimal minimum=(BigDecimal)master.get("reorder_level"),reorder=(BigDecimal)master.get("reorder_quantity");
-   BigDecimal suggested=forecast.add(minimum).subtract(stock).max(BigDecimal.ZERO);
+   BigDecimal minimum=(BigDecimal)master.get("reorder_level");
+   BigDecimal suggested=forecast.add(minimum).subtract(stock).max(BigDecimal.ZERO);BigDecimal reorder=suggested;
    Long preferred=nullableLong(line.get("preferredSupplierId"));if(preferred!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",businessId,preferred,branchId))bad("Preferred supplier is not active for the current branch");
    BigDecimal requested=positive(line,"requestedQuantity");
    db.update("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,available_stock,minimum_stock,expected_demand,reorder_quantity,requested_quantity,preferred_supplier_id,notes,system_expected_demand,demand_sales_quantity,demand_calculated_at,demand_adjustment) VALUES(?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)",
