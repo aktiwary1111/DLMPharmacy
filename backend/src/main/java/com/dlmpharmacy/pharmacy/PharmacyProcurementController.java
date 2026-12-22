@@ -70,7 +70,7 @@ public class PharmacyProcurementController {
  @PostMapping("/requisitions/{id}/approve") @Transactional public Map<String,Object> approveRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);boolean approved=!Boolean.FALSE.equals(body.get("approve"));if(!approved)required(body,"reason");
   int n=db.update("UPDATE pharmacy_purchase_requisitions SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='SUBMITTED'",approved?"APPROVED":"REJECTED",auth.userId(req),id,b,br);
-  if(n!=1)conflict("Only submitted requisitions can be decided");audit(b,br,"REQUISITION",id,approving?"APPROVED":"REJECTED",auth.userId(req),null,body,decisionReason);return requisition(id,b,br);
+  if(n!=1)conflict("Only submitted requisitions can be decided");audit(b,br,"REQUISITION",id,approved?"APPROVED":"REJECTED",auth.userId(req),null,body,str(body,"reason"));return requisition(id,b,br);
  }
  @GetMapping("/orders") public List<Map<String,Object>> orders(HttpServletRequest req){
   auth.requirePage(req,PAGE);return db.queryForList("SELECT o.*,s.supplier_name FROM pharmacy_purchase_orders o JOIN pharmacy_suppliers s ON s.id=o.supplier_id WHERE o.business_id=? AND o.branch_id=? ORDER BY o.created_at DESC",auth.businessId(req),auth.activeBranch(req));
@@ -95,7 +95,7 @@ public class PharmacyProcurementController {
   auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   boolean approving=!Boolean.FALSE.equals(body.get("approve"));String decisionReason=str(body,"reason").trim();if(!approving&&decisionReason.isBlank())bad("A rejection reason is required");
   int n=db.update("UPDATE pharmacy_purchase_orders SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='PENDING_APPROVAL'",approving?"APPROVED":"CANCELLED",auth.userId(req),id,b,br);
-  if(n!=1)conflict("Only pending purchase orders can be approved");audit(b,br,"PURCHASE_ORDER",id,Boolean.FALSE.equals(body.get("approve"))?"REJECTED":"APPROVED",auth.userId(req),null,body,str(body,"reason"));return order(id,b,br);
+  if(n!=1)conflict("Only pending purchase orders can be approved");audit(b,br,"PURCHASE_ORDER",id,approving?"APPROVED":"REJECTED",auth.userId(req),null,body,decisionReason);return order(id,b,br);
  }
  @GetMapping("/orders/{id}") public Map<String,Object> getOrder(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return order(id,auth.businessId(req),auth.activeBranch(req));}
  @GetMapping("/grns") public List<Map<String,Object>> listGrns(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT g.*,o.order_number,g.supplier_id,s.supplier_name FROM pharmacy_goods_receipts g LEFT JOIN pharmacy_purchase_orders o ON o.id=g.order_id JOIN pharmacy_suppliers s ON s.id=g.supplier_id WHERE g.business_id=? AND g.branch_id=? ORDER BY g.created_at DESC",auth.businessId(req),auth.activeBranch(req));}
