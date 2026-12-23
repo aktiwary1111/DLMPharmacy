@@ -94,4 +94,12 @@ try{
  const pageRows=await page.locator("#prRows tr").evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
  check(pageRows.every(height=>Math.abs(height-pageRows[0])<1),"All populated and blank pagination rows have equal height");
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
- await page.getByRole("button",{name:"+ Create"}).click();await page.getByRole("heading",{name:/Procurement Lifecycle/}).waitFor({timeout:10000});await page.waitForFunction(()=>/^PROC-\\d{4}-\\d{6}$/.test(document.querySelector("#procurementIdentity")?.textContent?.trim()||""));check(true,"Create generates and displays Procurement ID beside the lifecycle header");
+ await page.getByRole("button",{name:"+ Create"}).click();await page.getByRole("heading",{name:/Procurement Lifecycle/}).waitFor({timeout:10000});await page.waitForFunction(()=>/^PROC-\d{4}-\d{6}$/.test(document.querySelector("#procurementIdentity")?.textContent?.trim()||""));check(true,"Create generates and displays Procurement ID beside the lifecycle header");
+  console.log(`PR472 runtime acceptance passed: ${checks} checks`);
+} catch(error) {
+  console.error("PR472 runtime acceptance failed:",error);
+  process.exitCode=1;
+} finally {
+  await browser.close();
+  await pool.end();
+}
