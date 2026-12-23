@@ -40,8 +40,8 @@ async function create(){
   f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically on save';
   f.elements.requisitionNumber.readOnly=true;
   const access=window.EFFECTIVE_ACCESS||{};
-  f.elements.businessDisplay.value=existing?.business_name||access.businessName||access.business?.name||'Current business';
-  f.elements.branchDisplay.value=existing?.branch_name||access.activeBranchName||access.activeBranch?.name||access.branchName||'Active branch';
+  f.elements.businessDisplay.value=existing?.business_name||access.businessName||access.business?.name||'—';
+  f.elements.branchDisplay.value=existing?.branch_name||access.activeBranchName||access.activeBranch?.name||access.branchName||'—';
   f.elements.requestedByDisplay.value=existing?.requested_by_name||access.username||'Current user';
   f.elements.requestDateDisplay.value=existing?.created_at?new Date(existing.created_at).toLocaleDateString():new Date().toLocaleDateString();
   f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
