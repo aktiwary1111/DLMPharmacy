@@ -50,6 +50,18 @@ try{
  check(events.every(e=>!!e.actor_name&&!!e.created_at&&!!e.action),"F-166 history resolves actor, action and persisted timestamp for every event");
  check(events.find(e=>e.action==="RETURNED")?.reason==="Correct requested quantity","F-166 history exposes the actual decision reason");
  check(!!events.find(e=>e.action==="AMENDED")?.before_state&&!!events.find(e=>e.action==="AMENDED")?.after_state,"F-166 amendment history retains before and after revision payloads");
+ const amendedEvent=events.find(e=>e.action==="AMENDED");
+ check(amendedEvent.reason==="Corrected"&&amendedEvent.after_state?.lines?.length===2&&+amendedEvent.after_state.lines[0].requested_quantity===9,
+   "F-166 amendment audit stores the actual amendment reason and complete post-amendment line snapshot");
+ const auditId=Number(events[0].id);
+ let updateBlocked=false,deleteBlocked=false;
+ try{await pool.query("UPDATE pharmacy_procurement_audit SET reason='tampered' WHERE id=$1",[auditId]);}
+ catch(error){updateBlocked=error.code==="55000";}
+ try{await pool.query("DELETE FROM pharmacy_procurement_audit WHERE id=$1",[auditId]);}
+ catch(error){deleteBlocked=error.code==="55000";}
+ check(updateBlocked&&deleteBlocked,"F-166 database trigger rejects UPDATE and DELETE against procurement audit history");
+ const auditCount=await pool.query("SELECT COUNT(*)::int AS count FROM pharmacy_procurement_audit WHERE entity_type='REQUISITION' AND entity_id=$1",[id]);
+ check(auditCount.rows[0].count===6,"F-166 append-only audit retains every requisition lifecycle event");
  const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/submit",{})).status(),200);
  check((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT"})).status()===400,"reject without mandatory reason is blocked");
