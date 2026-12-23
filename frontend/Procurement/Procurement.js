@@ -50,7 +50,7 @@ async function create(){
   const supplierOptions=suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.supplier_name)+'</option>').join('');
   const addLine=(line={})=>{
    const node=document.createElement('section');node.className='proc-req-line';
-   node.innerHTML='<header><strong>Medicine line</strong><button type="button" class="btn secondary" data-remove-line>Remove</button></header>'+
+   node.innerHTML='<button type="button" class="btn secondary proc-remove-line" data-remove-line aria-label="Remove medicine row">Remove</button>'+
     '<div class="proc-req-line-grid"><label>Search medicine<input type="search" data-medicine-search placeholder="Type medicine name or SKU"></label><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
     '<label>Preferred supplier (optional)<select name="preferredSupplierId"><option value="">No preference</option>'+supplierOptions+'</select></label>'+
     '<label>Requested quantity<input name="requestedQuantity" type="number" min="0.001" step="0.001" required></label>'+

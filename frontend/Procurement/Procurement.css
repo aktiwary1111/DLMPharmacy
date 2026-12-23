@@ -69,7 +69,7 @@
 .proc-req-header-grid input[readonly],.proc-req-line-grid input[readonly]{background:#f1f5f8;color:#526d84}
 .proc-req-lines{grid-column:1/-1;min-width:0;border:1px solid #dce6ef;border-radius:7px;padding:10px}
 .proc-req-rows{width:100%;min-width:0;overflow-x:auto;overflow-y:hidden}
-.proc-req-line{width:max-content;min-width:100%;margin-top:9px;padding:10px;border:1px solid #e1e9f0;border-radius:6px;background:#fbfdff;box-sizing:border-box}
-.proc-req-line>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:#244e70;font-size:11px}
+.proc-req-line{position:relative;width:max-content;min-width:100%;margin-top:5px;padding:5px 82px 5px 0;border:0;border-bottom:1px solid #e5edf3;border-radius:0;background:transparent;box-sizing:border-box}
+.proc-remove-line{position:absolute;right:5px;top:7px;height:23px;min-height:23px;padding:0 8px;font-size:9px}
 .proc-req-line-grid{display:grid;grid-template-columns:170px 205px 170px 115px 115px 145px 125px 125px 165px 135px 185px;align-items:end;gap:8px;min-width:1563px}
 .proc-req-line-grid input:focus,.proc-req-line-grid select:focus,.proc-req-header-grid input:focus{outline:0;border-color:#0b877b;box-shadow:0 0 0 2px rgba(11,135,123,.1)}
