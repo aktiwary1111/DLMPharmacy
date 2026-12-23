@@ -35,33 +35,36 @@ async function create(){
   const medicineOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const supplierOptions=suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.supplier_name)+'</option>').join('');
   const addLine=(line={})=>{
-   const node=document.createElement('section');node.className='proc-grn-line';
-   node.innerHTML='<header><strong>Medicine line</strong><button type="button" class="btn secondary" data-remove-line>Remove</button></header>'+
-    '<div class="proc-grn-line-grid"><label>Search medicine<input type="search" data-medicine-search placeholder="Type medicine name or SKU"></label><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
-    '<label>Preferred supplier (optional)<select name="preferredSupplierId"><option value="">No preference</option>'+supplierOptions+'</select></label>'+
-    '<label>Requested quantity<input name="requestedQuantity" type="number" min="0.001" step="0.001" required></label>'+
-    '<label>Demand adjustment<input name="demandAdjustment" type="number" min="0" step="0.001" value="0"></label>'+
-    '<label>Forecast demand (optional)<input name="expectedDemand" type="number" min="0" step="0.001" placeholder="Use 60-day net sales"></label>'+
-    '<label>Current Available Stock<input data-stock readonly value="Calculated on selection"></label><label>Minimum Stock Level<input data-minimum readonly value="Calculated on selection"></label><label>System Expected Demand (60-day net sales less posted returns)<input data-system-demand readonly value="Calculated on selection"></label><label>Reorder Quantity (suggested)<input data-reorder readonly value="Calculated on selection"></label>'+
-    '<label class="proc-line-notes">Line notes<input name="notes"></label></div>';
+   const node=document.createElement('div');node.className='proc-req-row';
+   node.innerHTML='<div class="proc-req-cell proc-req-medicine"><label>Medicine<select name="medicineId" required><option value="">Search / select medicine</option>'+medicineOptions+'</select></label><input type="search" data-medicine-search aria-label="Search medicine" placeholder="Search name or SKU"></div>'+
+    '<div class="proc-req-cell"><label>Preferred supplier<select name="preferredSupplierId"><option value="">No preference</option>'+supplierOptions+'</select></label></div>'+
+    '<div class="proc-req-cell"><label>Available stock <small>All eligible batches</small><input data-stock readonly value="—"></label></div>'+
+    '<div class="proc-req-cell"><label>Minimum<input data-minimum readonly value="—"></label></div>'+
+    '<div class="proc-req-cell"><label>60-day demand<input data-system-demand readonly value="—"></label></div>'+
+    '<div class="proc-req-cell"><label>Demand adj.<input name="demandAdjustment" type="number" min="-999999" step="0.001" value="0"></label></div>'+
+    '<div class="proc-req-cell"><label>Suggested reorder<input data-reorder readonly value="—"></label></div>'+
+    '<div class="proc-req-cell proc-req-request"><label>Requested qty<input name="requestedQuantity" type="number" min="0.001" step="0.001" required></label></div>'+
+    '<div class="proc-req-actions"><button type="button" class="btn secondary" data-remove-line aria-label="Remove medicine">×</button></div>'+
+    '<details class="proc-req-notes"><summary>Line justification / notes</summary><label>Justification<input name="notes" maxlength="500" placeholder="Why is this medicine required?"></label></details>';
    node.querySelector('[name=medicineId]').value=line.medicine_id||line.medicineId||'';
-   const search=node.querySelector('[data-medicine-search]');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();[...node.querySelector('[name=medicineId]').options].forEach((o,i)=>{if(i)o.hidden=!o.textContent.toLowerCase().includes(q)});});
+   const search=node.querySelector('[data-medicine-search]');
+   search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();[...node.querySelector('[name=medicineId]').options].forEach((o,i)=>{if(i)o.hidden=!o.textContent.toLowerCase().includes(q)});});
    node.querySelector('[name=preferredSupplierId]').value=line.preferred_supplier_id||line.preferredSupplierId||'';
    node.querySelector('[name=requestedQuantity]').value=line.requested_quantity||line.requestedQuantity||'';
    node.querySelector('[name=demandAdjustment]').value=line.demand_adjustment||line.demandAdjustment||0;
-   node.querySelector('[name=expectedDemand]').value=line.expected_demand||line.expectedDemand||'';
    node.querySelector('[name=notes]').value=line.notes||'';
    node.querySelector('[data-remove-line]').onclick=()=>{if(rows.children.length>1)node.remove();else toast('A requisition needs at least one medicine line',true)};
    node.querySelector('[name=medicineId]').onchange=async e=>{
-    if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Select medicine');return;}
-    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;node.querySelector('[data-reorder]').value=q.suggestedReorderQuantity;}
-    catch(err){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Unable to calculate');toast(err.message,true)}
+    if(!e.target.value){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='—');return;}
+    try{const q=await req('/requisitions/estimate/'+e.target.value);node.querySelector('[data-stock]').value=q.availableStock;node.querySelector('[data-minimum]').value=q.minimumStock;node.querySelector('[data-system-demand]').value=q.netSales;const adjustment=Number(node.querySelector('[name=demandAdjustment]').value||0);node.querySelector('[data-reorder]').value=Math.max(0,Number(q.netSales)+adjustment+Number(q.minimumStock)-Number(q.availableStock)).toFixed(3);}
+    catch(err){node.querySelectorAll('[data-stock],[data-minimum],[data-system-demand],[data-reorder]').forEach(x=>x.value='Unavailable');toast(err.message,true)}
    };
+   node.querySelector('[name=demandAdjustment]').oninput=()=>{const base=Number(node.querySelector('[data-system-demand]').value);const min=Number(node.querySelector('[data-minimum]').value);const stock=Number(node.querySelector('[data-stock]').value);if([base,min,stock].every(Number.isFinite))node.querySelector('[data-reorder]').value=Math.max(0,base+Number(node.querySelector('[name=demandAdjustment]').value||0)+min-stock).toFixed(3);};
    rows.appendChild(node);if(node.querySelector('[name=medicineId]').value)node.querySelector('[name=medicineId]').dispatchEvent(new Event('change'));
   };
   f.querySelector('#addReqLine').onclick=()=>addLine();(existing?.lines?.length?existing.lines:[{}]).forEach(addLine);
   f.onsubmit=async e=>{
-   e.preventDefault();const normalized=[...rows.children].map(n=>({medicineId:n.querySelector('[name=medicineId]').value,preferredSupplierId:n.querySelector('[name=preferredSupplierId]').value||null,requestedQuantity:n.querySelector('[name=requestedQuantity]').value,demandAdjustment:n.querySelector('[name=demandAdjustment]').value,expectedDemand:n.querySelector('[name=expectedDemand]').value||null,notes:n.querySelector('[name=notes]').value}));
+   e.preventDefault();const normalized=[...rows.children].map(n=>({medicineId:n.querySelector('[name=medicineId]').value,preferredSupplierId:n.querySelector('[name=preferredSupplierId]').value||null,requestedQuantity:n.querySelector('[name=requestedQuantity]').value,demandAdjustment:n.querySelector('[name=demandAdjustment]').value,notes:n.querySelector('[name=notes]').value}));
    if(normalized.some(l=>!l.medicineId||!l.requestedQuantity)){toast('Select a medicine and requested quantity for every line',true);return;}
    const payload={requiredByDate:f.elements.requiredByDate.value,notes:f.elements.notes.value,procurementRecordId:window.__dlmActiveProcurementId||null,lines:normalized};
    if(editing)await req('/requisitions/'+editing,{method:'PUT',body:JSON.stringify(payload)});else await req('/requisitions',{method:'POST',body:JSON.stringify(payload)});
