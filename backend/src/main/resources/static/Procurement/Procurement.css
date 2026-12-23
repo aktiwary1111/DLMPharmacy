@@ -59,3 +59,5 @@
 .proc-grn-line-notes{grid-column:1/-1}
 @media(max-width:900px){.proc-grn-line-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.proc-grn-line-grid{grid-template-columns:1fr}.proc-grn-lines-head{align-items:flex-start;flex-direction:column}}
+
+.proc-head h1 #procurementIdentity,.proc-workspace>header h2 .procurement-identity{display:inline-block;margin-left:10px;padding:4px 9px;border:1px solid #c9dced;border-radius:5px;background:#f2f8fc;color:#087f83;font-size:12px;font-weight:800;letter-spacing:.3px;vertical-align:middle}
