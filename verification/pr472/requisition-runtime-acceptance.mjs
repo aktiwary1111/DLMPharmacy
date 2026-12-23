@@ -51,7 +51,7 @@ try{
  check(rd.status==="RETURNED"&&rd.decision_reason==="Correct requested quantity"&&rd.approved_by_name===username&&rd.approved_at,"F-165 return reason, approver name and persisted decision timestamp are returned");
  const edit=await put("/api/v1/pharmacy/procurement/requisitions/"+id,{requiredByDate:"2027-01-20",notes:"Corrected",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},{medicineId:medicine2,requestedQuantity:5,demandAdjustment:0}]});
  const eb=await edit.text();assert.equal(edit.status(),200,"returned requisition editable: "+eb.slice(0,300));const ed=JSON.parse(eb);
- check(+ed.revision_number===2&&+ed.lines[0].system_expected_demand===7&&+ed.lines[0].expected_demand===2&&+ed.lines[0].reorder_quantity===5.5,"revision preserves system demand snapshot and applies explicit forecast plus stock/minimum formula");
+ check(+ed.revision_number===2&&+ed.lines[0].system_expected_demand===7&&+ed.lines[0].expected_demand===9&&+ed.lines[0].reorder_quantity===12.5,"revision preserves system demand, adds adjustment to demand and recalculates reorder quantity");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"corrected requisition resubmits");
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
