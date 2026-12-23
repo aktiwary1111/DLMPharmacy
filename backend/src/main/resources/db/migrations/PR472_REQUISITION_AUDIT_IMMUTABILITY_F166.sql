@@ -21,7 +21,7 @@ FOR EACH ROW
 EXECUTE FUNCTION prevent_pharmacy_procurement_audit_mutation();
 
 INSERT INTO dlm_schema_migrations(version,status)
-VALUES ('PR472_REQUISITION_AUDIT_IMMUTABILITY_F166','APPLIED')
+VALUES ('PR472_REQ_AUDIT_IMMUT_F166','APPLIED')
 ON CONFLICT(version) DO NOTHING;
 
 COMMIT;
