@@ -43,7 +43,7 @@ try{
  const cr=await post("/api/v1/pharmacy/procurement/requisitions",{requiredByDate:"2027-01-15",notes:"F156-F166 isolated",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},{medicineId:medicine2,requestedQuantity:4,demandAdjustment:0}]});
  const cb=await cr.text();assert.equal(cr.status(),200,"multi-line requisition created: "+cb.slice(0,300));const req=JSON.parse(cb),id=Number(req.id);
  check(/^PR-\d{4}-\d{6}$/.test(req.requisition_number)&&req.required_by_date?.startsWith("2027-01-15"),"requisition number is system-generated and required-by date persists");
-  check(req.lines.length===2&&+req.lines[0].available_stock===1.5&&+req.lines[0].system_expected_demand===7&&+req.lines[0].demand_sales_quantity===7&&+req.lines[0].reorder_quantity===10,"F-156-F162 persist exact branch stock, net demand and reorder calculation");
+  check(req.lines.length===2&&+req.lines[0].available_stock===1.5&&+req.lines[0].system_expected_demand===7&&+req.lines[0].demand_sales_quantity===7&&+req.lines[0].reorder_quantity===10.5,"F-156-F162 persist exact branch stock, net demand and reorder calculation (7 + 5 - 1.5 = 10.5)");
  const reopened=await(await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id)).json();
  check(reopened.lines.length===2&&reopened.lines[0].medicine_id===medicineId&&reopened.lines[1].medicine_id===medicine2&&reopened.requested_by_name===username&&reopened.branch_name==="Main Branch","saved multi-line requisition reloads with actual requester and branch names");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"draft submits");
