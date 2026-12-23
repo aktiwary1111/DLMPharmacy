@@ -36,10 +36,10 @@ try{
  check(/^PR-\d{4}-\d{6}$/.test(req.requisition_number)&&req.required_by_date?.startsWith("2027-01-15"),"requisition number is system-generated and required-by date persists");
   check(req.lines.length===2&&+req.lines[0].available_stock===0&&+req.lines[0].system_expected_demand===0&&+req.lines[0].reorder_quantity===5,"F-156-F162 save multi-line quantities and calculated demand baseline");
  const reopened=await(await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id)).json();
- check(reopened.lines.length===2&&reopened.lines[0].medicine_id===medicineId&&reopened.lines[1].medicine_id===medicine2&&reopened.requested_by_name&&reopened.branch_name,"saved multi-line requisition reloads with requester and branch names");
+ check(reopened.lines.length===2&&reopened.lines[0].medicine_id===medicineId&&reopened.lines[1].medicine_id===medicine2&&reopened.requested_by_name===username&&reopened.branch_name==="Main Branch","saved multi-line requisition reloads with actual requester and branch names");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"draft submits");
  const ret=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"RETURN",reason:"Correct requested quantity"});assert.equal(ret.status(),200,"return decision succeeds");const rd=await ret.json();
- check(rd.status==="RETURNED"&&rd.decision_reason==="Correct requested quantity","F-165 return reason and status persist");
+ check(rd.status==="RETURNED"&&rd.decision_reason==="Correct requested quantity"&&rd.approved_by_name===username&&rd.approved_at,"F-165 return reason, approver name and persisted decision timestamp are returned");
  const edit=await put("/api/v1/pharmacy/procurement/requisitions/"+id,{requiredByDate:"2027-01-20",notes:"Corrected",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},{medicineId:medicine2,requestedQuantity:5,demandAdjustment:0}]});
  const eb=await edit.text();assert.equal(edit.status(),200,"returned requisition editable: "+eb.slice(0,300));const ed=JSON.parse(eb);
  check(+ed.revision_number===2&&+ed.lines[0].system_expected_demand===0&&+ed.lines[0].expected_demand===2&&+ed.lines[0].reorder_quantity===7,"revision preserves system demand and applies forecast adjustment");
@@ -47,7 +47,9 @@ try{
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
  check(["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>events.some(e=>e.action===a)),"F-166 complete decision and revision history persists");
- check(events.every(e=>!!e.actor_name),"F-166 history resolves every audit actor to a readable username");
+ check(events.every(e=>!!e.actor_name&&!!e.created_at&&!!e.action),"F-166 history resolves actor, action and persisted timestamp for every event");
+ check(events.find(e=>e.action==="RETURNED")?.reason==="Correct requested quantity","F-166 history exposes the actual decision reason");
+ check(!!events.find(e=>e.action==="AMENDED")?.before_state&&!!events.find(e=>e.action==="AMENDED")?.after_state,"F-166 amendment history retains before and after revision payloads");
  const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/submit",{})).status(),200);
  check((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT"})).status()===400,"reject without mandatory reason is blocked");
@@ -83,6 +85,7 @@ try{
     && await page.locator("input[name=requisitionNumber]").isDisabled()===false
     && await page.locator("input[name=requisitionNumber]").isEditable()===false,
     "UI displays all six requisition header fields with a read-only generated number");
+  check(await page.locator("input[name=businessDisplay]").inputValue()==="PR472 Requisition Preview"&&await page.locator("input[name=branchDisplay]").inputValue()==="Main Branch"&&await page.locator("input[name=requestedByDisplay]").inputValue()===username,"Business, Branch and Requested By headers show actual authenticated context values");
   const headerFields=await page.locator(".proc-req-header-grid label").allTextContents();
   check(["Requisition Number","Branch","Requested By","Request Date","Required By Date","Justification / Notes"].every(x=>headerFields.some(v=>v.includes(x))),
     "requisition header contains number, branch, requester, request date, required date and justification");
