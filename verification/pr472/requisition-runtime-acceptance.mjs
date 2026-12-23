@@ -48,7 +48,7 @@ try{
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
  check(["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>events.some(e=>e.action===a)),"F-166 complete decision and revision history persists");
- const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
+ const rejectDraft=await post("/api/v1/pharmacy/procurement/requisitions",{justification:"Reject reason workflow test",lines:[{medicineId,requestedQuantity:1}]});assert.equal(rejectDraft.status(),200);const rejectId=Number((await rejectDraft.json()).id);
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/submit",{})).status(),200);
  check((await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT"})).status()===400,"reject without mandatory reason is blocked");
  const rej=await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT",reason:"Demand not justified"});
