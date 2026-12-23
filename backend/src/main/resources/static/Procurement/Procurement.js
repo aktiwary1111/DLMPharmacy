@@ -26,18 +26,30 @@ async function create(){
   const editing=window.__dlmEditingRequisition||null;window.__dlmEditingRequisition=null;
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
-   `<label>Requisition Number<input name="requisitionNumber" value="Generated automatically when saved" readonly></label>`+input('Required By Date','requiredByDate','date',true)+input('Notes','notes','text',false)+
-   '<section class="proc-grn-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div id="reqLines"></div></section>',
+   '<section class="proc-req-header"><div class="proc-req-header-grid">'+
+    '<label>Requisition Number<input name="requisitionNumber" value="Generated automatically on save" readonly aria-readonly="true"></label>'+
+    '<label>Branch<input name="branchDisplay" readonly aria-readonly="true"></label>'+
+    '<label>Requested By<input name="requestedByDisplay" readonly aria-readonly="true"></label>'+
+    '<label>Request Date<input name="requestDateDisplay" readonly aria-readonly="true"></label>'+
+    '<label>Required By Date<input name="requiredByDate" type="date" required></label>'+
+    '<label>Justification / Notes<input name="notes" maxlength="1000" placeholder="Reason for this requisition"></label>'+
+   '</div></section>'+
+   '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div class="proc-req-rows" id="reqLines"></div></section>',
    editing?'Save Changes':'Save Draft');
-  f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically when saved';
-  f.elements.requisitionNumber.readOnly=true;f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
+  f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically on save';
+  f.elements.requisitionNumber.readOnly=true;
+  const access=window.EFFECTIVE_ACCESS||{};
+  f.elements.branchDisplay.value=existing?.branch_id?String(existing.branch_id):(access.activeBranchName||access.branchName||access.activeBranchId||'Active branch');
+  f.elements.requestedByDisplay.value=existing?.requested_by_name||existing?.requested_by||access.username||'Current user';
+  f.elements.requestDateDisplay.value=existing?.created_at?new Date(existing.created_at).toLocaleDateString():new Date().toLocaleDateString();
+  f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
   const rows=f.querySelector('#reqLines');
   const medicineOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const supplierOptions=suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.supplier_name)+'</option>').join('');
   const addLine=(line={})=>{
-   const node=document.createElement('section');node.className='proc-grn-line';
+   const node=document.createElement('section');node.className='proc-req-line';
    node.innerHTML='<header><strong>Medicine line</strong><button type="button" class="btn secondary" data-remove-line>Remove</button></header>'+
-    '<div class="proc-grn-line-grid"><label>Search medicine<input type="search" data-medicine-search placeholder="Type medicine name or SKU"></label><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
+    '<div class="proc-req-line-grid"><label>Search medicine<input type="search" data-medicine-search placeholder="Type medicine name or SKU"></label><label>Medicine<select name="medicineId" required><option value="">Select medicine</option>'+medicineOptions+'</select></label>'+
     '<label>Preferred supplier (optional)<select name="preferredSupplierId"><option value="">No preference</option>'+supplierOptions+'</select></label>'+
     '<label>Requested quantity<input name="requestedQuantity" type="number" min="0.001" step="0.001" required></label>'+
     '<label>Demand adjustment<input name="demandAdjustment" type="number" min="0" step="0.001" value="0"></label>'+
