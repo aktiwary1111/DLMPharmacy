@@ -86,6 +86,12 @@ try{
  const registerHeaders=await page.locator(".procurement-table thead th").allTextContents();
  check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.some(actual=>actual.replace(/[↑↓↕]/g,"").trim().startsWith(h))),"Procurement Register renders all six required columns");
  check(await page.locator("#prRows tr").count()>=1,"Procurement Register displays branch-scoped requisition record");
+ const blankRows=await page.locator("#prRows tr.procurement-empty-row").evaluateAll(rows=>rows.map(row=>{const cell=row.querySelector("td");const style=getComputedStyle(cell);return {height:row.getBoundingClientRect().height,borderTop:style.borderTopWidth,borderBottom:style.borderBottomWidth,shadow:style.boxShadow}}));
+ check(blankRows.length>0,"Procurement Register pads the page with blank rows");
+ check(blankRows.every(row=>row.borderTop==="0px"&&row.borderBottom==="0px"&&row.shadow==="none"),"Blank pagination rows render without separators");
+ const pageRows=await page.locator("#prRows tr").evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
+ check(pageRows.every(height=>Math.abs(height-pageRows[0])<1),"All populated and blank pagination rows have equal height");
+
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
