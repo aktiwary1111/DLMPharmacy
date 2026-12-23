@@ -95,7 +95,7 @@ try{
  await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
  await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
  const trackingText=await page.locator(".proc-tracking-content").innerText();
- check(["Approval Status","Approver","Approval / Rejection / Return Decision","Decision Reason","Submission Timestamp","Approval Timestamp","Revision Number","Created Timestamp","Updated Timestamp","Complete requisition history"].every(label=>trackingText.includes(label)),
+ check(["Approval Status","Approver","Approval / Rejection / Return Decision","Decision Reason","Submission Timestamp","Approval Timestamp","Revision Number","Created Timestamp","Updated Timestamp","Complete requisition history"].every(label=>trackingText.includes(label))&&!(await page.locator(".proc-tracking-grid label").filter({hasText:"Submission Timestamp"}).innerText()).trim().endsWith("—"),
    "approval and tracking preview displays all nine required tracking fields and complete history");
  await page.screenshot({path:"artifacts/pr472-requisition-approval-tracking.png",fullPage:false});
  const registerResponses=[];page.on("response",r=>{if(r.url().includes("/ProcurementRegister/")||r.url().includes("/api/v1/pharmacy/procurement/"))registerResponses.push({status:r.status(),url:r.url()})});
