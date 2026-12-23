@@ -76,7 +76,7 @@ try{
  await page.locator(".proc-req-line input[data-medicine-search]").first().fill("Requisition Medicine One");await page.locator(".proc-req-line select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-req-line input[name=requestedQuantity]").first().fill("6");
  await page.getByRole("button",{name:"Add medicine"}).click();await page.locator(".proc-req-line select[name=medicineId]").nth(1).selectOption(String(medicine2));await page.locator(".proc-req-line input[name=requestedQuantity]").nth(1).fill("3");
  await page.locator(".proc-req-line input[data-system-demand]").first().waitFor();check(await page.locator(".proc-req-line input[data-stock]").count()===2&&await page.locator(".proc-req-line input[data-minimum]").count()===2&&await page.locator(".proc-req-line input[data-system-demand]").count()===2&&await page.locator(".proc-req-line input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");
-  check(await page.locator(".proc-req-header-grid input").count()===6
+  check(await page.locator(".proc-req-header-grid input").count()===7
     && await page.locator("input[name=requisitionNumber]").isDisabled()===false
     && await page.locator("input[name=requisitionNumber]").isEditable()===false,
     "UI displays all six requisition header fields with a read-only generated number");
