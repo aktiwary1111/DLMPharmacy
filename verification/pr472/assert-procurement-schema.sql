@@ -1,0 +1,23 @@
+DO $pr472_req$
+BEGIN
+ IF to_regclass('public.pharmacy_purchase_requisitions') IS NULL OR to_regclass('public.pharmacy_purchase_requisition_lines') IS NULL
+ THEN RAISE EXCEPTION 'F-156-F166 requisition tables are missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_requisition_lines' AND column_name='system_expected_demand')
+ THEN RAISE EXCEPTION 'F-156-F166 system demand snapshot is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_requisition_lines' AND column_name='demand_calculated_at')
+ THEN RAISE EXCEPTION 'F-156-F166 demand calculation timestamp is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_requisitions' AND column_name='revision_number')
+ THEN RAISE EXCEPTION 'F-156-F166 requisition revision tracking is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_class WHERE relname='pharmacy_stock_batches' AND relrowsecurity AND relforcerowsecurity)
+ THEN RAISE EXCEPTION 'F-156-F166 branch stock RLS/FORCE RLS is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_class WHERE relname='pharmacy_sales' AND relrowsecurity AND relforcerowsecurity)
+ THEN RAISE EXCEPTION 'F-156-F166 branch sales RLS/FORCE RLS is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_stock_batches' AND column_name='branch_id' AND is_nullable='NO')
+ OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_stock_batches' AND column_name='business_id' AND is_nullable='NO')
+ THEN RAISE EXCEPTION 'F-156-F166 stock batch business/branch attribution is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_sales' AND column_name='branch_id' AND is_nullable='NO')
+ OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_sales' AND column_name='business_id' AND is_nullable='NO')
+ THEN RAISE EXCEPTION 'F-156-F166 sales business/branch attribution is missing'; END IF;
+ IF EXISTS(SELECT 1 FROM pharmacy_stock_batches) OR EXISTS(SELECT 1 FROM pharmacy_sales)
+ THEN RAISE EXCEPTION 'F-156-F166 clean-install check expected no legacy stock batches or sales'; END IF;
+END $pr472_req$;

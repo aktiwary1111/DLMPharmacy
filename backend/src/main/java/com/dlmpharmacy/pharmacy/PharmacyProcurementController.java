@@ -1,0 +1,334 @@
+package com.dlmpharmacy.pharmacy;
+
+import com.dlmpharmacy.core.AuthorizationService;
+import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+import java.sql.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Branch-scoped procurement lifecycle. Inventory changes occur only when an approved GRN is posted. */
+@RestController
+@RequestMapping("/api/v1/pharmacy/procurement")
+public class PharmacyProcurementController {
+ private static final String PAGE="PURCHASE_INVOICES";
+ private final JdbcTemplate db;
+ private final AuthorizationService auth;
+ @Value("${dlm.pharmacy.procurement-storage:${user.home}/.dlm-pharmacy/procurement}") private String attachmentStorage;
+ public PharmacyProcurementController(JdbcTemplate db,AuthorizationService auth){this.db=db;this.auth=auth;}
+
+ @PostMapping(value="/attachments",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+ public Map<String,Object> uploadAttachment(HttpServletRequest req,@RequestParam("file") MultipartFile file,@RequestParam("kind") String kind){
+  auth.requireOperation(req,PAGE,"SUPPLIER_DOCUMENT".equals(kind)?"CREATE":"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  if(file==null||file.isEmpty())bad("Choose a document or inspection photo first");
+  if(!Set.of("SUPPLIER_DOCUMENT","INSPECTION_PHOTO").contains(kind))bad("Unsupported procurement attachment type");
+  if(file.getSize()>10L*1024*1024)bad("Procurement attachments must be 10 MB or smaller");
+  String name=String.valueOf(file.getOriginalFilename()==null?"attachment":file.getOriginalFilename());String ext=name.contains(".")?name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT):"";
+  String mime=String.valueOf(file.getContentType()==null?"":file.getContentType()).toLowerCase(java.util.Locale.ROOT);
+  boolean allowed=(kind.equals("SUPPLIER_DOCUMENT")&&Set.of("pdf","png","jpg","jpeg").contains(ext)&&Set.of("application/pdf","image/png","image/jpeg").contains(mime))||(kind.equals("INSPECTION_PHOTO")&&Set.of("png","jpg","jpeg","webp").contains(ext)&&Set.of("image/png","image/jpeg","image/webp").contains(mime));
+  if(!allowed)bad("File type does not match the permitted procurement attachment formats");
+  try{Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Files.createDirectories(root);String stored=UUID.randomUUID().toString()+"."+ext;Path target=root.resolve(stored).normalize();if(!target.startsWith(root))bad("Invalid attachment path");file.transferTo(target);long id=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,kind,name,stored,mime,file.getSize(),auth.userId(req));return Map.of("attachmentId",id,"fileName",name,"kind",kind,"size",file.getSize());}
+  catch(IOException ex){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not securely store the procurement attachment",ex);}
+ }
+ @GetMapping("/attachments/{id}")
+ public ResponseEntity<Resource> downloadAttachment(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);Map<String,Object> a=db.queryForMap("SELECT * FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=?",id,b,br);Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Path target=root.resolve(String.valueOf(a.get("stored_name"))).normalize();if(!target.startsWith(root)||!Files.isRegularFile(target))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Attachment not found");Resource resource=new FileSystemResource(target);return ResponseEntity.ok().contentType(MediaType.parseMediaType(String.valueOf(a.get("mime_type")))).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+String.valueOf(a.get("original_name")).replaceAll("[\\\"\\r\\n]","_")+"\"").body(resource);}
+
+
+ @GetMapping("/requisitions") public List<Map<String,Object>> requisitions(HttpServletRequest req){
+  auth.requirePage(req,PAGE);return db.queryForList("""
+   SELECT r.*,requester.username AS requested_by_name,approver.username AS approved_by_name,branch.name AS branch_name
+   FROM pharmacy_purchase_requisitions r
+   JOIN branches branch ON branch.id=r.branch_id AND branch.business_id=r.business_id
+   LEFT JOIN app_users requester ON requester.id=r.requested_by AND requester.business_id=r.business_id
+   LEFT JOIN app_users approver ON approver.id=r.approved_by AND approver.business_id=r.business_id
+   WHERE r.business_id=? AND r.branch_id=? ORDER BY r.created_at DESC
+   """,auth.businessId(req),auth.activeBranch(req));
+ }
+ @GetMapping("/requisitions/{id}") public Map<String,Object> getRequisition(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return requisition(id,auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/requisitions/{id}/history") public List<Map<String,Object>> requisitionHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase requisition not found in the active branch");return db.queryForList("""
+   SELECT a.*,u.username AS actor_name FROM pharmacy_procurement_audit a
+   LEFT JOIN app_users u ON u.id=a.actor_id
+   WHERE a.entity_type='REQUISITION' AND a.entity_id=? AND a.business_id=? AND a.branch_id=?
+   ORDER BY a.created_at,a.id
+   """,id,b,br);}
+ @GetMapping("/requisitions/estimate/{medicineId}") public Map<String,Object> estimateRequisitionLine(HttpServletRequest req,@PathVariable long medicineId){
+  auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
+  Map<String,Object> m=db.queryForMap("SELECT reorder_level,reorder_quantity FROM pharmacy_medicines WHERE id=? AND business_id=? AND active=TRUE",medicineId,b);
+  BigDecimal stock=db.queryForObject("SELECT COALESCE(SUM(GREATEST(0,b.quantity_on_hand-COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0))),0) FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.business_id=? AND b.branch_id=? AND b.medicine_id=? AND b.expiry_date>CURRENT_DATE AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED')",BigDecimal.class,b,br,medicineId);
+  BigDecimal sold=db.queryForObject("SELECT COALESCE(SUM(sl.quantity),0) FROM pharmacy_sales s JOIN pharmacy_sale_lines sl ON sl.sale_id=s.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND s.invoice_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND sl.medicine_id=?",BigDecimal.class,b,br,medicineId);
+  BigDecimal returned=db.queryForObject("SELECT COALESCE(SUM(rl.quantity),0) FROM pharmacy_sales_returns r JOIN pharmacy_sales s ON s.id=r.sale_id JOIN pharmacy_sales_return_lines rl ON rl.return_id=r.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND r.status='POSTED' AND r.return_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND rl.medicine_id=?",BigDecimal.class,b,br,medicineId);
+  BigDecimal net=sold.subtract(returned).max(BigDecimal.ZERO),minimum=(BigDecimal)m.get("reorder_level"),reorder=(BigDecimal)m.get("reorder_quantity");
+  return Map.of("availableStock",stock,"minimumStock",minimum,"netSales",net,"reorderQuantity",reorder,"suggestedReorderQuantity",net.add(minimum).subtract(stock).max(BigDecimal.ZERO));
+ }
+ @PostMapping("/requisitions") @Transactional public Map<String,Object> createRequisition(HttpServletRequest req,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  UUID actor=auth.userId(req);List<?> requestedLines=(List<?>)body.getOrDefault("lines",List.of());if(requestedLines.isEmpty())bad("A purchase requisition must contain at least one medicine line");String no=db.queryForObject("SELECT 'PR-'||TO_CHAR(CURRENT_DATE,'YYYY')||'-'||LPAD(nextval('pharmacy_purchase_requisition_number_seq')::text,6,'0')",String.class);
+  long id=db.queryForObject("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,required_by_date,notes) VALUES(?,?,?,?,?,?) RETURNING id",Long.class,b,br,no,actor,date(body.get("requiredByDate")),str(body,"notes"));
+  saveRequisitionLines(id,b,br,requestedLines);audit(b,br,"REQUISITION",id,"CREATED",actor,null,body,null);return requisition(id,b,br);
+ }
+ @PutMapping("/requisitions/{id}") @Transactional public Map<String,Object> updateRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  db.queryForMap("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
+  Map<String,Object> before=requisition(id,b,br);String status=String.valueOf(before.get("status"));
+  if(!"DRAFT".equals(status)&&!"RETURNED".equals(status))conflict("Only draft or returned requisitions can be edited");
+  List<?> lines=(List<?>)body.getOrDefault("lines",List.of());if(lines.isEmpty())bad("A purchase requisition must contain at least one medicine line");
+  db.update("UPDATE pharmacy_purchase_requisitions SET required_by_date=?,notes=?,revision_number=revision_number+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=?",date(body.get("requiredByDate")),str(body,"notes"),id,b,br);
+  db.update("DELETE FROM pharmacy_purchase_requisition_lines WHERE requisition_id=?",id);saveRequisitionLines(id,b,br,lines);
+  audit(b,br,"REQUISITION",id,"AMENDED",auth.userId(req),before,requisition(id,b,br),str(body,"notes"));return requisition(id,b,br);
+ }
+ @PostMapping("/requisitions/{id}/submit") @Transactional public Map<String,Object> submitRequisition(HttpServletRequest req,@PathVariable long id){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  int n=db.update("UPDATE pharmacy_purchase_requisitions SET status='SUBMITTED',requested_at=CURRENT_TIMESTAMP,decision_reason=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status IN ('DRAFT','RETURNED') AND EXISTS(SELECT 1 FROM pharmacy_purchase_requisition_lines l WHERE l.requisition_id=pharmacy_purchase_requisitions.id)",id,b,br);
+  if(n!=1)conflict("Only a non-empty draft or returned requisition in the active branch can be submitted");audit(b,br,"REQUISITION",id,"SUBMITTED",auth.userId(req),null,null,null);return requisition(id,b,br);
+ }
+ @PostMapping("/requisitions/{id}/approve") @Transactional public Map<String,Object> approveRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  String decision=str(body,"decision").toUpperCase(java.util.Locale.ROOT);
+  if(decision.isBlank())decision=Boolean.FALSE.equals(body.get("approve"))?"REJECT":"APPROVE";
+  String reason=str(body,"reason");if(("REJECT".equals(decision)||"RETURN".equals(decision))&&reason.isBlank())bad("A reason is required for rejection or return for correction");
+  String status=switch(decision){case "APPROVE"->"APPROVED";case "REJECT"->"REJECTED";case "RETURN"->"RETURNED";default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be APPROVE, REJECT or RETURN");};
+  int n=db.update("UPDATE pharmacy_purchase_requisitions SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,decision_reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='SUBMITTED'",status,auth.userId(req),reason.isBlank()?null:reason,id,b,br);
+  if(n!=1)conflict("Only submitted requisitions can be decided");audit(b,br,"REQUISITION",id,status,auth.userId(req),null,body,reason.isBlank()?null:reason);return requisition(id,b,br);
+ }
+ @GetMapping("/orders") public List<Map<String,Object>> orders(HttpServletRequest req){
+  auth.requirePage(req,PAGE);return db.queryForList("SELECT o.*,s.supplier_name FROM pharmacy_purchase_orders o JOIN pharmacy_suppliers s ON s.id=o.supplier_id WHERE o.business_id=? AND o.branch_id=? ORDER BY o.created_at DESC",auth.businessId(req),auth.activeBranch(req));
+ }
+ @PostMapping("/orders") @Transactional public Map<String,Object> createOrder(HttpServletRequest req,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
+  List<?> orderLines=(List<?>)body.getOrDefault("lines",List.of());if(orderLines.isEmpty())bad("A purchase order must contain at least one medicine line");
+  long supplier=num(body,"supplierId");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
+  Long rid=nullableLong(body.get("requisitionId"));Map<Long,BigDecimal> remaining=new java.util.HashMap<>();
+  if(rid!=null){
+   Map<String,Object> approved=db.queryForMap("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=? AND status='APPROVED' FOR UPDATE",rid,b,br);
+   for(Map<String,Object> rl:db.queryForList("SELECT l.medicine_id,l.requested_quantity-COALESCE((SELECT SUM(pol.ordered_quantity) FROM pharmacy_purchase_orders po JOIN pharmacy_purchase_order_lines pol ON pol.order_id=po.id WHERE po.requisition_id=l.requisition_id AND po.status<>'CANCELLED' AND pol.medicine_id=l.medicine_id),0) remaining FROM pharmacy_purchase_requisition_lines l WHERE l.requisition_id=?",rid))remaining.put(((Number)rl.get("medicine_id")).longValue(),(BigDecimal)rl.get("remaining"));
+  }
+  String no=required(body,"orderNumber");java.util.Set<Long> medicines=new java.util.HashSet<>();
+  for(Object x:orderLines){Map<String,Object> l=map(x);long medicine=num(l,"medicineId");if(!medicines.add(medicine))bad("A medicine can appear only once in a purchase order");BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),gst=dec(l,"gstRate");if(free.signum()<0||discount.signum()<0||discount.compareTo(new BigDecimal("100"))>0||gst.signum()<0||gst.compareTo(new BigDecimal("100"))>0)bad("Invalid free quantity, discount or GST");
+   if(rid!=null){BigDecimal available=remaining.get(medicine);if(available==null)bad("Every PO medicine must exist on the approved requisition");if(q.compareTo(available)>0)bad("PO quantity exceeds the remaining approved requisition quantity for medicine "+medicine);}
+   else if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=? AND active)",medicine,b))bad("Select an active medicine in the current business");
+  }
+  long id=db.queryForObject("INSERT INTO pharmacy_purchase_orders(business_id,branch_id,supplier_id,requisition_id,order_number,order_date,expected_delivery_date,terms_conditions,created_by) VALUES(?,?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?) RETURNING id",Long.class,b,br,supplier,rid,no,date(body.get("orderDate")),date(body.get("expectedDeliveryDate")),str(body,"termsConditions"),actor);
+  for(Object x:orderLines){Map<String,Object> l=map(x);BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),gst=dec(l,"gstRate");BigDecimal base=q.multiply(rate);BigDecimal total=base.multiply(BigDecimal.ONE.subtract(discount.divide(new BigDecimal("100")))).add(dec(l,"schemeAmount")).multiply(BigDecimal.ONE.add(gst.divide(new BigDecimal("100"))));db.update("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,free_quantity,outstanding_quantity,ptr,pts,discount_pct,scheme_code,scheme_amount,gst_rate,line_total,batch_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",id,num(l,"medicineId"),q,free,q,rate,dec(l,"pts"),discount,str(l,"schemeCode"),dec(l,"schemeAmount"),gst,total,str(l,"batchNumber"));}
+  db.update("UPDATE pharmacy_purchase_orders SET subtotal=x.sub,discount_total=x.dis,tax_total=x.tax,expected_total=x.total,status='DRAFT' FROM (SELECT COALESCE(SUM(ordered_quantity*ptr),0) sub,COALESCE(SUM(ordered_quantity*ptr*discount_pct/100+scheme_amount),0) dis,COALESCE(SUM(line_total),0)-COALESCE(SUM(ordered_quantity*ptr* (1-discount_pct/100)),0) tax,COALESCE(SUM(line_total),0) total FROM pharmacy_purchase_order_lines WHERE order_id=?) x WHERE id=?",id,id);
+  audit(b,br,"PURCHASE_ORDER",id,"CREATED",actor,null,body,null);return order(id,b,br);
+ }
+ @PostMapping("/orders/{id}/submit") @Transactional public Map<String,Object> submitOrder(HttpServletRequest req,@PathVariable long id){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  int n=db.update("UPDATE pharmacy_purchase_orders SET status='PENDING_APPROVAL',updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='DRAFT' AND EXISTS(SELECT 1 FROM pharmacy_purchase_order_lines l WHERE l.order_id=pharmacy_purchase_orders.id)",id,b,br);
+  if(n!=1)conflict("Only a non-empty draft purchase order in the active branch can be submitted");audit(b,br,"PURCHASE_ORDER",id,"SUBMITTED",auth.userId(req),null,null,null);return order(id,b,br);
+ }
+ @PostMapping("/orders/{id}/approve") @Transactional public Map<String,Object> approveOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  String decision=str(body,"decision").trim().toUpperCase(java.util.Locale.ROOT);boolean approving=decision.isBlank()?!Boolean.FALSE.equals(body.get("approve")):"APPROVE".equals(decision);if(!decision.isBlank()&&!Set.of("APPROVE","REJECT").contains(decision))bad("PO decision must be APPROVE or REJECT");String decisionReason=str(body,"reason").trim();if(!approving&&decisionReason.isBlank())bad("A rejection reason is required");
+  int n=db.update("UPDATE pharmacy_purchase_orders SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='PENDING_APPROVAL'",approving?"APPROVED":"CANCELLED",auth.userId(req),id,b,br);
+  if(n!=1)conflict("Only pending purchase orders can be approved or rejected");audit(b,br,"PURCHASE_ORDER",id,approving?"APPROVED":"REJECTED",auth.userId(req),null,body,decisionReason);return order(id,b,br);
+ }
+ @GetMapping("/orders/{id}/history") public List<Map<String,Object>> orderHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase order not found in the active branch");return db.queryForList("SELECT a.* FROM pharmacy_procurement_audit a WHERE a.entity_type='PURCHASE_ORDER' AND a.entity_id=? AND a.business_id=? AND a.branch_id=? ORDER BY a.created_at,a.id",id,b,br);}
+ @GetMapping("/orders/{id}") public Map<String,Object> getOrder(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return order(id,auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/grns") public List<Map<String,Object>> listGrns(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT g.*,o.order_number,g.supplier_id,s.supplier_name FROM pharmacy_goods_receipts g LEFT JOIN pharmacy_purchase_orders o ON o.id=g.order_id JOIN pharmacy_suppliers s ON s.id=g.supplier_id WHERE g.business_id=? AND g.branch_id=? ORDER BY g.created_at DESC",auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/payments") public List<Map<String,Object>> listPayments(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT p.*,s.supplier_name FROM pharmacy_supplier_payment_vouchers p JOIN pharmacy_suppliers s ON s.id=p.supplier_id WHERE p.business_id=? AND p.branch_id=? ORDER BY p.created_at DESC",auth.businessId(req),auth.activeBranch(req));}
+ @PostMapping("/grns") @Transactional public Map<String,Object> createGrn(HttpServletRequest req,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
+  Long order=nullableLong(body.get("orderId"));long supplier=num(body,"supplierId");
+  if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
+  if(order!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_orders WHERE id=? AND supplier_id=? AND business_id=? AND branch_id=? AND status IN ('APPROVED','PARTIALLY_RECEIVED'))",order,supplier,b,br))bad("Select an approved order for this supplier with outstanding quantities");
+  List<?> items=(List<?>)body.getOrDefault("lines",List.of());if(items.isEmpty())bad("At least one receipt line is required");
+  java.util.Set<Long> orderLines=new java.util.HashSet<>();
+  for(Object x:items){Map<String,Object> l=map(x);Long line=nullableLong(l.get("orderLineId"));if(order!=null){if(line==null)bad("Order line is required for every order-based receipt line");if(!orderLines.add(line))bad("An order line can appear only once in a GRN");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_order_lines WHERE id=? AND order_id=?)",line,order))bad("Every GRN line must belong to the selected purchase order");}else if(line!=null)bad("Direct supplier receipts cannot reference an order line");}
+  int year=java.time.LocalDate.now().getYear();
+  db.update("INSERT INTO pharmacy_grn_number_counters(branch_id,grn_year,last_number) VALUES(?,?,0) ON CONFLICT(branch_id,grn_year) DO NOTHING",br,year);
+  long serial=db.queryForObject("UPDATE pharmacy_grn_number_counters SET last_number=last_number+1 WHERE branch_id=? AND grn_year=? RETURNING last_number",Long.class,br,year);
+  String grnNumber=String.format(java.util.Locale.ROOT,"GRN-BR%02d-%d-%06d",br,year,serial);
+  long id=db.queryForObject("INSERT INTO pharmacy_goods_receipts(business_id,branch_id,order_id,supplier_id,grn_number,supplier_document_name,supplier_document_path,cold_chain_status,received_by,inspection_notes) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,order,supplier,grnNumber,str(body,"supplierDocumentName"),attachmentPath(body.get("supplierDocumentAttachmentId"),b,br,"SUPPLIER_DOCUMENT"),body.getOrDefault("coldChainStatus","NOT_APPLICABLE"),actor,str(body,"inspectionNotes"));
+  for(Object x:items){Map<String,Object> l=map(x);Long line=nullableLong(l.get("orderLineId"));long medicine;BigDecimal rate,remaining=BigDecimal.ZERO;
+   if(order!=null){Map<String,Object> ol=db.queryForMap("SELECT medicine_id,ptr,ordered_quantity,received_quantity,rejected_quantity FROM pharmacy_purchase_order_lines WHERE id=? AND order_id=? FOR UPDATE",line,order);medicine=((Number)ol.get("medicine_id")).longValue();rate=(BigDecimal)ol.get("ptr");remaining=((BigDecimal)ol.get("ordered_quantity")).subtract((BigDecimal)ol.get("received_quantity")).subtract((BigDecimal)ol.get("rejected_quantity"));}
+   else{medicine=num(l,"medicineId");rate=positive(l,"purchaseRate");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=?)",medicine))bad("Select a valid medicine");}
+   BigDecimal received=positive(l,"receivedQuantity"),rejected=dec(l,"rejectedQuantity"),damaged=dec(l,"damagedQuantity"),free=dec(l,"freeQuantity"),shortQty=dec(l,"shortQuantity"),excess=dec(l,"excessQuantity"),mrp=dec(l,"mrp");
+   if(rejected.signum()<0||damaged.signum()<0||free.signum()<0||shortQty.signum()<0||excess.signum()<0||mrp.signum()<0)bad("Receipt quantities and MRP cannot be negative");
+   BigDecimal accepted=received.subtract(damaged).subtract(rejected);if(accepted.signum()<0)bad("Rejected and damaged quantities cannot exceed received quantity");
+   if(order!=null){if(received.compareTo(remaining)>0)bad("Received quantity exceeds outstanding order quantity; excess receipt requires separately authorized approval");if(excess.signum()>0)bad("Excess quantity cannot be recorded without authorized approval");if(shortQty.compareTo(remaining.subtract(received).max(BigDecimal.ZERO))!=0)bad("Short quantity must equal outstanding quantity not received");}
+   else if(shortQty.signum()>0||excess.signum()>0)bad("Short and excess quantities apply only to order-based receipts");
+   if(Boolean.TRUE.equals(l.get("wrongMedicine"))&&accepted.signum()>0)accepted=BigDecimal.ZERO;
+   db.update("INSERT INTO pharmacy_goods_receipt_lines(grn_id,order_line_id,purchase_rate,medicine_id,barcode,batch_number,manufacturing_date,expiry_date,mrp,received_quantity,free_quantity,damaged_quantity,short_quantity,excess_quantity,wrong_medicine,rejected_quantity,accepted_quantity,photo_paths,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,line,rate,medicine,str(l,"barcode"),str(l,"batchNumber"),date(l.get("manufacturingDate")),date(l.get("expiryDate")),mrp,received,free,damaged,shortQty,excess,Boolean.TRUE.equals(l.get("wrongMedicine")),rejected,accepted,attachmentPaths(l.get("photoPaths"),b,br),str(l,"notes"));
+  }
+  audit(b,br,"GRN",id,"CREATED",actor,null,body,null);return grn(id,b,br);
+ }
+ @GetMapping("/grns/{id}") public Map<String,Object> getGrn(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return grn(id,auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/grns/{id}/history") public List<Map<String,Object>> grnHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Goods receipt not found in the active branch");return db.queryForList("SELECT a.* FROM pharmacy_procurement_audit a WHERE a.entity_type='GRN' AND a.entity_id=? AND a.business_id=? AND a.branch_id=? ORDER BY a.created_at,a.id",id,b,br);}
+ @GetMapping("/invoices") public List<Map<String,Object>> listProcurementInvoices(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT p.id,p.supplier_id,p.supplier_invoice_number,p.invoice_date,p.intake_status,p.grand_total,p.purchase_order_id,p.goods_receipt_id,p.created_at FROM pharmacy_purchase_invoices p WHERE p.business_id=? AND p.branch_id=? ORDER BY p.created_at DESC,p.id DESC",auth.businessId(req),auth.activeBranch(req));}
+ @GetMapping("/invoices/{id}/history") public List<Map<String,Object>> invoiceHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase invoice not found in the active branch");return db.queryForList("SELECT a.* FROM pharmacy_procurement_audit a WHERE a.entity_type='PURCHASE_INVOICE' AND a.entity_id=? AND a.business_id=? AND a.branch_id=? ORDER BY a.created_at,a.id",id,b,br);}
+
+ @PutMapping("/grns/{id}/lines/{lineId}/inspection") @Transactional public Map<String,Object> inspectGrnLine(HttpServletRequest req,@PathVariable long id,@PathVariable long lineId,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  Map<String,Object> header=db.queryForMap("SELECT status FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);if(!"PENDING_INSPECTION".equals(header.get("status")))conflict("Only a GRN awaiting inspection can be changed");
+  Map<String,Object> line=db.queryForMap("SELECT * FROM pharmacy_goods_receipt_lines WHERE id=? AND grn_id=? FOR UPDATE",lineId,id);
+  BigDecimal received=(BigDecimal)line.get("received_quantity"),accepted=dec(body,"acceptedQuantity"),rejected=dec(body,"rejectedQuantity"),damaged=dec(body,"damagedQuantity");
+  if(accepted.signum()<0||rejected.signum()<0||damaged.signum()<0)bad("Inspection quantities cannot be negative");if(accepted.add(rejected).add(damaged).compareTo(received)!=0)bad("Inspection quantities must exactly reconcile to the received quantity; no units may remain unaccounted for");
+  boolean wrong=Boolean.TRUE.equals(body.get("wrongMedicine"));if(wrong&&accepted.signum()>0)bad("Wrong medicine cannot be accepted into stock");if(accepted.signum()>0){Date expiry=date(body.get("expiryDate")),manufactured=date(body.get("manufacturingDate"));if(expiry==null||!expiry.toLocalDate().isAfter(java.time.LocalDate.now()))bad("Accepted stock requires a future expiry date");if(manufactured!=null&&!expiry.toLocalDate().isAfter(manufactured.toLocalDate()))bad("Expiry date must be after manufacturing date");if(str(body,"batchNumber").isBlank())bad("Accepted stock requires a batch number");if(dec(body,"mrp").signum()<=0)bad("Accepted stock requires a positive MRP");}
+  String status=accepted.signum()>0?"ACCEPTED":"REJECTED";
+  db.update("UPDATE pharmacy_goods_receipt_lines SET barcode=?,batch_number=?,manufacturing_date=?,expiry_date=?,mrp=?,accepted_quantity=?,rejected_quantity=?,damaged_quantity=?,wrong_medicine=?,inspection_status=?,photo_paths=?,notes=? WHERE id=? AND grn_id=?",str(body,"barcode"),str(body,"batchNumber"),date(body.get("manufacturingDate")),date(body.get("expiryDate")),dec(body,"mrp"),accepted,rejected,damaged,wrong,status,attachmentPaths(body.get("photoPaths"),b,br),str(body,"notes"),lineId,id);
+  audit(b,br,"GRN",id,"LINE_INSPECTED",auth.userId(req),line,body,null);return grn(id,b,br);
+ }
+ @PostMapping("/grns/{id}/approve-and-post") @Transactional public Map<String,Object> approveAndPostGrn(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
+  Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);if(!"PENDING_INSPECTION".equals(h.get("status")))conflict("GRN is not awaiting inspection");if(Boolean.FALSE.equals(body.get("approve"))){String reason=required(body,"reason");db.update("UPDATE pharmacy_goods_receipts SET status='REJECTED',inspection_notes=COALESCE(inspection_notes,'')||? WHERE id=?", "\nRejected: "+reason,id);audit(b,br,"GRN",id,"REJECTED",actor,null,body,reason);return grn(id,b,br);}
+  List<Map<String,Object>> lines=db.queryForList("SELECT * FROM pharmacy_goods_receipt_lines WHERE grn_id=? FOR UPDATE",id);if(lines.isEmpty())bad("GRN must contain at least one line");
+  for(Map<String,Object> l:lines){String inspectionStatus=String.valueOf(l.get("inspection_status"));if(!"ACCEPTED".equals(inspectionStatus)&&!"REJECTED".equals(inspectionStatus))conflict("Every GRN line must be fully inspected before posting");BigDecimal q=(BigDecimal)l.get("accepted_quantity"),free=(BigDecimal)l.get("free_quantity"),rejected=(BigDecimal)l.get("rejected_quantity"),damaged=(BigDecimal)l.get("damaged_quantity");BigDecimal received=(BigDecimal)l.get("received_quantity");if(q.add(rejected).add(damaged).compareTo(received)!=0)conflict("GRN line inspection does not reconcile to the received quantity");BigDecimal unavailable=rejected.add(damaged);if(q.signum()>0){Date expiry=(Date)l.get("expiry_date");String batch=(String)l.get("batch_number");if(batch==null||batch.isBlank()||expiry==null||!expiry.toLocalDate().isAfter(java.time.LocalDate.now()))bad("Accepted stock requires batch number and future expiry");long med=((Number)l.get("medicine_id")).longValue();BigDecimal rate=(BigDecimal)l.get("purchase_rate");Long batchId=db.query("SELECT id FROM pharmacy_stock_batches WHERE business_id=? AND branch_id=? AND medicine_id=? AND batch_number=? AND expiry_date=? FOR UPDATE",rs->rs.next()?rs.getLong(1):null,b,br,med,batch,expiry);if(batchId==null)batchId=db.queryForObject("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,purchase_rate,mrp,quantity_on_hand) VALUES(?,?,?,?,?,?,?,0) RETURNING id",Long.class,b,br,med,batch,expiry,rate,l.get("mrp"));db.update("UPDATE pharmacy_stock_batches SET quantity_on_hand=quantity_on_hand+?,purchase_rate=?,mrp=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",q.add(free),rate,l.get("mrp"),batchId);BigDecimal balance=db.queryForObject("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE id=?",BigDecimal.class,batchId);db.update("INSERT INTO pharmacy_stock_ledger(medicine_id,batch_id,transaction_type,reference_type,reference_id,quantity_in,balance_after,notes) VALUES(?,?,'PURCHASE_RECEIPT','GRN',?,?,?,?)",med,batchId,id,q.add(free),balance,free.signum()>0?"Accepted goods receipt including free quantity":"Accepted goods receipt");}if(l.get("order_line_id")!=null)db.update("UPDATE pharmacy_purchase_order_lines SET received_quantity=received_quantity+?,rejected_quantity=rejected_quantity+?,outstanding_quantity=GREATEST(0,outstanding_quantity-?-?) WHERE id=?",q,unavailable,q,unavailable,l.get("order_line_id"));}
+  db.update("UPDATE pharmacy_goods_receipts SET status='POSTED',approved_by=?,approved_at=CURRENT_TIMESTAMP,posted_at=CURRENT_TIMESTAMP WHERE id=?",actor,id);
+  if(h.get("order_id")!=null)db.update("UPDATE pharmacy_purchase_orders o SET status=CASE WHEN EXISTS(SELECT 1 FROM pharmacy_purchase_order_lines l WHERE l.order_id=o.id AND l.outstanding_quantity>0) THEN 'PARTIALLY_RECEIVED' ELSE 'RECEIVED' END WHERE o.id=?",h.get("order_id"));
+  audit(b,br,"GRN",id,"POSTED",actor,null,body,null);return grn(id,b,br);
+ }
+ @PostMapping("/invoices/{invoiceId}/link-grn") @Transactional public Map<String,Object> linkInvoiceToGrn(HttpServletRequest req,@PathVariable long invoiceId,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);long grnId=num(body,"grnId");
+  Map<String,Object> g=db.queryForMap("SELECT g.id,g.order_id,g.supplier_id FROM pharmacy_goods_receipts g WHERE g.id=? AND g.business_id=? AND g.branch_id=? AND g.status='POSTED'",grnId,b,br);
+  int changed=db.update("UPDATE pharmacy_purchase_invoices p SET goods_receipt_id=?,purchase_order_id=?,business_id=?,branch_id=? WHERE p.id=? AND p.intake_status IN ('DRAFT','REVIEW') AND p.supplier_id=? AND (p.business_id IS NULL OR p.business_id=?) AND (p.branch_id IS NULL OR p.branch_id=?)",grnId,g.get("order_id"),b,br,invoiceId,g.get("supplier_id"),b,br);
+  if(changed!=1)conflict("Invoice must be a draft from the same supplier and active branch as the posted GRN");audit(b,br,"PURCHASE_INVOICE",invoiceId,"GRN_LINKED",auth.userId(req),null,body,null);
+  return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",invoiceId);
+ }
+ @PutMapping("/orders/{id}") @Transactional public Map<String,Object> amendOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);
+  int n=db.update("UPDATE pharmacy_purchase_orders SET expected_delivery_date=?,terms_conditions=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='DRAFT' AND business_id=? AND branch_id=?",date(body.get("expectedDeliveryDate")),str(body,"termsConditions"),id,b,br);
+  if(n!=1)conflict("Only draft purchase orders can be amended");
+  if(body.containsKey("lines")){List<?> items=(List<?>)body.get("lines");if(items==null||items.isEmpty())bad("An amended purchase order must contain at least one medicine line");
+   if(exists("SELECT EXISTS(SELECT 1 FROM pharmacy_goods_receipts WHERE order_id=? AND status='POSTED')",id))conflict("Purchase order lines cannot be amended after goods receipt posting");
+   Long rid=nullableLong(before.get("requisition_id"));if(rid!=null)db.queryForObject("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? FOR UPDATE",Long.class,rid);
+   java.util.Set<Long> medicines=new java.util.HashSet<>();
+   for(Object item:items){Map<String,Object> l=map(item);long medicine=num(l,"medicineId");if(!medicines.add(medicine))bad("A medicine can appear only once in a purchase order");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=? AND active)",medicine,b))bad("Select a valid active medicine");
+    BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),gst=dec(l,"gstRate");if(free.signum()<0||discount.signum()<0||discount.compareTo(new BigDecimal("100"))>0||gst.signum()<0||gst.compareTo(new BigDecimal("100"))>0)bad("Invalid free quantity, discount or GST");
+    if(rid!=null){BigDecimal available=db.queryForObject("SELECT COALESCE((SELECT requested_quantity FROM pharmacy_purchase_requisition_lines WHERE requisition_id=? AND medicine_id=?),0)-COALESCE((SELECT SUM(pol.ordered_quantity) FROM pharmacy_purchase_orders po JOIN pharmacy_purchase_order_lines pol ON pol.order_id=po.id WHERE po.requisition_id=? AND po.id<>? AND po.status<>'CANCELLED' AND pol.medicine_id=?),0)",BigDecimal.class,rid,medicine,rid,id,medicine);if(q.compareTo(available)>0)bad("PO quantity exceeds the remaining approved requisition quantity for medicine "+medicine);}
+    BigDecimal total=q.multiply(rate).multiply(BigDecimal.ONE.subtract(discount.divide(new BigDecimal("100")))).multiply(BigDecimal.ONE.add(gst.divide(new BigDecimal("100"))));
+    db.update("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,free_quantity,outstanding_quantity,ptr,pts,discount_pct,scheme_code,scheme_amount,gst_rate,line_total,batch_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",id,medicine,q,free,q,rate,dec(l,"pts"),discount,str(l,"schemeCode"),dec(l,"schemeAmount"),gst,total,str(l,"batchNumber"));}
+   db.update("UPDATE pharmacy_purchase_orders SET subtotal=x.sub,discount_total=x.dis,tax_total=x.tax,expected_total=x.total FROM (SELECT COALESCE(SUM(ordered_quantity*ptr),0) sub,COALESCE(SUM(ordered_quantity*ptr*discount_pct/100+scheme_amount),0) dis,COALESCE(SUM(line_total),0)-COALESCE(SUM(ordered_quantity*ptr*(1-discount_pct/100)),0) tax,COALESCE(SUM(line_total),0) total FROM pharmacy_purchase_order_lines WHERE order_id=?) x WHERE id=?",id,id);
+  }
+  audit(b,br,"PURCHASE_ORDER",id,"AMENDED",auth.userId(req),before,body,str(body,"reason"));return order(id,b,br);
+ }
+ @PostMapping("/orders/{id}/cancel") @Transactional public Map<String,Object> cancelOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  int n=db.update("UPDATE pharmacy_purchase_orders SET status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancel_reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status IN ('DRAFT','PENDING_APPROVAL','APPROVED') AND NOT EXISTS(SELECT 1 FROM pharmacy_goods_receipts g WHERE g.order_id=pharmacy_purchase_orders.id AND g.status='POSTED')",auth.userId(req),required(body,"reason"),id,b,br);
+  if(n!=1)conflict("Order cannot be cancelled after any GRN has posted");audit(b,br,"PURCHASE_ORDER",id,"CANCELLED",auth.userId(req),null,body,str(body,"reason"));return order(id,b,br);
+ }
+ @GetMapping("/suppliers/{supplierId}/outstanding") public Map<String,Object> supplierOutstanding(HttpServletRequest req,@PathVariable long supplierId){
+  auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
+  List<Map<String,Object>> invoices=db.queryForList("SELECT p.id,p.supplier_invoice_number,p.invoice_date,p.grand_total,COALESCE(SUM(a.amount) FILTER (WHERE v.status='POSTED'),0) allocated,GREATEST(0,p.grand_total-COALESCE(SUM(a.amount) FILTER (WHERE v.status='POSTED'),0)) outstanding,(CURRENT_DATE-p.invoice_date)::integer AS age_days FROM pharmacy_purchase_invoices p LEFT JOIN pharmacy_supplier_payment_invoice_allocations a ON a.purchase_invoice_id=p.id LEFT JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id WHERE p.supplier_id=? AND p.business_id=? AND p.branch_id=? AND p.intake_status='POSTED' GROUP BY p.id ORDER BY p.invoice_date,p.id",supplierId,b,br);
+  BigDecimal balance=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplierId);
+  BigDecimal current=BigDecimal.ZERO,days1to30=BigDecimal.ZERO,days31to60=BigDecimal.ZERO,days61to90=BigDecimal.ZERO,over90=BigDecimal.ZERO,total=BigDecimal.ZERO;
+  for(Map<String,Object> invoice:invoices){BigDecimal due=(BigDecimal)invoice.get("outstanding");int age=((Number)invoice.get("age_days")).intValue();total=total.add(due);if(age<=0)current=current.add(due);else if(age<=30)days1to30=days1to30.add(due);else if(age<=60)days31to60=days31to60.add(due);else if(age<=90)days61to90=days61to90.add(due);else over90=over90.add(due);}
+  Map<String,Object> ageing=Map.of("current",current,"days1to30",days1to30,"days31to60",days31to60,"days61to90",days61to90,"over90",over90,"totalOutstanding",total);
+  return Map.of("supplierId",supplierId,"supplierWideLedgerBalance",balance,"branchOutstanding",total,"ageing",ageing,"invoices",invoices);
+ }
+ @PostMapping("/payments/{id}/reverse") @Transactional public Map<String,Object> reversePayment(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"REVERSE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> p=db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);if(!"POSTED".equals(p.get("status")))conflict("Only posted payments can be reversed");
+  String reason=required(body,"reason");long supplier=((Number)p.get("supplier_id")).longValue();BigDecimal amount=(BigDecimal)p.get("amount");db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
+  db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'ADJUSTMENT','PAYMENT_REVERSAL',?,?,0,?,?)",supplier,id,amount,previous.add(amount),"Reversal: "+reason);
+  db.update("UPDATE pharmacy_supplier_payment_vouchers SET status='REVERSED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),required(body,"reason"),id);audit(b,br,"SUPPLIER_PAYMENT",id,"REVERSED",auth.userId(req),p,body,str(body,"reason"));return db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=?",id);
+ }
+ @PostMapping("/invoices/{id}/cancel") @Transactional public Map<String,Object> cancelInvoice(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> p=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
+  String reason=required(body,"reason");
+  if("POSTED".equals(p.get("intake_status"))){
+   conflict("A posted purchase invoice cannot be cancelled until its linked GRN stock and supplier-payment allocations are reversed through an approved inventory and finance reversal workflow. No ledger-only reversal was applied.");
+  }
+  if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_supplier_payment_invoice_allocations a JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id WHERE a.purchase_invoice_id=? AND v.status IN ('PENDING_APPROVAL','APPROVED','POSTED')",Integer.class,id)>0)
+   conflict("Remove or reverse supplier payment allocations before cancelling this invoice.");
+  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),reason,id);
+  audit(b,br,"PURCHASE_INVOICE",id,"CANCELLED",auth.userId(req),p,body,str(body,"reason"));return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",id);
+ }
+ @GetMapping("/schemes") public List<Map<String,Object>> schemes(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_supplier_schemes WHERE business_id=? ORDER BY active DESC,valid_from DESC",auth.businessId(req));}
+ @PostMapping("/schemes") @Transactional public Map<String,Object> createScheme(HttpServletRequest req,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  long supplier=num(body,"supplierId");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_suppliers WHERE id=? AND business_id=? AND active)",supplier,b))bad("Scheme supplier must be active in the current business");
+  String type=required(body,"schemeType");if(!Set.of("BUY_X_GET_Y","PERCENT_DISCOUNT","FIXED_DISCOUNT","FREE_QUANTITY","BONUS_STOCK").contains(type))bad("Unsupported supplier scheme type");
+  BigDecimal buy=dec(body,"buyQuantity"),free=dec(body,"freeQuantity"),discount=dec(body,"discountValue");
+  if(buy.signum()<0||free.signum()<0||discount.signum()<0)bad("Scheme quantities and discount cannot be negative");
+  if(Set.of("BUY_X_GET_Y","FREE_QUANTITY","BONUS_STOCK").contains(type)&&(buy.signum()<=0||free.signum()<=0))bad("This scheme requires positive buy and free quantities");
+  if("PERCENT_DISCOUNT".equals(type)&&discount.compareTo(BigDecimal.valueOf(100))>0)bad("Percentage discount cannot exceed 100");
+  if("FIXED_DISCOUNT".equals(type)&&discount.signum()<=0)bad("Fixed discount must be greater than zero");
+  String source=String.valueOf(body.getOrDefault("promotionSource","DISTRIBUTOR"));if(!Set.of("MANUFACTURER","DISTRIBUTOR").contains(source))bad("Unsupported promotion source");
+  Date from=Date.valueOf(required(body,"validFrom")),to=date(body.get("validTo"));if(to!=null&&to.before(from))bad("Scheme end date cannot be before its start date");
+  Long medicine=nullableLong(body.get("medicineId"));if(medicine!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND active)",medicine))bad("Scheme medicine must be active");
+  long id=db.queryForObject("INSERT INTO pharmacy_supplier_schemes(business_id,supplier_id,medicine_id,scheme_code,scheme_name,scheme_type,buy_quantity,free_quantity,discount_value,valid_from,valid_to,promotion_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,supplier,medicine,required(body,"schemeCode"),required(body,"schemeName"),type,buy,free,discount,from,to,source);
+  audit(b,br,"SUPPLIER_SCHEME",id,"CREATED",auth.userId(req),null,body,null);return db.queryForMap("SELECT * FROM pharmacy_supplier_schemes WHERE id=?",id);
+ }
+ @PostMapping("/payments") @Transactional public Map<String,Object> createPayment(HttpServletRequest req,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);BigDecimal amount=positive(body,"amount");long supplier=num(body,"supplierId");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");List<?> requested=(List<?>)body.getOrDefault("allocations",List.of());BigDecimal requestedTotal=BigDecimal.ZERO;java.util.Set<Long> invoiceIds=new java.util.HashSet<>();for(Object x:requested){Map<String,Object> a=map(x);requestedTotal=requestedTotal.add(positive(a,"amount"));long invoiceId=num(a,"invoiceId");if(!invoiceIds.add(invoiceId))bad("A supplier invoice can appear only once in a payment voucher");}if(requestedTotal.compareTo(amount)>0)bad("Payment allocations cannot exceed voucher amount");
+  long id=db.queryForObject("INSERT INTO pharmacy_supplier_payment_vouchers(business_id,branch_id,supplier_id,voucher_number,payment_date,payment_mode,amount,reference_number,cheque_number,notes,created_by) VALUES(?,?,?,?,COALESCE(?,CURRENT_DATE),?,?,?,?,?,?) RETURNING id",Long.class,b,br,supplier,required(body,"voucherNumber"),date(body.get("paymentDate")),required(body,"paymentMode"),amount,str(body,"referenceNumber"),str(body,"chequeNumber"),str(body,"notes"),actor);
+  BigDecimal allocated=BigDecimal.ZERO;for(Object x:requested){Map<String,Object> a=map(x);BigDecimal v=positive(a,"amount");long invoiceId=num(a,"invoiceId");Map<String,Object> invoice=db.query("SELECT id,grand_total FROM pharmacy_purchase_invoices WHERE id=? AND supplier_id=? AND business_id=? AND branch_id=? AND intake_status='POSTED' FOR UPDATE",rs->rs.next()?Map.of("id",rs.getLong("id"),"grand_total",rs.getBigDecimal("grand_total")):null,invoiceId,supplier,b,br);if(invoice==null)bad("Allocation invoice must be posted and belong to this supplier and active branch");BigDecimal already=db.queryForObject("SELECT COALESCE(SUM(a.amount),0) FROM pharmacy_supplier_payment_invoice_allocations a JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id WHERE a.purchase_invoice_id=? AND v.status='POSTED'",BigDecimal.class,invoiceId);if(already.add(v).compareTo((BigDecimal)invoice.get("grand_total"))>0)bad("Allocation exceeds the invoice's outstanding balance");int inserted=db.update("INSERT INTO pharmacy_supplier_payment_invoice_allocations(voucher_id,purchase_invoice_id,amount) VALUES(?,?,?)",id,invoiceId,v);allocated=allocated.add(v);}if(allocated.compareTo(amount)>0)bad("Payment allocations cannot exceed voucher amount");audit(b,br,"SUPPLIER_PAYMENT",id,"CREATED",actor,null,body,null);return db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=?",id);
+ }
+ @PostMapping("/payments/{id}/approve-and-post") @Transactional public Map<String,Object> approvePayment(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> p=db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);if(!"PENDING_APPROVAL".equals(p.get("status")))conflict("Payment is not pending approval");if(Boolean.FALSE.equals(body.get("approve"))){String reason=required(body,"reason");db.update("UPDATE pharmacy_supplier_payment_vouchers SET status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),reason,id);audit(b,br,"SUPPLIER_PAYMENT",id,"REJECTED",auth.userId(req),p,body,reason);return db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=?",id);}
+  BigDecimal amount=(BigDecimal)p.get("amount");BigDecimal allocated=db.queryForObject("SELECT COALESCE(SUM(amount),0) FROM pharmacy_supplier_payment_invoice_allocations WHERE voucher_id=?",BigDecimal.class,id);if(allocated.compareTo(amount)>0)bad("Payment allocations exceed payment amount");List<Map<String,Object>> allocations=db.queryForList("SELECT a.purchase_invoice_id,a.amount,p.grand_total FROM pharmacy_supplier_payment_invoice_allocations a JOIN pharmacy_purchase_invoices p ON p.id=a.purchase_invoice_id WHERE a.voucher_id=? ORDER BY a.purchase_invoice_id FOR UPDATE OF p",id);for(Map<String,Object> a:allocations){BigDecimal prior=db.queryForObject("SELECT COALESCE(SUM(x.amount),0) FROM pharmacy_supplier_payment_invoice_allocations x JOIN pharmacy_supplier_payment_vouchers v ON v.id=x.voucher_id WHERE x.purchase_invoice_id=? AND x.voucher_id<>? AND v.status='POSTED'",BigDecimal.class,a.get("purchase_invoice_id"),id);if(prior.add((BigDecimal)a.get("amount")).compareTo((BigDecimal)a.get("grand_total"))>0)bad("Invoice allocation exceeds the current outstanding balance");}long supplier=((Number)p.get("supplier_id")).longValue();db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PAYMENT','PAYMENT_VOUCHER',?,0,?,?,?)",supplier,id,amount,previous.subtract(amount),"Supplier payment voucher "+p.get("voucher_number"));db.update("UPDATE pharmacy_supplier_payment_vouchers SET status='POSTED',approved_by=?,approved_at=CURRENT_TIMESTAMP WHERE id=?",auth.userId(req),id);audit(b,br,"SUPPLIER_PAYMENT",id,"POSTED",auth.userId(req),null,body,null);return db.queryForMap("SELECT * FROM pharmacy_supplier_payment_vouchers WHERE id=?",id);
+ }
+ private void saveRequisitionLines(long id,long businessId,long branchId,List<?> requestedLines){
+  java.util.Set<Long> medicines=new java.util.HashSet<>();
+  for(Object raw:requestedLines){
+   Map<String,Object> line=map(raw);long medicine=num(line,"medicineId");if(!medicines.add(medicine))bad("A medicine can appear only once in a requisition");
+   Map<String,Object> master=db.queryForMap("SELECT reorder_level,reorder_quantity FROM pharmacy_medicines WHERE id=? AND business_id=? AND active=TRUE",medicine,businessId);
+   BigDecimal stock=db.queryForObject("SELECT COALESCE(SUM(GREATEST(0,b.quantity_on_hand-COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0))),0) FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.business_id=? AND b.branch_id=? AND b.medicine_id=? AND b.expiry_date>CURRENT_DATE AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED')",BigDecimal.class,businessId,branchId,medicine);
+   BigDecimal sales=db.queryForObject("SELECT COALESCE(SUM(sl.quantity),0) FROM pharmacy_sales s JOIN pharmacy_sale_lines sl ON sl.sale_id=s.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND s.invoice_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND sl.medicine_id=?",BigDecimal.class,businessId,branchId,medicine);
+   BigDecimal returns=db.queryForObject("SELECT COALESCE(SUM(rl.quantity),0) FROM pharmacy_sales_returns r JOIN pharmacy_sales s ON s.id=r.sale_id JOIN pharmacy_sales_return_lines rl ON rl.return_id=r.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND r.status='POSTED' AND r.return_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND rl.medicine_id=?",BigDecimal.class,businessId,branchId,medicine);
+   BigDecimal netSales=sales.subtract(returns).max(BigDecimal.ZERO);
+   BigDecimal demand=netSales;BigDecimal adjustment=dec(line,"demandAdjustment");
+   boolean forecastProvided=line.get("expectedDemand")!=null&&!String.valueOf(line.get("expectedDemand")).isBlank();
+   BigDecimal forecast=forecastProvided?dec(line,"expectedDemand"):demand.add(adjustment).max(BigDecimal.ZERO);
+   BigDecimal minimum=(BigDecimal)master.get("reorder_level");
+   BigDecimal suggested=forecast.add(minimum).subtract(stock).max(BigDecimal.ZERO);BigDecimal reorder=suggested;
+   Long preferred=nullableLong(line.get("preferredSupplierId"));if(preferred!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",businessId,preferred,branchId))bad("Preferred supplier is not active for the current branch");
+   BigDecimal requested=positive(line,"requestedQuantity");
+   db.update("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,available_stock,minimum_stock,expected_demand,reorder_quantity,requested_quantity,preferred_supplier_id,notes,system_expected_demand,demand_sales_quantity,demand_calculated_at,demand_adjustment) VALUES(?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?)",
+    id,medicine,stock,minimum,forecast,reorder,requested,preferred,str(line,"notes"),demand,netSales,adjustment);
+  }
+ }
+ private Map<String,Object> requisition(long id,long b,long br){
+  Map<String,Object> h=db.queryForMap("""
+   SELECT r.*,requester.username AS requested_by_name,approver.username AS approved_by_name,branch.name AS branch_name
+   FROM pharmacy_purchase_requisitions r
+   JOIN branches branch ON branch.id=r.branch_id AND branch.business_id=r.business_id
+   LEFT JOIN app_users requester ON requester.id=r.requested_by AND requester.business_id=r.business_id
+   LEFT JOIN app_users approver ON approver.id=r.approved_by AND approver.business_id=r.business_id
+   WHERE r.id=? AND r.business_id=? AND r.branch_id=?
+   """,id,b,br);
+  h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_requisition_lines WHERE requisition_id=? ORDER BY id",id));return h;
+ }
+ private Map<String,Object> order(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_order_lines WHERE order_id=?",id));return h;}
+ private String[] attachmentPaths(Object value,long b,long br){if(value==null)return new String[0];if(!(value instanceof List<?>))bad("Invalid attachment list");List<?> ids=(List<?>)value;List<String> result=new java.util.ArrayList<>();for(Object item:ids){long id;try{id=Long.parseLong(String.valueOf(item));}catch(Exception ex){bad("Invalid attachment identifier");return new String[0];}if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=? AND kind='INSPECTION_PHOTO')",id,b,br))bad("Inspection photo is not available to this branch");result.add(String.valueOf(id));}return result.toArray(new String[0]);}
+ private String attachmentPath(Object value,long b,long br,String kind){if(value==null||String.valueOf(value).isBlank())return null;long id=Long.parseLong(String.valueOf(value));Map<String,Object> a=db.queryForMap("SELECT stored_name FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=? AND kind=?",id,b,br,kind);return String.valueOf(id);}
+ private Map<String,Object> grn(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=?",id,b,br);List<Map<String,Object>> lines=db.queryForList("SELECT * FROM pharmacy_goods_receipt_lines WHERE grn_id=?",id);for(Map<String,Object> line:lines){Object photos=line.get("photo_paths");if(photos instanceof java.sql.Array array){try{Object values=array.getArray();List<String> normalized=new java.util.ArrayList<>();if(values instanceof Object[] items)for(Object item:items)if(item!=null)normalized.add(String.valueOf(item));line.put("photo_paths",normalized);}catch(java.sql.SQLException ex){throw new IllegalStateException("Could not read GRN inspection photo references",ex);}finally{try{array.free();}catch(java.sql.SQLException ignored){}}}else if(photos==null){line.put("photo_paths",List.of());}}h.put("lines",lines);return h;}
+ private void audit(long b,long br,String type,long id,String action,UUID actor,Object before,Object after,String reason){db.update("INSERT INTO pharmacy_procurement_audit(business_id,branch_id,entity_type,entity_id,action,actor_id,before_state,after_state,reason) VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?)",b,br,type,id,action,actor,before==null?null:json(before),after==null?null:json(after),reason);}
+ private String json(Object v){try{return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(auditSafe(v));}catch(Exception e){throw new IllegalArgumentException("Invalid audit payload",e);}}
+ private Object auditSafe(Object value){
+  if(value instanceof java.sql.Array array){try{Object raw=array.getArray();return auditSafe(raw);}catch(java.sql.SQLException ex){throw new IllegalArgumentException("Could not normalize SQL array in audit payload",ex);}finally{try{array.free();}catch(java.sql.SQLException ignored){}}}
+  if(value instanceof Map<?,?> map){Map<String,Object> safe=new java.util.LinkedHashMap<>();for(Map.Entry<?,?> entry:map.entrySet())safe.put(String.valueOf(entry.getKey()),auditSafe(entry.getValue()));return safe;}
+  if(value instanceof Iterable<?> values){List<Object> safe=new java.util.ArrayList<>();for(Object item:values)safe.add(auditSafe(item));return safe;}
+  if(value instanceof Object[] values){List<Object> safe=new java.util.ArrayList<>();for(Object item:values)safe.add(auditSafe(item));return safe;}
+  return value;
+ }
+ private boolean exists(String sql,Object...a){return Boolean.TRUE.equals(db.queryForObject(sql,Boolean.class,a));}
+ @SuppressWarnings("unchecked") private static Map<String,Object> map(Object x){if(!(x instanceof Map<?,?>))bad("Invalid line item");return (Map<String,Object>)x;}
+ private static long num(Map<String,Object> m,String k){try{return Long.parseLong(String.valueOf(m.get(k)));}catch(Exception e){bad(k+" is required");return 0;}}
+ private static Long nullableLong(Object x){if(x==null||String.valueOf(x).isBlank())return null;try{return Long.valueOf(String.valueOf(x));}catch(Exception e){bad("Invalid identifier");return null;}}
+ private static BigDecimal dec(Map<String,Object> m,String k){try{return m.get(k)==null||String.valueOf(m.get(k)).isBlank()?BigDecimal.ZERO:new BigDecimal(String.valueOf(m.get(k)));}catch(Exception e){bad("Invalid number: "+k);return BigDecimal.ZERO;}}
+ private static BigDecimal positive(Map<String,Object> m,String k){BigDecimal v=dec(m,k);if(v.signum()<=0)bad(k+" must be greater than zero");return v;}
+ private static String str(Map<String,Object> m,String k){return String.valueOf(m.getOrDefault(k,"")).trim();}
+ private static String required(Map<String,Object> m,String k){String v=str(m,k);if(v.isBlank())bad(k+" is required");return v;}
+ private static Date date(Object v){return v==null||String.valueOf(v).isBlank()?null:Date.valueOf(String.valueOf(v));}
+ private static void bad(String m){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
+ private static void conflict(String m){throw new ResponseStatusException(HttpStatus.CONFLICT,m);}
+}
