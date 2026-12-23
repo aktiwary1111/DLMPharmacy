@@ -53,10 +53,22 @@ public class PharmacyProcurementController {
 
 
  @GetMapping("/requisitions") public List<Map<String,Object>> requisitions(HttpServletRequest req){
-  auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_purchase_requisitions WHERE business_id=? AND branch_id=? ORDER BY created_at DESC",auth.businessId(req),auth.activeBranch(req));
+  auth.requirePage(req,PAGE);return db.queryForList("""
+   SELECT r.*,requester.username AS requested_by_name,approver.username AS approved_by_name,branch.name AS branch_name
+   FROM pharmacy_purchase_requisitions r
+   JOIN branches branch ON branch.id=r.branch_id AND branch.business_id=r.business_id
+   LEFT JOIN app_users requester ON requester.id=r.requested_by AND requester.business_id=r.business_id
+   LEFT JOIN app_users approver ON approver.id=r.approved_by AND approver.business_id=r.business_id
+   WHERE r.business_id=? AND r.branch_id=? ORDER BY r.created_at DESC
+   """,auth.businessId(req),auth.activeBranch(req));
  }
  @GetMapping("/requisitions/{id}") public Map<String,Object> getRequisition(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return requisition(id,auth.businessId(req),auth.activeBranch(req));}
- @GetMapping("/requisitions/{id}/history") public List<Map<String,Object>> requisitionHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase requisition not found in the active branch");return db.queryForList("SELECT a.* FROM pharmacy_procurement_audit a WHERE a.entity_type='REQUISITION' AND a.entity_id=? AND a.business_id=? AND a.branch_id=? ORDER BY a.created_at,a.id",id,b,br);}
+ @GetMapping("/requisitions/{id}/history") public List<Map<String,Object>> requisitionHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase requisition not found in the active branch");return db.queryForList("""
+   SELECT a.*,u.username AS actor_name FROM pharmacy_procurement_audit a
+   LEFT JOIN app_users u ON u.id=a.actor_id
+   WHERE a.entity_type='REQUISITION' AND a.entity_id=? AND a.business_id=? AND a.branch_id=?
+   ORDER BY a.created_at,a.id
+   """,id,b,br);}
  @GetMapping("/requisitions/estimate/{medicineId}") public Map<String,Object> estimateRequisitionLine(HttpServletRequest req,@PathVariable long medicineId){
   auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
   Map<String,Object> m=db.queryForMap("SELECT reorder_level,reorder_quantity FROM pharmacy_medicines WHERE id=? AND business_id=? AND active=TRUE",medicineId,b);
@@ -74,6 +86,7 @@ public class PharmacyProcurementController {
  }
  @PutMapping("/requisitions/{id}") @Transactional public Map<String,Object> updateRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  db.queryForMap("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
   Map<String,Object> before=requisition(id,b,br);String status=String.valueOf(before.get("status"));
   if(!"DRAFT".equals(status)&&!"RETURNED".equals(status))conflict("Only draft or returned requisitions can be edited");
   List<?> lines=(List<?>)body.getOrDefault("lines",List.of());if(lines.isEmpty())bad("A purchase requisition must contain at least one medicine line");
@@ -262,7 +275,9 @@ public class PharmacyProcurementController {
    BigDecimal sales=db.queryForObject("SELECT COALESCE(SUM(sl.quantity),0) FROM pharmacy_sales s JOIN pharmacy_sale_lines sl ON sl.sale_id=s.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND s.invoice_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND sl.medicine_id=?",BigDecimal.class,businessId,branchId,medicine);
    BigDecimal returns=db.queryForObject("SELECT COALESCE(SUM(rl.quantity),0) FROM pharmacy_sales_returns r JOIN pharmacy_sales s ON s.id=r.sale_id JOIN pharmacy_sales_return_lines rl ON rl.return_id=r.id WHERE s.business_id=? AND s.branch_id=? AND s.status='POSTED' AND r.status='POSTED' AND r.return_date>=CURRENT_TIMESTAMP-INTERVAL '60 days' AND rl.medicine_id=?",BigDecimal.class,businessId,branchId,medicine);
    BigDecimal netSales=sales.subtract(returns).max(BigDecimal.ZERO);
-   BigDecimal demand=netSales;BigDecimal adjustment=dec(line,"demandAdjustment");BigDecimal forecast=dec(line,"expectedDemand");if(forecast.signum()==0)forecast=demand.add(adjustment).max(BigDecimal.ZERO);
+   BigDecimal demand=netSales;BigDecimal adjustment=dec(line,"demandAdjustment");
+   boolean forecastProvided=line.get("expectedDemand")!=null&&!String.valueOf(line.get("expectedDemand")).isBlank();
+   BigDecimal forecast=forecastProvided?dec(line,"expectedDemand"):demand.add(adjustment).max(BigDecimal.ZERO);
    BigDecimal minimum=(BigDecimal)master.get("reorder_level");
    BigDecimal suggested=forecast.add(minimum).subtract(stock).max(BigDecimal.ZERO);BigDecimal reorder=suggested;
    Long preferred=nullableLong(line.get("preferredSupplierId"));if(preferred!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",businessId,preferred,branchId))bad("Preferred supplier is not active for the current branch");
@@ -271,7 +286,17 @@ public class PharmacyProcurementController {
     id,medicine,stock,minimum,forecast,reorder,requested,preferred,str(line,"notes"),demand,netSales,adjustment);
   }
  }
- private Map<String,Object> requisition(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_requisition_lines WHERE requisition_id=?",id));return h;}
+ private Map<String,Object> requisition(long id,long b,long br){
+  Map<String,Object> h=db.queryForMap("""
+   SELECT r.*,requester.username AS requested_by_name,approver.username AS approved_by_name,branch.name AS branch_name
+   FROM pharmacy_purchase_requisitions r
+   JOIN branches branch ON branch.id=r.branch_id AND branch.business_id=r.business_id
+   LEFT JOIN app_users requester ON requester.id=r.requested_by AND requester.business_id=r.business_id
+   LEFT JOIN app_users approver ON approver.id=r.approved_by AND approver.business_id=r.business_id
+   WHERE r.id=? AND r.business_id=? AND r.branch_id=?
+   """,id,b,br);
+  h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_requisition_lines WHERE requisition_id=? ORDER BY id",id));return h;
+ }
  private Map<String,Object> order(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_order_lines WHERE order_id=?",id));return h;}
  private String[] attachmentPaths(Object value,long b,long br){if(value==null)return new String[0];if(!(value instanceof List<?>))bad("Invalid attachment list");List<?> ids=(List<?>)value;List<String> result=new java.util.ArrayList<>();for(Object item:ids){long id;try{id=Long.parseLong(String.valueOf(item));}catch(Exception ex){bad("Invalid attachment identifier");return new String[0];}if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=? AND kind='INSPECTION_PHOTO')",id,b,br))bad("Inspection photo is not available to this branch");result.add(String.valueOf(id));}return result.toArray(new String[0]);}
  private String attachmentPath(Object value,long b,long br,String kind){if(value==null||String.valueOf(value).isBlank())return null;long id=Long.parseLong(String.valueOf(value));Map<String,Object> a=db.queryForMap("SELECT stored_name FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=? AND kind=?",id,b,br,kind);return String.valueOf(id);}
