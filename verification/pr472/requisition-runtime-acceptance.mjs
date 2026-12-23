@@ -74,10 +74,13 @@ try{
  await page.getByRole("button",{name:"Requisitions"}).click();
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});await page.getByRole("button",{name:"New Requisition"}).click();
  await page.getByRole("heading",{name:"New Purchase Requisition"}).waitFor({timeout:15000});
- check(await page.locator(".proc-req-rows .proc-req-row").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
+ check(await page.locator(".proc-req-table tbody.proc-req-rows .proc-req-row").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
  await page.locator(".proc-req-row input[data-medicine-search]").first().fill("Requisition Medicine One");await page.locator(".proc-req-row select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-req-row input[name=requestedQuantity]").first().fill("6");
  await page.getByRole("button",{name:"Add medicine"}).click();await page.locator(".proc-req-row select[name=medicineId]").nth(1).selectOption(String(medicine2));await page.locator(".proc-req-row input[name=requestedQuantity]").nth(1).fill("3");
  await page.locator(".proc-req-row input[data-system-demand]").first().waitFor();check(await page.locator(".proc-req-row input[data-stock]").count()===2&&await page.locator(".proc-req-row input[data-minimum]").count()===2&&await page.locator(".proc-req-row input[data-system-demand]").count()===2&&await page.locator(".proc-req-row input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");
+ check(await page.locator(".proc-req-table thead th").count()===10,"medicine requirements render as one continuous ten-column table");
+ check(await page.locator(".proc-req-row details.proc-batch-details summary").count()===2,"each medicine row exposes expandable batch breakdown");
+ check(await page.locator(".proc-req-row input[data-adjusted-demand]").count()===2,"adjusted forecast is distinct from system demand baseline");
   check(await page.locator("input[name=requiredByDate]").count()===1&&await page.locator("input[name=requisitionNumber]").isDisabled()===false&&await page.locator("input[name=requisitionNumber]").isEditable()===false,"UI displays required-by date and non-editable generated requisition number");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  const registerResponses=[];page.on("response",r=>{if(r.url().includes("/ProcurementRegister/")||r.url().includes("/api/v1/pharmacy/procurement/"))registerResponses.push({status:r.status(),url:r.url()})});
