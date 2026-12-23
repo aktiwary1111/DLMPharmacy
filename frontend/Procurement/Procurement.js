@@ -28,6 +28,7 @@ async function create(){
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
    '<section class="proc-req-header"><div class="proc-req-header-grid">'+
     '<label>Requisition Number<input name="requisitionNumber" value="Generated automatically on save" readonly aria-readonly="true"></label>'+
+    '<label>Business<input name="businessDisplay" readonly aria-readonly="true"></label>'+
     '<label>Branch<input name="branchDisplay" readonly aria-readonly="true"></label>'+
     '<label>Requested By<input name="requestedByDisplay" readonly aria-readonly="true"></label>'+
     '<label>Request Date<input name="requestDateDisplay" readonly aria-readonly="true"></label>'+
@@ -39,6 +40,7 @@ async function create(){
   f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically on save';
   f.elements.requisitionNumber.readOnly=true;
   const access=window.EFFECTIVE_ACCESS||{};
+  f.elements.businessDisplay.value=existing?.business_id?String(existing.business_id):(access.businessName||access.business?.name||access.businessId||'Current business');
   f.elements.branchDisplay.value=existing?.branch_id?String(existing.branch_id):(access.activeBranchName||access.branchName||access.activeBranchId||'Active branch');
   f.elements.requestedByDisplay.value=existing?.requested_by_name||existing?.requested_by||access.username||'Current user';
   f.elements.requestDateDisplay.value=existing?.created_at?new Date(existing.created_at).toLocaleDateString():new Date().toLocaleDateString();
