@@ -89,7 +89,15 @@ try{
   const rowGeometry=await page.locator(".proc-req-line-grid").first().evaluate(el=>({height:el.getBoundingClientRect().height,children:[...el.children].map(x=>({top:x.getBoundingClientRect().top,height:x.getBoundingClientRect().height}))}));
   check(rowGeometry.children.length===11&&rowGeometry.children.every(x=>Math.abs(x.top-rowGeometry.children[0].top)<1),
     "all medicine fields render on one horizontal row without wrapping");
+ await checkVisibleRemoveControls(page);
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
+ await page.getByRole("button",{name:"Back"}).click();
+ await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
+ await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
+ const trackingText=await page.locator(".proc-tracking-content").innerText();
+ check(["Approval Status","Approver","Approval / Rejection / Return Decision","Decision Reason","Submission Timestamp","Approval Timestamp","Revision Number","Created Timestamp","Updated Timestamp","Complete requisition history"].every(label=>trackingText.includes(label)),
+   "approval and tracking preview displays all nine required tracking fields and complete history");
+ await page.screenshot({path:"artifacts/pr472-requisition-approval-tracking.png",fullPage:false});
  const registerResponses=[];page.on("response",r=>{if(r.url().includes("/ProcurementRegister/")||r.url().includes("/api/v1/pharmacy/procurement/"))registerResponses.push({status:r.status(),url:r.url()})});
  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurementRegister"));
  try{await page.getByRole("heading",{name:"Procurement Register",level:1}).waitFor({timeout:15000});}
