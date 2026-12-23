@@ -22,16 +22,16 @@ const select=(label,name,options)=>`<label>${label}<select name="${name}" requir
 async function create(){
  try{
  if(active==='requisitions'){
-  const [meds,suppliers]=await Promise.all([master('medicines'),master('supplier-master/suppliers')]);
+  const [meds,suppliers,me]=await Promise.all([master('medicines'),master('supplier-master/suppliers'),fetch('/api/v1/auth/me',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Could not load active requester and branch');return r.json()})]);
   const editing=window.__dlmEditingRequisition||null;window.__dlmEditingRequisition=null;
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
-   `<label>Requisition Number<input name="requisitionNumber" value="Generated automatically when saved" readonly></label>`+input('Required By Date','requiredByDate','date',true)+input('Business justification','justification','text',true)+input('Notes','notes','text',false)+
+   `<label>Requisition Number<input name="requisitionNumber" value="Generated automatically when saved" readonly></label>`+`<label>Requesting Branch<input value="${esc(me.activeBranch?.branch_name||me.activeBranch?.name||'Active branch '+(me.activeBranchId??''))}" readonly></label><label>Requested By<input value="${esc(me.username||me.email||'Authenticated user')}" readonly></label>`+input('Required By Date','requiredByDate','date',true)+input('Business justification','justification','text',true)+input('Notes','notes','text',false)+
    '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div class="proc-req-table-wrap"><table class="proc-req-table"><thead><tr><th>Medicine / SKU</th><th>Preferred supplier</th><th>Available stock</th><th>Minimum</th><th>60-day demand baseline</th><th>Demand adjustment</th><th>Adjusted forecast</th><th>Suggested reorder</th><th>Requested qty</th><th></th></tr></thead><tbody id="reqLines" class="proc-req-rows"></tbody></table></div><p class="proc-hint">Stock is aggregated across eligible batches. Expand a medicine row to inspect batch-level quantities. Suggested reorder = max(0, adjusted forecast + minimum stock − available stock).</p></section>'+
    (existing?'<section class="proc-req-review"><h3>Requisition review details</h3><div class="proc-req-review-grid"><span>Current status: <strong>'+esc(existing.status)+'</strong></span><span>Requesting branch ID: <strong>'+esc(existing.branch_id??'Not returned by API')+'</strong></span><span>Requested by ID: <strong>'+esc(existing.requested_by??'Not returned by API')+'</strong></span><span>Decision reason: <strong>'+esc(existing.decision_reason??'—')+'</strong></span><span>Approved by ID: <strong>'+esc(existing.approved_by??'—')+'</strong></span><span>Decision time: <strong>'+esc(existing.approved_at??'—')+'</strong></span></div></section>':''),
    editing?'Save Changes':'Save Draft');
   f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically when saved';
-  f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.justification.value=existing?.justification||'';f.elements.notes.value=existing?.notes||'';
+  f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.justification.value=existing?.business_justification||'';f.elements.notes.value=existing?.notes||'';
   const rows=f.querySelector('#reqLines');
   const medicineOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const supplierOptions=suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.supplier_name)+'</option>').join('');
