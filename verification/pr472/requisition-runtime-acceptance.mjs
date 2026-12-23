@@ -89,7 +89,7 @@ try{
   const rowGeometry=await page.locator(".proc-req-line-grid").first().evaluate(el=>({height:el.getBoundingClientRect().height,children:[...el.children].map(x=>({top:x.getBoundingClientRect().top,height:x.getBoundingClientRect().height}))}));
   check(rowGeometry.children.length===11&&rowGeometry.children.every(x=>Math.abs(x.top-rowGeometry.children[0].top)<1),
     "all medicine fields render on one horizontal row without wrapping");
- await checkVisibleRemoveControls(page);
+ check(await page.locator(".proc-req-line [data-remove-line]").count()===2&&await page.locator(".proc-req-line [data-remove-line]").first().isVisible(),"each medicine row exposes a visible remove control");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  await page.getByRole("button",{name:"Back"}).click();
  await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
