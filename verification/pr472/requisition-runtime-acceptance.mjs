@@ -72,11 +72,23 @@ try{
  await page.getByRole("button",{name:"Requisitions"}).click();
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});await page.getByRole("button",{name:"New Requisition"}).click();
  await page.getByRole("heading",{name:"New Purchase Requisition"}).waitFor({timeout:15000});
- check(await page.locator(".proc-grn-lines .proc-grn-line").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
- await page.locator(".proc-grn-line input[data-medicine-search]").first().fill("Requisition Medicine One");await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-grn-line input[name=requestedQuantity]").first().fill("6");
- await page.getByRole("button",{name:"Add medicine"}).click();await page.locator(".proc-grn-line select[name=medicineId]").nth(1).selectOption(String(medicine2));await page.locator(".proc-grn-line input[name=requestedQuantity]").nth(1).fill("3");
- await page.locator(".proc-grn-line input[data-system-demand]").first().waitFor();check(await page.locator(".proc-grn-line input[data-stock]").count()===2&&await page.locator(".proc-grn-line input[data-minimum]").count()===2&&await page.locator(".proc-grn-line input[data-system-demand]").count()===2&&await page.locator(".proc-grn-line input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");
-  check(await page.locator("input[name=requiredByDate]").count()===1&&await page.locator("input[name=requisitionNumber]").isDisabled()===false&&await page.locator("input[name=requisitionNumber]").isEditable()===false,"UI displays required-by date and non-editable generated requisition number");
+ check(await page.locator(".proc-req-lines .proc-req-line").count()===1&&await page.locator("#addReqLine").count()===1,"requisition editor starts with one line and add-line control");
+ await page.locator(".proc-req-line input[data-medicine-search]").first().fill("Requisition Medicine One");await page.locator(".proc-req-line select[name=medicineId]").first().selectOption(String(medicineId));await page.locator(".proc-req-line input[name=requestedQuantity]").first().fill("6");
+ await page.getByRole("button",{name:"Add medicine"}).click();await page.locator(".proc-req-line select[name=medicineId]").nth(1).selectOption(String(medicine2));await page.locator(".proc-req-line input[name=requestedQuantity]").nth(1).fill("3");
+ await page.locator(".proc-req-line input[data-system-demand]").first().waitFor();check(await page.locator(".proc-req-line input[data-stock]").count()===2&&await page.locator(".proc-req-line input[data-minimum]").count()===2&&await page.locator(".proc-req-line input[data-system-demand]").count()===2&&await page.locator(".proc-req-line input[data-reorder]").count()===2,"UI renders stock, minimum, system demand and reorder as separate read-only fields");
+  check(await page.locator(".proc-req-header-grid input").count()===6
+    && await page.locator("input[name=requisitionNumber]").isDisabled()===false
+    && await page.locator("input[name=requisitionNumber]").isEditable()===false,
+    "UI displays all six requisition header fields with a read-only generated number");
+  const headerFields=await page.locator(".proc-req-header-grid label").allTextContents();
+  check(["Requisition Number","Branch","Requested By","Request Date","Required By Date","Justification / Notes"].every(x=>headerFields.some(v=>v.includes(x))),
+    "requisition header contains number, branch, requester, request date, required date and justification");
+  const medicineFieldNames=await page.locator(".proc-req-line").first().locator(".proc-req-line-grid label").allTextContents();
+  check(["Search medicine","Medicine","Preferred supplier (optional)","Requested quantity","Demand adjustment","Forecast demand (optional)","Current Available Stock","Minimum Stock Level","System Expected Demand","Reorder Quantity","Line notes"].every(x=>medicineFieldNames.some(v=>v.includes(x))),
+    "all eleven required medicine-line fields are present");
+  const rowGeometry=await page.locator(".proc-req-line-grid").first().evaluate(el=>({height:el.getBoundingClientRect().height,children:[...el.children].map(x=>({top:x.getBoundingClientRect().top,height:x.getBoundingClientRect().height}))}));
+  check(rowGeometry.children.length===11&&rowGeometry.children.every(x=>Math.abs(x.top-rowGeometry.children[0].top)<1),
+    "all medicine fields render on one horizontal row without wrapping");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  const registerResponses=[];page.on("response",r=>{if(r.url().includes("/ProcurementRegister/")||r.url().includes("/api/v1/pharmacy/procurement/"))registerResponses.push({status:r.status(),url:r.url()})});
  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurementRegister"));
