@@ -52,6 +52,14 @@ public class PharmacyProcurementController {
  public ResponseEntity<Resource> downloadAttachment(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);Map<String,Object> a=db.queryForMap("SELECT * FROM pharmacy_procurement_attachments WHERE id=? AND business_id=? AND branch_id=?",id,b,br);Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Path target=root.resolve(String.valueOf(a.get("stored_name"))).normalize();if(!target.startsWith(root)||!Files.isRegularFile(target))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Attachment not found");Resource resource=new FileSystemResource(target);return ResponseEntity.ok().contentType(MediaType.parseMediaType(String.valueOf(a.get("mime_type")))).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+String.valueOf(a.get("original_name")).replaceAll("[\\\"\\r\\n]","_")+"\"").body(resource);}
 
 
+ @PostMapping("/records") @Transactional public Map<String,Object> createProcurementRecord(HttpServletRequest req){
+  auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
+  String number=db.queryForObject("SELECT 'PROC-'||TO_CHAR(CURRENT_DATE,'YYYY')||'-'||LPAD(nextval('pharmacy_procurement_number_seq')::text,6,'0')",String.class);
+  long id=db.queryForObject("INSERT INTO pharmacy_procurement_records(business_id,branch_id,procurement_number,created_by) VALUES(?,?,?,?) RETURNING id",Long.class,b,br,number,actor);
+  audit(b,br,"PROCUREMENT",id,"CREATED",actor,null,Map.of("procurementNumber",number),null);
+  return db.queryForMap("SELECT id,procurement_number,status,created_at FROM pharmacy_procurement_records WHERE id=? AND business_id=? AND branch_id=?",id,b,br);
+ }
+ @GetMapping("/records") public List<Map<String,Object>> procurementRecords(HttpServletRequest req){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);return db.queryForList("SELECT p.id,p.procurement_number,p.status,p.created_at,r.id AS requisition_id,r.requisition_number FROM pharmacy_procurement_records p LEFT JOIN pharmacy_purchase_requisitions r ON r.procurement_record_id=p.id AND r.business_id=p.business_id AND r.branch_id=p.branch_id WHERE p.business_id=? AND p.branch_id=? ORDER BY p.created_at DESC,p.id DESC",b,br);}
  @GetMapping("/requisitions") public List<Map<String,Object>> requisitions(HttpServletRequest req){
   auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_purchase_requisitions WHERE business_id=? AND branch_id=? ORDER BY created_at DESC",auth.businessId(req),auth.activeBranch(req));
  }
@@ -68,8 +76,8 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/requisitions") @Transactional public Map<String,Object> createRequisition(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
-  UUID actor=auth.userId(req);List<?> requestedLines=(List<?>)body.getOrDefault("lines",List.of());if(requestedLines.isEmpty())bad("A purchase requisition must contain at least one medicine line");String no=db.queryForObject("SELECT 'PR-'||TO_CHAR(CURRENT_DATE,'YYYY')||'-'||LPAD(nextval('pharmacy_purchase_requisition_number_seq')::text,6,'0')",String.class);
-  long id=db.queryForObject("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,required_by_date,notes) VALUES(?,?,?,?,?,?) RETURNING id",Long.class,b,br,no,actor,date(body.get("requiredByDate")),str(body,"notes"));
+  UUID actor=auth.userId(req);Long procurementId=nullableLong(body.get("procurementRecordId"));if(procurementId!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_procurement_records WHERE id=? AND business_id=? AND branch_id=? AND status=? )",procurementId,b,br,"OPEN"))bad("Procurement record is not available in the active branch");List<?> requestedLines=(List<?>)body.getOrDefault("lines",List.of());if(requestedLines.isEmpty())bad("A purchase requisition must contain at least one medicine line");String no=db.queryForObject("SELECT 'PR-'||TO_CHAR(CURRENT_DATE,'YYYY')||'-'||LPAD(nextval('pharmacy_purchase_requisition_number_seq')::text,6,'0')",String.class);
+  long id=db.queryForObject("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,required_by_date,notes,procurement_record_id) VALUES(?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,no,actor,date(body.get("requiredByDate")),str(body,"notes"),procurementId);
   saveRequisitionLines(id,b,br,requestedLines);audit(b,br,"REQUISITION",id,"CREATED",actor,null,body,null);return requisition(id,b,br);
  }
  @PutMapping("/requisitions/{id}") @Transactional public Map<String,Object> updateRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
