@@ -92,7 +92,7 @@ public class PharmacyProcurementController {
   List<?> lines=(List<?>)body.getOrDefault("lines",List.of());if(lines.isEmpty())bad("A purchase requisition must contain at least one medicine line");
   db.update("UPDATE pharmacy_purchase_requisitions SET required_by_date=?,notes=?,revision_number=revision_number+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=?",date(body.get("requiredByDate")),str(body,"notes"),id,b,br);
   db.update("DELETE FROM pharmacy_purchase_requisition_lines WHERE requisition_id=?",id);saveRequisitionLines(id,b,br,lines);
-  audit(b,br,"REQUISITION",id,"AMENDED",auth.userId(req),before,body,null);return requisition(id,b,br);
+  audit(b,br,"REQUISITION",id,"AMENDED",auth.userId(req),before,requisition(id,b,br),str(body,"notes"));return requisition(id,b,br);
  }
  @PostMapping("/requisitions/{id}/submit") @Transactional public Map<String,Object> submitRequisition(HttpServletRequest req,@PathVariable long id){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
