@@ -27,7 +27,7 @@ async function create(){
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
    `<label>Requisition Number<input name="requisitionNumber" value="Generated automatically when saved" readonly></label>`+input('Required By Date','requiredByDate','date',true)+input('Notes','notes','text',false)+
-   '<section class="proc-grn-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div id="reqLines"></div></section>',
+   '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine requirements</h3><button type="button" class="btn secondary" id="addReqLine">Add medicine</button></div><div class="proc-req-rows" id="reqLines"></div></section>',
    editing?'Save Changes':'Save Draft');
   f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically when saved';
   f.elements.requisitionNumber.readOnly=true;f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
