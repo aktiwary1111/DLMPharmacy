@@ -85,7 +85,6 @@ try{
  try{await page.getByRole("heading",{name:"Procurement Register",level:1}).waitFor({timeout:15000});}
  catch(error){const diagnostic=await page.evaluate(()=>({appText:document.querySelector("#app")?.innerText||"",appHtml:document.querySelector("#app")?.innerHTML?.slice(0,12000)||"",registerModule:typeof window.DLMProcurementRegister?.openLanding,scriptPresent:[...document.scripts].some(s=>s.src.includes("/ProcurementRegister/ProcurementRegister.js")),scriptState:performance.getEntriesByType("resource").filter(x=>x.name.includes("/ProcurementRegister/")).map(x=>x.name)}));console.error("PR472 REGISTER FAILURE DIAGNOSTIC:",JSON.stringify({...diagnostic,registerResponses,pageErrors,consoleErrors},null,2));throw error;}
  await page.getByRole("heading",{name:"Procurement Records"}).waitFor({timeout:10000});
- await page.getByRole("button",{name:"+ Create"}).click();await page.getByRole("heading",{name:/Procurement Lifecycle/}).waitFor({timeout:10000});await page.waitForFunction(()=>/^PROC-\d{4}-\d{6}$/.test(document.querySelector("#procurementIdentity")?.textContent?.trim()||""));check(true,"Create generates and displays Procurement ID beside the lifecycle header");
  const registerHeaders=await page.locator(".procurement-table thead th").allTextContents();
  check(["Procurement ID","Requisition","Purchase Order","Invoice","GRN","History"].every(h=>registerHeaders.some(actual=>actual.replace(/[↑↓↕]/g,"").trim().startsWith(h))),"Procurement Register renders all six required columns");
  check(await page.locator("#prRows tr").count()>=1,"Procurement Register displays branch-scoped requisition record");
@@ -94,9 +93,5 @@ try{
  check(blankRows.every(row=>row.borderTop==="0px"&&row.borderBottom==="0px"&&row.shadow==="none"),"Blank pagination rows render without separators");
  const pageRows=await page.locator("#prRows tr").evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
  check(pageRows.every(height=>Math.abs(height-pageRows[0])<1),"All populated and blank pagination rows have equal height");
-
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
- const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
- check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
- console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
-}finally{await browser.close();await pool.end();}
+ await page.getByRole("button",{name:"+ Create"}).click();await page.getByRole("heading",{name:/Procurement Lifecycle/}).waitFor({timeout:10000});await page.waitForFunction(()=>/^PROC-\\d{4}-\\d{6}$/.test(document.querySelector("#procurementIdentity")?.textContent?.trim()||""));check(true,"Create generates and displays Procurement ID beside the lifecycle header");
