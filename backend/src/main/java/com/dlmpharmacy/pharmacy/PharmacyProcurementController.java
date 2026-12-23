@@ -78,7 +78,7 @@ public class PharmacyProcurementController {
  @PostMapping("/requisitions") @Transactional public Map<String,Object> createRequisition(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   UUID actor=auth.userId(req);Long procurementId=nullableLong(body.get("procurementRecordId"));if(procurementId!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_procurement_records WHERE id=? AND business_id=? AND branch_id=? AND status=? )",procurementId,b,br,"OPEN"))bad("Procurement record is not available in the active branch");List<?> requestedLines=(List<?>)body.getOrDefault("lines",List.of());if(requestedLines.isEmpty())bad("A purchase requisition must contain at least one medicine line");String no=db.queryForObject("SELECT 'PR-'||TO_CHAR(CURRENT_DATE,'YYYY')||'-'||LPAD(nextval('pharmacy_purchase_requisition_number_seq')::text,6,'0')",String.class);
-  long id=db.queryForObject("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,required_by_date,notes,procurement_record_id) VALUES(?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,no,actor,date(body.get("requiredByDate")),str(body,"notes"),procurementId);
+  long id=db.queryForObject("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,required_by_date,business_justification,notes,procurement_record_id) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,no,actor,date(body.get("requiredByDate")),required(body,"justification"),str(body,"notes"),procurementId);
   saveRequisitionLines(id,b,br,requestedLines);audit(b,br,"REQUISITION",id,"CREATED",actor,null,body,null);return requisition(id,b,br);
  }
  @PutMapping("/requisitions/{id}") @Transactional public Map<String,Object> updateRequisition(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
@@ -86,7 +86,7 @@ public class PharmacyProcurementController {
   Map<String,Object> before=requisition(id,b,br);String status=String.valueOf(before.get("status"));
   if(!"DRAFT".equals(status)&&!"RETURNED".equals(status))conflict("Only draft or returned requisitions can be edited");
   List<?> lines=(List<?>)body.getOrDefault("lines",List.of());if(lines.isEmpty())bad("A purchase requisition must contain at least one medicine line");
-  db.update("UPDATE pharmacy_purchase_requisitions SET required_by_date=?,notes=?,revision_number=revision_number+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=?",date(body.get("requiredByDate")),str(body,"notes"),id,b,br);
+  db.update("UPDATE pharmacy_purchase_requisitions SET required_by_date=?,business_justification=?,notes=?,revision_number=revision_number+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=?",date(body.get("requiredByDate")),required(body,"justification"),str(body,"notes"),id,b,br);
   db.update("DELETE FROM pharmacy_purchase_requisition_lines WHERE requisition_id=?",id);saveRequisitionLines(id,b,br,lines);
   audit(b,br,"REQUISITION",id,"AMENDED",auth.userId(req),before,body,null);return requisition(id,b,br);
  }
