@@ -314,6 +314,7 @@ try{
   const analytics=await analyticsResponse.json();
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
+  check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-55.6)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
 
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
