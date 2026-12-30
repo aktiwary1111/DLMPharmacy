@@ -12,7 +12,83 @@ function action(label,id,kind){return `<button class="btn secondary proc-action"
 async function load(){const host=document.getElementById('procContent');if(!host)return;try{
  if(active==='requisitions'){cache.requisitions=await req('/requisitions');host.innerHTML=`<div class="proc-toolbar"><h2>Purchase Requisitions</h2><button class="btn" id="procCreate">New Requisition</button></div>`+table(['Number','Status','Requested By','Request Date','Required By','Approver','Decision / Reason','Approved At','Revision','Justification',''],cache.requisitions.map(x=>`<tr><td>${esc(x.requisition_number)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${esc(x.requested_by_name||x.requested_by||'—')}</td><td>${esc(x.created_at||x.requested_at||'—')}</td><td>${esc(x.required_by_date||'—')}</td><td>${esc(x.approved_by_name||x.approved_by||'—')}</td><td>${esc(x.decision_reason||'—')}</td><td>${esc(x.approved_at||'—')}</td><td>${esc(x.revision_number||1)}</td><td>${esc(x.notes||'—')}</td><td>${x.status==='DRAFT'||x.status==='RETURNED'?action('Edit',x.id,'edit-requisition'):''} ${x.status==='DRAFT'||x.status==='RETURNED'?action('Submit',x.id,'submit-requisition'):''} ${x.status==='SUBMITTED'?action('Approve',x.id,'approve-requisition')+' '+action('Reject',x.id,'reject-requisition')+' '+action('Return',x.id,'return-requisition'):''} ${action('History',x.id,'requisition-history')}</td></tr>`).join(''));}
  if(active==='orders'){cache.orders=await req('/orders');host.innerHTML=`<div class="proc-toolbar"><h2>Purchase Orders</h2><button class="btn" id="procCreate">New Purchase Order</button></div>`+table(['Order No.','Supplier','Order Date','Expected Delivery','Status','Expected Total',''],cache.orders.map(x=>`<tr><td>${esc(x.order_number)}</td><td>${esc(x.supplier_name)}</td><td>${esc(x.order_date)}</td><td>${esc(x.expected_delivery_date||'—')}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>₹${esc(x.expected_total)}</td><td>${x.status==='PENDING_APPROVAL'?action('Approve',x.id,'approve-order')+' '+action('Reject',x.id,'reject-order'):''} ${x.status==='DRAFT'?action('Edit',x.id,'amend-order')+' '+action('Submit',x.id,'submit-order'):''} ${['DRAFT','PENDING_APPROVAL','APPROVED'].includes(x.status)?action('Cancel',x.id,'cancel-order'):''}</td></tr>`).join(''));}
- if(active==='grns'){cache.orders=await req('/orders');cache.grns=await req('/grns');host.innerHTML=`<div class="proc-toolbar"><h2>Goods Receipt Notes</h2><button class="btn" id="procCreate">Receive Purchase Order</button></div><p class="proc-hint">Only approved orders with outstanding quantities can be received. Inventory is updated only after GRN approval and posting.</p>`+table(['GRN','Order No.','Supplier','Status','Received'],cache.grns.map(x=>`<tr><td>${esc(x.grn_number)}</td><td>${esc(x.order_number)}</td><td>${esc(x.supplier_name)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${x.status==='PENDING_INSPECTION'?action('Inspect',x.id,'inspect-grn')+' '+action('Approve & Post',x.id,'approve-grn'):esc(x.posted_at||'—')}</td></tr>`).join(''));}
+ if(active==='grns'){
+  const [suppliers,meds]=await Promise.all([master('supplier-master/suppliers'),master('medicines')]);
+  const orders=(cache.orders||[]).filter(o=>['APPROVED','PARTIALLY_RECEIVED'].includes(o.status));
+  const medOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
+  const f=form('Receive Purchase Order',
+   select('Receipt Source','receiptSource',[{value:'ORDER',label:'Against Purchase Order'},{value:'DIRECT',label:'Direct Supplier Receipt'}])+
+   select('Supplier','supplierId',suppliers.map(s=>({value:s.id,label:s.supplier_name})))+
+   select('Approved Order','orderId',orders.map(o=>({value:o.id,label:o.order_number+' · '+o.supplier_name})))+
+   '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine lines</h3><button type="button" class="btn secondary" id="addGrnLine">Add another medicine</button></div><div id="grnLines"></div></section>'+
+   select('Cold-chain Status','coldChainStatus',['NOT_APPLICABLE','MAINTAINED','BREACHED','PENDING_VERIFICATION'].map(x=>({value:x,label:x.replaceAll('_',' ')})))+
+   input('Supplier Document Name','supplierDocumentName','text',false)+
+   '<label>Supplier Document (PDF/JPG/PNG)<input name="supplierDocumentFile" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>'+
+   input('Receipt / Inspection Notes','inspectionNotes','text',false),'Save for Inspection');
+  const host=f.querySelector('#grnLines');
+  const addLine=()=>{
+   const row=document.createElement('section');row.className='proc-req-line proc-grn-line';
+   row.innerHTML='<div class="proc-grn-lines-head"><h4>Medicine line '+(host.children.length+1)+'</h4><button type="button" class="btn secondary" data-remove-grn-line>Remove</button></div>'+
+    '<label>Order Line<select name="orderLineId"><option value="">Select order line</option></select></label>'+
+    '<label>Medicine<select name="medicineId"><option value="">Select medicine</option>'+medOptions+'</select></label>'+
+    '<label>Purchase Rate<input name="purchaseRate" type="number" min="0.0001" step="0.0001"></label>'+
+    '<label>Received Quantity<input name="receivedQuantity" type="number" min="0.001" step="0.001" required></label>'+
+    '<label>Barcode<input name="barcode"></label><label>Batch Number<input name="batchNumber" required></label>'+
+    '<label>Manufacturing Date<input name="manufacturingDate" type="date"></label>'+
+    '<label>Expiry Date<input name="expiryDate" type="date" required></label>'+
+    '<label>MRP<input name="mrp" type="number" min="0.01" step="0.01" required></label>'+
+    '<label>Rejected Quantity<input name="rejectedQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Damaged Quantity<input name="damagedQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Short Quantity<input name="shortQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Excess Quantity<input name="excessQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Wrong Medicine<select name="wrongMedicine"><option value="false">No</option><option value="true">Yes</option></select></label>'+
+    '<label>Free Quantity<input name="freeQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Inspection Notes<input name="inspectionNotes"></label>';
+   row.querySelector('[data-remove-grn-line]').onclick=()=>{if(host.children.length>1)row.remove();else toast('A GRN must contain at least one medicine line',true);};
+   host.appendChild(row);
+  };
+  const sync=()=>{
+   const direct=f.elements.receiptSource.value==='DIRECT';
+   f.elements.orderId.disabled=direct;f.elements.orderId.required=!direct;
+   host.querySelectorAll('.proc-grn-line').forEach(row=>{
+    row.querySelector('[name=orderLineId]').disabled=direct;
+    row.querySelector('[name=orderLineId]').required=!direct;
+    row.querySelector('[name=medicineId]').disabled=!direct;
+    row.querySelector('[name=medicineId]').required=direct;
+    row.querySelector('[name=purchaseRate]').disabled=!direct;
+    row.querySelector('[name=purchaseRate]').required=direct;
+   });
+  };
+  f.elements.receiptSource.addEventListener('change',sync);
+  f.elements.orderId.addEventListener('change',async()=>{
+   try{const o=await req('/orders/'+f.elements.orderId.value);f.elements.supplierId.value=o.supplier_id;
+    host.querySelectorAll('[name=orderLineId]').forEach(sel=>{sel.innerHTML='<option value="">Select order line</option>'+o.lines.map(l=>'<option value="'+l.id+'">Medicine '+l.medicine_id+' · Outstanding '+l.outstanding_quantity+'</option>').join('');});
+   }catch(err){toast(err.message,true);}
+  });
+  f.querySelector('#addGrnLine').onclick=()=>{addLine();sync();};
+  addLine();sync();
+  f.onsubmit=async e=>{
+   e.preventDefault();
+   const direct=f.elements.receiptSource.value==='DIRECT';
+   const file=f.elements.supplierDocumentFile.files[0];
+   const supplierDocumentAttachmentId=file?await uploadAttachment(file,'SUPPLIER_DOCUMENT'):null;
+   const lines=[...host.querySelectorAll('.proc-grn-line')].map(row=>({
+    orderLineId:direct?null:row.querySelector('[name=orderLineId]').value,
+    medicineId:direct?row.querySelector('[name=medicineId]').value:null,
+    purchaseRate:direct?row.querySelector('[name=purchaseRate]').value:null,
+    receivedQuantity:row.querySelector('[name=receivedQuantity]').value,
+    barcode:row.querySelector('[name=barcode]').value,batchNumber:row.querySelector('[name=batchNumber]').value,
+    manufacturingDate:row.querySelector('[name=manufacturingDate]').value,expiryDate:row.querySelector('[name=expiryDate]').value,
+    mrp:row.querySelector('[name=mrp]').value,rejectedQuantity:row.querySelector('[name=rejectedQuantity]').value,
+    damagedQuantity:row.querySelector('[name=damagedQuantity]').value,shortQuantity:row.querySelector('[name=shortQuantity]').value,
+    excessQuantity:row.querySelector('[name=excessQuantity]').value,wrongMedicine:row.querySelector('[name=wrongMedicine]').value==='true',
+    freeQuantity:row.querySelector('[name=freeQuantity]').value,inspectionNotes:row.querySelector('[name=inspectionNotes]').value
+   }));
+   if(!lines.length||lines.some(l=>!l.receivedQuantity||!l.batchNumber||!l.expiryDate||!l.mrp||(direct&&(!l.medicineId||!l.purchaseRate))||(!direct&&!l.orderLineId))){toast('Complete the required fields for every medicine line',true);return;}
+   await req('/grns',{method:'POST',body:JSON.stringify({receiptSource:direct?'DIRECT':'ORDER',supplierId:f.elements.supplierId.value,orderId:direct?null:f.elements.orderId.value,coldChainStatus:f.elements.coldChainStatus.value,supplierDocumentName:f.elements.supplierDocumentName.value,supplierDocumentAttachmentId,inspectionNotes:f.elements.inspectionNotes.value,lines})});
+   toast('GRN saved for inspection');load();
+  };
+ }
  if(active==='schemes'){cache.schemes=await req('/schemes');host.innerHTML=`<div class="proc-toolbar"><h2>Bulk Purchase & Schemes</h2><button class="btn" id="procCreate">Add Scheme</button></div>`+table(['Scheme','Code','Type','Supplier','Buy Qty','Free Qty','Discount','Validity','Source'],cache.schemes.map(x=>`<tr><td>${esc(x.scheme_name)}</td><td>${esc(x.scheme_code)}</td><td>${esc(x.scheme_type)}</td><td>${esc(x.supplier_id)}</td><td>${esc(x.buy_quantity)}</td><td>${esc(x.free_quantity)}</td><td>${esc(x.discount_value)}</td><td>${esc(x.valid_from)} – ${esc(x.valid_to||'—')}</td><td>${esc(x.promotion_source)}</td></tr>`).join(''));}
  if(active==='payments'){const [suppliers,payments]=await Promise.all([master('supplier-master/suppliers'),req('/payments')]);cache.suppliers=suppliers;host.innerHTML=`<div class="proc-toolbar"><h2>Supplier Payments</h2><button class="btn" id="procCreate">Create Payment Voucher</button></div><p class="proc-hint">Payments remain pending until approved. Unallocated amounts are retained as supplier advances. Posted vouchers can be reversed with a recorded reason.</p>`+table(['Supplier','Voucher','Date','Mode','Amount','Status','Actions'],payments.map(x=>`<tr><td>${esc(x.supplier_name)}</td><td>${esc(x.voucher_number)}</td><td>${esc(x.payment_date)}</td><td>${esc(x.payment_mode)}</td><td>₹${esc(x.amount)}</td><td><span class="proc-status">${esc(x.status)}</span></td><td>${x.status==='PENDING_APPROVAL'?action('Approve & Post',x.id,'approve-payment'):x.status==='POSTED'?action('Reverse',x.id,'reverse-payment'):''}</td></tr>`).join(''));}
  }catch(e){host.innerHTML=`<p class="proc-error">${esc(e.message)}</p>`;}}
