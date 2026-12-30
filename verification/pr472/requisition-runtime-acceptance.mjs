@@ -363,7 +363,15 @@ try{
   const outstandingAfterReversal=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
   check(Math.abs(Number(outstandingAfterReversal.branchOutstanding)-97.37)<0.001,"payment reversal restores invoice outstanding without deleting the original allocation history");
   const paymentLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type IN ('PAYMENT_VOUCHER','PAYMENT_REVERSAL') AND reference_id=$2",[supplierId,paymentId]);
-  check(paymentLedger.rows[0].n===2,"payment and its reversal remain as two traceable supplier-ledger entries");
+
+  const concurrentPaymentRequests=await Promise.all([
+    post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-RACE-A",supplierId,paymentMode:"NEFT",amount:60,referenceNumber:"PR472-RACE-A",allocations:[{invoiceId,amount:60}]}),
+    post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-RACE-B",supplierId,paymentMode:"NEFT",amount:50,referenceNumber:"PR472-RACE-B",allocations:[{invoiceId,amount:50}]})
+  ]);
+  const concurrentBodies=await Promise.all(concurrentPaymentRequests.map(async response=>({status:response.status(),body:await response.text()})));
+  check(concurrentBodies.filter(x=>x.status===200).length===1&&concurrentBodies.filter(x=>x.status===400&&x.body.includes("outstanding balance")).length===1,"concurrent payment voucher creation serializes invoice allocations and prevents aggregate over-allocation");
+  const acceptedRace=concurrentBodies.find(x=>x.status===200);
+  if(acceptedRace){const raceVoucher=JSON.parse(acceptedRace.body);const raceReject=await post("/api/v1/pharmacy/procurement/payments/"+raceVoucher.id+"/approve-and-post",{approve:false,reason:"Concurrent allocation test cleanup"});assert.equal(raceReject.status(),200,"concurrent allocation fixture voucher is rejected after its race assertion");}  check(paymentLedger.rows[0].n===2,"payment and its reversal remain as two traceable supplier-ledger entries");
 
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
