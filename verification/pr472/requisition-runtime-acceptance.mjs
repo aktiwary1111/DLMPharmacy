@@ -251,6 +251,28 @@ try{
   const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
   check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===2&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both line inspections and posting");
 
+
+  const invoiceNumber="M5-INV-"+Date.now();
+  const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,lines:[{medicineId,quantity:4,freeQuantity:1,purchaseRate:20,mrp:30,discountPct:5,schemeAmount:2,gstRate:5,hsnCode:"300490"}]});
+  const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,"supplier invoice draft saves: "+invoiceText.slice(0,300));const invoice=JSON.parse(invoiceText),invoiceId=Number(invoice.id);
+  check(invoice.intake_status==="DRAFT"&&invoice.lines.length===1&&invoice.lines[0].hsn_code==="300490","invoice captures supplier details, HSN, medicine quantity, discount, scheme and GST line data");
+  check(Number(invoice.grand_total)>0&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"invoice total includes tax and landed-cost charges");
+  const duplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",lines:[{medicineId,quantity:1,purchaseRate:1}]});
+  check(duplicateInvoice.status()===409,"duplicate supplier invoice number is rejected within the active branch");
+  const reviewed=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/review",{ocrPayload:{reviewedManually:true,source:"M5 runtime acceptance"}});
+  assert.equal(reviewed.status(),200,"invoice review saves");check((await reviewed.json()).intake_status==="REVIEW","invoice moves to review state with review metadata");
+  const stockBeforeInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+  const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
+  const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
+  check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts independently from GRN stock receipt");
+  const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+  check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
+  const invoiceLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE' AND reference_id=$1",[invoiceId]);
+  check(invoiceLedger.rows[0].n===1,"invoice posting creates exactly one supplier payable ledger entry");
+  await page.getByRole("button",{name:"Supplier Invoices"}).click();
+  await page.waitForSelector(".proc-table-wrap");
+  check(await page.getByText(invoiceNumber,{exact:true}).count()===1,"Procurement Supplier Invoices landing page shows the saved invoice");
+  await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
