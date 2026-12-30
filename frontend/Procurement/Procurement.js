@@ -22,7 +22,7 @@ const select=(label,name,options)=>`<label>${label}<select name="${name}" requir
 async function create(){
  try{
  if(active==='requisitions'){
-  const [meds,suppliers]=await Promise.all([master('medicines'),master('supplier-master/suppliers')]);
+  const [meds,suppliers,context,identity]=await Promise.all([master('medicines'),master('supplier-master/suppliers'),fetch('/api/v1/context/snapshot',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated operating context');return r.json()}),fetch('/api/v1/auth/me',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated user');return r.json()})]);
   const editing=window.__dlmEditingRequisition||null;window.__dlmEditingRequisition=null;
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',
@@ -40,9 +40,9 @@ async function create(){
   f.elements.requisitionNumber.value=existing?.requisition_number||'Generated automatically on save';
   f.elements.requisitionNumber.readOnly=true;
   const access=window.EFFECTIVE_ACCESS||{};
-  f.elements.businessDisplay.value=existing?.business_name||access.businessName||access.business?.name||'—';
-  f.elements.branchDisplay.value=existing?.branch_name||access.activeBranchName||access.activeBranch?.name||access.branchName||'—';
-  f.elements.requestedByDisplay.value=existing?.requested_by_name||access.username||'Current user';
+  f.elements.businessDisplay.value=existing?.business_name||context.business?.name||context.business?.legal_name||access.businessName||'—';
+  f.elements.branchDisplay.value=existing?.branch_name||context.activeBranch?.name||access.activeBranchName||access.activeBranch?.name||access.branchName||'—';
+  f.elements.requestedByDisplay.value=existing?.requested_by_name||identity.username||access.username||'Current user';
   f.elements.requestDateDisplay.value=existing?.created_at?new Date(existing.created_at).toLocaleDateString():new Date().toLocaleDateString();
   f.elements.requiredByDate.value=existing?.required_by_date||'';f.elements.notes.value=existing?.notes||'';
   const rows=f.querySelector('#reqLines');
