@@ -305,6 +305,8 @@ try{
    const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
    check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
+   const postedCancel=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/cancel",{reason:"Attempted cancellation after posting"});
+   check(postedCancel.status()===409&&(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId)).json()).intake_status==="POSTED","F-230 posted invoice cancellation is rejected until stock and finance reversal workflow is available; posted payable remains unchanged");
   const landedCostResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/landed-cost");
   assert.equal(landedCostResponse.status(),200,"posted invoice exposes persisted landed-cost allocation");
   const landedCost=await landedCostResponse.json();
