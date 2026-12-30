@@ -172,3 +172,20 @@ Invoice posting now acquires `SELECT id FROM pharmacy_suppliers WHERE id=? FOR U
 ### Additional scheme-master integrity correction
 
 The scheme master already supports optional medicine-specific scope in its schema and API. The UI did not expose that field, and the API's active-medicine check did not constrain the medicine to the current business. The scheme form now exposes an optional medicine selector (blank means supplier-wide), and the API validates a selected medicine against the current business as well as its active status. Runtime acceptance creates and reloads a medicine-specific manufacturer percentage scheme. This closes the scheme-master scoping defect only; automatic scheme eligibility/application, benefit accounting and landed-cost allocation remain open and are not claimed complete.
+
+## Revalidation addendum — 2026-12-31 — Fixed supplier discount line basis
+
+### Locked calculation rule
+A FIXED_DISCOUNT supplier scheme applies its configured discount_value **once per eligible medicine purchase line**, independent of the ordered unit quantity. For example, a ₹2 fixed discount on a line ordering 10 units reduces that line by ₹2, not ₹20. The scheme amount remains a monetary line discount and is not multiplied by ordered quantity.
+
+### Implementation
+- Purchase-order creation and draft amendment resolve an eligible, active, date-valid fixed scheme by business, supplier, scheme code and optional medicine scope.
+- When an eligible FIXED_DISCOUNT code is supplied, the backend takes the scheme's configured discount_value as the line's scheme amount. A non-zero client-entered amount must match the configured amount; the client cannot multiply or override the fixed discount.
+- Purchase-invoice intake applies the same line-level fixed amount rule when a fixed scheme code is supplied.
+- Existing manually entered scheme amounts and scheme codes that do not resolve to an eligible fixed scheme retain their prior behavior for backward compatibility. This is transitional compatibility, not evidence of automatic application for all scheme types.
+- Runtime acceptance adds a 10-unit purchase-order line with a ₹2 fixed scheme and asserts that the persisted scheme amount is ₹2, then cancels the fixture order.
+
+### Scope and verification
+This change addresses the fixed-discount basis in F-233. It does **not** complete automatic application of percentage, Buy-X-Get-Y, free-quantity or bonus-stock schemes, scheme stacking, landed-cost allocation, effective unit cost, purchase margin, or scheme profitability. Those remain open for separate implementation and acceptance.
+
+**CI status at this addendum:** runtime workflow has been triggered for the implementation and acceptance-test commits; results are pending. Do not mark F-233 accepted until the PR472 PostgreSQL/browser runtime workflow passes.
