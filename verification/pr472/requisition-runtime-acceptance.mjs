@@ -323,7 +323,34 @@ try{
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
   const invoiceLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE' AND reference_id=$1",[invoiceId]);
+
   check(invoiceLedger.rows[0].n===1,"invoice posting creates exactly one supplier payable ledger entry");
+  const paymentNumber="PAY-PR472-"+Date.now();
+  const paymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber,supplierId,paymentDate:"2026-12-31",paymentMode:"CHEQUE",amount:60,referenceNumber:"PR472-CHQ-001",chequeNumber:"CHQ-PR472-001",notes:"Partial supplier settlement acceptance",allocations:[{invoiceId,amount:60}]});
+  const paymentText=await paymentResponse.text();assert.equal(paymentResponse.status(),200,"partial supplier payment voucher is created: "+paymentText.slice(0,300));const payment=JSON.parse(paymentText),paymentId=Number(payment.id);
+  check(payment.status==="PENDING_APPROVAL"&&payment.payment_mode==="CHEQUE"&&payment.cheque_number==="CHQ-PR472-001","F-245/F-246 payment voucher persists cheque mode and cheque reference pending approval");
+  const paymentPosted=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/approve-and-post",{approve:true});
+  const paymentPostedText=await paymentPosted.text();assert.equal(paymentPosted.status(),200,"partial supplier payment is approved and posted: "+paymentPostedText.slice(0,300));
+  check(JSON.parse(paymentPostedText).status==="POSTED","F-247/F-248 approved supplier payment posts to the supplier subledger");
+  const outstandingAfterPayment=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
+  assert.equal(outstandingAfterPayment.status(),200,"supplier outstanding and ageing endpoint responds");
+  const outstandingData=await outstandingAfterPayment.json();
+  check(Math.abs(Number(outstandingData.branchOutstanding)-37.37)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-37.37)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
+  const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
+  const excessPaymentText=await excessPayment.text();assert.equal(excessPayment.status(),200,"second payment voucher can be prepared pending approval: "+excessPaymentText.slice(0,300));const excessPaymentId=Number(JSON.parse(excessPaymentText).id);
+  const excessApproval=await post("/api/v1/pharmacy/procurement/payments/"+excessPaymentId+"/approve-and-post",{approve:true});
+  check(excessApproval.status()===400,"F-250 payment approval blocks cumulative allocations exceeding invoice payable");
+  const excessCancel=await post("/api/v1/pharmacy/procurement/payments/"+excessPaymentId+"/approve-and-post",{approve:false,reason:"Over-allocation acceptance fixture cleanup"});
+  assert.equal(excessCancel.status(),200,"rejected over-allocation voucher is closed with a mandatory reason");
+  check((await excessCancel.json()).status==="CANCELLED","rejected payment voucher retains a cancelled status");
+  const paymentReversal=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/reverse",{reason:"PR472 payment reversal acceptance"});
+  const paymentReversalText=await paymentReversal.text();assert.equal(paymentReversal.status(),200,"posted supplier payment reverses with a mandatory reason: "+paymentReversalText.slice(0,300));
+  check(JSON.parse(paymentReversalText).status==="REVERSED","F-251/F-252 supplier payment reversal is persisted");
+  const outstandingAfterReversal=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
+  check(Math.abs(Number(outstandingAfterReversal.branchOutstanding)-97.37)<0.001,"payment reversal restores invoice outstanding without deleting the original allocation history");
+  const paymentLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type IN ('PAYMENT_VOUCHER','PAYMENT_REVERSAL') AND reference_id=$2",[supplierId,paymentId]);
+  check(paymentLedger.rows[0].n===2,"payment and its reversal remain as two traceable supplier-ledger entries");
+
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
   await page.waitForSelector(".proc-table-wrap");
