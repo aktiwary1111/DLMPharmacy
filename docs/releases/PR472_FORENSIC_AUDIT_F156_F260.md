@@ -277,3 +277,19 @@ Consequently:
 - F-221: HSN extraction is not implemented by the inspected parser.
 
 **Status:** F-213–F-221 remain partial/unaccepted as an end-to-end workflow. Do not mark OCR feature IDs complete based solely on the presence of the Python runner. Next implementation should connect OCR upload to the existing invoice form, show raw text/confidence and editable candidate values, require explicit medicine-master selection, and preserve the original uploaded document. Add isolated runtime/browser coverage for successful extraction, engine-unavailable fallback, correction and draft persistence. No live database changes were made.
+
+
+## Follow-up implementation — 2026-12-31 — Invoice OCR UI integration
+
+The OCR gap identified above has now been addressed in source:
+
+- The existing Supplier Invoice form has an explicit **Extract Invoice Fields (OCR)** action. It uploads through the local OCR endpoint and stores the source file as a branch-scoped `SUPPLIER_DOCUMENT` attachment in the same attachment store used by invoice intake.
+- The OCR endpoint now requires the authenticated `PURCHASE_INVOICES/CREATE` operation and uses the authenticated business and active branch when recording the attachment. It no longer writes an untracked second copy to a separate invoice folder.
+- Detected invoice number, date, supplier GSTIN and declared total are copied into editable form fields. The operator must review/correct them.
+- Medicine-row candidates show raw OCR text and confidence. A candidate cannot be added until the operator explicitly selects a Medicine Master record. Batch, expiry, quantity, free quantity, rate, MRP, discount and GST candidates remain editable before being added to the invoice lines.
+- If the OCR runner is missing or cannot start, the uploaded document remains stored and the UI reports the engine-unavailable condition so the operator can continue manual entry. OCR failure does not post an invoice or change stock.
+- The existing Supplier Invoice page and its page-owned JavaScript remain in use; the packaged static asset was synchronized.
+
+A browser acceptance case now mocks the local OCR response and checks header population, candidate visibility, explicit medicine selection, editable quantity transfer and removal of the unused blank line when the first OCR candidate is applied.
+
+**Still open:** the current OCR parser does not extract supplier scheme codes or HSN codes. GST and other row values remain heuristic OCR candidates and require human verification. This is not a claim that F-213–F-221 are all accepted. Backend/Browser CI for this integration is running; acceptance remains pending until the current PR472 runtime workflow passes.
