@@ -426,6 +426,12 @@ try {
   const postedPartial = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   const postedPartialBody = await postedPartial.text();
   assert.equal(postedPartial.status(), 200, "inspected partial GRN must post: " + postedPartialBody.slice(0, 500));
+  const linkedInvoiceResponse = await procurementPost(
+    "/api/v1/pharmacy/procurement/invoices/" + unpostedGrnInvoice.id + "/link-grn",
+    { grnId: Number(partialGrn.id) });
+  const linkedInvoiceBody = await linkedInvoiceResponse.text();
+  assert.equal(linkedInvoiceResponse.status(), 200,
+    "posted GRN must be linked and allocated to its invoice: " + linkedInvoiceBody.slice(0, 500));
   const releasedInvoice = await procurementPost(
     "/api/v1/pharmacy/purchases/" + unpostedGrnInvoice.id + "/post", {});
   const releasedInvoiceBody = await releasedInvoice.text();
