@@ -332,6 +332,7 @@ try {
     console.error("GRN NAVIGATION DIAGNOSTIC:", JSON.stringify(diagnostic));
     throw error;
   }
+  await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ state: "visible", timeout: 15000 });
   check(await page.getByRole("heading", { name: "Goods Receipt Notes" }).count() === 1,
     "invoice-first workflow opens the existing Goods Receipt module without losing the saved invoice draft");
 
