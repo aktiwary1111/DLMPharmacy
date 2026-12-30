@@ -210,6 +210,8 @@ public class PharmacyProcurementController {
   if(body.containsKey("lines")){List<?> items=(List<?>)body.get("lines");if(items==null||items.isEmpty())bad("An amended purchase order must contain at least one medicine line");
    if(exists("SELECT EXISTS(SELECT 1 FROM pharmacy_goods_receipts WHERE order_id=? AND status='POSTED')",id))conflict("Purchase order lines cannot be amended after goods receipt posting");
    Long rid=nullableLong(before.get("requisition_id"));if(rid!=null)db.queryForObject("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? FOR UPDATE",Long.class,rid);
+   // Draft amendment replaces the complete line set; superseded quantities must not remain.
+   db.update("DELETE FROM pharmacy_purchase_order_lines WHERE order_id=?",id);
    java.util.Set<Long> medicines=new java.util.HashSet<>();
    for(Object item:items){Map<String,Object> l=map(item);long medicine=num(l,"medicineId");if(!medicines.add(medicine))bad("A medicine can appear only once in a purchase order");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=? AND active)",medicine,b))bad("Select a valid active medicine");
     BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),gst=dec(l,"gstRate");if(free.signum()<0||discount.signum()<0||discount.compareTo(new BigDecimal("100"))>0||gst.signum()<0||gst.compareTo(new BigDecimal("100"))>0)bad("Invalid free quantity, discount or GST");
