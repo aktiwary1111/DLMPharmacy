@@ -430,6 +430,17 @@ try{
   check(await page.locator('#invoiceLines .proc-req-line').count()===1&&await page.locator('#invoiceLines select[name="medicineId"]').last().inputValue()===String(medicineId)&&await page.locator('#invoiceLines input[name="quantity"]').last().inputValue()==="5","OCR candidate is added only after explicit Medicine Master selection, replaces the unused blank line and preserves editable extracted quantities");
   await page.unroute("**/api/v1/pharmacy/purchases/ocr-upload");
   await page.getByRole("button",{name:"Back"}).click();
+  const cancellableInvoiceNumber=invoiceNumber+"-CANCEL-DRAFT";
+  const cancellableInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:cancellableInvoiceNumber,invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:1,lines:[{medicineId,quantity:1,purchaseRate:1}]});
+  const cancellableInvoice=await cancellableInvoiceResponse.json();assert.equal(cancellableInvoiceResponse.status(),200,"draft supplier invoice is created for cancellation acceptance");
+  await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
+  const cancellableRow=page.locator("#procContent tr").filter({has:page.getByText(cancellableInvoiceNumber,{exact:true})});
+  await cancellableRow.getByRole("button",{name:"Cancel"}).click();
+  await page.getByLabel("Enter cancellation reason").fill("Duplicate supplier draft entered in error");
+  await page.getByRole("button",{name:"Confirm"}).click();
+  await page.getByText("CANCELLED",{exact:true}).waitFor({timeout:10000});
+  const cancelledInvoice=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+cancellableInvoice.id)).json();
+  check(cancelledInvoice.intake_status==="CANCELLED"&&cancelledInvoice.cancellation_reason==="Duplicate supplier draft entered in error","F-230 draft invoice cancellation requires a reason, is exposed in the existing UI and persists the authorized cancellation audit reason");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("payments"));
   await page.getByRole("heading",{name:"Supplier Payments"}).waitFor({timeout:10000});
