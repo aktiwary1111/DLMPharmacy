@@ -24,4 +24,9 @@ public class OperationContextController {
     public List<Map<String, Object>> authorizedBranches(HttpServletRequest request) {
         return operationContext.authorizedBranches(request);
     }
+
+    @GetMapping("/snapshot")
+    public Map<String, Object> snapshot(HttpServletRequest request) {
+        return operationContext.snapshot(request);
+    }
 }
