@@ -704,13 +704,18 @@ try {
     && await grnRows.nth(1).locator('[name=acceptedQuantity]').inputValue() === "4.000",
     "accepted quantity is calculated independently for each GRN line");
   // PR472 F-156-F166: branch-derived requisitions, multi-line lifecycle and UI preview.
-  await pool.query("UPDATE pharmacy_medicines SET reorder_level=5,reorder_quantity=0 WHERE id=$1",[medicineId]);
+  const requisitionStockBaseline=await pool.query("SELECT (SELECT COUNT(*) FROM pharmacy_stock_batches) AS stock_rows,(SELECT COUNT(*) FROM pharmacy_sales) AS sales_rows");
+  const firstReqMedicine=await pool.query(
+    "INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'PR472 Requisition Test Medicine 1',5,0) RETURNING id",
+    [setupData.businessId,"PR472-REQ-TEST-1-"+Date.now()]
+  );
+  const requisitionMedicineId=Number(firstReqMedicine.rows[0].id);
   const secondMedicine = await pool.query(
     "INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'PR472 Requisition Test Medicine 2',2,0) RETURNING id",
     [setupData.businessId,"PR472-REQ-TEST-2-"+Date.now()]
   );
   const secondMedicineId=Number(secondMedicine.rows[0].id);
-  const estimateResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/estimate/"+medicineId);
+  const estimateResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/estimate/"+requisitionMedicineId);
   assert.equal(estimateResponse.status(),200,"branch-specific requisition estimate must be available");
   const estimate=await estimateResponse.json();
   check(Number(estimate.availableStock)===0 && Number(estimate.netSales)===0
@@ -719,7 +724,7 @@ try {
   const requisitionCreate=await procurementPost("/api/v1/pharmacy/procurement/requisitions",{
     requisitionNumber:"PR472-REQ-"+Date.now(),notes:"F-156-F166 runtime acceptance",
     lines:[
-      {medicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},
+      {medicineId:requisitionMedicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},
       {medicineId:secondMedicineId,preferredSupplierId:null,requestedQuantity:4,demandAdjustment:0}
     ]
   });
@@ -741,7 +746,7 @@ try {
     "return-for-correction records status and mandatory reason");
   const amended=await procurementPut("/api/v1/pharmacy/procurement/requisitions/"+requisitionId,{
     notes:"Corrected and resubmitted",lines:[
-      {medicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},
+      {medicineId:requisitionMedicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},
       {medicineId:secondMedicineId,preferredSupplierId:null,requestedQuantity:5,demandAdjustment:0}
     ]
   });
@@ -762,7 +767,7 @@ try {
     "requisition history preserves creation, return, amendment, resubmission and approval decisions");
   const rejectionDraft=await procurementPost("/api/v1/pharmacy/procurement/requisitions",{
     requisitionNumber:"PR472-REJECT-"+Date.now(),
-    lines:[{medicineId,requestedQuantity:1}]
+    lines:[{medicineId:requisitionMedicineId,requestedQuantity:1}]
   });
   assert.equal(rejectionDraft.status(),200,"rejection test requisition is created");
   const rejectionId=Number((await rejectionDraft.json()).id);
@@ -776,8 +781,9 @@ try {
   check(rejected.status()===200 && (await rejected.json()).status==="REJECTED",
     "approver can reject with a mandatory recorded reason");
   const stockAndSales=await pool.query("SELECT (SELECT COUNT(*) FROM pharmacy_stock_batches) AS stock_rows,(SELECT COUNT(*) FROM pharmacy_sales) AS sales_rows");
-  check(Number(stockAndSales.rows[0].stock_rows)===0 && Number(stockAndSales.rows[0].sales_rows)===0,
-    "requisition acceptance creates no stock batches or sales records");
+  check(Number(stockAndSales.rows[0].stock_rows)===Number(requisitionStockBaseline.rows[0].stock_rows)
+    && Number(stockAndSales.rows[0].sales_rows)===Number(requisitionStockBaseline.rows[0].sales_rows),
+    "requisition acceptance creates no additional stock batches or sales records");
 
   await page.getByRole("button",{name:"Requisitions"}).click();
   await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});
@@ -786,7 +792,7 @@ try {
   check(await page.locator(".proc-grn-lines .proc-grn-line").count()===1
     && await page.locator("#addReqLine").count()===1,
     "Requisitions UI starts with one medicine line and supports adding more lines");
-  await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(medicineId));
+  await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(requisitionMedicineId));
   await page.locator(".proc-grn-line input[name=requestedQuantity]").first().fill("6");
   await page.getByRole("button",{name:"Add medicine"}).click();
   await page.locator(".proc-grn-line select[name=medicineId]").nth(1).selectOption(String(secondMedicineId));
