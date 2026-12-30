@@ -304,6 +304,18 @@ try {
     && directInvoiceDb.rows[0].intake_status === "DRAFT" && prematurePayable.rows[0].count === 0,
     "invoice-first draft is persisted in branch scope without recognising supplier payable");
 
+  await page.evaluate(() => window.go("purchases"));
+  await page.getByRole("heading", { name: "Purchase Invoices" }).waitFor({ timeout: 15000 });
+  const invoiceRow = page.locator("#purchaseRegisterTable tbody tr").filter({ hasText: directInvoiceNumber });
+  await invoiceRow.getByRole("button", { name: "View" }).click();
+  await page.getByRole("heading", { name: "Purchase Review" }).waitFor({ timeout: 15000 });
+  check(await page.getByRole("button", { name: "Create GRN for this invoice" }).count() === 1,
+    "saved invoice draft offers navigation to the dedicated GRN workflow");
+  await page.getByRole("button", { name: "Create GRN for this invoice" }).click();
+  await page.locator(".proc-tabs button[data-proc-tab='grns'].active").waitFor({ timeout: 15000 });
+  check(await page.getByRole("heading", { name: "Goods Receipt" }).count() === 1,
+    "invoice-first workflow opens the existing Goods Receipt module without losing the saved invoice draft");
+
 
   const partialMedicineRows = await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'PR472 GRN Medicine Two'),($1,$3,'PR472 GRN Medicine Three') RETURNING id", [setupData.businessId, "PR472-GRN-MED-2-" + Date.now(), "PR472-GRN-MED-3-" + Date.now()]);
   const partialMedicineIds = [medicineId, ...partialMedicineRows.rows.map(row => Number(row.id))];
