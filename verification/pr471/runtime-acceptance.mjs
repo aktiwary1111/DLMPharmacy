@@ -605,8 +605,14 @@ try {
   });
   assert.equal(secondGrnInvoice.status(), 200, "second draft can be prepared for explicit duplicate-posting validation");
   const secondGrnInvoiceBody = await secondGrnInvoice.json();
+  const secondGrnLink = await procurementPost(
+    "/api/v1/pharmacy/procurement/invoices/" + secondGrnInvoiceBody.id + "/link-grn",
+    { grnId: Number(directGrn.id) });
+  const secondGrnLinkBody = await secondGrnLink.text();
+  assert.equal(secondGrnLink.status(), 200,
+    "a second invoice may link to the same GRN only when unallocated accepted quantities remain: " + secondGrnLinkBody.slice(0, 500));
   const duplicateGrnPost = await procurementPost("/api/v1/pharmacy/purchases/" + secondGrnInvoiceBody.id + "/post", {});
-  check(duplicateGrnPost.status() === 409, "a posted GRN cannot be invoiced a second time");
+  check(duplicateGrnPost.status() === 409, "a posted GRN cannot be invoiced beyond its accepted and unallocated quantities");
 
 
 
