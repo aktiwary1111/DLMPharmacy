@@ -324,6 +324,12 @@ try{
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
   await page.waitForSelector(".proc-table-wrap");
   const invoiceUiCount=await page.getByText(invoiceNumber,{exact:true}).count();const invoiceApiRows=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices")).json();check(invoiceUiCount===1,"Procurement Supplier Invoices landing page shows the saved invoice; exact UI matches="+invoiceUiCount+"; API rows="+JSON.stringify(invoiceApiRows.map(x=>({id:x.id,number:x.supplier_invoice_number,status:x.intake_status})))+"; rendered="+(await page.locator("#procContent").innerText()).slice(0,1200));check((await page.locator("#procContent").innerText()).includes("97.37"),"Supplier Invoices register displays the calculated and supplier-declared invoice totals");
+  const costDetailButton=page.getByRole("button",{name:"Cost Detail"}).first();
+  await costDetailButton.click();
+  await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
+  check((await page.locator("#procContent").innerText()).includes("18.880000"),"supplier invoice UI exposes the calculated effective landed unit cost");
+  await page.getByRole("button",{name:"Close"}).last().click();
+  await page.waitForSelector(".proc-table-wrap");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
  // Exercise the same supplier-row serialization point used by invoice and payment posting.
  const ledgerClientA=await pool.connect(),ledgerClientB=await pool.connect();
