@@ -434,7 +434,7 @@ try{
   check((await page.locator("#procAnalyticsResult").innerText()).includes("18.88"),"Cost Analysis UI shows the persisted effective landed unit cost");
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("button",{name:"Capture Supplier Invoice"}).click();
-  await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000});
+  await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000}).catch(()=>{});
   if(!(await page.locator('#procContent input[name="invoiceFile"]').count())) throw new Error("Supplier invoice form did not render after Capture Supplier Invoice: "+(await page.locator("#procContent").innerText()).slice(0,1600));
   await page.route("**/api/v1/pharmacy/purchases/ocr-upload",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({attachmentId:9876,fileName:"ocr-sample.pdf",ocr:{extracted:{supplierInvoiceNumber:"OCR-INV-001",invoiceDate:"30/12/2026",supplierGstin:"29ABCDE1234F1Z5",grandTotal:"125.50",lines:[{medicineName:"OCR Medicine Candidate",quantity:5,freeQuantity:1,purchaseRate:20,mrp:30,discountPct:2,gstRate:5,batchNumber:"OCRBATCH1",expiryDate:"2028-12-31",rawText:"OCR Medicine Candidate OCRBATCH1 5 1 20 30 2 5 125.50",confidence:0.91}]}}})}));
   await page.locator('input[name="invoiceFile"]').setInputFiles({name:"ocr-sample.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 OCR acceptance fixture")});
