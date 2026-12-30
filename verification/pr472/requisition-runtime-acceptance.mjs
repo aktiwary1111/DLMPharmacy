@@ -26,6 +26,12 @@ try{
  assert.equal(approverUser.rowCount,1,"independent payment approver account is created");
  const approverRole=await pool.query("SELECT id FROM roles WHERE business_id=$1 AND code='ADMIN' AND active=TRUE",[sd.businessId]);
  await pool.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)",[approverUser.rows[0].id,approverRole.rows[0].id]);
+ // Give the independent approver explicit OPERATE access to the owning procurement page;
+ // unlike the bootstrap super-admin, this identity must pass normal role-page authorization.
+ await pool.query(`INSERT INTO role_page_permissions(role_id,page_id,access_level,created_by,updated_by)
+   SELECT $1,id,'OPERATE',$2,$2 FROM security_pages WHERE page_code='PURCHASE_INVOICES'
+   ON CONFLICT(role_id,page_id) DO UPDATE SET access_level='OPERATE',updated_by=EXCLUDED.updated_by,updated_at=CURRENT_TIMESTAMP`,
+   [approverRole.rows[0].id,approverUser.rows[0].id]);
  await pool.query("INSERT INTO user_branch_access(user_id,branch_id,is_default,can_operate,can_view) VALUES($1,$2,TRUE,TRUE,TRUE)",[approverUser.rows[0].id,sd.branchId]);
  const approverContext=await browser.newContext();
  const approverPage=await approverContext.newPage();
