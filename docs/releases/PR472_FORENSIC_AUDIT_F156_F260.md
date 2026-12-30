@@ -243,3 +243,37 @@ This change addresses the fixed-discount basis in F-233. It does **not** complet
 ### Follow-up correction — pending voucher reservation
 
 The first concurrency-test review exposed a second-order issue: the invoice row was locked, but the balance query counted only POSTED vouchers. A concurrently created PENDING_APPROVAL voucher therefore did not reserve its allocation after the first transaction committed. The allocation query now counts both PENDING_APPROVAL and POSTED vouchers during creation and approval validation. The outstanding endpoint exposes posted allocations and pending reservations separately, and its available-to-allocate outstanding amount subtracts both. Rejected and reversed vouchers release their reservation because their statuses are excluded. This correction is committed; runtime acceptance remains pending.
+
+
+## Revalidation addendum — 2026-12-31 — Latest runtime evidence and OCR intake gap
+
+### Latest verified CI head
+
+The branch head `94ef07e6f6bb877af8a7920bffc3601817b45c32` completed the PR472 Procurement Preview Runtime Acceptance workflow successfully (run [52832735752](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52832735752)). The job log confirms the exact-invoice UI selector matched one row and passed. The same commit also passed the inherited PR471 runtime workflow and all other branch workflows. The PR remains open and unmerged.
+
+The runtime log includes positive evidence for:
+- 117 focused requisition assertions, including branch-derived stock/demand and append-only requisition audit;
+- multi-line GRN inspection and accepted-stock posting;
+- invoice/GRN matching, declared-total reconciliation and no duplicate stock posting;
+- landed-cost allocation and medicine procurement analytics;
+- supplier payment modes, partial/full multi-invoice settlement, advance treatment, reversal, ageing and concurrent allocation protection;
+- concurrent supplier-ledger writer serialization.
+
+This evidence supersedes earlier addenda that described these particular tests as pending. It does not establish completion of every F-156–F-260 requirement.
+
+### Focused F-207–F-221 source review — OCR workflow is not end-to-end
+
+The branch contains a local PaddleOCR runner and an upload endpoint at `POST /api/v1/pharmacy/purchases/ocr-upload`. The runner can extract candidate invoice number/date/GSTIN/total and candidate medicine rows with limited quantity, rate, discount, GST, batch and expiry values. It marks candidates for human review and caps confidence.
+
+However, the active Supplier Invoice UI in `frontend/Procurement/Procurement.js` does not call the OCR upload endpoint. Its submit handler calls the generic `uploadAttachment(..., 'SUPPLIER_DOCUMENT')` path and creates a draft from manually entered fields. The invoice review endpoint only stores an `ocrPayload` supplied by the caller and timestamps the review; it does not itself perform extraction or field-level review.
+
+Consequently:
+- F-207–F-212: invoice identity fields and document upload are present in the active invoice form and the latest browser workflow exercises invoice creation/upload paths, but supplier drug-licence snapshot handling needs separate field-level verification.
+- F-213: local OCR engine exists, but active invoice UI integration and an end-to-end extraction acceptance test are missing.
+- F-214: candidate medicine names are emitted by the parser, but the active invoice UI does not present candidates for explicit Medicine Master matching.
+- F-215–F-218: parser heuristics can emit batch/expiry/quantity/rate/discount candidates when row layout permits; these are not wired into an operator review-and-apply workflow and are not accepted as complete.
+- F-219: scheme code extraction is not implemented by the inspected parser.
+- F-220: GST rate candidates may be emitted from numeric row positions, but confidence/column mapping is heuristic and not validated through the active review UI.
+- F-221: HSN extraction is not implemented by the inspected parser.
+
+**Status:** F-213–F-221 remain partial/unaccepted as an end-to-end workflow. Do not mark OCR feature IDs complete based solely on the presence of the Python runner. Next implementation should connect OCR upload to the existing invoice form, show raw text/confidence and editable candidate values, require explicit medicine-master selection, and preserve the original uploaded document. Add isolated runtime/browser coverage for successful extraction, engine-unavailable fallback, correction and draft persistence. No live database changes were made.
