@@ -134,3 +134,18 @@ The invoice posting endpoint now requires at least one linked, posted GRN from t
 - **Payment concurrency and supplier-wide ledger semantics:** require dedicated concurrent runtime/database evidence; do not infer closure from ordinary happy-path tests.
 
 This addendum supersedes conflicting statements in the original audit table and confirmed-defect list. It does not claim full F-156–F-260 completion.
+
+
+### Additional verified remediation — PO / invoice commercial reconciliation
+
+The source review confirmed that invoice lines did not previously validate against the linked PO's medicine and commercial terms. The invoice posting guard now checks each invoice line against the corresponding PO medicine line and validates quantity, free quantity, PTR, percentage discount, scheme amount and GST. The runtime fixture now uses the amended PO terms.
+
+The same review found a calculation inconsistency: PO line totals added the scheme amount to the discounted purchase value, while invoice calculations treated the scheme amount as a discount. PO creation and draft amendment now subtract the scheme amount after percentage discount and before GST, rejecting a scheme amount larger than the discounted line value. Runtime acceptance checks the amended PO line total against the corrected calculation.
+
+### Still open
+
+- Supplier-declared invoice total is not separately captured and compared with the calculated invoice total.
+- Freight and other landed charges are included in supplier payable but are not allocated to accepted stock batches/effective unit cost.
+- Scheme master data exists, but automatic scheme eligibility and application remain unproven.
+- Payment allocation concurrency, supplier-wide versus branch ledger semantics, and statement/reconciliation behavior still require dedicated tests.
+- OCR extraction is not implemented by the inspected review endpoint; it stores a supplied OCR payload and review timestamp.
