@@ -238,3 +238,8 @@ This change addresses the fixed-discount basis in F-233. It does **not** complet
 - The concurrent allocation test is newly added; no concurrency result is claimed until the PR472 PostgreSQL/browser workflow completes successfully.
 
 **Current acceptance status:** source and test changes committed; F-253–F-260 remain pending runtime acceptance until the updated workflow passes.
+
+
+### Follow-up correction — pending voucher reservation
+
+The first concurrency-test review exposed a second-order issue: the invoice row was locked, but the balance query counted only POSTED vouchers. A concurrently created PENDING_APPROVAL voucher therefore did not reserve its allocation after the first transaction committed. The allocation query now counts both PENDING_APPROVAL and POSTED vouchers during creation and approval validation. The outstanding endpoint exposes posted allocations and pending reservations separately, and its available-to-allocate outstanding amount subtracts both. Rejected and reversed vouchers release their reservation because their statuses are excluded. This correction is committed; runtime acceptance remains pending.
