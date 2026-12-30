@@ -29,7 +29,7 @@ ALTER TABLE pharmacy_purchase_line_landed_costs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmacy_purchase_line_landed_costs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS pr472_parent_branch ON pharmacy_purchase_line_landed_costs;
 CREATE POLICY pr472_parent_branch ON pharmacy_purchase_line_landed_costs
- USING (EXISTS(SELECT 1 FROM pharmacy_purchase_invoices p WHERE p.id=purchase_invoice_id AND p.business_id=business_id AND p.branch_id=branch_id))
+ USING (EXISTS(SELECT 1 FROM pharmacy_purchase_invoices p WHERE p.id=purchase_invoice_id AND p.business_id=pharmacy_purchase_line_landed_costs.business_id AND p.branch_id=pharmacy_purchase_line_landed_costs.branch_id))
  WITH CHECK (EXISTS(SELECT 1 FROM pharmacy_purchase_invoices p WHERE p.id=purchase_invoice_id AND p.business_id=business_id AND p.branch_id=branch_id));
 INSERT INTO dlm_schema_migrations(version,status)
 VALUES ('PR472_LANDED_COST_ALLOC','APPLIED')
