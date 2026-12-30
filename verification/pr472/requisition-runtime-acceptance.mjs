@@ -286,7 +286,9 @@ try{
 
 
   const invoiceNumber="M5-INV-"+Date.now();
-  const invoiceMismatch=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber+"-BAD",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:99.99,freightAmount:25,otherLandedCost:10,lines:[{medicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:4,schemeAmount:3,gstRate:5,hsnCode:"300490"}]});check(invoiceMismatch.status()===400,"supplier-declared invoice total mismatch is rejected before draft creation");
+  const invoiceScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"AMENDED-SCHEME",schemeName:"Invoice scheme profitability fixture",schemeType:"FIXED_DISCOUNT",discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
+  assert.equal(invoiceScheme.status(),200,"invoice-linked supplier scheme is registered for profitability attribution");
+  const invoiceMismatch=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber+"-BAD",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:99.99,freightAmount:25,otherLandedCost:10,lines:[{medicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:4,schemeCode:"AMENDED-SCHEME",schemeAmount:3,gstRate:5,hsnCode:"300490"}]});check(invoiceMismatch.status()===400,"supplier-declared invoice total mismatch is rejected before draft creation");
    const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,supplierDeclaredGrandTotal:97.37,lines:[{medicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:4,schemeAmount:3,gstRate:5,hsnCode:"300490"}]});
   const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,"supplier invoice draft saves: "+invoiceText.slice(0,300));const invoice=JSON.parse(invoiceText),invoiceId=Number(invoice.id);
   check(invoice.intake_status==="DRAFT"&&invoice.lines.length===1&&invoice.lines[0].hsn_code==="300490","invoice captures supplier details, HSN, medicine quantity, discount, scheme and GST line data");
@@ -315,6 +317,7 @@ try{
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
   check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-55.6)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
+  check(Math.abs(Number(analytics.schemeBenefitTotal)-5.6)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","F-244 attributes fixed and percentage supplier scheme benefits to the manufacturer promotion");
 
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
