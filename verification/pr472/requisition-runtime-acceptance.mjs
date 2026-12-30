@@ -154,6 +154,18 @@ try{
  check(pageRows.every(height=>Math.abs(height-pageRows[0])<1),"All populated and blank pagination rows have equal height");
 
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
+  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
+  await page.getByRole("button",{name:"GRNs"}).click();
+  await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:15000});
+  const grnHeaders=await page.locator(".proc-table thead th").allTextContents();
+  check(grnHeaders.some(h=>h.trim()==="Actions"),"GRN register exposes inspection and approval actions");
+  await page.getByRole("button",{name:"Receive Purchase Order"}).click();
+  await page.getByRole("heading",{name:"Receive Purchase Order"}).waitFor({timeout:15000});
+  check(await page.locator("#grnLines .proc-grn-line").count()===1&&await page.locator("#addGrnLine").count()===1,"GRN editor starts with one medicine line and Add another medicine control");
+  check(await page.locator("[name=orderedQuantityDisplay]").count()===1&&await page.locator("[name=outstandingQuantityDisplay]").count()===1,"GRN line displays PO ordered and outstanding quantities separately");
+  await page.getByRole("button",{name:"Add another medicine"}).click();
+  check(await page.locator("#grnLines .proc-grn-line").count()===2,"one GRN editor adds a second medicine line without creating another GRN");
+
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
