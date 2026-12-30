@@ -2,7 +2,7 @@ name: PR471 Runtime and Browser Acceptance
 
 on:
   push:
-    branches: [PR471-supplier-master-F134-F155]
+    branches: [PR471-supplier-master-F134-F155, PR472-preview-purchase-lifecycle]
   pull_request:
     branches: [main]
   workflow_dispatch:
