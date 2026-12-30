@@ -35,6 +35,15 @@ try{
   const schemeList=await page.request.get(base+"/api/v1/pharmacy/procurement/schemes");assert.equal(schemeList.status(),200);check((await schemeList.json()).some(x=>Number(x.id)===Number(scheme.id)),"saved supplier scheme is returned by the business-scoped scheme register");
   const invalidScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:999999999,schemeCode:"PR472-INVALID-"+Date.now(),schemeName:"Invalid medicine scope",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",promotionSource:"DISTRIBUTOR"});
   check(invalidScheme.status()===400,"scheme creation rejects a medicine that is not active in the current business");
+  const fixedSchemeCode="PR472-FIXED-"+Date.now();
+  const fixedSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:fixedSchemeCode,schemeName:"Fixed discount once per purchase line",schemeType:"FIXED_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:2,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+  assert.equal(fixedSchemeResponse.status(),200,"fixed supplier discount scheme is created");
+  const fixedPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-FIXED-SCHEME-"+Date.now(),supplierId,termsConditions:"Fixed discount line-basis acceptance",lines:[{medicineId,quantity:10,ptr:12.5,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:5}]});
+  assert.equal(fixedPoResponse.status(),200,"eligible fixed scheme is applied to a purchase order line");
+  const fixedPo=await fixedPoResponse.json();
+  check(fixedPo.lines.length===1&&+fixedPo.lines[0].ordered_quantity===10&&+fixedPo.lines[0].scheme_amount===2,"F-233 fixed discount of ₹2 is applied once to the 10-unit purchase line, not multiplied by quantity");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+fixedPo.id+"/cancel",{reason:"Fixed discount acceptance fixture cleanup"})).status(),200,"fixed scheme acceptance fixture order is cancelled");
+
 
 
  const liveBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE+INTERVAL '180 days',2) RETURNING id",[sd.businessId,sd.branchId,medicineId,"REQ-LIVE-"+medicineId]);
