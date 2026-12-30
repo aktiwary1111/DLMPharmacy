@@ -198,10 +198,29 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/invoices/{invoiceId}/link-grn") @Transactional public Map<String,Object> linkInvoiceToGrn(HttpServletRequest req,@PathVariable long invoiceId,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);long grnId=num(body,"grnId");
-  Map<String,Object> g=db.queryForMap("SELECT g.id,g.order_id,g.supplier_id FROM pharmacy_goods_receipts g WHERE g.id=? AND g.business_id=? AND g.branch_id=? AND g.status='POSTED'",grnId,b,br);
-  int changed=db.update("UPDATE pharmacy_purchase_invoices p SET goods_receipt_id=?,purchase_order_id=?,business_id=?,branch_id=? WHERE p.id=? AND p.intake_status IN ('DRAFT','REVIEW') AND p.supplier_id=? AND (p.business_id IS NULL OR p.business_id=?) AND (p.branch_id IS NULL OR p.branch_id=?)",grnId,g.get("order_id"),b,br,invoiceId,g.get("supplier_id"),b,br);
-  if(changed!=1)conflict("Invoice must be a draft from the same supplier and active branch as the posted GRN");audit(b,br,"PURCHASE_INVOICE",invoiceId,"GRN_LINKED",auth.userId(req),null,body,null);
-  return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",invoiceId);
+  Map<String,Object> g=db.queryForMap("SELECT g.id,g.order_id,g.supplier_id FROM pharmacy_goods_receipts g WHERE g.id=? AND g.business_id=? AND g.branch_id=? AND g.status='POSTED' FOR UPDATE",grnId,b,br);
+  Map<String,Object> invoice=db.queryForMap("SELECT supplier_id,intake_status,business_id,branch_id FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",invoiceId,b,br);
+  if(!"DRAFT".equals(invoice.get("intake_status"))&&!"REVIEW".equals(invoice.get("intake_status")))conflict("Only a draft invoice can be linked to a GRN");
+  if(!invoice.get("supplier_id").equals(g.get("supplier_id")))conflict("Invoice and GRN must belong to the same supplier");
+  db.update("UPDATE pharmacy_purchase_invoices SET business_id=?,branch_id=?,purchase_order_id=COALESCE(purchase_order_id,?) WHERE id=?",b,br,g.get("order_id"),invoiceId);
+  db.update("INSERT INTO pharmacy_purchase_invoice_grns(purchase_invoice_id,grn_id,business_id,branch_id,linked_by) VALUES(?,?,?,?,?) ON CONFLICT(purchase_invoice_id,grn_id) DO NOTHING",invoiceId,grnId,b,br,auth.userId(req));
+  List<Map<String,Object>> lines=db.queryForList("SELECT id,medicine_id,batch_number,expiry_date,quantity,free_quantity FROM pharmacy_purchase_lines WHERE purchase_id=? ORDER BY id FOR UPDATE",invoiceId);
+  for(Map<String,Object> line:lines){
+   BigDecimal need=((BigDecimal)line.get("quantity")).subtract(db.queryForObject("SELECT COALESCE(SUM(allocated_quantity),0) FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_line_id=?",BigDecimal.class,line.get("id")));
+   BigDecimal freeNeed=((BigDecimal)line.get("free_quantity")).subtract(db.queryForObject("SELECT COALESCE(SUM(allocated_free_quantity),0) FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_line_id=?",BigDecimal.class,line.get("id")));
+   if(need.signum()<=0&&freeNeed.signum()<=0)continue;
+   List<Map<String,Object>> receipts=db.queryForList("SELECT l.id,l.accepted_quantity,l.free_quantity FROM pharmacy_goods_receipt_lines l WHERE l.grn_id=? AND l.medicine_id=? AND COALESCE(l.batch_number,'')=COALESCE(?,'') AND l.expiry_date IS NOT DISTINCT FROM ? ORDER BY l.id FOR UPDATE",grnId,line.get("medicine_id"),line.get("batch_number"),line.get("expiry_date"));
+   for(Map<String,Object> receipt:receipts){
+    BigDecimal available=((BigDecimal)receipt.get("accepted_quantity")).subtract(db.queryForObject("SELECT COALESCE(SUM(allocated_quantity),0) FROM pharmacy_purchase_invoice_grn_allocations WHERE grn_line_id=?",BigDecimal.class,receipt.get("id")));
+    BigDecimal freeAvailable=((BigDecimal)receipt.get("free_quantity")).subtract(db.queryForObject("SELECT COALESCE(SUM(allocated_free_quantity),0) FROM pharmacy_purchase_invoice_grn_allocations WHERE grn_line_id=?",BigDecimal.class,receipt.get("id")));
+    BigDecimal q=need.min(available.max(BigDecimal.ZERO)),fq=freeNeed.min(freeAvailable.max(BigDecimal.ZERO));
+    if(q.signum()>0||fq.signum()>0){db.update("INSERT INTO pharmacy_purchase_invoice_grn_allocations(purchase_invoice_id,purchase_line_id,grn_id,grn_line_id,allocated_quantity,allocated_free_quantity) VALUES(?,?,?,?,?,?) ON CONFLICT(purchase_line_id,grn_line_id) DO UPDATE SET allocated_quantity=pharmacy_purchase_invoice_grn_allocations.allocated_quantity+EXCLUDED.allocated_quantity,allocated_free_quantity=pharmacy_purchase_invoice_grn_allocations.allocated_free_quantity+EXCLUDED.allocated_free_quantity",invoiceId,line.get("id"),grnId,receipt.get("id"),q,fq);need=need.subtract(q);freeNeed=freeNeed.subtract(fq);}
+   }
+  }
+  audit(b,br,"PURCHASE_INVOICE",invoiceId,"GRN_LINKED",auth.userId(req),null,body,null);
+  Map<String,Object> result=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",invoiceId);
+  result.put("grn_allocations",db.queryForList("SELECT a.*,pl.medicine_id,gl.batch_number,gl.expiry_date FROM pharmacy_purchase_invoice_grn_allocations a JOIN pharmacy_purchase_lines pl ON pl.id=a.purchase_line_id JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id WHERE a.purchase_invoice_id=? ORDER BY a.id",invoiceId));
+  return result;
  }
  @PutMapping("/orders/{id}") @Transactional public Map<String,Object> amendOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);
