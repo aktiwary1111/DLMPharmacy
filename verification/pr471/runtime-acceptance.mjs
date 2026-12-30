@@ -266,6 +266,23 @@ try {
     return { orderId: Number(order.id), lineId: Number(amendedOrder.lines[0].id), secondLineId: Number(amendedOrder.lines[1]?.id), thirdLineId: Number(amendedOrder.lines[2]?.id), lineIds: amendedOrder.lines.map(line => Number(line.id)) };
   };
 
+  const rejectedOrderResponse = await procurementPost("/api/v1/pharmacy/procurement/orders", {
+    supplierId, orderNumber: "PR472-REJECTED-PO-" + Date.now(), orderDate: today,
+    lines: [{ medicineId, quantity: 3, ptr: 42.5, pts: 45, gstRate: 5 }]
+  });
+  const rejectedOrderBody = await rejectedOrderResponse.text();
+  assert.equal(rejectedOrderResponse.status(), 200, "rejection test purchase order must be created: " + rejectedOrderBody.slice(0, 300));
+  const rejectedOrder = JSON.parse(rejectedOrderBody);
+  const rejectedSubmit = await procurementPost("/api/v1/pharmacy/procurement/orders/" + rejectedOrder.id + "/submit", {});
+  assert.equal(rejectedSubmit.status(), 200, "rejection test purchase order must be submitted");
+  const rejectedDecision = await procurementPost("/api/v1/pharmacy/procurement/orders/" + rejectedOrder.id + "/approve", { decision: "REJECT", reason: "Runtime rejection-state verification" });
+  assert.equal(rejectedDecision.status(), 200, "purchase order rejection must be accepted");
+  const rejectedOrderResult = await rejectedDecision.json();
+  check(rejectedOrderResult.status === "REJECTED", "rejected purchase order remains distinct from cancellation");
+  const rejectedAuditResponse = await page.request.get(base + "/api/v1/pharmacy/procurement/orders/" + rejectedOrder.id + "/history");
+  const rejectedAudit = await rejectedAuditResponse.json();
+  check(rejectedAudit.some(event => event.action === "REJECTED" && event.reason === "Runtime rejection-state verification"), "purchase order rejection reason is retained in audit history");
+
   const partialMedicineRows = await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'PR472 GRN Medicine Two'),($1,$3,'PR472 GRN Medicine Three') RETURNING id", [setupData.businessId, "PR472-GRN-MED-2-" + Date.now(), "PR472-GRN-MED-3-" + Date.now()]);
   const partialMedicineIds = [medicineId, ...partialMedicineRows.rows.map(row => Number(row.id))];
   const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100, partialMedicineIds);
