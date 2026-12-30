@@ -58,7 +58,7 @@ try{
  const poNumber="PO-PR472-REJECT-"+Date.now();
  const poBody={orderNumber:poNumber,requisitionId:id,supplierId,expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId,quantity:9,ptr:12.5,freeQuantity:1,discountPct:5,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,freeQuantity:0,discountPct:0,gstRate:5}]};
  const poCreate=await post("/api/v1/pharmacy/procurement/orders",poBody),poText=await poCreate.text();assert.equal(poCreate.status(),200,"multi-line PO created from approved requisition: "+poText.slice(0,300));const po=JSON.parse(poText);
- check(po.lines.length===2&&po.lines[0].outstanding_quantity==="9.000"&&po.lines[1].outstanding_quantity==="5.000","F-167-F170 PO preserves both medicine lines and outstanding quantities");
+ check(po.lines.length===2&&+po.lines[0].outstanding_quantity===9&&+po.lines[1].outstanding_quantity===5,"F-167-F170 PO preserves both medicine lines and outstanding quantities");
  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/submit",{})).status(),200,"PO submits for approval");
  const noReason=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT"});check(noReason.status()===400,"F-171 rejection without mandatory reason is blocked");
  const rejected=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT",reason:"Supplier quote needs correction"});assert.equal(rejected.status(),200,"PO rejection with reason succeeds");check((await rejected.json()).status==="REJECTED","F-171 rejected PO has distinct REJECTED status");
