@@ -304,6 +304,7 @@ try {
     && directInvoiceDb.rows[0].intake_status === "DRAFT" && prematurePayable.rows[0].count === 0,
     "invoice-first draft is persisted in branch scope without recognising supplier payable");
 
+  await page.locator(".dlm-pharmacy-purchases > summary").click();
   await page.locator('[data-pharmacy-page="purchases"]').click();
   await page.getByRole("heading", { name: "Purchase Invoices" }).waitFor({ timeout: 15000 });
   const invoiceRow = page.locator("#purchaseRegisterTable tbody tr").filter({ hasText: directInvoiceNumber });
