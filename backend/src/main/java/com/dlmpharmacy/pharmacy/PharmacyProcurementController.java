@@ -257,6 +257,39 @@ public class PharmacyProcurementController {
    db.update("INSERT INTO pharmacy_purchase_line_landed_costs(business_id,branch_id,purchase_invoice_id,purchase_line_id,accepted_quantity,net_merchandise_value,freight_allocated,other_cost_allocated,total_landed_cost,effective_cost_per_unit,allocation_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(purchase_line_id) DO NOTHING",businessId,branchId,invoiceId,row.get("id"),accepted,net,lineFreight,lineOther,total,effective,byValue?"NET_LINE_VALUE":"ACCEPTED_QUANTITY");
   }
  }
+ @GetMapping("/analytics/medicine/{medicineId}") public Map<String,Object> medicineProcurementAnalytics(HttpServletRequest req,@PathVariable long medicineId){
+  auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
+  if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=?)",medicineId,b))bad("Medicine not found in the current business");
+  List<Map<String,Object>> history=db.queryForList("""
+   SELECT pi.id AS invoice_id,pi.invoice_date,pi.supplier_invoice_number,pi.supplier_id,s.supplier_name,
+    pl.quantity,pl.free_quantity,pl.purchase_rate,pl.discount_pct,pl.scheme_amount,pl.scheme_code,pl.mrp,
+    lc.accepted_quantity,lc.total_landed_cost,lc.effective_cost_per_unit,
+    ss.scheme_type,ss.promotion_source
+   FROM pharmacy_purchase_lines pl
+   JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id
+   JOIN pharmacy_suppliers s ON s.id=pi.supplier_id
+   LEFT JOIN pharmacy_purchase_line_landed_costs lc ON lc.purchase_line_id=pl.id
+   LEFT JOIN pharmacy_supplier_schemes ss ON ss.business_id=pi.business_id AND ss.supplier_id=pi.supplier_id AND ss.scheme_code=pl.scheme_code AND (ss.medicine_id IS NULL OR ss.medicine_id=pl.medicine_id)
+   WHERE pl.medicine_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status='POSTED'
+   ORDER BY pi.invoice_date,pi.id,pl.id
+   """,medicineId,b,br);
+  Map<Long,BigDecimal> previousBySupplier=new java.util.HashMap<>();Map<Long,Map<String,Object>> latestBySupplier=new java.util.LinkedHashMap<>();
+  BigDecimal schemeBenefitTotal=BigDecimal.ZERO;
+  for(Map<String,Object> row:history){
+   long supplier=((Number)row.get("supplier_id")).longValue();BigDecimal rate=(BigDecimal)row.get("purchase_rate"),previous=previousBySupplier.put(supplier,rate);
+   if(previous!=null){BigDecimal variance=rate.subtract(previous);row.put("previous_purchase_rate",previous);row.put("purchase_price_variance",variance);row.put("purchase_price_variance_pct",previous.signum()==0?null:variance.multiply(BigDecimal.valueOf(100)).divide(previous,2,java.math.RoundingMode.HALF_UP));}
+   BigDecimal qty=(BigDecimal)row.get("quantity"),free=(BigDecimal)row.get("free_quantity"),discountPct=(BigDecimal)row.get("discount_pct"),schemeAmount=(BigDecimal)row.get("scheme_amount"),mrp=(BigDecimal)row.get("mrp");
+   BigDecimal schemeBenefit=qty.multiply(rate).multiply(discountPct).movePointLeft(2).add(schemeAmount).add(free.multiply(rate));
+   if(row.get("scheme_code")==null||String.valueOf(row.get("scheme_code")).isBlank())schemeBenefit=BigDecimal.ZERO;
+   row.put("scheme_benefit_value",schemeBenefit);schemeBenefitTotal=schemeBenefitTotal.add(schemeBenefit);
+   BigDecimal effective=(BigDecimal)row.get("effective_cost_per_unit");
+   if(effective!=null&&mrp!=null&&mrp.signum()>0){BigDecimal margin=mrp.subtract(effective);row.put("purchase_margin_per_unit",margin);row.put("purchase_margin_pct",margin.multiply(BigDecimal.valueOf(100)).divide(mrp,2,java.math.RoundingMode.HALF_UP));}
+   latestBySupplier.put(supplier,row);
+  }
+  List<Map<String,Object>> comparison=new java.util.ArrayList<>(latestBySupplier.values());
+  comparison.sort((x,y)->((BigDecimal)x.get("effective_cost_per_unit")).compareTo((BigDecimal)y.get("effective_cost_per_unit")));
+  Map<String,Object> result=new java.util.LinkedHashMap<>();result.put("medicineId",medicineId);result.put("purchasePriceHistory",history);result.put("supplierPriceComparison",comparison);result.put("schemeBenefitTotal",schemeBenefitTotal);return result;
+ }
  @GetMapping("/invoices/{id}/landed-cost") public Map<String,Object> invoiceLandedCost(HttpServletRequest req,@PathVariable long id){
   auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
   Map<String,Object> invoice=db.queryForMap("SELECT id,freight_amount,other_landed_cost,intake_status FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?",id,b,br);
