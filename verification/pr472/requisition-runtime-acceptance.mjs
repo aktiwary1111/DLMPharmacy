@@ -406,7 +406,7 @@ try{
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
   await page.waitForSelector(".proc-table-wrap");
   const invoiceUiCount=await page.getByText(invoiceNumber,{exact:true}).count();const invoiceApiRows=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices")).json();check(invoiceUiCount===1,"Procurement Supplier Invoices landing page shows the saved invoice; exact UI matches="+invoiceUiCount+"; API rows="+JSON.stringify(invoiceApiRows.map(x=>({id:x.id,number:x.supplier_invoice_number,status:x.intake_status})))+"; rendered="+(await page.locator("#procContent").innerText()).slice(0,1200));check((await page.locator("#procContent").innerText()).includes("97.37"),"Supplier Invoices register displays the calculated and supplier-declared invoice totals");
-  const invoiceRow=page.locator("#procContent tr").filter({hasText:invoiceNumber});const costDetailButton=invoiceRow.getByRole("button",{name:"Cost Detail"});
+  const invoiceRow=page.locator("#procContent tr").filter({has:page.getByText(invoiceNumber,{exact:true})});const costDetailButton=invoiceRow.getByRole("button",{name:"Cost Detail"});
   await costDetailButton.click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
   check((await page.locator("#procContent").innerText()).includes("18.88"),"supplier invoice UI exposes the calculated effective landed unit cost");
