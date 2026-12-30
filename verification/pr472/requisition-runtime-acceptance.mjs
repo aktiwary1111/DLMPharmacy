@@ -78,6 +78,10 @@ try{
   const fixedSchemeCode="PR472-FIXED-"+Date.now();
   const fixedSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:fixedSchemeCode,schemeName:"Fixed discount once per purchase line",schemeType:"FIXED_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:2,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
   assert.equal(fixedSchemeResponse.status(),200,"fixed supplier discount scheme is created");
+  const unknownSchemeResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-UNKNOWN-SCHEME-"+Date.now(),supplierId,termsConditions:"Unknown scheme must fail closed",lines:[{medicineId,quantity:1,ptr:10,discountPct:0,schemeCode:"UNKNOWN-"+Date.now(),schemeAmount:0,gstRate:5}]});
+  check(unknownSchemeResponse.status()===400,"explicit unknown supplier scheme code is rejected instead of falling back to manual values");
+  const wrongTypeSchemeResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-WRONG-TYPE-SCHEME-"+Date.now(),supplierId,termsConditions:"Scheme type mismatch must fail closed",lines:[{medicineId,quantity:10,ptr:12.5,discountPct:5,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:5}]});
+  check(wrongTypeSchemeResponse.status()===400,"manual percentage cannot be combined with an explicitly selected fixed-discount scheme");
   const fixedPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-FIXED-SCHEME-"+Date.now(),supplierId,termsConditions:"Fixed discount line-basis acceptance",lines:[{medicineId,quantity:10,ptr:12.5,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:5}]});
   assert.equal(fixedPoResponse.status(),200,"eligible fixed scheme is applied to a purchase order line");
   const fixedPo=await fixedPoResponse.json();
