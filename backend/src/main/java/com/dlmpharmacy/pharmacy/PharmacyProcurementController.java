@@ -345,7 +345,7 @@ public class PharmacyProcurementController {
   if("FIXED_DISCOUNT".equals(type)&&discount.signum()<=0)bad("Fixed discount must be greater than zero");
   String source=String.valueOf(body.getOrDefault("promotionSource","DISTRIBUTOR"));if(!Set.of("MANUFACTURER","DISTRIBUTOR").contains(source))bad("Unsupported promotion source");
   Date from=Date.valueOf(required(body,"validFrom")),to=date(body.get("validTo"));if(to!=null&&to.before(from))bad("Scheme end date cannot be before its start date");
-  Long medicine=nullableLong(body.get("medicineId"));if(medicine!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND active)",medicine))bad("Scheme medicine must be active");
+  Long medicine=nullableLong(body.get("medicineId"));if(medicine!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=? AND active)",medicine,b))bad("Scheme medicine must be active");
   long id=db.queryForObject("INSERT INTO pharmacy_supplier_schemes(business_id,supplier_id,medicine_id,scheme_code,scheme_name,scheme_type,buy_quantity,free_quantity,discount_value,valid_from,valid_to,promotion_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,supplier,medicine,required(body,"schemeCode"),required(body,"schemeName"),type,buy,free,discount,from,to,source);
   audit(b,br,"SUPPLIER_SCHEME",id,"CREATED",auth.userId(req),null,body,null);return db.queryForMap("SELECT * FROM pharmacy_supplier_schemes WHERE id=?",id);
  }
