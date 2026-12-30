@@ -325,7 +325,8 @@ try {
     { acceptedQuantity: 1, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: true,
       batchNumber: "PR472-BATCH-WRONG", expiryDate: "2028-12-31", mrp: 60 }
   );
-  check(wrongMedicineAttempt.status() === 400, "wrong medicine cannot be accepted into stock");
+  const wrongMedicineBody = await wrongMedicineAttempt.text();
+  check(wrongMedicineAttempt.status() === 400, "wrong medicine cannot be accepted into stock; actual HTTP " + wrongMedicineAttempt.status() + ": " + wrongMedicineBody.slice(0, 1000));
   const inspectedPartial = await procurementPut(
     "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
     { acceptedQuantity: 6, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: false,
