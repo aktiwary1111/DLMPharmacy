@@ -293,3 +293,10 @@ The OCR gap identified above has now been addressed in source:
 A browser acceptance case now mocks the local OCR response and checks header population, candidate visibility, explicit medicine selection, editable quantity transfer and removal of the unused blank line when the first OCR candidate is applied.
 
 **Still open:** the current OCR parser does not extract supplier scheme codes or HSN codes. GST and other row values remain heuristic OCR candidates and require human verification. This is not a claim that F-213–F-221 are all accepted. Backend/Browser CI for this integration is running; acceptance remains pending until the current PR472 runtime workflow passes.
+
+
+## Follow-up implementation — 2026-12-31 — Draft invoice cancellation (F-230)
+
+The existing Supplier Invoice register now exposes **Cancel** for DRAFT and REVIEW invoices. The action opens a mandatory-reason prompt and calls the existing branch-scoped cancellation endpoint, which records the actor, timestamp, reason and procurement audit event. The packaged static asset is synchronized. Runtime/browser acceptance now creates a draft invoice, cancels it through the UI and verifies the persisted cancellation reason and status.
+
+**Boundary:** posted invoices remain deliberately non-cancellable through this endpoint. The backend rejects a posted-invoice cancellation until an approved stock/GRN and finance/payment reversal workflow exists; this prevents a ledger-only reversal from leaving stock or supplier balances inconsistent. Therefore F-230 is only partially implemented for pre-posting drafts; do not mark the full posted-invoice cancellation lifecycle complete. Current PR472 runtime acceptance is pending.
