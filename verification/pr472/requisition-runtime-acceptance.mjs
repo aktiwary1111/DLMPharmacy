@@ -55,6 +55,17 @@ try{
  check(+ed.revision_number===2&&+ed.lines[0].system_expected_demand===7&&+ed.lines[0].expected_demand===9&&+ed.lines[0].reorder_quantity===12.5,"revision preserves system demand, adds adjustment to demand and recalculates reorder quantity");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"corrected requisition resubmits");
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
+ const poNumber="PO-PR472-REJECT-"+Date.now();
+ const poBody={orderNumber:poNumber,requisitionId:id,supplierId,expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId,quantity:9,ptr:12.5,freeQuantity:1,discountPct:5,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,freeQuantity:0,discountPct:0,gstRate:5}]};
+ const poCreate=await post("/api/v1/pharmacy/procurement/orders",poBody),poText=await poCreate.text();assert.equal(poCreate.status(),200,"multi-line PO created from approved requisition: "+poText.slice(0,300));const po=JSON.parse(poText);
+ check(po.lines.length===2&&po.lines[0].outstanding_quantity==="9.000"&&po.lines[1].outstanding_quantity==="5.000","F-167-F170 PO preserves both medicine lines and outstanding quantities");
+ assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/submit",{})).status(),200,"PO submits for approval");
+ const noReason=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT"});check(noReason.status()===400,"F-171 rejection without mandatory reason is blocked");
+ const rejected=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT",reason:"Supplier quote needs correction"});assert.equal(rejected.status(),200,"PO rejection with reason succeeds");check((await rejected.json()).status==="REJECTED","F-171 rejected PO has distinct REJECTED status");
+ const poHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+po.id+"/history")).json();
+ check(poHistory.some(e=>e.action==="REJECTED"&&e.reason==="Supplier quote needs correction"&&e.actor_name===username),"F-172-F176 PO history exposes rejection reason and actor");
+ const reissue=await post("/api/v1/pharmacy/procurement/orders",{...poBody,orderNumber:"PO-PR472-REISSUE-"+Date.now()});const reissueText=await reissue.text();assert.equal(reissue.status(),200,"rejected PO quantities are released back to approved requisition: "+reissueText.slice(0,300));check(JSON.parse(reissueText).lines.length===2,"F-177-F186 replacement PO can re-use all rejected requisition quantities");
+
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
  check(["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>events.some(e=>e.action===a)),"F-166 complete decision and revision history persists");
  check(events.every(e=>!!e.actor_name&&!!e.created_at&&!!e.action),"F-166 history resolves actor, action and persisted timestamp for every event");
