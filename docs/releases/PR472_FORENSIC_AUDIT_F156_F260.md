@@ -167,3 +167,8 @@ Invoice posting now acquires `SELECT id FROM pharmacy_suppliers WHERE id=? FOR U
 
 **Verification status:** source correction committed; CI/runtime verification is pending. This change does not establish that every supplier-ledger concurrency scenario is complete. A dedicated concurrent posting acceptance test remains required.
 
+
+
+### Additional scheme-master integrity correction
+
+The scheme master already supports optional medicine-specific scope in its schema and API. The UI did not expose that field, and the API's active-medicine check did not constrain the medicine to the current business. The scheme form now exposes an optional medicine selector (blank means supplier-wide), and the API validates a selected medicine against the current business as well as its active status. Runtime acceptance creates and reloads a medicine-specific manufacturer percentage scheme. This closes the scheme-master scoping defect only; automatic scheme eligibility/application, benefit accounting and landed-cost allocation remain open and are not claimed complete.
