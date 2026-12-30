@@ -211,3 +211,30 @@ This change addresses the fixed-discount basis in F-233. It does **not** complet
 - Runtime acceptance now exercises percentage discount, Buy-X-Get-Y, fixed discount line basis, persisted freight/other allocations, effective unit cost and procurement analytics.
 - These changes are committed but the latest PR472 runtime workflow is pending. Do not mark F-231–F-244 accepted until the migration, backend and PostgreSQL/browser runtime acceptance pass.
 - Scheme stacking, mixed schemes on one line, manufacturer reimbursement/claim settlement, and jurisdiction-specific recoverable-tax treatment remain outside this implementation. Landed cost is explicitly pre-GST; invoice GST remains separately recorded.
+
+
+## Revalidation addendum — 2026-12-31 — Supplier payment controls F-253–F-260
+
+### Implemented in the current branch; runtime verification pending
+- **F-253 UPI and F-254 electronic transfers:** payment creation now accepts only the explicit modes CASH, BANK, UPI, NEFT, RTGS, IMPS and CHEQUE. BANK/UPI/NEFT/RTGS/IMPS require a transaction reference or UTR; unsupported modes are rejected.
+- **F-255 cheque:** CHEQUE mode requires a dedicated cheque number. The payment voucher UI exposes a cheque-number field only for cheque mode and makes it mandatory.
+- **F-256–F-258 voucher lifecycle:** voucher creation remains pending approval; approval posts the supplier ledger debit; rejection requires a reason; posted-payment reversal requires a reason and records a separate reversal ledger entry. Existing invoice allocation history is retained.
+- **F-259 outstanding:** the outstanding endpoint now verifies that the supplier is active for the authenticated business and branch before returning data. Branch outstanding is calculated from posted invoices less allocations belonging to posted payment vouchers. The endpoint separately labels the latest supplier-wide ledger balance.
+- **F-260 ageing:** the payment screen now displays current, 1–30, 31–60, 61–90 and over-90-day buckets, as well as branch outstanding and supplier-wide ledger balance. Invoice age is currently calculated from invoice date, not contractual due date; no due-date ageing policy is claimed.
+
+### Additional acceptance coverage added
+- Negative tests for missing UPI/electronic reference, missing cheque number and unsupported payment mode.
+- Positive voucher persistence tests for UPI, NEFT, RTGS and IMPS references, with rejected test vouchers to avoid ledger postings.
+- Supplier outstanding endpoint branch/business scope rejection.
+- All ageing bucket fields asserted.
+- Concurrent voucher creation test attempts allocations of ₹60 and ₹50 against the same ₹97.37 outstanding invoice; exactly one request must succeed and the other must be rejected, proving invoice-row serialization prevents aggregate over-allocation.
+- Browser checks cover the conditional cheque-number field and mandatory electronic transaction reference.
+
+### Remaining limitations / evidence boundaries
+- Supplier-wide ledger balance is a supplier-level running balance, while invoice outstanding and ageing are branch-scoped. They are intentionally exposed as separate values and must not be treated as interchangeable.
+- Unallocated voucher amounts are supplier advances in the ledger; they do not reduce a particular invoice's ageing unless explicitly allocated.
+- Contractual due-date ageing, bank statement import/matching, cheque clearance/bounce lifecycle and formal reconciliation are not implemented by these changes.
+- Maker-checker separation (preventing the voucher creator from approving their own voucher) still requires a dedicated authorization decision and runtime evidence.
+- The concurrent allocation test is newly added; no concurrency result is claimed until the PR472 PostgreSQL/browser workflow completes successfully.
+
+**Current acceptance status:** source and test changes committed; F-253–F-260 remain pending runtime acceptance until the updated workflow passes.
