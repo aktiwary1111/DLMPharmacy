@@ -692,7 +692,16 @@ try {
     && await page.locator(".proc-workspace input[name=batchNumber]").count() === 2
     && await page.locator(".proc-workspace input[name=inspectionNotes], .proc-workspace input[name=notes]").count() >= 2,
     "one GRN form supports independent receipt, batch and inspection details for multiple medicine lines");
-  check(await page.locator(".proc-workspace input[name=acceptedQuantity][readonly]").count() === 2,
+  const grnRows=page.locator(".proc-workspace .proc-grn-line");
+  await grnRows.nth(0).locator('[name=receivedQuantity]').fill("10");
+  await grnRows.nth(0).locator('[name=rejectedQuantity]').fill("2");
+  await grnRows.nth(0).locator('[name=damagedQuantity]').fill("1");
+  await grnRows.nth(1).locator('[name=receivedQuantity]').fill("7");
+  await grnRows.nth(1).locator('[name=rejectedQuantity]').fill("1");
+  await grnRows.nth(1).locator('[name=damagedQuantity]').fill("2");
+  check(await page.locator(".proc-workspace input[name=acceptedQuantity][readonly]").count() === 2
+    && await grnRows.nth(0).locator('[name=acceptedQuantity]').inputValue() === "7.000"
+    && await grnRows.nth(1).locator('[name=acceptedQuantity]').inputValue() === "4.000",
     "accepted quantity is calculated independently for each GRN line");
   // PR472 F-156-F166: branch-derived requisitions, multi-line lifecycle and UI preview.
   await pool.query("UPDATE pharmacy_medicines SET reorder_level=5,reorder_quantity=0 WHERE id=$1",[medicineId]);
