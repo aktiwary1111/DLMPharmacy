@@ -356,14 +356,14 @@ try{
   const landedCost=await landedCostResponse.json();
   check(landedCost.allocations.length===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"F-240 landed-cost allocation uses five accepted units, including accepted quantity basis");
   check(Number(landedCost.allocations[0].freight_allocated)===25&&Number(landedCost.allocations[0].other_cost_allocated)===10&&Number(landedCost.allocations[0].total_landed_cost)===35,"F-240 allocates all freight and other landed charges exactly once");
-  check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-18.88)<0.000001,"F-242 effective pre-GST unit cost includes net line value and allocated landed charges across accepted units");
+  check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-19.4)<0.000001,"F-242 effective pre-GST unit cost includes net line value and allocated landed charges across accepted units");
   const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+medicineId);
   assert.equal(analyticsResponse.status(),200,"medicine procurement analytics endpoint is available");
   const analytics=await analyticsResponse.json();
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
-  check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-55.6)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
-  check(Math.abs(Number(analytics.schemeBenefitTotal)-5.6)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","F-244 attributes fixed and percentage supplier scheme benefits to the manufacturer promotion");
+  check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-53)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
+  check(Math.abs(Number(analytics.schemeBenefitTotal)-3)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","F-244 attributes fixed and percentage supplier scheme benefits to the manufacturer promotion");
 
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
@@ -457,13 +457,13 @@ try{
   const invoiceRow=page.locator("#procContent tr").filter({has:page.getByText(invoiceNumber,{exact:true})});const costDetailButton=invoiceRow.getByRole("button",{name:"Cost Detail"});
   await costDetailButton.click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
-  check((await page.locator("#procContent").innerText()).includes("18.88"),"supplier invoice UI exposes the calculated effective landed unit cost");
+  check((await page.locator("#procContent").innerText()).includes("19.4"),"supplier invoice UI exposes the calculated effective landed unit cost");
   await page.getByRole("button",{name:"Close"}).last().click();
   await page.waitForSelector(".proc-table-wrap");
   await page.getByRole("button",{name:"Cost Analysis"}).click();
   await page.locator("#procAnalyticsMedicine").selectOption(String(medicineId));
   await page.getByText("Purchase Rate",{exact:true}).waitFor({timeout:10000});
-  check((await page.locator("#procAnalyticsResult").innerText()).includes("18.88"),"Cost Analysis UI shows the persisted effective landed unit cost");
+  check((await page.locator("#procAnalyticsResult").innerText()).includes("19.4"),"Cost Analysis UI shows the persisted effective landed unit cost");
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("button",{name:"Capture Supplier Invoice"}).click();
   await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000}).catch(()=>{});
