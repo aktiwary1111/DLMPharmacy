@@ -38,15 +38,21 @@ public class PharmacyInvoiceOcrController {
    Map<String,Object> result=new LinkedHashMap<>(); result.put("attachmentId",attachmentId); result.put("fileName",name); result.put("size",file.getSize());
    Path runner=Paths.get("ocr/paddle_invoice_ocr.py").toAbsolutePath().normalize();
    if(Files.exists(runner)) {
-    String python=resolvePython();
-    Process process=new ProcessBuilder(python,runner.toString(),target.toString()).redirectErrorStream(true).start();
-    String output=new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8); int code=process.waitFor();
-    if(code==0) { int start=output.indexOf('{'); int end=output.lastIndexOf('}'); if(start>=0&&end>start) result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); else result.put("ocrStatus","NO_TEXT"); }
-    else {
+    try {
+     String python=resolvePython();
+     Process process=new ProcessBuilder(python,runner.toString(),target.toString()).redirectErrorStream(true).start();
+     String output=new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8); int code=process.waitFor();
+     if(code==0) { int start=output.indexOf('{'); int end=output.lastIndexOf('}'); if(start>=0&&end>start) result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); else result.put("ocrStatus","NO_TEXT"); }
+     else {
+      result.put("ocrStatus","ENGINE_ERROR");
+      String diagnostic=output==null?"":output.trim();
+      if(diagnostic.length()>1800) diagnostic=diagnostic.substring(diagnostic.length()-1800);
+      result.put("ocrMessage",diagnostic.isBlank()?"PaddleOCR exited with code "+code+". Run backend\\ocr\\setup-ocr.ps1 and retry.":diagnostic);
+     }
+    } catch(Exception engineFailure) {
      result.put("ocrStatus","ENGINE_ERROR");
-     String diagnostic=output==null?"":output.trim();
-     if(diagnostic.length()>1800) diagnostic=diagnostic.substring(diagnostic.length()-1800);
-     result.put("ocrMessage",diagnostic.isBlank()?"PaddleOCR exited with code "+code+". Run backend\\ocr\\setup-ocr.ps1 and retry.":diagnostic);
+     String diagnostic=Objects.requireNonNullElse(engineFailure.getMessage(),"Local OCR engine could not start.");
+     result.put("ocrMessage",diagnostic.length()>1800?diagnostic.substring(0,1800):diagnostic);
     }
    } else {result.put("ocrStatus","NOT_INSTALLED");result.put("ocrMessage","OCR runner not found at "+runner+". Start the application with backend as the working directory.");}
    return result;
