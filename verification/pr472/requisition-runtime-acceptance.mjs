@@ -193,7 +193,59 @@ try{
   await page.getByRole("button",{name:"Add another medicine"}).click();
   check(await page.locator("#grnLines .proc-grn-line").count()===2,"one GRN editor adds a second medicine line without creating another GRN");
   check(await page.locator("#grnLines .proc-grn-line").nth(1).locator("[name=orderLineId] option").count()===3,"new GRN medicine lines inherit the selected PO's available line options");
-
+  const secondLine=page.locator("#grnLines .proc-grn-line").nth(1);
+  await secondLine.locator("[name=orderLineId]").selectOption({index:2});
+  await secondLine.locator("[name=receivedQuantity]").fill("4");
+  await secondLine.locator("[name=batchNumber]").fill("GRN-MULTI-BATCH-2");
+  await secondLine.locator("[name=manufacturingDate]").fill("2026-01-01");
+  await secondLine.locator("[name=expiryDate]").fill("2028-12-31");
+  await secondLine.locator("[name=mrp]").fill("35.50");
+  await secondLine.locator("[name=barcode]").fill("GRN-BARCODE-2");
+  await secondLine.locator("[name=damagedQuantity]").fill("1");
+  check(await secondLine.locator("[name=acceptedQuantity]").inputValue()==="3.000"&&await secondLine.locator("[name=shortQuantity]").inputValue()==="1.000","second medicine independently calculates accepted and short quantities");
+  const firstLine=page.locator("#grnLines .proc-grn-line").first();
+  await firstLine.locator("[name=batchNumber]").fill("GRN-MULTI-BATCH-1");
+  await firstLine.locator("[name=manufacturingDate]").fill("2026-01-01");
+  await firstLine.locator("[name=expiryDate]").fill("2028-12-31");
+  await firstLine.locator("[name=mrp]").fill("25.50");
+  await firstLine.locator("[name=barcode]").fill("GRN-BARCODE-1");
+  await firstLine.locator("[name=rejectedQuantity]").fill("1");
+  await firstLine.locator("[name=damagedQuantity]").fill("1");
+  check(await firstLine.locator("[name=acceptedQuantity]").inputValue()==="5.000","first medicine independently calculates accepted quantity after rejected and damaged units");
+  const grnResponsePromise=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/grns")&&r.request().method()==="POST");
+  await page.getByRole("button",{name:"Save for Inspection"}).click();
+  const grnResponse=await grnResponsePromise,grnText=await grnResponse.text();
+  assert.equal(grnResponse.status(),200,"multi-line GRN saves: "+grnText.slice(0,300));
+  const grn=JSON.parse(grnText),grnId=Number(grn.id);
+  check(grn.lines.length===2&&grn.status==="PENDING_INSPECTION","one GRN persists both medicine lines under one header");
+  check(+grn.lines[0].received_quantity===7&&+grn.lines[0].short_quantity===1&&+grn.lines[1].received_quantity===4&&+grn.lines[1].short_quantity===1,"each GRN line preserves its own received and short quantities");
+  await page.screenshot({path:"artifacts/pr472-multiline-grn-pending-inspection.png",fullPage:false});
+  for(const [index,line] of grn.lines.entries()){
+    const received=Number(line.received_quantity),damaged=index===0?1:1,rejected=index===0?1:0,accepted=received-damaged-rejected;
+    const inspected=await put("/api/v1/pharmacy/procurement/grns/"+grnId+"/lines/"+line.id+"/inspection",{
+      barcode:index===0?"GRN-BARCODE-1":"GRN-BARCODE-2",
+      batchNumber:index===0?"GRN-MULTI-BATCH-1":"GRN-MULTI-BATCH-2",
+      manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:index===0?25.5:35.5,
+      acceptedQuantity:accepted,rejectedQuantity:rejected,damagedQuantity:damaged,wrongMedicine:false,
+      notes:"Independent line inspection acceptance"
+    });
+    const inspectedText=await inspected.text();assert.equal(inspected.status(),200,"GRN line "+(index+1)+" inspection saves: "+inspectedText.slice(0,300));
+    const inspectedGrn=JSON.parse(inspectedText),saved=inspectedGrn.lines.find(x=>Number(x.id)===Number(line.id));
+    check(saved.inspection_status==="ACCEPTED"&&+saved.accepted_quantity===accepted&&+saved.rejected_quantity===rejected&&+saved.damaged_quantity===damaged,"GRN line "+(index+1)+" inspection quantities reconcile exactly");
+  }
+  const approveGrn=await post("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
+  const approveText=await approveGrn.text();assert.equal(approveGrn.status(),200,"inspected multi-line GRN approves and posts: "+approveText.slice(0,300));
+  check(JSON.parse(approveText).status==="POSTED","single multi-line GRN is approved and posted");
+  const stockCheck=await pool.query(`
+    SELECT l.id,l.medicine_id,l.accepted_quantity,l.rejected_quantity,l.damaged_quantity,
+      COALESCE((SELECT SUM(sl.quantity_in) FROM pharmacy_stock_ledger sl WHERE sl.reference_type='GRN' AND sl.reference_id=$1 AND sl.medicine_id=l.medicine_id),0) AS posted_quantity,
+      COALESCE((SELECT SUM(b.quantity_on_hand) FROM pharmacy_stock_batches b WHERE b.business_id=$2 AND b.branch_id=$3 AND b.medicine_id=l.medicine_id AND b.batch_number=l.batch_number),0) AS batch_quantity
+    FROM pharmacy_goods_receipt_lines l WHERE l.grn_id=$1 ORDER BY l.id`,[grnId,sd.businessId,sd.branchId]);
+  check(stockCheck.rowCount===2&&stockCheck.rows.every(x=>Number(x.posted_quantity)===Number(x.accepted_quantity)&&Number(x.batch_quantity)===Number(x.accepted_quantity)),"only accepted quantities from both inspected lines enter stock ledger and batch balances; rejected and damaged units are excluded");
+  const poLines=await pool.query("SELECT id,ordered_quantity,received_quantity,rejected_quantity,outstanding_quantity FROM pharmacy_purchase_order_lines WHERE order_id=$1 ORDER BY id",[reissuedPo.id]);
+  check(poLines.rowCount===2&&poLines.rows.every(x=>Number(x.outstanding_quantity)===1),"PO outstanding quantities are independently reduced by each line's received/rejected/damaged reconciliation");
+  const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
+  check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===2&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both line inspections and posting");
 
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
