@@ -271,7 +271,7 @@ try{
   check(invoiceLedger.rows[0].n===1,"invoice posting creates exactly one supplier payable ledger entry");
   await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
-  await page.getByRole("button",{name:"Supplier Invoices"}).click();
+  await page.locator('[data-proc-tab="invoices"]').click();
   await page.waitForSelector(".proc-table-wrap");
   check(await page.getByText(invoiceNumber,{exact:true}).count()===1,"Procurement Supplier Invoices landing page shows the saved invoice");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
