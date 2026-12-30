@@ -274,7 +274,7 @@ public class PharmacyProcurementController {
    ORDER BY pi.invoice_date,pi.id,pl.id
    """,medicineId,b,br);
   Map<Long,BigDecimal> previousBySupplier=new java.util.HashMap<>();Map<Long,Map<String,Object>> latestBySupplier=new java.util.LinkedHashMap<>();
-  BigDecimal schemeBenefitTotal=BigDecimal.ZERO;
+  BigDecimal schemeBenefitTotal=BigDecimal.ZERO,sellingValueTotal=BigDecimal.ZERO,effectiveCostTotal=BigDecimal.ZERO,grossMarginTotal=BigDecimal.ZERO;
   for(Map<String,Object> row:history){
    long supplier=((Number)row.get("supplier_id")).longValue();BigDecimal rate=(BigDecimal)row.get("purchase_rate"),previous=previousBySupplier.put(supplier,rate);
    if(previous!=null){BigDecimal variance=rate.subtract(previous);row.put("previous_purchase_rate",previous);row.put("purchase_price_variance",variance);row.put("purchase_price_variance_pct",previous.signum()==0?null:variance.multiply(BigDecimal.valueOf(100)).divide(previous,2,java.math.RoundingMode.HALF_UP));}
@@ -283,12 +283,12 @@ public class PharmacyProcurementController {
    if(row.get("scheme_code")==null||String.valueOf(row.get("scheme_code")).isBlank())schemeBenefit=BigDecimal.ZERO;
    row.put("scheme_benefit_value",schemeBenefit);schemeBenefitTotal=schemeBenefitTotal.add(schemeBenefit);
    BigDecimal effective=(BigDecimal)row.get("effective_cost_per_unit");
-   if(effective!=null&&mrp!=null&&mrp.signum()>0){BigDecimal margin=mrp.subtract(effective);row.put("purchase_margin_per_unit",margin);row.put("purchase_margin_pct",margin.multiply(BigDecimal.valueOf(100)).divide(mrp,2,java.math.RoundingMode.HALF_UP));}
+   if(effective!=null&&mrp!=null&&mrp.signum()>0){BigDecimal margin=mrp.subtract(effective);row.put("purchase_margin_per_unit",margin);row.put("purchase_margin_pct",margin.multiply(BigDecimal.valueOf(100)).divide(mrp,2,java.math.RoundingMode.HALF_UP));BigDecimal accepted=(BigDecimal)row.get("accepted_quantity");if(accepted!=null){sellingValueTotal=sellingValueTotal.add(mrp.multiply(accepted));effectiveCostTotal=effectiveCostTotal.add(effective.multiply(accepted));grossMarginTotal=grossMarginTotal.add(margin.multiply(accepted));}}
    latestBySupplier.put(supplier,row);
   }
   List<Map<String,Object>> comparison=new java.util.ArrayList<>(latestBySupplier.values());
   comparison.sort(java.util.Comparator.comparing(x->(BigDecimal)x.get("effective_cost_per_unit"),java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
-  Map<String,Object> result=new java.util.LinkedHashMap<>();result.put("medicineId",medicineId);result.put("purchasePriceHistory",history);result.put("supplierPriceComparison",comparison);result.put("schemeBenefitTotal",schemeBenefitTotal);return result;
+  BigDecimal marginPct=sellingValueTotal.signum()==0?BigDecimal.ZERO:grossMarginTotal.multiply(BigDecimal.valueOf(100)).divide(sellingValueTotal,2,java.math.RoundingMode.HALF_UP);Map<String,Object> profitability=new java.util.LinkedHashMap<>();profitability.put("schemeBenefitTotal",schemeBenefitTotal);profitability.put("sellingValueAtMrp",sellingValueTotal);profitability.put("effectiveCostTotal",effectiveCostTotal);profitability.put("grossMarginAfterScheme",grossMarginTotal);profitability.put("grossMarginPct",marginPct);Map<String,Object> result=new java.util.LinkedHashMap<>();result.put("medicineId",medicineId);result.put("purchasePriceHistory",history);result.put("supplierPriceComparison",comparison);result.put("schemeBenefitTotal",schemeBenefitTotal);result.put("schemeProfitability",profitability);return result;
  }
  @GetMapping("/invoices/{id}/landed-cost") public Map<String,Object> invoiceLandedCost(HttpServletRequest req,@PathVariable long id){
   auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
