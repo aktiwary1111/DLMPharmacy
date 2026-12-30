@@ -189,3 +189,25 @@ A FIXED_DISCOUNT supplier scheme applies its configured discount_value **once pe
 This change addresses the fixed-discount basis in F-233. It does **not** complete automatic application of percentage, Buy-X-Get-Y, free-quantity or bonus-stock schemes, scheme stacking, landed-cost allocation, effective unit cost, purchase margin, or scheme profitability. Those remain open for separate implementation and acceptance.
 
 **CI status at this addendum:** runtime workflow has been triggered for the implementation and acceptance-test commits; results are pending. Do not mark F-233 accepted until the PR472 PostgreSQL/browser runtime workflow passes.
+
+## Revalidation addendum — 2026-12-31 — Scheme evaluation and landed-cost analytics
+
+### Supplier scheme application implemented
+- Eligible, active and date-valid supplier schemes are resolved within business, supplier, scheme code and optional medicine scope.
+- PERCENT_DISCOUNT now supplies the configured percentage to PO creation, draft PO amendment and invoice intake. A conflicting non-zero client value is rejected.
+- BUY_X_GET_Y, FREE_QUANTITY and BONUS_STOCK calculate free units by complete qualifying buy-quantity blocks: `floor(purchased quantity / buy quantity) × free quantity`. The calculated benefit is stored as free quantity, not as a monetary discount. Purchases below the threshold are rejected when a scheme code is explicitly applied.
+- FIXED_DISCOUNT remains once per qualifying purchase line under the previously accepted Option 1 rule.
+- Manufacturer/distributor source remains stored in the scheme master and is surfaced in analytics when a scheme code is linked to an invoice line.
+- Invoice line entry now exposes scheme code, and invoice lines persist the scheme code for traceability.
+
+### Landed-cost policy and implementation
+- Added incremental migration `PR472_LANDED_COST_ALLOCATION.sql`; no existing data is reset.
+- At invoice posting, freight and other landed charges are allocated to invoice lines in proportion to each line's net taxable merchandise value after line discounts/schemes. If all line net values are zero, accepted quantity is the fallback allocation weight.
+- Allocation uses accepted paid plus accepted free quantities from posted GRN matching. Each invoice line stores allocated freight, other costs, total allocated charges, allocation basis and effective pre-GST cost per accepted unit.
+- Rounding uses two decimal places for charge allocations; the final line receives the remaining cents so allocated charges reconcile exactly to the invoice header. Effective unit cost is stored to six decimal places.
+- Added branch-scoped landed-cost retrieval and medicine procurement analytics for purchase-price history/variance, supplier-wise latest price comparison, effective-cost-based purchase margin and scheme benefit values.
+
+### Acceptance and remaining status
+- Runtime acceptance now exercises percentage discount, Buy-X-Get-Y, fixed discount line basis, persisted freight/other allocations, effective unit cost and procurement analytics.
+- These changes are committed but the latest PR472 runtime workflow is pending. Do not mark F-231–F-244 accepted until the migration, backend and PostgreSQL/browser runtime acceptance pass.
+- Scheme stacking, mixed schemes on one line, manufacturer reimbursement/claim settlement, and jurisdiction-specific recoverable-tax treatment remain outside this implementation. Landed cost is explicitly pre-GST; invoice GST remains separately recorded.
