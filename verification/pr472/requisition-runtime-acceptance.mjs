@@ -330,6 +330,10 @@ try{
   check((await page.locator("#procContent").innerText()).includes("18.880000"),"supplier invoice UI exposes the calculated effective landed unit cost");
   await page.getByRole("button",{name:"Close"}).last().click();
   await page.waitForSelector(".proc-table-wrap");
+  await page.getByRole("button",{name:"Cost Analysis"}).click();
+  await page.locator("#procAnalyticsMedicine").selectOption(String(medicineId));
+  await page.getByText("Purchase Rate",{exact:true}).waitFor({timeout:10000});
+  check((await page.locator("#procAnalyticsResult").innerText()).includes("18.88"),"Cost Analysis UI shows the persisted effective landed unit cost");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
  // Exercise the same supplier-row serialization point used by invoice and payment posting.
  const ledgerClientA=await pool.connect(),ledgerClientB=await pool.connect();
