@@ -185,8 +185,8 @@ try{
   check(await page.locator("[name=orderedQuantityDisplay]").count()===1&&await page.locator("[name=outstandingQuantityDisplay]").count()===1,"GRN line displays PO ordered and outstanding quantities separately");
   const poSelect=page.locator("#procForm select[name=orderId]");check(await poSelect.locator("option").count()>1,"GRN source selector lists approved purchase orders");await poSelect.selectOption(String(reissuedPo.id));
   const firstOrderLine=page.locator("#grnLines .proc-grn-line").first().locator("[name=orderLineId]");await page.waitForFunction(()=>{const s=document.querySelector("#grnLines .proc-grn-line [name=orderLineId]");return !!s&&s.options.length>1;},{timeout:10000});await firstOrderLine.selectOption({index:1});
-  await page.locator("#grnLines .proc-grn-line").first().locator("[name=receivedQuantity]").fill("8");
-  check(await page.locator("#grnLines .proc-grn-line").first().locator("[name=shortQuantity]").inputValue()==="1.000","GRN short quantity recalculates from selected PO outstanding quantity");
+  await page.locator("#grnLines .proc-grn-line").first().locator("[name=receivedQuantity]").fill("7");
+  check(await page.locator("#grnLines .proc-grn-line").first().locator("[name=shortQuantity]").inputValue()==="1.000","GRN short quantity recalculates from selected PO outstanding quantity after the amended PO quantity");
 
   await page.getByRole("button",{name:"Add another medicine"}).click();
   check(await page.locator("#grnLines .proc-grn-line").count()===2,"one GRN editor adds a second medicine line without creating another GRN");
