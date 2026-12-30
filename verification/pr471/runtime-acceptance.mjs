@@ -789,16 +789,19 @@ try {
   await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});
   await page.getByRole("button",{name:"New Requisition"}).click();
   await page.getByRole("heading",{name:"New Purchase Requisition"}).waitFor({timeout:15000});
-  check(await page.locator(".proc-grn-lines .proc-grn-line").count()===1
+  check(await page.locator(".proc-req-lines .proc-req-line").count()===1
     && await page.locator("#addReqLine").count()===1,
     "Requisitions UI starts with one medicine line and supports adding more lines");
-  await page.locator(".proc-grn-line select[name=medicineId]").first().selectOption(String(requisitionMedicineId));
-  await page.locator(".proc-grn-line input[name=requestedQuantity]").first().fill("6");
+  await page.locator(".proc-req-line select[name=medicineId]").first().selectOption(String(requisitionMedicineId));
+  await page.locator(".proc-req-line input[name=requestedQuantity]").first().fill("6");
   await page.getByRole("button",{name:"Add medicine"}).click();
-  await page.locator(".proc-grn-line select[name=medicineId]").nth(1).selectOption(String(secondMedicineId));
-  await page.locator(".proc-grn-line input[name=requestedQuantity]").nth(1).fill("3");
-  await page.locator(".proc-grn-line .proc-line-snapshot").first().waitFor();
-  check(await page.locator(".proc-line-snapshot").count()===2,
+  await page.locator(".proc-req-line select[name=medicineId]").nth(1).selectOption(String(secondMedicineId));
+  await page.locator(".proc-req-line input[name=requestedQuantity]").nth(1).fill("3");
+  await page.locator(".proc-req-line [data-stock]").first().waitFor();
+  check(await page.locator(".proc-req-line [data-stock]").count()===2
+    && await page.locator(".proc-req-line [data-minimum]").count()===2
+    && await page.locator(".proc-req-line [data-system-demand]").count()===2
+    && await page.locator(".proc-req-line [data-reorder]").count()===2,
     "Requisitions UI renders independent branch stock and 60-day demand estimates for each line");
   await page.screenshot({path:"artifacts/pr472-procurement.png",fullPage:false});
   // Keep the PR472 artifact focused on the Purchase Requisitions UI preview captured above.
