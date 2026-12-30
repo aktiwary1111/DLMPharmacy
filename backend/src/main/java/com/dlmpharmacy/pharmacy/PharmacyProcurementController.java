@@ -428,21 +428,24 @@ public class PharmacyProcurementController {
  private Map<String,Object> eligibleScheme(long businessId,long supplierId,long medicineId,String schemeCode){
   if(schemeCode==null||schemeCode.isBlank())return null;
   List<Map<String,Object>> matches=db.queryForList("SELECT scheme_type,discount_value,buy_quantity,free_quantity FROM pharmacy_supplier_schemes WHERE business_id=? AND supplier_id=? AND scheme_code=? AND active=TRUE AND valid_from<=CURRENT_DATE AND (valid_to IS NULL OR valid_to>=CURRENT_DATE) AND (medicine_id IS NULL OR medicine_id=?)",businessId,supplierId,schemeCode,medicineId);
-  if(matches.isEmpty())return null;if(matches.size()!=1)bad("Scheme code is not uniquely eligible for this supplier and medicine");return matches.get(0);
+  if(matches.isEmpty())bad("Explicit supplier scheme code is not active, valid or eligible for this supplier and medicine");
+  if(matches.size()!=1)bad("Scheme code is not uniquely eligible for this supplier and medicine");return matches.get(0);
  }
  private BigDecimal resolveFixedSchemeAmount(long businessId,long supplierId,long medicineId,String schemeCode,BigDecimal purchasedQuantity,BigDecimal enteredAmount){
-  Map<String,Object> scheme=eligibleScheme(businessId,supplierId,medicineId,schemeCode);if(scheme==null||!"FIXED_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type"))))return enteredAmount;
+  Map<String,Object> scheme=eligibleScheme(businessId,supplierId,medicineId,schemeCode);if(scheme==null)return enteredAmount;
+  if(!"FIXED_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type")))){if(enteredAmount.signum()!=0)bad("A non-fixed supplier scheme cannot be combined with a manually entered fixed scheme amount");return BigDecimal.ZERO;}
   BigDecimal amount=(BigDecimal)scheme.get("discount_value");if(amount==null||amount.signum()<=0)bad("Fixed discount scheme has no valid discount amount");
   if(enteredAmount.signum()>0&&enteredAmount.compareTo(amount)!=0)bad("Entered scheme amount does not match the supplier's fixed discount; the fixed discount is applied once per qualifying medicine line");return amount;
  }
  private BigDecimal resolveSchemePercent(long businessId,long supplierId,long medicineId,String schemeCode,BigDecimal enteredPercent){
-  Map<String,Object> scheme=eligibleScheme(businessId,supplierId,medicineId,schemeCode);if(scheme==null||!"PERCENT_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type"))))return enteredPercent;
+  Map<String,Object> scheme=eligibleScheme(businessId,supplierId,medicineId,schemeCode);if(scheme==null)return enteredPercent;
+  if(!"PERCENT_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type")))){if(enteredPercent.signum()!=0)bad("A non-percentage supplier scheme cannot be combined with a manually entered percentage discount");return BigDecimal.ZERO;}
   BigDecimal percent=(BigDecimal)scheme.get("discount_value");if(percent==null||percent.signum()<=0||percent.compareTo(BigDecimal.valueOf(100))>0)bad("Percentage scheme must be greater than zero and no more than 100 percent");
   if(enteredPercent.signum()>0&&enteredPercent.compareTo(percent)!=0)bad("Entered discount percentage does not match the supplier scheme");return percent;
  }
  private BigDecimal resolveSchemeFreeQuantity(long businessId,long supplierId,long medicineId,String schemeCode,BigDecimal purchasedQuantity,BigDecimal enteredFree){
   Map<String,Object> scheme=eligibleScheme(businessId,supplierId,medicineId,schemeCode);if(scheme==null)return enteredFree;
-  String type=String.valueOf(scheme.get("scheme_type"));if(!Set.of("BUY_X_GET_Y","FREE_QUANTITY","BONUS_STOCK").contains(type))return enteredFree;
+  String type=String.valueOf(scheme.get("scheme_type"));if(!Set.of("BUY_X_GET_Y","FREE_QUANTITY","BONUS_STOCK").contains(type)){if(enteredFree.signum()!=0)bad("A discount supplier scheme cannot be combined with manually entered free quantity");return BigDecimal.ZERO;}
   BigDecimal buy=(BigDecimal)scheme.get("buy_quantity"),free=(BigDecimal)scheme.get("free_quantity");
   if(buy==null||buy.signum()<=0||free==null||free.signum()<=0)bad("Quantity scheme must define positive buy and free quantities");
   BigDecimal calculated=purchasedQuantity.divideToIntegralValue(buy).multiply(free);
