@@ -313,7 +313,7 @@ try {
     "saved invoice draft offers navigation to the dedicated GRN workflow");
   await page.getByRole("button", { name: "Create GRN for this invoice" }).click();
   await page.locator(".proc-tabs button[data-proc-tab='grns'].active").waitFor({ timeout: 15000 });
-  check(await page.getByRole("heading", { name: "Goods Receipt" }).count() === 1,
+  check(await page.getByRole("heading", { name: "Goods Receipt Notes" }).count() === 1,
     "invoice-first workflow opens the existing Goods Receipt module without losing the saved invoice draft");
 
 
