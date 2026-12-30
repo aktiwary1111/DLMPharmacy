@@ -317,7 +317,21 @@ try {
   check(await page.getByRole("button", { name: "Create GRN for this invoice" }).count() === 1,
     "saved invoice draft offers navigation to the dedicated GRN workflow");
   await page.getByRole("button", { name: "Create GRN for this invoice" }).click();
-  await page.locator(".proc-tabs button[data-proc-tab='grns'].active").waitFor({ timeout: 15000 });
+  try {
+    await page.locator(".proc-tabs button[data-proc-tab='grns'].active").waitFor({ timeout: 15000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      url: location.href,
+      title: document.title,
+      appText: document.querySelector("#app")?.innerText?.slice(0, 5000) || "",
+      tabs: [...document.querySelectorAll(".proc-tabs button[data-proc-tab]")].map(b => ({tab:b.dataset.procTab,active:b.classList.contains("active")})),
+      procurementModule: typeof window.DLMProcurement,
+      routerModule: typeof window.DLMApplicationRouter?.navigate,
+      access: window.EFFECTIVE_ACCESS?.pages?.PURCHASE_INVOICES?.accessLevel || "missing"
+    }));
+    console.error("GRN NAVIGATION DIAGNOSTIC:", JSON.stringify(diagnostic));
+    throw error;
+  }
   check(await page.getByRole("heading", { name: "Goods Receipt Notes" }).count() === 1,
     "invoice-first workflow opens the existing Goods Receipt module without losing the saved invoice draft");
 
