@@ -287,7 +287,7 @@ public class PharmacyProcurementController {
    latestBySupplier.put(supplier,row);
   }
   List<Map<String,Object>> comparison=new java.util.ArrayList<>(latestBySupplier.values());
-  comparison.sort((x,y)->((BigDecimal)x.get("effective_cost_per_unit")).compareTo((BigDecimal)y.get("effective_cost_per_unit")));
+  comparison.sort(java.util.Comparator.comparing(x->(BigDecimal)x.get("effective_cost_per_unit"),java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
   Map<String,Object> result=new java.util.LinkedHashMap<>();result.put("medicineId",medicineId);result.put("purchasePriceHistory",history);result.put("supplierPriceComparison",comparison);result.put("schemeBenefitTotal",schemeBenefitTotal);return result;
  }
  @GetMapping("/invoices/{id}/landed-cost") public Map<String,Object> invoiceLandedCost(HttpServletRequest req,@PathVariable long id){
