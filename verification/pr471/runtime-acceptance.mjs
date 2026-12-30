@@ -635,7 +635,8 @@ try {
   // Wait for the authenticated access profile before navigating, otherwise requireRoute
   // correctly rejects the route while EFFECTIVE_ACCESS is still undefined.
   await page.waitForFunction(() => typeof window.go === "function"
-    && window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+    && window.EFFECTIVE_ACCESS?.username === "pr471admin"
+    && window.__DLMRouterReady === true, { timeout: 30000 });
   check(await page.evaluate(() => window.DLMLoyaltySettings && typeof window.DLMLoyaltySettings.open === "function"),
     "loyalty settings page module is loaded in the application shell");
   check(await page.evaluate(() => window.DLMApplicationRouter.canView("BUSINESS_PROFILE")),
