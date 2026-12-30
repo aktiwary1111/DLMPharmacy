@@ -373,6 +373,26 @@ try{
   const acceptedRace=concurrentBodies.find(x=>x.status===200);
   if(acceptedRace){const raceVoucher=JSON.parse(acceptedRace.body);const raceReject=await post("/api/v1/pharmacy/procurement/payments/"+raceVoucher.id+"/approve-and-post",{approve:false,reason:"Concurrent allocation test cleanup"});assert.equal(raceReject.status(),200,"concurrent allocation fixture voucher is rejected after its race assertion");}  check(paymentLedger.rows[0].n===2,"payment and its reversal remain as two traceable supplier-ledger entries");
 
+
+  for(const [mode,reference] of [["CASH",""],["BANK","PR472-BANK-REF"]]){
+    const response=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-"+mode,supplierId,paymentMode:mode,amount:5,referenceNumber:reference,allocations:[]});
+    const body=await response.json();assert.equal(response.status(),200,mode+" payment voucher is accepted");
+    check(body.payment_mode===mode&&body.status==="PENDING_APPROVAL", "F-251/F-252 "+mode+" payment voucher is persisted pending approval");
+    const rejected=await post("/api/v1/pharmacy/procurement/payments/"+body.id+"/approve-and-post",{approve:false,reason:"Payment mode acceptance fixture"});
+    assert.equal(rejected.status(),200,mode+" payment fixture is rejected without ledger posting");
+  }
+  const advanceResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-ADVANCE",supplierId,paymentMode:"CASH",amount:5,allocations:[]});
+  const advance=await advanceResponse.json();assert.equal(advanceResponse.status(),200,"supplier advance voucher can be created without invoice allocations");
+  const advancePosted=await post("/api/v1/pharmacy/procurement/payments/"+advance.id+"/approve-and-post",{approve:true});
+  assert.equal(advancePosted.status(),200,"supplier advance can be approved and posted");
+  const afterAdvance=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
+  check(Math.abs(Number(afterAdvance.branchOutstanding)-97.37)<0.001,"F-248/F-249 unallocated supplier advance posts to supplier ledger without reducing invoice-specific outstanding or ageing");
+  const fullPaymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-FULL",supplierId,paymentMode:"BANK",amount:97.37,referenceNumber:"PR472-FULL-SETTLEMENT",allocations:[{invoiceId,amount:97.37}]});
+  const fullPayment=await fullPaymentResponse.json();assert.equal(fullPaymentResponse.status(),200,"full invoice settlement voucher is created");
+  const fullPosted=await post("/api/v1/pharmacy/procurement/payments/"+fullPayment.id+"/approve-and-post",{approve:true});
+  assert.equal(fullPosted.status(),200,"full invoice settlement voucher posts");
+  const afterFull=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
+  check(Math.abs(Number(afterFull.branchOutstanding))<0.001&&Math.abs(Number(afterFull.ageing.totalOutstanding))<0.001,"F-245 full payment clears the invoice outstanding and ageing balance");
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
   await page.waitForSelector(".proc-table-wrap");
