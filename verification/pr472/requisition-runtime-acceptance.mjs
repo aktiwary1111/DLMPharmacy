@@ -65,6 +65,10 @@ try{
  const poHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+po.id+"/history")).json();
  check(poHistory.some(e=>e.action==="REJECTED"&&e.reason==="Supplier quote needs correction"&&e.actor_name===username),"F-172-F176 PO history exposes rejection reason and actor");
  const reissue=await post("/api/v1/pharmacy/procurement/orders",{...poBody,orderNumber:"PO-PR472-REISSUE-"+Date.now()});const reissueText=await reissue.text();assert.equal(reissue.status(),200,"rejected PO quantities are released back to approved requisition: "+reissueText.slice(0,300));check(JSON.parse(reissueText).lines.length===2,"F-177-F186 replacement PO can re-use all rejected requisition quantities");
+  const reissuedPo=JSON.parse(reissueText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/submit",{})).status(),200,"replacement PO submits for approval");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/approve",{decision:"APPROVE"})).status(),200,"replacement PO approval succeeds");
+
 
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
  check(["CREATED","SUBMITTED","RETURNED","AMENDED","SUBMITTED","APPROVED"].every(a=>events.some(e=>e.action===a)),"F-166 complete decision and revision history persists");
@@ -163,8 +167,15 @@ try{
   await page.getByRole("heading",{name:"Receive Purchase Order"}).waitFor({timeout:15000});
   check(await page.locator("#grnLines .proc-grn-line").count()===1&&await page.locator("#addGrnLine").count()===1,"GRN editor starts with one medicine line and Add another medicine control");
   check(await page.locator("[name=orderedQuantityDisplay]").count()===1&&await page.locator("[name=outstandingQuantityDisplay]").count()===1,"GRN line displays PO ordered and outstanding quantities separately");
+  const poSelect=page.locator("#procForm select[name=orderId]");check(await poSelect.locator("option").count()>1,"GRN source selector lists approved purchase orders");await poSelect.selectOption(String(reissuedPo.id));
+  const firstOrderLine=page.locator("#grnLines .proc-grn-line").first().locator("[name=orderLineId]");await firstOrderLine.locator("option").nth(1).waitFor();await firstOrderLine.selectOption({index:1});
+  await page.locator("#grnLines .proc-grn-line").first().locator("[name=receivedQuantity]").fill("8");
+  check(await page.locator("#grnLines .proc-grn-line").first().locator("[name=shortQuantity]").inputValue()==="1.000","GRN short quantity recalculates from selected PO outstanding quantity");
+
   await page.getByRole("button",{name:"Add another medicine"}).click();
   check(await page.locator("#grnLines .proc-grn-line").count()===2,"one GRN editor adds a second medicine line without creating another GRN");
+  check(await page.locator("#grnLines .proc-grn-line").nth(1).locator("[name=orderLineId] option").count()===3,"new GRN medicine lines inherit the selected PO's available line options");
+
 
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
