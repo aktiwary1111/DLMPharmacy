@@ -620,7 +620,7 @@ try {
 
 
   await page.goto(base + "/", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
+  await page.waitForFunction(() => window.__DLMRouterReady === true && window.EFFECTIVE_ACCESS?.username === "pr471admin", { timeout: 30000 });
   await page.evaluate(async () => { await window.DLMApplicationRouter.navigate("suppliers"); });
   try {
     await page.locator(".supplier-register h1").waitFor({ timeout: 30000 });
