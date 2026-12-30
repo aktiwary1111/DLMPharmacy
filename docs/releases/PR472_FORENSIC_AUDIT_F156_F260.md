@@ -362,3 +362,47 @@ Runtime acceptance now creates an excess receipt against a partially received PO
 - The current successful runtime run does not close the explicit gaps in this addendum.
 - No live database migration was run and PR #19 was not merged.
 
+
+
+## Accountability and closure assessment — 2026-12-31
+
+### Why gaps remained
+
+The gaps are primarily a delivery and verification-process failure, not a failure by the requester to provide the locked scope.
+
+1. The 105 feature IDs were not converted at the start into a maintained requirement-to-UI/API/database/permission/audit/test traceability matrix. The master checklist still carries generic “Pending decision / Requires source/runtime evidence mapping” labels, so it was not functioning as a release gate.
+2. Implementation was delivered incrementally and runtime tests concentrated on the main happy paths and selected negative/concurrency cases. Several requirements were represented by fields or backend paths but did not receive independent end-to-end acceptance tests.
+3. Some tests mocked dependencies. In particular, OCR browser tests mock the OCR response; they do not validate the actual local OCR engine against representative supplier documents.
+4. Some workflow boundaries were implemented conservatively without completing the full business lifecycle. Posted invoice cancellation is blocked because the linked stock and finance reversal is not yet implemented.
+5. Some broad architecture capabilities (for example bank statement reconciliation and cheque clearance) were mixed into the gap discussion even though they are not separately enumerated as F-156–F-260 feature IDs. These must be tracked as architecture backlog, not incorrectly counted as failed F-IDs unless the scope is formally expanded.
+6. The assistant reported successful runtime milestones too close to “feature completion” and should have made the distinction between core-flow acceptance and complete per-feature acceptance explicit. That reporting and audit discipline is the assistant's responsibility.
+
+### Responsibility
+
+The assistant owns the failure to establish and maintain the per-feature acceptance matrix, to identify the mocked-versus-real OCR evidence boundary earlier, and to avoid presenting milestone success as broad feature completion. The requester is not responsible for those process failures.
+
+Some remaining decisions or test inputs may require product-owner input (for example, the exact accounting treatment and a representative redacted supplier invoice), but that does not transfer responsibility for the gaps already identifiable from the repository.
+
+### How close are we?
+
+There are 105 IDs in F-156–F-260 inclusive. The current evidence supports the core requisition path and substantial working functionality in the other six feature families. It does **not** support a defensible completion percentage because several families mix implemented fields, implemented business logic, missing edge cases and missing real-environment evidence. A percentage would imply a precision the current traceability data does not provide.
+
+The remaining work is not a wholesale rebuild. It is a bounded closure programme:
+- P1 control corrections: payment self-approval protection and strict validation of explicitly supplied scheme codes.
+- OCR completion: real-engine PDF/JPG/PNG fixture tests, Windows package path, engine-unavailable fallback, low-confidence/manual correction, and explicit handling or documented manual entry for scheme/HSN.
+- Invoice reversal: design and implement an authorised, atomic reversal that coordinates invoice status, GRN/stock effects, supplier ledger and payment allocations; do not merely remove the current POSTED guard or write a ledger-only reversal.
+- Remaining feature acceptance: independently test F-189, F-201–F-203, F-210, F-219–F-221, F-230 and the relevant PO/GRN/invoice variance and branch-security cases. Where the requirement is already implemented, add evidence rather than rewrite it.
+- Update the master checklist so every F-ID is marked Implemented + tested, Implemented + test pending, Partial, Not implemented, or Explicitly deferred, with a direct evidence link and owner.
+
+**Planning estimate (not a delivery guarantee):** approximately 6–10 focused engineering days for the identified F-156–F-260 closure work, assuming a representative redacted invoice fixture is available and accounting/reversal rules can be confirmed promptly. Real OCR model limitations or a more complex stock/finance reversal policy could extend this. The estimate excludes broader bank statement reconciliation and cheque clearance if those are added as new scope.
+
+### Closure gates
+
+No feature ID will be marked complete merely because a field exists or a broad workflow is green. Closure requires:
+1. Requirement mapped to its UI and API behavior, persisted data and permission.
+2. Positive and relevant negative/edge-case tests.
+3. Runtime/browser evidence using the real dependency where applicable (not only mocks).
+4. Audit and branch-isolation evidence for state-changing operations.
+5. The exact feature ID updated in the master checklist with the test/run and commit references.
+
+Until those gates are met, PR472 remains implementation-in-progress for F-156–F-260. Do not merge on the basis of the previous core runtime pass alone.
