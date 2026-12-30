@@ -60,8 +60,9 @@ try{
  check(events.find(e=>e.action==="RETURNED")?.reason==="Correct requested quantity","F-166 history exposes the actual decision reason");
  check(!!events.find(e=>e.action==="AMENDED")?.before_state&&!!events.find(e=>e.action==="AMENDED")?.after_state,"F-166 amendment history retains before and after revision payloads");
  const amendedEvent=events.find(e=>e.action==="AMENDED");
- console.log("PR472 AMENDED AUDIT DIAGNOSTIC:",JSON.stringify(amendedEvent));
- check(amendedEvent.reason==="Corrected"&&amendedEvent.after_state?.lines?.length===2&&+amendedEvent.after_state.lines[0].requested_quantity===9,
+ const auditAfter=typeof amendedEvent.after_state?.value==="string"?JSON.parse(amendedEvent.after_state.value):amendedEvent.after_state;
+ const auditBefore=typeof amendedEvent.before_state?.value==="string"?JSON.parse(amendedEvent.before_state.value):amendedEvent.before_state;
+ check(amendedEvent.reason==="Corrected"&&auditAfter?.lines?.length===2&&+auditAfter.lines[0].requested_quantity===9&&auditBefore?.lines?.length===2,
    "F-166 amendment audit stores the actual amendment reason and complete post-amendment line snapshot");
  const auditId=Number(events[0].id);
  let updateBlocked=false,deleteBlocked=false;
