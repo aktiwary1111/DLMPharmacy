@@ -772,8 +772,8 @@ try {
   const procurementTabs = await page.locator(".proc-tabs button").allTextContents();
   const expectedProcurementTabs = ["Requisitions", "Purchase Orders", "Goods Receipt", "Supplier Invoices", "Schemes", "Supplier Payments"];
   check(expectedProcurementTabs.every(label => procurementTabs.some(actual => actual.trim() === label))
-    && procurementTabs.length === expectedProcurementTabs.length,
-    "Procurement Lifecycle renders all six expected work areas");
+    && procurementTabs.includes("Cost Analysis"),
+    "Procurement Lifecycle preserves the six established work areas and includes the additional Cost Analysis work area");
   await page.getByRole("button", { name: "Goods Receipt" }).click();
   await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Receive Purchase Order" }).click();
