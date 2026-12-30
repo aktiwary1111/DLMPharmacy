@@ -309,3 +309,56 @@ The source audit found that the GRN form captured an excess quantity, but the ba
 Runtime acceptance now creates an excess receipt against a partially received PO, verifies the exact excess amount, verifies posting is rejected without the separate reason, then approves with a reason and asserts accepted excess quantity is written to stock exactly once and the reason is preserved in audit history.
 
 **Verification status:** source and test changes committed; PR472 PostgreSQL/browser acceptance is pending. This does not grant an unapproved excess receipt permission to post.
+
+
+## Forensic revalidation — 2026-12-31 — branch head e8970fd
+
+**Audited head:** `e8970fd33f749c4bb2fac31802f056e31e375ed0`  
+**PR:** #19, open and unmerged.  
+**Runtime evidence:** [PR472 Procurement Preview Runtime Acceptance run 52838840936](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52838840936) — success. The job passed isolated PostgreSQL migrations/schema, JavaScript syntax, Maven build/tests, two Spring Boot instances, authenticated Chromium and persisted-data acceptance. The browser test reports **126 assertions**. This is meaningful integration evidence, not full feature certification.
+
+### Current status by feature family
+
+| Feature IDs | Area | Current status | Verified evidence | Remaining gaps / limits |
+|---|---|---|---|---|
+| F-156–F-166 | Purchase requisition | **Implemented for the tested core; acceptance passed** | 126-assertion runtime includes server-derived branch stock, minimum, 60-day net sales less posted returns, reorder quantity, multi-line requisition, revision, approval/return/reject reasons, actor/timestamps, history and append-only audit trigger. | Need broader authorization/negative tests for role separation and cross-branch child-line access; forecast adjustment policy and edge cases need explicit tests beyond the exercised fixtures. |
+| F-167–F-186 | Purchase orders | **Core implemented; partial** | Multi-line PO creation, approved requisition quantity ceilings, commercial fields, scheme calculations, rejection with reason and distinct REJECTED state, amendment/history and approval are exercised. | No return-for-correction PO decision is exposed; amendment is draft-only. Cancellation is blocked after a posted GRN, with no post-receipt PO variance/closure workflow. Full UI coverage for all lifecycle/exception paths is not established. |
+| F-187–F-206 | GRN and inspection | **Core implemented; partial** | Multi-line GRN, PO-line reconciliation, short/excess quantity, per-line accepted/rejected/damaged inspection, accepted-only stock posting, history and reason-authorized excess posting passed. | Scanner/hardware barcode integration is not evidenced; barcode is a data field. Cold-chain and inspection-photo upload paths lack equivalent end-to-end acceptance. No complete post-posting GRN correction/reversal workflow. |
+| F-207–F-221 | OCR and invoice intake | **Partial; not fully accepted** | OCR upload is wired into the active invoice form. Runtime browser test verifies mocked OCR response, editable header candidates, raw text/confidence, explicit medicine-master selection and line application. Attachment is branch-scoped. | Runtime test mocks OCR; it does not prove the installed PaddleOCR engine can extract a real supplier document on supported Windows deployment. Parser does not extract scheme code or HSN. GST/row extraction remains heuristic. Supplier licence snapshot and OCR accuracy/low-confidence correction need dedicated tests. |
+| F-222–F-230 | Invoice matching, validation and posting | **Core implemented; partial** | Duplicate supplier invoice check, supplier-declared total reconciliation (₹0.02 tolerance), invoice-to-posted-GRN accepted paid/free quantity matching, PO commercial checks, no duplicate stock on invoice posting, payable ledger creation, draft cancellation with reason all passed. | F-230 posted invoice cancellation/reversal is intentionally unsupported; it returns conflict until linked stock and payment allocations can be reversed safely. Multi-GRN/partial invoice combinations and PO price/quantity variance authorisation need broader tests. |
+| F-231–F-244 | Supplier schemes and landed cost | **Core calculation/analytics implemented; partial** | Percentage, Buy-X-Get-Y/free quantity, fixed discount once per line, medicine-specific scheme scope, manufacturer source, landed-cost allocation, effective pre-GST unit cost, price comparison and indicative margin/scheme analytics passed. | Invalid/expired/unmatched scheme codes currently fall back to entered manual values for compatibility instead of always failing closed. Scheme stacking/mixed schemes, manufacturer reimbursement/claim settlement and tax-inclusive/recoverable GST landed-cost policy are not implemented. Profitability is indicative, not full accounting margin. |
+| F-245–F-260 | Supplier payments | **Core voucher, allocation and ageing implemented; partial** | Cash/bank/electronic/UPI/cheque validation, mandatory UTR/cheque number, pending approval, posting, rejection, partial and multi-invoice allocation, advance, reversal, ageing buckets, concurrent allocation reservation and concurrent supplier-ledger serialization passed. | Maker-checker segregation is not enforced: current approval endpoint does not prevent the voucher creator from approving their own voucher. Ageing uses invoice date, not contractual due date. Bank statement matching, cheque clearance/bounce and formal supplier statement reconciliation are absent. Supplier-wide ledger balance is not the same measure as branch invoice outstanding. |
+
+### Specific source-level findings confirmed at this head
+
+1. **Invoice OCR evidence boundary:** the Playwright acceptance stubs the OCR endpoint. It proves the active form integration and operator review controls, not OCR model accuracy or real PDF/image extraction. The runner's no-engine fallback is implemented but is not proven by the current passing mocked browser test.
+2. **OCR extraction omissions:** `ocr/paddle_invoice_ocr.py` does not populate scheme code or HSN. Those fields require manual entry.
+3. **Payment maker-checker:** `approvePayment` requires APPROVE permission and pending status but does not compare `created_by` with the approving actor. A user with both permissions can self-approve unless an external RBAC rule independently prevents it. No such guarantee is demonstrated by this endpoint or current acceptance.
+4. **Invoice cancellation:** draft/review cancellation is supported and tested. Posted cancellation remains blocked by design; the full F-230 lifecycle is therefore not complete.
+5. **Scheme compatibility fallback:** `eligibleScheme` returns no match for an invalid, inactive or expired code; the resolver methods may then retain manually entered discount/free-quantity values. This means the code does not consistently enforce that a supplied scheme code is valid.
+6. **GRN inspection evidence:** accepted/rejected/damaged quantities and excess approval are exercised. Barcode is currently a stored field rather than a demonstrated scanner integration; cold-chain and photo workflows need dedicated browser and persistence assertions.
+7. **Audit immutability:** the procurement audit table's UPDATE/DELETE trigger is exercised. This does not establish immutability for supplier ledger, invoice, GRN, payment or stock-ledger rows; those rely on controlled application workflows and need separate database-level checks.
+8. **Security scope:** the latest run proves the configured isolated schema and selected branch-isolation scenarios. It is not a complete adversarial matrix for every endpoint, nested identifier, attachment download and every RLS child table.
+9. **Idempotency and reversal:** ordinary repeated-state guards and selected concurrency tests pass. There is no complete cross-domain idempotency/reversal acceptance matrix for invoice, GRN, stock, supplier ledger, payment allocation and retries.
+
+### Priority remaining work — not yet closed
+
+| Priority | Work | Reason |
+|---|---|---|
+| P1 | Enforce maker-checker on payment approval and add self-approval negative test | Prevent same user creating and approving a supplier payment |
+| P1 | Make supplied scheme codes fail closed when invalid/inactive/expired or wrong supplier/medicine | Prevent silent manual fallback from masquerading as an approved scheme |
+| P1 | Exercise real local OCR runner with representative PDF/JPG/PNG fixtures on the target Windows package; test engine-unavailable fallback | Current OCR browser test is mocked |
+| P1 | Complete posted invoice cancellation/reversal design across GRN/stock, payment allocations and supplier ledger | F-230 only supports pre-posting cancellation |
+| P2 | Add full GRN cold-chain/photo, barcode-device and post-posting correction acceptance | Fields and partial workflows are not equivalent to complete operation |
+| P2 | Add due-date ageing and supplier statement/bank/cheque reconciliation, or explicitly defer those features in the approved scope | Current ageing is invoice-date-based and reconciliation is absent |
+| P2 | Expand security tests for every procurement endpoint, child IDs, attachments and RLS boundaries | Current runtime evidence is selective |
+| P2 | Add mixed/stacked scheme and invalid-scheme test matrix; define tax and manufacturer claim accounting | Current scheme engine has documented boundaries |
+| P2 | Expand partial/multiple-GRN invoice matching and authorised PO/GRN/invoice variance tests | Current tests prove core matching paths, not the complete exception matrix |
+
+### Final audit verdict
+
+- **Not accurate:** “All F-156–F-260 are complete.”
+- **Accurate:** “The core procurement lifecycle and supplier-payment paths are implemented, and the current isolated PostgreSQL/Chromium acceptance passed 126 assertions. Multiple feature families remain partial for the specific reasons listed above.”
+- The current successful runtime run does not close the explicit gaps in this addendum.
+- No live database migration was run and PR #19 was not merged.
+
