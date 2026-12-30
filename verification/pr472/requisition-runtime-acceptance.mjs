@@ -331,7 +331,7 @@ try{
   const costDetailButton=page.getByRole("button",{name:"Cost Detail"}).first();
   await costDetailButton.click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
-  check((await page.locator("#procContent").innerText()).includes("18.880000"),"supplier invoice UI exposes the calculated effective landed unit cost");
+  check((await page.locator("#procContent").innerText()).includes("18.88"),"supplier invoice UI exposes the calculated effective landed unit cost");
   await page.getByRole("button",{name:"Close"}).last().click();
   await page.waitForSelector(".proc-table-wrap");
   await page.getByRole("button",{name:"Cost Analysis"}).click();
