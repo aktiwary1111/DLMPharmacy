@@ -283,6 +283,20 @@ try{
   check(poLines.rowCount===2&&poLines.rows.every(x=>Number(x.outstanding_quantity)===1),"PO outstanding quantities are independently reduced by each line's received/rejected/damaged reconciliation");
   const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
   check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===2&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both line inspections and posting");
+  const excessGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:1,batchNumber:"GRN-EXCESS-BATCH",expiryDate:"2028-12-31",mrp:25.5}]});
+  const excessGrn=await excessGrnResponse.json();assert.equal(excessGrnResponse.status(),200,"F-198 excess quantity can be recorded against an order line when it exactly reconciles above outstanding quantity");
+  check(Number(excessGrn.lines[0].excess_quantity)===1,"GRN persists the exact excess quantity independently from the ordered balance");
+  const excessLine=excessGrn.lines[0];
+  const excessInspection=await put("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/lines/"+excessLine.id+"/inspection",{barcode:"EXCESS-BARCODE",batchNumber:"GRN-EXCESS-BATCH",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25.5,acceptedQuantity:2,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Excess quantity inspection"});
+  assert.equal(excessInspection.status(),200,"excess GRN line can be inspected before approval");
+  const excessWithoutReason=await post("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true});
+  check(excessWithoutReason.status()===400,"F-198 excess receipt cannot post without a separate authorization reason");
+  const excessApproved=await post("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Supplier delivered an additional unit; accepted after authorized inspection"});
+  assert.equal(excessApproved.status(),200,"authorized excess GRN quantity is approved and posted");
+  const excessLedger=await pool.query("SELECT quantity_in FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[excessGrn.id]);
+  check(excessLedger.rowCount===1&&Number(excessLedger.rows[0].quantity_in)===2,"approved excess quantity enters stock exactly once after explicit authorization");
+  const excessHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/history")).json();
+  check(excessHistory.some(x=>x.action==="POSTED"&&x.reason==="Supplier delivered an additional unit; accepted after authorized inspection"),"GRN audit trail retains the excess approval reason");
 
 
   const invoiceNumber="M5-INV-"+Date.now();
