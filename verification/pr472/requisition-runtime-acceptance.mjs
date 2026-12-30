@@ -299,11 +299,11 @@ try{
   const secondLock=ledgerClientB.query("SELECT id FROM pharmacy_suppliers WHERE id=$1 FOR UPDATE",[supplierId]);
   await new Promise(resolve=>setTimeout(resolve,100));
   const refA=Date.now()*10+1,refB=Date.now()*10+2;
-  await ledgerClientA.query("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$2,10,0,$3,'serialized test A')",[supplierId,refA,Number(priorA.rows[0].balance)+10]);
+  await ledgerClientA.query("INSERT INTO pharmacy_supplier_ledger(business_id,branch_id,supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,$2,$3,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$4,10,0,$5,'serialized test A')",[sd.businessId,sd.branchId,supplierId,refA,Number(priorA.rows[0].balance)+10]);
   await ledgerClientA.query("COMMIT");
   await secondLock;
   const priorB=await ledgerClientB.query("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1),0) AS balance",[supplierId]);
-  await ledgerClientB.query("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$2,20,0,$3,'serialized test B')",[supplierId,refB,Number(priorB.rows[0].balance)+20]);
+  await ledgerClientB.query("INSERT INTO pharmacy_supplier_ledger(business_id,branch_id,supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,$2,$3,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$4,20,0,$5,'serialized test B')",[sd.businessId,sd.branchId,supplierId,refB,Number(priorB.rows[0].balance)+20]);
   await ledgerClientB.query("COMMIT");
   const after=await pool.query("SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1",[supplierId]);
   const rows=await pool.query("SELECT debit,balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type='PR472_CONCURRENCY_TEST' AND reference_id=ANY($2::bigint[]) ORDER BY id",[supplierId,[refA,refB]]);
