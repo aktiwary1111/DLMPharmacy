@@ -56,9 +56,10 @@ try{
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"corrected requisition resubmits");
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const poNumber="PO-PR472-REJECT-"+Date.now();
- const poBody={orderNumber:poNumber,requisitionId:id,supplierId,expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId,quantity:9,ptr:12.5,freeQuantity:1,discountPct:5,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,freeQuantity:0,discountPct:0,gstRate:5}]};
+ const poBody={orderNumber:poNumber,requisitionId:id,supplierId,expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId,quantity:9,ptr:12.5,pts:10.5,batchNumber:"BATCH-REQ-1",freeQuantity:1,discountPct:5,schemeCode:"BUY10",schemeAmount:2,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,pts:7,batchNumber:"BATCH-REQ-2",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:5}]};
  const poCreate=await post("/api/v1/pharmacy/procurement/orders",poBody),poText=await poCreate.text();assert.equal(poCreate.status(),200,"multi-line PO created from approved requisition: "+poText.slice(0,300));const po=JSON.parse(poText);
  check(po.lines.length===2&&+po.lines[0].outstanding_quantity===9&&+po.lines[1].outstanding_quantity===5,"F-167-F170 PO preserves both medicine lines and outstanding quantities");
+ check(+po.lines[0].pts===10.5&&po.lines[0].batch_number==="BATCH-REQ-1"&&po.lines[0].scheme_code==="BUY10"&&+po.lines[0].scheme_amount===2,"F-172/F-175/F-177 PO persists batch requirement, PTR/PTS and scheme code/value");
  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/submit",{})).status(),200,"PO submits for approval");
  const noReason=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT"});check(noReason.status()===400,"F-171 rejection without mandatory reason is blocked");
  const rejected=await post("/api/v1/pharmacy/procurement/orders/"+po.id+"/approve",{decision:"REJECT",reason:"Supplier quote needs correction"});assert.equal(rejected.status(),200,"PO rejection with reason succeeds");check((await rejected.json()).status==="REJECTED","F-171 rejected PO has distinct REJECTED status");
@@ -71,13 +72,14 @@ try{
    termsConditions:"Amended delivery and commercial terms",
    reason:"Supplier confirmed revised delivery",
    lines:[
-    {medicineId,quantity:8,ptr:13,freeQuantity:1,discountPct:4,schemeAmount:0,gstRate:5},
-    {medicineId:medicine2,quantity:5,ptr:8,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}
+    {medicineId,quantity:8,ptr:13,pts:11,batchNumber:"BATCH-AMENDED-1",freeQuantity:1,discountPct:4,schemeCode:"AMENDED-SCHEME",schemeAmount:3,gstRate:5},
+    {medicineId:medicine2,quantity:5,ptr:8,pts:7,batchNumber:"BATCH-AMENDED-2",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:5}
    ]
   });
   const amendedPoText=await amendedPo.text();assert.equal(amendedPo.status(),200,"F-177-F182 draft PO amendment updates commercial lines: "+amendedPoText.slice(0,300));
   const amendedPoData=JSON.parse(amendedPoText);
   check(amendedPoData.expected_delivery_date?.startsWith("2027-02-02")&&amendedPoData.terms_conditions==="Amended delivery and commercial terms"&&amendedPoData.lines.length===2&&+amendedPoData.lines[0].ordered_quantity===8&&+amendedPoData.lines[0].ptr===13,"PO amendment persists delivery date, terms and complete multi-line commercial snapshot");
+  check(+amendedPoData.lines[0].pts===11&&amendedPoData.lines[0].batch_number==="BATCH-AMENDED-1"&&amendedPoData.lines[0].scheme_code==="AMENDED-SCHEME"&&+amendedPoData.lines[0].scheme_amount===3,"PO amendment persists updated PTS, batch requirement and scheme details");
   const amendmentHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(amendmentHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier confirmed revised delivery"&&e.actor_name===username),"PO amendment history records reason and actor");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/submit",{})).status(),200,"replacement PO submits for approval");
