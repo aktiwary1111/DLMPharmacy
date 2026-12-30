@@ -577,6 +577,12 @@ try {
     lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31", quantity: 2, purchaseRate: 37.25 }]
   });
   check(duplicateInvoice.status() === 409, "duplicate supplier invoice number is rejected within the same branch");
+  const directInvoiceLink = await procurementPost(
+    "/api/v1/pharmacy/procurement/invoices/" + purchaseInvoice.id + "/link-grn",
+    { grnId: Number(directGrn.id) });
+  const directInvoiceLinkBody = await directInvoiceLink.text();
+  assert.equal(directInvoiceLink.status(), 200,
+    "direct posted GRN must be explicitly linked and allocated: " + directInvoiceLinkBody.slice(0, 500));
   const postedInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases/" + purchaseInvoice.id + "/post", {});
   const postedInvoiceBody = await postedInvoiceResponse.text();
   assert.equal(postedInvoiceResponse.status(), 200, "reconciled purchase invoice posts against a direct posted GRN: " + postedInvoiceBody.slice(0, 500));
