@@ -19,6 +19,24 @@ try{
  assert.equal(setup.status(),200,"isolated setup succeeds");const sd=await setup.json();check(sd.configured===true,"test business and branch created");
  const lt=await csrf(),login=await page.request.post(base+"/api/v1/auth/login",{data:{username,password,loginIdentifierType:"EMPLOYEE_ID"},headers:{[lt.headerName]:lt.token}});
  assert.equal(login.status(),200,"administrator login succeeds");check((await login.json()).authenticated===true,"administrator authenticated");
+ // Create a second business administrator so payment approval is exercised by a different identity.
+ const approverUser=await pool.query(`INSERT INTO app_users(business_id,username,email,password_hash,first_name,last_name,active,account_status,password_change_required)
+   SELECT business_id,'pr472approver','approver@pr472.invalid',password_hash,'PR472','Approver',TRUE,'ACTIVE',FALSE
+   FROM app_users WHERE id=$1 RETURNING id,business_id`,[sd.superAdminUserId]);
+ assert.equal(approverUser.rowCount,1,"independent payment approver account is created");
+ const approverRole=await pool.query("SELECT id FROM roles WHERE business_id=$1 AND code='ADMIN' AND active=TRUE",[sd.businessId]);
+ await pool.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)",[approverUser.rows[0].id,approverRole.rows[0].id]);
+ await pool.query("INSERT INTO user_branch_access(user_id,branch_id,is_default,can_operate,can_view) VALUES($1,$2,TRUE,TRUE,TRUE)",[approverUser.rows[0].id,sd.branchId]);
+ const approverContext=await browser.newContext();
+ const approverPage=await approverContext.newPage();
+ const approverCsrf=await approverPage.request.get(base+"/api/v1/auth/csrf");
+ assert.equal(approverCsrf.status(),200,"independent approver CSRF endpoint succeeds");
+ const approverCsrfData=await approverCsrf.json();
+ const approverLogin=await approverPage.request.post(base+"/api/v1/auth/login",{data:{username:"pr472approver",password,loginIdentifierType:"EMPLOYEE_ID"},headers:{[approverCsrfData.headerName]:approverCsrfData.token}});
+ assert.equal(approverLogin.status(),200,"independent payment approver can authenticate");
+ check((await approverLogin.json()).authenticated===true,"payment approval uses a second authenticated business administrator");
+ const postAsApprover=async(path,data)=>{const tokenResponse=await approverPage.request.get(base+"/api/v1/auth/csrf");const token=await tokenResponse.json();return approverPage.request.post(base+path,{data,headers:{[token.headerName]:token.token}});};
+
  const cookie=(await page.context().cookies()).find(c=>c.name==="JSESSIONID");assert.ok(cookie);
  const sid=Buffer.from(cookie.value,"base64url").toString("utf8"),sess=await pool.query("SELECT principal_name FROM spring_session WHERE session_id=$1",[sid]);
  check(sess.rowCount===1,"authenticated session persisted in PostgreSQL");
@@ -360,7 +378,9 @@ try{
   const paymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber,supplierId,paymentDate:"2026-12-31",paymentMode:"CHEQUE",amount:60,referenceNumber:"PR472-CHQ-001",chequeNumber:"CHQ-PR472-001",notes:"Partial supplier settlement acceptance",allocations:[{invoiceId,amount:60}]});
   const paymentText=await paymentResponse.text();assert.equal(paymentResponse.status(),200,"partial supplier payment voucher is created: "+paymentText.slice(0,300));const payment=JSON.parse(paymentText),paymentId=Number(payment.id);
   check(payment.status==="PENDING_APPROVAL"&&payment.payment_mode==="CHEQUE"&&payment.cheque_number==="CHQ-PR472-001","F-245/F-246 payment voucher persists cheque mode and cheque reference pending approval");
-  const paymentPosted=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/approve-and-post",{approve:true});
+  const selfApproval=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/approve-and-post",{approve:true});
+  check(selfApproval.status()===409&&(await selfApproval.text()).includes("creator cannot approve"),"F-257 maker-checker rejects payment voucher self-approval and keeps it pending");
+  const paymentPosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+paymentId+"/approve-and-post",{approve:true});
   const paymentPostedText=await paymentPosted.text();assert.equal(paymentPosted.status(),200,"partial supplier payment is approved and posted: "+paymentPostedText.slice(0,300));
   check(JSON.parse(paymentPostedText).status==="POSTED","F-247/F-248 approved supplier payment posts to the supplier subledger");
   const outstandingAfterPayment=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
@@ -407,14 +427,14 @@ try{
   assert.equal(secondPost.status(),200,"second invoice posts against the second accepted GRN line");
   const advanceResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-ADVANCE",supplierId,paymentMode:"CASH",amount:5,allocations:[]});
   const advance=await advanceResponse.json();assert.equal(advanceResponse.status(),200,"supplier advance voucher can be created without invoice allocations");
-  const advancePosted=await post("/api/v1/pharmacy/procurement/payments/"+advance.id+"/approve-and-post",{approve:true});
+  const advancePosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+advance.id+"/approve-and-post",{approve:true});
   assert.equal(advancePosted.status(),200,"supplier advance can be approved and posted");
   const afterAdvance=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
   check(Math.abs(Number(afterAdvance.branchOutstanding)-122.57)<0.001,"F-248/F-249 unallocated supplier advance posts to supplier ledger without reducing invoice-specific outstanding or ageing");
   const fullPaymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-FULL",supplierId,paymentMode:"BANK",amount:122.57,referenceNumber:"PR472-FULL-SETTLEMENT",allocations:[{invoiceId,amount:97.37},{invoiceId:secondInvoiceId,amount:25.20}]});
   const fullPayment=await fullPaymentResponse.json();assert.equal(fullPaymentResponse.status(),200,"full multi-invoice settlement voucher is created");
   check((await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_payment_invoice_allocations WHERE voucher_id=$1",[fullPayment.id])).rows[0].n===2,"F-247 one payment voucher allocates against two separate posted supplier invoices");
-  const fullPosted=await post("/api/v1/pharmacy/procurement/payments/"+fullPayment.id+"/approve-and-post",{approve:true});
+  const fullPosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+fullPayment.id+"/approve-and-post",{approve:true});
   assert.equal(fullPosted.status(),200,"full multi-invoice settlement voucher posts");
   const afterFull=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
   check(Math.abs(Number(afterFull.branchOutstanding))<0.001&&Math.abs(Number(afterFull.ageing.totalOutstanding))<0.001,"F-245 full payment clears both invoice outstanding balances and ageing");
