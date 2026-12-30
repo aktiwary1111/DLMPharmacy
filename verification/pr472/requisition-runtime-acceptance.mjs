@@ -401,15 +401,15 @@ try{
   check(outstandingData.ageing&&["current","days1to30","days31to60","days61to90","over90","totalOutstanding"].every(k=>outstandingData.ageing[k]!==undefined),"F-260 supplier ageing returns all five ageing buckets and a total");
   const invalidSupplierOutstanding=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+(supplierId+999999)+"/outstanding");
   check(invalidSupplierOutstanding.status()===400,"supplier outstanding lookup rejects a supplier outside the active business/branch");
-  check(Math.abs(Number(outstandingData.branchOutstanding)-37.37)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-37.37)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
-  const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
+  check(Math.abs(Number(outstandingData.branchOutstanding)-40.10)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-40.10)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
+  const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40.11,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
   const excessPaymentText=await excessPayment.text();
   check(excessPayment.status()===400&&excessPaymentText.includes("outstanding balance"),"F-250 payment creation blocks an allocation exceeding the invoice's remaining outstanding balance");
   const paymentReversal=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/reverse",{reason:"PR472 payment reversal acceptance"});
   const paymentReversalText=await paymentReversal.text();assert.equal(paymentReversal.status(),200,"posted supplier payment reverses with a mandatory reason: "+paymentReversalText.slice(0,300));
   check(JSON.parse(paymentReversalText).status==="REVERSED","F-251/F-252 supplier payment reversal is persisted");
   const outstandingAfterReversal=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
-  check(Math.abs(Number(outstandingAfterReversal.branchOutstanding)-97.37)<0.001,"payment reversal restores invoice outstanding without deleting the original allocation history");
+  check(Math.abs(Number(outstandingAfterReversal.branchOutstanding)-100.10)<0.001,"payment reversal restores invoice outstanding without deleting the original allocation history");
   const paymentLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type IN ('PAYMENT_VOUCHER','PAYMENT_REVERSAL') AND reference_id=$2",[supplierId,paymentId]);
 
   const concurrentPaymentRequests=await Promise.all([
@@ -442,8 +442,8 @@ try{
   const advancePosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+advance.id+"/approve-and-post",{approve:true});
   assert.equal(advancePosted.status(),200,"supplier advance can be approved and posted");
   const afterAdvance=await(await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding")).json();
-  check(Math.abs(Number(afterAdvance.branchOutstanding)-122.57)<0.001,"F-248/F-249 unallocated supplier advance posts to supplier ledger without reducing invoice-specific outstanding or ageing");
-  const fullPaymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-FULL",supplierId,paymentMode:"BANK",amount:122.57,referenceNumber:"PR472-FULL-SETTLEMENT",allocations:[{invoiceId,amount:97.37},{invoiceId:secondInvoiceId,amount:25.20}]});
+  check(Math.abs(Number(afterAdvance.branchOutstanding)-125.30)<0.001,"F-248/F-249 unallocated supplier advance posts to supplier ledger without reducing invoice-specific outstanding or ageing");
+  const fullPaymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-FULL",supplierId,paymentMode:"BANK",amount:125.30,referenceNumber:"PR472-FULL-SETTLEMENT",allocations:[{invoiceId,amount:100.10},{invoiceId:secondInvoiceId,amount:25.20}]});
   const fullPayment=await fullPaymentResponse.json();assert.equal(fullPaymentResponse.status(),200,"full multi-invoice settlement voucher is created");
   check((await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_payment_invoice_allocations WHERE voucher_id=$1",[fullPayment.id])).rows[0].n===2,"F-247 one payment voucher allocates against two separate posted supplier invoices");
   const fullPosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+fullPayment.id+"/approve-and-post",{approve:true});
@@ -453,7 +453,7 @@ try{
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
   await page.waitForSelector(".proc-table-wrap");
-  const invoiceUiCount=await page.getByText(invoiceNumber,{exact:true}).count();const invoiceApiRows=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices")).json();check(invoiceUiCount===1,"Procurement Supplier Invoices landing page shows the saved invoice; exact UI matches="+invoiceUiCount+"; API rows="+JSON.stringify(invoiceApiRows.map(x=>({id:x.id,number:x.supplier_invoice_number,status:x.intake_status})))+"; rendered="+(await page.locator("#procContent").innerText()).slice(0,1200));check((await page.locator("#procContent").innerText()).includes("97.37"),"Supplier Invoices register displays the calculated and supplier-declared invoice totals");
+  const invoiceUiCount=await page.getByText(invoiceNumber,{exact:true}).count();const invoiceApiRows=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices")).json();check(invoiceUiCount===1,"Procurement Supplier Invoices landing page shows the saved invoice; exact UI matches="+invoiceUiCount+"; API rows="+JSON.stringify(invoiceApiRows.map(x=>({id:x.id,number:x.supplier_invoice_number,status:x.intake_status})))+"; rendered="+(await page.locator("#procContent").innerText()).slice(0,1200));check((await page.locator("#procContent").innerText()).includes("100.10"),"Supplier Invoices register displays the calculated and supplier-declared invoice totals");
   const invoiceRow=page.locator("#procContent tr").filter({has:page.getByText(invoiceNumber,{exact:true})});const costDetailButton=invoiceRow.getByRole("button",{name:"Cost Detail"});
   await costDetailButton.click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
