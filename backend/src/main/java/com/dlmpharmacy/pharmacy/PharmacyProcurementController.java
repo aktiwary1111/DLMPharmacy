@@ -209,6 +209,22 @@ public class PharmacyProcurementController {
    )
    """,Integer.class,id,id,b,br,id,b,br);
   if(allocationMismatch==null||allocationMismatch>0)bad("Every invoice line must be fully matched to accepted quantities on posted GRNs before posting");
+  if(p.get("purchase_order_id")!=null){
+   Integer poMismatch=db.queryForObject("""
+    SELECT COUNT(*) FROM pharmacy_purchase_lines pl
+    LEFT JOIN pharmacy_purchase_order_lines pol ON pol.order_id=? AND pol.medicine_id=pl.medicine_id
+    WHERE pl.purchase_id=? AND (
+     pol.id IS NULL
+     OR pl.purchase_rate<>pol.ptr
+     OR pl.discount_pct<>pol.discount_pct
+     OR pl.scheme_amount<>pol.scheme_amount
+     OR pl.gst_rate<>pol.gst_rate
+     OR pl.free_quantity>pol.free_quantity
+     OR pl.quantity>pol.ordered_quantity
+    )
+    """,Integer.class,p.get("purchase_order_id"),id);
+   if(poMismatch==null||poMismatch>0)bad("Invoice lines must match the linked purchase order's medicine, quantity, PTR, discount, scheme and GST terms");
+  }
   Long grn=nullableLong(body.get("grnId"));if(grn!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_invoice_grns WHERE purchase_invoice_id=? AND grn_id=? AND business_id=? AND branch_id=?)",id,grn,b,br))bad("The requested GRN must be linked and reconciled before invoice posting");
   db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=? WHERE id=?",auth.userId(req),id);
   long supplier=((Number)p.get("supplier_id")).longValue();BigDecimal prior=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);BigDecimal amount=(BigDecimal)p.get("grand_total");db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PURCHASE','PURCHASE_INVOICE',?,?,0,?,?)",supplier,id,amount,prior.add(amount),"Posted supplier invoice "+p.get("supplier_invoice_number"));
