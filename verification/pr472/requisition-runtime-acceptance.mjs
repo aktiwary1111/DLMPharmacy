@@ -155,9 +155,9 @@ try{
 
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
   await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
-  await page.getByRole("button",{name:"GRNs"}).click();
+  await page.getByRole("button",{name:"Goods Receipt"}).click();
   await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:15000});
-  const grnHeaders=await page.locator(".proc-table thead th").allTextContents();
+  const grnHeaders=await page.locator(".proc-table-wrap thead th").allTextContents();
   check(grnHeaders.some(h=>h.trim()==="Actions"),"GRN register exposes inspection and approval actions");
   await page.getByRole("button",{name:"Receive Purchase Order"}).click();
   await page.getByRole("heading",{name:"Receive Purchase Order"}).waitFor({timeout:15000});
