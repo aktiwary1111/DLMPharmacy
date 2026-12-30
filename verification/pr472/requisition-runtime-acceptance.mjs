@@ -269,9 +269,8 @@ try{
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
   const invoiceLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE' AND reference_id=$1",[invoiceId]);
   check(invoiceLedger.rows[0].n===1,"invoice posting creates exactly one supplier payable ledger entry");
-  await page.evaluate(async()=>await window.DLMApplicationRouter.navigate("procurement"));
+  await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("heading",{name:"Procurement Lifecycle"}).waitFor({timeout:10000});
-  await page.locator('[data-proc-tab="invoices"]').click();
   await page.waitForSelector(".proc-table-wrap");
   check(await page.getByText(invoiceNumber,{exact:true}).count()===1,"Procurement Supplier Invoices landing page shows the saved invoice");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
