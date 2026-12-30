@@ -30,28 +30,18 @@ public class PharmacyPurchaseController {
  auth.requireOperation(req,"PURCHASE_INVOICES","APPROVE");long business=auth.businessId(req),branch=auth.activeBranch(req);auth.requireBranchOperate(req,branch);
  db.queryForMap("SELECT id FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,business,branch);ensureDraft(id);
  Map<String,Object> invoice=db.queryForMap("SELECT supplier_id,grand_total,goods_receipt_id,business_id,branch_id FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?",id,business,branch);
- Object grn=invoice.get("goods_receipt_id");
- if(grn==null||invoice.get("business_id")==null||invoice.get("branch_id")==null)bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting.");
- long grnId=((Number)grn).longValue();db.queryForObject("SELECT id FROM pharmacy_goods_receipts WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",Long.class,grnId,business,branch);
- if(exists("SELECT COUNT(*) FROM pharmacy_purchase_invoices WHERE goods_receipt_id=? AND id<>? AND intake_status='POSTED'",grnId,id))throw new ResponseStatusException(HttpStatus.CONFLICT,"The linked GRN has already been invoiced; a second posted invoice is not allowed.");
- if(!exists("SELECT COUNT(*) FROM pharmacy_goods_receipts WHERE id=? AND status='POSTED' AND supplier_id=? AND business_id=? AND branch_id=?",grn,invoice.get("supplier_id"),invoice.get("business_id"),invoice.get("branch_id")))
-  bad("A posted Goods Receipt Note for this supplier and branch is required before invoice posting. Direct receipts and PO-based receipts are both supported.");
+ if(invoice.get("business_id")==null||invoice.get("branch_id")==null)bad("Invoice must belong to the active business and branch.");
+ if(!exists("SELECT COUNT(*) FROM pharmacy_purchase_invoice_grns x JOIN pharmacy_goods_receipts g ON g.id=x.grn_id WHERE x.purchase_invoice_id=? AND g.status='POSTED' AND g.supplier_id=? AND g.business_id=? AND g.branch_id=?",id,invoice.get("supplier_id"),business,branch))bad("At least one posted GRN from the same supplier and branch must be linked before invoice posting.");
  Long supplier=((Number)invoice.get("supplier_id")).longValue(); BigDecimal payable=(BigDecimal)invoice.get("grand_total");
  Integer mismatch=db.queryForObject("""
-  WITH invoice_lines AS (
-   SELECT medicine_id,batch_number,expiry_date,SUM(quantity) quantity,SUM(free_quantity) free_quantity
-   FROM pharmacy_purchase_lines WHERE purchase_id=? GROUP BY medicine_id,batch_number,expiry_date
-  ), receipt_lines AS (
-   SELECT medicine_id,batch_number,expiry_date,SUM(accepted_quantity) quantity,SUM(free_quantity) free_quantity
-   FROM pharmacy_goods_receipt_lines WHERE grn_id=? GROUP BY medicine_id,batch_number,expiry_date
+  SELECT COUNT(*) FROM pharmacy_purchase_lines pl
+  WHERE pl.purchase_id=? AND (
+   pl.quantity<>COALESCE((SELECT SUM(a.allocated_quantity) FROM pharmacy_purchase_invoice_grn_allocations a JOIN pharmacy_goods_receipts g ON g.id=a.grn_id WHERE a.purchase_line_id=pl.id AND g.status='POSTED'),0)
+   OR pl.free_quantity<>COALESCE((SELECT SUM(a.allocated_free_quantity) FROM pharmacy_purchase_invoice_grn_allocations a JOIN pharmacy_goods_receipts g ON g.id=a.grn_id WHERE a.purchase_line_id=pl.id AND g.status='POSTED'),0)
   )
-  SELECT COUNT(*) FROM (
-   (SELECT * FROM invoice_lines EXCEPT SELECT * FROM receipt_lines)
-   UNION ALL
-   (SELECT * FROM receipt_lines EXCEPT SELECT * FROM invoice_lines)
-  ) differences
-  """,Integer.class,id,grn);
- if(mismatch==null||mismatch>0)bad("Invoice lines must match the posted GRN by medicine, batch, expiry, accepted quantity and free quantity before posting.");
+  """,Integer.class,id);
+ if(mismatch==null||mismatch>0)bad("Every invoice line must be fully reconciled to accepted quantities across linked posted GRNs before posting.");
+ if(exists("SELECT COUNT(*) FROM pharmacy_purchase_invoice_grn_allocations a JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id WHERE a.purchase_invoice_id=? AND (a.allocated_quantity+COALESCE((SELECT SUM(x.allocated_quantity) FROM pharmacy_purchase_invoice_grn_allocations x WHERE x.grn_line_id=gl.id),0)-a.allocated_quantity>gl.accepted_quantity OR a.allocated_free_quantity+COALESCE((SELECT SUM(x.allocated_free_quantity) FROM pharmacy_purchase_invoice_grn_allocations x WHERE x.grn_line_id=gl.id),0)-a.allocated_free_quantity>gl.free_quantity)",id))bad("Invoice allocations exceed the accepted GRN line quantities.");
  if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_purchase_lines WHERE purchase_id=?",Integer.class,id)==0)bad("A purchase invoice must contain at least one reconciled line.");
  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=? WHERE id=?",auth.userId(req),id);
  db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
