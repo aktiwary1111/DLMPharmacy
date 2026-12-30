@@ -185,7 +185,9 @@ try{
   await page.getByRole("heading",{name:"Receive Purchase Order"}).waitFor({timeout:15000});
   check(await page.locator("#grnLines .proc-grn-line").count()===1&&await page.locator("#addGrnLine").count()===1,"GRN editor starts with one medicine line and Add another medicine control");
   check(await page.locator("[name=orderedQuantityDisplay]").count()===1&&await page.locator("[name=outstandingQuantityDisplay]").count()===1,"GRN line displays PO ordered and outstanding quantities separately");
-  const poSelect=page.locator("#procForm select[name=orderId]");check(await poSelect.locator("option").count()>1,"GRN source selector lists approved purchase orders");await poSelect.selectOption(String(reissuedPo.id));
+  const poSelect=page.locator("#procForm select[name=orderId]");check(await poSelect.locator("option").count()>1,"GRN source selector lists approved purchase orders");await page.locator("#procForm select[name=receiptSource]").selectOption("ORDER");
+  await page.locator("#procForm select[name=coldChainStatus]").selectOption("NOT_APPLICABLE");
+  await poSelect.selectOption(String(reissuedPo.id));
   await page.waitForFunction(()=>Boolean(document.querySelector("#procForm select[name=supplierId]")?.value),"GRN supplier synchronizes from selected purchase order",{timeout:10000});
   check(Boolean(await page.locator("#procForm select[name=supplierId]").inputValue()),"selected purchase order populates its supplier before GRN submission");
   const firstOrderLine=page.locator("#grnLines .proc-grn-line").first().locator("[name=orderLineId]");await page.waitForFunction(()=>{const s=document.querySelector("#grnLines .proc-grn-line [name=orderLineId]");return !!s&&s.options.length>1;},{timeout:10000});await firstOrderLine.selectOption({index:1});
