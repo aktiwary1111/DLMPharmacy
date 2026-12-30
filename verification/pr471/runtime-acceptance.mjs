@@ -251,7 +251,7 @@ try {
       expectedDeliveryDate: today, termsConditions: "Runtime amendment verification",
       reason: "Verify editable draft line pricing and quantity",
       lines: medicineIds.map(id => ({ medicineId: id, quantity: quantity + 5, freeQuantity: 2, ptr: 43.5, pts: 45,
-        discountPct: 2, schemeCode: "PR472-TEST", schemeAmount: 1, gstRate: 5 }))
+        discountPct: 2, schemeCode: "", schemeAmount: 1, gstRate: 5 }))
     });
     const amendedBody = await amended.text();
     assert.equal(amended.status(), 200, "draft PO line amendment must persist: " + amendedBody.slice(0, 500));
