@@ -337,12 +337,8 @@ try{
   const outstandingData=await outstandingAfterPayment.json();
   check(Math.abs(Number(outstandingData.branchOutstanding)-37.37)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-37.37)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
   const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
-  const excessPaymentText=await excessPayment.text();assert.equal(excessPayment.status(),200,"second payment voucher can be prepared pending approval: "+excessPaymentText.slice(0,300));const excessPaymentId=Number(JSON.parse(excessPaymentText).id);
-  const excessApproval=await post("/api/v1/pharmacy/procurement/payments/"+excessPaymentId+"/approve-and-post",{approve:true});
-  check(excessApproval.status()===400,"F-250 payment approval blocks cumulative allocations exceeding invoice payable");
-  const excessCancel=await post("/api/v1/pharmacy/procurement/payments/"+excessPaymentId+"/approve-and-post",{approve:false,reason:"Over-allocation acceptance fixture cleanup"});
-  assert.equal(excessCancel.status(),200,"rejected over-allocation voucher is closed with a mandatory reason");
-  check((await excessCancel.json()).status==="CANCELLED","rejected payment voucher retains a cancelled status");
+  const excessPaymentText=await excessPayment.text();
+  check(excessPayment.status()===400&&excessPaymentText.includes("outstanding balance"),"F-250 payment creation blocks an allocation exceeding the invoice's remaining outstanding balance");
   const paymentReversal=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/reverse",{reason:"PR472 payment reversal acceptance"});
   const paymentReversalText=await paymentReversal.text();assert.equal(paymentReversal.status(),200,"posted supplier payment reverses with a mandatory reason: "+paymentReversalText.slice(0,300));
   check(JSON.parse(paymentReversalText).status==="REVERSED","F-251/F-252 supplier payment reversal is persisted");
