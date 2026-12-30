@@ -154,3 +154,16 @@ The same review found a calculation inconsistency: PO line totals added the sche
 ## 2026-12-31 — Supplier-declared invoice total reconciliation
 
 The invoice intake API now requires `supplierDeclaredGrandTotal`, stores it separately as `supplier_declared_grand_total`, and rejects a draft when the rounded calculated payable differs by more than ₹0.02. The posting endpoint repeats the comparison as a defence-in-depth check. The invoice register displays calculated and supplier-declared totals separately. Runtime acceptance includes a mismatched-total rejection and a matching ₹97.37 invoice case. This change is pending CI execution; it is not yet accepted as verified until the PostgreSQL/browser workflow passes.
+
+## Revalidation addendum — 2026-12-31 — Supplier ledger serialization
+
+### Confirmed implementation risk
+
+Invoice posting previously read the latest `pharmacy_supplier_ledger.balance_after` and appended a new supplier ledger row without acquiring the supplier-row lock. Payment posting already locks the same supplier row before reading and appending its ledger entry. Concurrent invoice and payment posting for one supplier could therefore race while calculating the running balance.
+
+### Correction committed
+
+Invoice posting now acquires `SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE` before reading the latest supplier ledger balance and inserting the purchase-invoice ledger entry. This uses the same per-supplier serialization point as payment posting and is covered by the invoice posting transaction.
+
+**Verification status:** source correction committed; CI/runtime verification is pending. This change does not establish that every supplier-ledger concurrency scenario is complete. A dedicated concurrent posting acceptance test remains required.
+
