@@ -295,8 +295,14 @@ try {
   const unpostedGrnInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
     supplierId, supplierInvoiceNumber: unpostedGrnInvoiceNumber, invoiceDate: today,
     goodsReceiptId: Number(partialGrn.id),
-    lines: [{ medicineId, batchNumber: partialBatch,
-      expiryDate: "2028-12-31", quantity: 6, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 }]
+    lines: [
+      { medicineId: partialMedicineIds[0], batchNumber: partialBatch,
+        expiryDate: "2028-12-31", quantity: 6, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 },
+      { medicineId: partialMedicineIds[1], batchNumber: partialBatch + "-2",
+        expiryDate: "2028-12-31", quantity: 3, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 },
+      { medicineId: partialMedicineIds[2], batchNumber: partialBatch + "-3",
+        expiryDate: "2028-12-31", quantity: 2, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 }
+    ]
   });
   const unpostedGrnInvoiceBody = await unpostedGrnInvoiceResponse.text();
   assert.equal(unpostedGrnInvoiceResponse.status(), 200,
@@ -323,11 +329,12 @@ try {
   const partialThirdLineId = Number(partialGrn.lines[2].id);
   const wrongMedicineAttempt = await procurementPut(
     "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
-    { acceptedQuantity: 1, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: true,
+    { acceptedQuantity: 6, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: true,
       batchNumber: "PR472-BATCH-WRONG", expiryDate: "2028-12-31", mrp: 60 }
   );
   const wrongMedicineBody = await wrongMedicineAttempt.text();
-  check(wrongMedicineAttempt.status() === 400, "wrong medicine cannot be accepted into stock; actual HTTP " + wrongMedicineAttempt.status() + ": " + wrongMedicineBody.slice(0, 1000));
+  check(wrongMedicineAttempt.status() === 400 && wrongMedicineBody.includes("Wrong medicine cannot be accepted"),
+    "wrong medicine is specifically rejected after complete quantity reconciliation; actual HTTP " + wrongMedicineAttempt.status() + ": " + wrongMedicineBody.slice(0, 1000));
   const inspectedPartial = await procurementPut(
     "/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/lines/" + partialLineId + "/inspection",
     { acceptedQuantity: 6, rejectedQuantity: 2, damagedQuantity: 2, wrongMedicine: false,
