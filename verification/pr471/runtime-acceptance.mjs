@@ -612,7 +612,10 @@ try {
   assert.equal(secondGrnLink.status(), 200,
     "a second invoice may link to the same GRN only when unallocated accepted quantities remain: " + secondGrnLinkBody.slice(0, 500));
   const duplicateGrnPost = await procurementPost("/api/v1/pharmacy/purchases/" + secondGrnInvoiceBody.id + "/post", {});
-  check(duplicateGrnPost.status() === 409, "a posted GRN cannot be invoiced beyond its accepted and unallocated quantities");
+  const duplicateGrnPostBody = await duplicateGrnPost.text();
+  check(duplicateGrnPost.status() === 400
+    && duplicateGrnPostBody.includes("fully reconciled to accepted quantities"),
+    "a second invoice cannot post against a GRN whose accepted quantity is already fully allocated");
 
 
 
