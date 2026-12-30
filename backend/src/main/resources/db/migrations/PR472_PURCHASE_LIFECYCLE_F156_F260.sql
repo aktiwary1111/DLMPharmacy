@@ -187,6 +187,8 @@ BEGIN
 END
 $child_rls$;
 
+ALTER TABLE pharmacy_purchase_invoices ADD COLUMN IF NOT EXISTS supplier_declared_grand_total NUMERIC(14,2);
+
 INSERT INTO dlm_schema_migrations(version,status)
 VALUES ('PR472_PURCHASE_LIFECYCLE_F156_F260','APPLIED')
 ON CONFLICT(version) DO NOTHING;
