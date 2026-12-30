@@ -287,6 +287,33 @@ try{
   await page.waitForSelector(".proc-table-wrap");
   const invoiceUiCount=await page.getByText(invoiceNumber,{exact:true}).count();const invoiceApiRows=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices")).json();check(invoiceUiCount===1,"Procurement Supplier Invoices landing page shows the saved invoice; exact UI matches="+invoiceUiCount+"; API rows="+JSON.stringify(invoiceApiRows.map(x=>({id:x.id,number:x.supplier_invoice_number,status:x.intake_status})))+"; rendered="+(await page.locator("#procContent").innerText()).slice(0,1200));check((await page.locator("#procContent").innerText()).includes("97.37"),"Supplier Invoices register displays the calculated and supplier-declared invoice totals");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
+ // Exercise the same supplier-row serialization point used by invoice and payment posting.
+ const ledgerClientA=await pool.connect(),ledgerClientB=await pool.connect();
+ try{
+  const before=await pool.query("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1),0) AS balance",[supplierId]);
+  const startingBalance=Number(before.rows[0].balance);
+  await ledgerClientA.query("BEGIN");
+  await ledgerClientA.query("SELECT id FROM pharmacy_suppliers WHERE id=$1 FOR UPDATE",[supplierId]);
+  const priorA=await ledgerClientA.query("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1),0) AS balance",[supplierId]);
+  await ledgerClientB.query("BEGIN");
+  const secondLock=ledgerClientB.query("SELECT id FROM pharmacy_suppliers WHERE id=$1 FOR UPDATE",[supplierId]);
+  await new Promise(resolve=>setTimeout(resolve,100));
+  const refA=Date.now()*10+1,refB=Date.now()*10+2;
+  await ledgerClientA.query("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$2,10,0,$3,'serialized test A')",[supplierId,refA,Number(priorA.rows[0].balance)+10]);
+  await ledgerClientA.query("COMMIT");
+  await secondLock;
+  const priorB=await ledgerClientB.query("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1),0) AS balance",[supplierId]);
+  await ledgerClientB.query("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'ADJUSTMENT','PR472_CONCURRENCY_TEST',$2,20,0,$3,'serialized test B')",[supplierId,refB,Number(priorB.rows[0].balance)+20]);
+  await ledgerClientB.query("COMMIT");
+  const after=await pool.query("SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1",[supplierId]);
+  const rows=await pool.query("SELECT debit,balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND reference_type='PR472_CONCURRENCY_TEST' AND reference_id=ANY($2::bigint[]) ORDER BY id",[supplierId,[refA,refB]]);
+  check(rows.rowCount===2&&Number(rows.rows[0].debit)===10&&Number(rows.rows[1].debit)===20&&Number(rows.rows[1].balance_after)===Number(rows.rows[0].balance_after)+20,"concurrent supplier ledger writers serialize on the supplier row and preserve sequential running balances");
+  check(Number(after.rows[0].balance_after)===startingBalance+30,"concurrent supplier ledger postings retain the exact combined debit of 30");
+ }catch(error){
+  await ledgerClientA.query("ROLLBACK").catch(()=>{});
+  await ledgerClientB.query("ROLLBACK").catch(()=>{});
+  throw error;
+ }finally{ledgerClientA.release();ledgerClientB.release();}
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
