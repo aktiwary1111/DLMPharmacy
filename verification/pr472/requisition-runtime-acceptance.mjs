@@ -303,6 +303,13 @@ try{
    const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
    check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
+  const landedCostResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/landed-cost");
+  assert.equal(landedCostResponse.status(),200,"posted invoice exposes persisted landed-cost allocation");
+  const landedCost=await landedCostResponse.json();
+  check(landedCost.allocations.length===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"F-240 landed-cost allocation uses five accepted units, including accepted quantity basis");
+  check(Number(landedCost.allocations[0].freight_allocated)===25&&Number(landedCost.allocations[0].other_cost_allocated)===10&&Number(landedCost.allocations[0].total_landed_cost)===35,"F-240 allocates all freight and other landed charges exactly once");
+  check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-18.88)<0.000001,"F-242 effective pre-GST unit cost includes net line value and allocated landed charges across accepted units");
+
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
   const invoiceLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE' AND reference_id=$1",[invoiceId]);
