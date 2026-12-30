@@ -33,6 +33,9 @@ try{
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
   check(Number(scheme.medicine_id)===medicineId&&scheme.promotion_source==="MANUFACTURER"&&+scheme.discount_value===5,"F-232/F-236 scheme master persists medicine scope, percentage benefit and manufacturer source");
   const schemeList=await page.request.get(base+"/api/v1/pharmacy/procurement/schemes");assert.equal(schemeList.status(),200);check((await schemeList.json()).some(x=>Number(x.id)===Number(scheme.id)),"saved supplier scheme is returned by the business-scoped scheme register");
+  const invalidScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:999999999,schemeCode:"PR472-INVALID-"+Date.now(),schemeName:"Invalid medicine scope",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",promotionSource:"DISTRIBUTOR"});
+  check(invalidScheme.status()===400,"scheme creation rejects a medicine that is not active in the current business");
+
 
  const liveBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE+INTERVAL '180 days',2) RETURNING id",[sd.businessId,sd.branchId,medicineId,"REQ-LIVE-"+medicineId]);
  const expiredBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE-INTERVAL '1 day',20) RETURNING id",[sd.businessId,sd.branchId,medicineId,"REQ-EXPIRED-"+medicineId]);
