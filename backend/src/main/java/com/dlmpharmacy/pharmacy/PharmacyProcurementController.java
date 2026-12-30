@@ -189,7 +189,7 @@ public class PharmacyProcurementController {
   Long attachment=nullableLong(body.get("invoiceAttachmentId"));String filePath=attachmentPath(attachment,b,br,"SUPPLIER_DOCUMENT");
   long id=db.queryForObject("INSERT INTO pharmacy_purchase_invoices(supplier_id,supplier_invoice_number,invoice_date,invoice_file_name,invoice_file_path,intake_status,subtotal,discount_total,tax_total,grand_total,notes,business_id,branch_id,purchase_order_id,freight_amount,other_landed_cost,supplier_declared_grand_total,supplier_gstin_snapshot,invoice_kind,place_of_supply,reverse_charge) VALUES(?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,supplier,invoiceNo,invoiceDate,str(body,"invoiceFileName"),filePath,subtotal,discountTotal,taxTotal,grand,str(body,"notes"),b,br,po,freight,other,declaredRounded,str(body,"supplierGstin"),str(body,"invoiceKind").isBlank()?"TAX_INVOICE":str(body,"invoiceKind"),str(body,"placeOfSupply"),Boolean.TRUE.equals(body.get("reverseCharge")));
   for(Map<String,Object> l:lines){BigDecimal taxable=(BigDecimal)l.get("taxable"),tax=(BigDecimal)l.get("tax"),gst=(BigDecimal)l.get("gstRate");BigDecimal cgst=Boolean.TRUE.equals(body.get("interState"))?BigDecimal.ZERO:tax.divide(new BigDecimal("2"),2,java.math.RoundingMode.HALF_UP),sgst=cgst,igst=Boolean.TRUE.equals(body.get("interState"))?tax:BigDecimal.ZERO;
-   db.update("INSERT INTO pharmacy_purchase_lines(purchase_id,medicine_id,batch_number,expiry_date,quantity,free_quantity,purchase_rate,mrp,discount_pct,gst_rate,line_total,hsn_code,scheme_amount,taxable_value,cgst_amount,sgst_amount,igst_amount,amount) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,l.get("medicineId"),l.get("batchNumber"),l.get("expiryDate"),l.get("quantity"),l.get("freeQuantity"),l.get("purchaseRate"),l.get("mrp"),l.get("discountPct"),gst,l.get("amount"),l.get("hsnCode"),l.get("schemeAmount"),taxable,cgst,sgst,igst,l.get("amount"));
+   db.update("INSERT INTO pharmacy_purchase_lines(purchase_id,medicine_id,batch_number,expiry_date,quantity,free_quantity,purchase_rate,mrp,discount_pct,gst_rate,line_total,hsn_code,scheme_amount,taxable_value,cgst_amount,sgst_amount,igst_amount,amount,scheme_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,l.get("medicineId"),l.get("batchNumber"),l.get("expiryDate"),l.get("quantity"),l.get("freeQuantity"),l.get("purchaseRate"),l.get("mrp"),l.get("discountPct"),gst,l.get("amount"),l.get("hsnCode"),l.get("schemeAmount"),taxable,cgst,sgst,igst,l.get("amount"),l.get("schemeCode"));
   }
   audit(b,br,"PURCHASE_INVOICE",id,"CREATED",actor,null,body,null);return purchaseInvoice(id,b,br);
  }
@@ -228,9 +228,40 @@ public class PharmacyProcurementController {
    if(poMismatch==null||poMismatch>0)bad("Invoice lines must match the linked purchase order's medicine, quantity, PTR, discount, scheme and GST terms");
   }
   Long grn=nullableLong(body.get("grnId"));if(grn!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_invoice_grns WHERE purchase_invoice_id=? AND grn_id=? AND business_id=? AND branch_id=?)",id,grn,b,br))bad("The requested GRN must be linked and reconciled before invoice posting");
+  allocateInvoiceLandedCosts(id,b,br,(BigDecimal)p.get("freight_amount"),(BigDecimal)p.get("other_landed_cost"));
   db.update("UPDATE pharmacy_purchase_invoices SET intake_status='POSTED',posted_at=CURRENT_TIMESTAMP,invoice_posted_by=? WHERE id=?",auth.userId(req),id);
   long supplier=((Number)p.get("supplier_id")).longValue();db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);BigDecimal prior=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);BigDecimal amount=(BigDecimal)p.get("grand_total");db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PURCHASE','PURCHASE_INVOICE',?,?,0,?,?)",supplier,id,amount,prior.add(amount),"Posted supplier invoice "+p.get("supplier_invoice_number"));
   audit(b,br,"PURCHASE_INVOICE",id,"POSTED",auth.userId(req),p,body,null);return purchaseInvoice(id,b,br);
+ }
+ private void allocateInvoiceLandedCosts(long invoiceId,long businessId,long branchId,BigDecimal freight,BigDecimal other){
+  List<Map<String,Object>> rows=db.queryForList("""
+   SELECT pl.id,COALESCE(pl.taxable_value,0) AS net_value,
+    COALESCE(SUM(a.allocated_quantity+a.allocated_free_quantity) FILTER (WHERE g.id IS NOT NULL),0) AS accepted_quantity
+   FROM pharmacy_purchase_lines pl
+   LEFT JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id AND a.purchase_invoice_id=pl.purchase_id
+   LEFT JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED' AND g.business_id=? AND g.branch_id=?
+   WHERE pl.purchase_id=? GROUP BY pl.id,pl.taxable_value ORDER BY pl.id
+   """,businessId,branchId,invoiceId);
+  if(rows.isEmpty())bad("Landed-cost allocation requires invoice lines");
+  BigDecimal totalWeight=BigDecimal.ZERO;boolean byValue=false;
+  for(Map<String,Object> row:rows){BigDecimal accepted=(BigDecimal)row.get("accepted_quantity");if(accepted==null||accepted.signum()<=0)bad("Every invoice line requires accepted paid or free quantity before landed-cost allocation");BigDecimal net=(BigDecimal)row.get("net_value");if(net.signum()>0)byValue=true;totalWeight=totalWeight.add(net.max(BigDecimal.ZERO));}
+  if(!byValue){totalWeight=BigDecimal.ZERO;for(Map<String,Object> row:rows)totalWeight=totalWeight.add((BigDecimal)row.get("accepted_quantity"));}
+  BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO;
+  for(int i=0;i<rows.size();i++){
+   Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);
+   BigDecimal weight=byValue?net:accepted;
+   BigDecimal lineFreight=i==rows.size()-1?freight.subtract(freightAllocated):freight.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
+   BigDecimal lineOther=i==rows.size()-1?other.subtract(otherAllocated):other.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
+   freightAllocated=freightAllocated.add(lineFreight);otherAllocated=otherAllocated.add(lineOther);
+   BigDecimal total=lineFreight.add(lineOther),effective=net.add(total).divide(accepted,6,java.math.RoundingMode.HALF_UP);
+   db.update("INSERT INTO pharmacy_purchase_line_landed_costs(business_id,branch_id,purchase_invoice_id,purchase_line_id,accepted_quantity,net_merchandise_value,freight_allocated,other_cost_allocated,total_landed_cost,effective_cost_per_unit,allocation_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(purchase_line_id) DO NOTHING",businessId,branchId,invoiceId,row.get("id"),accepted,net,lineFreight,lineOther,total,effective,byValue?"NET_LINE_VALUE":"ACCEPTED_QUANTITY");
+  }
+ }
+ @GetMapping("/invoices/{id}/landed-cost") public Map<String,Object> invoiceLandedCost(HttpServletRequest req,@PathVariable long id){
+  auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
+  Map<String,Object> invoice=db.queryForMap("SELECT id,freight_amount,other_landed_cost,intake_status FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?",id,b,br);
+  List<Map<String,Object>> allocations=db.queryForList("SELECT lc.*,pl.medicine_id,pl.batch_number FROM pharmacy_purchase_line_landed_costs lc JOIN pharmacy_purchase_lines pl ON pl.id=lc.purchase_line_id WHERE lc.purchase_invoice_id=? AND lc.business_id=? AND lc.branch_id=? ORDER BY lc.id",id,b,br);
+  Map<String,Object> result=new java.util.LinkedHashMap<>();result.put("invoice",invoice);result.put("allocations",allocations);return result;
  }
  private Map<String,Object> purchaseInvoice(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT p.*,s.supplier_name,s.gstin AS supplier_gstin,s.drug_license_number FROM pharmacy_purchase_invoices p JOIN pharmacy_suppliers s ON s.id=p.supplier_id WHERE p.id=? AND p.business_id=? AND p.branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_lines WHERE purchase_id=? ORDER BY id",id));return h;}
  @GetMapping("/invoices") public List<Map<String,Object>> listProcurementInvoices(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT p.id,p.supplier_id,s.supplier_name,p.supplier_invoice_number,p.invoice_date,p.intake_status,p.grand_total,p.supplier_declared_grand_total,p.purchase_order_id,p.goods_receipt_id,p.created_at FROM pharmacy_purchase_invoices p JOIN pharmacy_suppliers s ON s.id=p.supplier_id WHERE p.business_id=? AND p.branch_id=? ORDER BY p.created_at DESC,p.id DESC",auth.businessId(req),auth.activeBranch(req));}
