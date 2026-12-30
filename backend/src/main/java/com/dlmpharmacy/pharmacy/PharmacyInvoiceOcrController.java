@@ -10,27 +10,32 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.servlet.http.HttpServletRequest;
 
 /** Offline invoice-file intake. OCR is delegated to the local PaddleOCR Python runner. */
 @RestController
 @RequestMapping("/api/v1/pharmacy/purchases")
 public class PharmacyInvoiceOcrController {
  private final JdbcTemplate db;
- @Value("${dlm.pharmacy.invoice-storage:${user.home}/.dlm-pharmacy/invoices}") private String storage;
+ private final AuthorizationService auth;
+ @Value("${dlm.pharmacy.procurement-storage:${user.home}/.dlm-pharmacy/procurement}") private String storage;
  @Value("${dlm.pharmacy.ocr-python:}") private String configuredPython;
- public PharmacyInvoiceOcrController(JdbcTemplate db){this.db=db;}
+ public PharmacyInvoiceOcrController(JdbcTemplate db,AuthorizationService auth){this.db=db;this.auth=auth;}
  @PostMapping(value="/ocr-upload", consumes="multipart/form-data")
- public Map<String,Object> upload(@RequestParam("file") MultipartFile file) {
+ public Map<String,Object> upload(HttpServletRequest req,@RequestParam("file") MultipartFile file) {
+  auth.requireOperation(req,"PURCHASE_INVOICES","CREATE");long businessId=auth.businessId(req),branchId=auth.activeBranch(req);auth.requireBranchOperate(req,branchId);
   if(file==null||file.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Choose an invoice PDF or image first.");
   String name=Objects.requireNonNullElse(file.getOriginalFilename(),"invoice");
   String ext=name.contains(".")?name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";
-  if(!Set.of("pdf","png","jpg","jpeg","tif","tiff","bmp").contains(ext)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Supported invoice formats: PDF, PNG, JPG, TIFF and BMP.");
-  if(file.getSize()>20L*1024*1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invoice file must be 20 MB or smaller.");
+  if(!Set.of("pdf","png","jpg","jpeg").contains(ext)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Supported invoice formats: PDF, PNG and JPG.");
+  if(file.getSize()>10L*1024*1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invoice file must be 10 MB or smaller.");
   try {
    Path dir=Paths.get(storage).toAbsolutePath().normalize(); Files.createDirectories(dir);
    String safe=UUID.randomUUID()+"."+ext; Path target=dir.resolve(safe).normalize(); if(!target.startsWith(dir)) throw new IOException("Invalid file path");
    file.transferTo(target);
-   Map<String,Object> result=new LinkedHashMap<>(); result.put("fileName",name); result.put("storedName",safe); result.put("storagePath",target.toString()); result.put("size",file.getSize());
+   String mime=Objects.requireNonNullElse(file.getContentType(),"application/octet-stream");
+   long attachmentId=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,businessId,branchId,"SUPPLIER_DOCUMENT",name,safe,mime,file.getSize(),auth.userId(req));
+   Map<String,Object> result=new LinkedHashMap<>(); result.put("attachmentId",attachmentId); result.put("fileName",name); result.put("size",file.getSize());
    Path runner=Paths.get("ocr/paddle_invoice_ocr.py").toAbsolutePath().normalize();
    if(Files.exists(runner)) {
     String python=resolvePython();
