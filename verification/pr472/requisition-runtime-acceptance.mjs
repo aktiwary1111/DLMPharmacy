@@ -427,7 +427,7 @@ try{
   const ocrCard=page.locator(".proc-ocr-candidate").first();
   await ocrCard.locator("[data-candidate-medicine]").selectOption(String(medicineId));
   await ocrCard.getByRole("button",{name:"Use reviewed candidate"}).click();
-  check(await page.locator('#invoiceLines select[name="medicineId"]').last().inputValue()===String(medicineId)&&await page.locator('#invoiceLines input[name="quantity"]').last().inputValue()==="5","OCR candidate is added only after explicit Medicine Master selection and preserves editable extracted quantities");
+  check(await page.locator('#invoiceLines .proc-req-line').count()===1&&await page.locator('#invoiceLines select[name="medicineId"]').last().inputValue()===String(medicineId)&&await page.locator('#invoiceLines input[name="quantity"]').last().inputValue()==="5","OCR candidate is added only after explicit Medicine Master selection, replaces the unused blank line and preserves editable extracted quantities");
   await page.unroute("**/api/v1/pharmacy/purchases/ocr-upload");
   await page.getByRole("button",{name:"Back"}).click();
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
