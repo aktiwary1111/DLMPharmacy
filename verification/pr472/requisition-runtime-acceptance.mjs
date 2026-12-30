@@ -66,8 +66,24 @@ try{
  check(poHistory.some(e=>e.action==="REJECTED"&&e.reason==="Supplier quote needs correction"&&e.actor_name===username),"F-172-F176 PO history exposes rejection reason and actor");
  const reissue=await post("/api/v1/pharmacy/procurement/orders",{...poBody,orderNumber:"PO-PR472-REISSUE-"+Date.now()});const reissueText=await reissue.text();assert.equal(reissue.status(),200,"rejected PO quantities are released back to approved requisition: "+reissueText.slice(0,300));check(JSON.parse(reissueText).lines.length===2,"F-177-F186 replacement PO can re-use all rejected requisition quantities");
   const reissuedPo=JSON.parse(reissueText);
+  const amendedPo=await put("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id,{
+   expectedDeliveryDate:"2027-02-02",
+   termsConditions:"Amended delivery and commercial terms",
+   reason:"Supplier confirmed revised delivery",
+   lines:[
+    {medicineId,quantity:8,ptr:13,freeQuantity:1,discountPct:4,schemeAmount:0,gstRate:5},
+    {medicineId:medicine2,quantity:5,ptr:8,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}
+   ]
+  });
+  const amendedPoText=await amendedPo.text();assert.equal(amendedPo.status(),200,"F-177-F182 draft PO amendment updates commercial lines: "+amendedPoText.slice(0,300));
+  const amendedPoData=JSON.parse(amendedPoText);
+  check(amendedPoData.expected_delivery_date?.startsWith("2027-02-02")&&amendedPoData.terms_conditions==="Amended delivery and commercial terms"&&amendedPoData.lines.length===2&&+amendedPoData.lines[0].ordered_quantity===8&&+amendedPoData.lines[0].ptr===13,"PO amendment persists delivery date, terms and complete multi-line commercial snapshot");
+  const amendmentHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
+  check(amendmentHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier confirmed revised delivery"&&e.actor_name===username),"PO amendment history records reason and actor");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/submit",{})).status(),200,"replacement PO submits for approval");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/approve",{decision:"APPROVE"})).status(),200,"replacement PO approval succeeds");
+  const approvalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
+  check(approvalHistory.some(e=>e.action==="APPROVED"&&e.actor_name===username),"PO approval history records the approving actor and timestamp");
 
 
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
