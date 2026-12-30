@@ -40,6 +40,7 @@ try{
  await pool.query("INSERT INTO pharmacy_sale_lines(sale_id,business_id,branch_id,medicine_id,batch_id,quantity,unit_price,taxable_amount,line_total) VALUES($1,$2,$3,$4,$5,100,1,100,100)",[ignoredSale.rows[0].id,sd.businessId,sd.branchId,medicineId,liveBatch.rows[0].id]);
  const er=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/estimate/"+medicineId),et=await er.text();assert.equal(er.status(),200,"requisition estimate: "+et.slice(0,300));const estimate=JSON.parse(et);
  check(+estimate.availableStock===1.5&&+estimate.netSales===7&&+estimate.minimumStock===5&&+estimate.suggestedReorderQuantity===10.5,"F-156-F160 exact estimate excludes expired stock and cancelled sales, subtracts posted returns and remaining blocked stock (7 net demand + 5 minimum stock - 1.5 available stock = 10.5)");
+ const inventoryBaseline=await pool.query("SELECT (SELECT COUNT(*)::int FROM pharmacy_stock_batches) AS stock_count,(SELECT COUNT(*)::int FROM pharmacy_sales) AS sales_count");
  const cr=await post("/api/v1/pharmacy/procurement/requisitions",{requiredByDate:"2027-01-15",notes:"F156-F166 isolated",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:8,demandAdjustment:0},{medicineId:medicine2,requestedQuantity:4,demandAdjustment:0}]});
  const cb=await cr.text();assert.equal(cr.status(),200,"multi-line requisition created: "+cb.slice(0,300));const req=JSON.parse(cb),id=Number(req.id);
  check(/^PR-\d{4}-\d{6}$/.test(req.requisition_number)&&req.required_by_date?.startsWith("2027-01-15"),"requisition number is system-generated and required-by date persists");
@@ -79,7 +80,7 @@ try{
  const rej=await post("/api/v1/pharmacy/procurement/requisitions/"+rejectId+"/approve",{decision:"REJECT",reason:"Demand not justified"});
  check(rej.status()===200&&(await rej.json()).status==="REJECTED","reject with reason is recorded");
  const inv=await pool.query("SELECT (SELECT COUNT(*) FROM pharmacy_stock_batches) a,(SELECT COUNT(*) FROM pharmacy_sales) b");
- check(+inv.rows[0].a===0&&+inv.rows[0].b===0,"requisition lifecycle creates no stock or sales records");
+ check(+inv.rows[0].a===inventoryBaseline.rows[0].stock_count&&+inv.rows[0].b===inventoryBaseline.rows[0].sales_count,"requisition lifecycle creates no additional stock or sales records");
  await page.goto(base+"/",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>typeof window.DLMApplicationRouter?.navigate==="function"&&window.EFFECTIVE_ACCESS?.username==="pr472admin"&&window.__DLMRouterReady===true,{timeout:30000});
  const accessDiagnostic=await page.evaluate(()=>({superAdmin:window.EFFECTIVE_ACCESS?.superAdmin,procurementLevel:window.EFFECTIVE_ACCESS?.pages?.PURCHASE_INVOICES?.accessLevel,moduleLoaded:typeof window.DLMProcurement?.openLanding}));
