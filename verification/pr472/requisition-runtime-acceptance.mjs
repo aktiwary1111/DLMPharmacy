@@ -326,6 +326,21 @@ try{
 
   check(invoiceLedger.rows[0].n===1,"invoice posting creates exactly one supplier payable ledger entry");
   const paymentNumber="PAY-PR472-"+Date.now();
+  const missingUpiReference=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-UPI-MISSING",supplierId,paymentMode:"UPI",amount:1,allocations:[]});
+  check(missingUpiReference.status()===400&&(await missingUpiReference.text()).includes("transaction reference or UTR"),"F-253 UPI voucher requires a transaction reference or UTR");
+  const missingChequeNumber=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-CHEQUE-MISSING",supplierId,paymentMode:"CHEQUE",amount:1,allocations:[]});
+  check(missingChequeNumber.status()===400&&(await missingChequeNumber.text()).includes("cheque number"),"F-255 cheque voucher requires a cheque number");
+  const unsupportedMode=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-INVALID",supplierId,paymentMode:"WALLET",amount:1,allocations:[]});
+  check(unsupportedMode.status()===400&&(await unsupportedMode.text()).includes("Unsupported supplier payment mode"),"supplier payment API rejects unsupported payment modes");
+  for(const mode of ["UPI","NEFT","RTGS","IMPS"]){
+    const ref="PR472-"+mode+"-"+Date.now();
+    const response=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-"+mode,supplierId,paymentMode:mode,amount:1,referenceNumber:ref,allocations:[]});
+    const body=await response.json();
+    assert.equal(response.status(),200,mode+" payment voucher accepts its transaction reference");
+    check(body.payment_mode===mode&&body.reference_number===ref&&body.status==="PENDING_APPROVAL","F-253/F-254 "+mode+" payment persists its mode and reference pending approval");
+    const rejected=await post("/api/v1/pharmacy/procurement/payments/"+body.id+"/approve-and-post",{approve:false,reason:"Unallocated payment-mode validation fixture"});
+    assert.equal(rejected.status(),200,mode+" validation voucher can be rejected with a reason");
+  }
   const paymentResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber,supplierId,paymentDate:"2026-12-31",paymentMode:"CHEQUE",amount:60,referenceNumber:"PR472-CHQ-001",chequeNumber:"CHQ-PR472-001",notes:"Partial supplier settlement acceptance",allocations:[{invoiceId,amount:60}]});
   const paymentText=await paymentResponse.text();assert.equal(paymentResponse.status(),200,"partial supplier payment voucher is created: "+paymentText.slice(0,300));const payment=JSON.parse(paymentText),paymentId=Number(payment.id);
   check(payment.status==="PENDING_APPROVAL"&&payment.payment_mode==="CHEQUE"&&payment.cheque_number==="CHQ-PR472-001","F-245/F-246 payment voucher persists cheque mode and cheque reference pending approval");
@@ -335,6 +350,9 @@ try{
   const outstandingAfterPayment=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
   assert.equal(outstandingAfterPayment.status(),200,"supplier outstanding and ageing endpoint responds");
   const outstandingData=await outstandingAfterPayment.json();
+  check(outstandingData.ageing&&["current","days1to30","days31to60","days61to90","over90","totalOutstanding"].every(k=>outstandingData.ageing[k]!==undefined),"F-260 supplier ageing returns all five ageing buckets and a total");
+  const invalidSupplierOutstanding=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+(supplierId+999999)+"/outstanding");
+  check(invalidSupplierOutstanding.status()===400,"supplier outstanding lookup rejects a supplier outside the active business/branch");
   check(Math.abs(Number(outstandingData.branchOutstanding)-37.37)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-37.37)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
   const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
   const excessPaymentText=await excessPayment.text();
@@ -362,6 +380,14 @@ try{
   await page.getByText("Purchase Rate",{exact:true}).waitFor({timeout:10000});
   check((await page.locator("#procAnalyticsResult").innerText()).includes("18.88"),"Cost Analysis UI shows the persisted effective landed unit cost");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
+  await page.evaluate(async()=>await window.DLMProcurement.openLanding("payments"));
+  await page.getByRole("heading",{name:"Supplier Payments"}).waitFor({timeout:10000});
+  await page.getByRole("button",{name:"Create Payment Voucher"}).click();
+  await page.getByLabel("Payment Mode").selectOption("CHEQUE");
+  check(await page.locator("#chequeNumberWrap").isVisible(),"F-255 payment voucher UI exposes a dedicated cheque number field for cheque payments");
+  await page.getByLabel("Payment Mode").selectOption("UPI");
+  check(await page.getByLabel("Transaction Reference / UTR").getAttribute("required")!==null&&!(await page.locator("#chequeNumberWrap").isVisible()),"F-253/F-254 payment voucher UI requires UPI/electronic transaction reference and hides cheque-only input");
+  await page.getByRole("button",{name:"Back"}).click().catch(()=>{});
  // Exercise the same supplier-row serialization point used by invoice and payment posting.
  const ledgerClientA=await pool.connect(),ledgerClientB=await pool.connect();
  try{
