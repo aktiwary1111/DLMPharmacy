@@ -141,11 +141,20 @@ async function create(){
     '<label>MRP<input name="mrp" type="number" min="0.01" step="0.01" required></label>'+
     '<label>Rejected Quantity<input name="rejectedQuantity" type="number" min="0" step="0.001" value="0"></label>'+
     '<label>Damaged Quantity<input name="damagedQuantity" type="number" min="0" step="0.001" value="0"></label>'+
+    '<label>Accepted Quantity<input name="acceptedQuantity" type="number" step="0.001" value="0" readonly aria-readonly="true"></label>'+
     '<label>Short Quantity<input name="shortQuantity" type="number" min="0" step="0.001" value="0"></label>'+
     '<label>Excess Quantity<input name="excessQuantity" type="number" min="0" step="0.001" value="0"></label>'+
     '<label>Wrong Medicine<select name="wrongMedicine"><option value="false">No</option><option value="true">Yes</option></select></label>'+
     '<label>Free Quantity<input name="freeQuantity" type="number" min="0" step="0.001" value="0"></label>'+
     '<label>Inspection Notes<input name="inspectionNotes"></label>';
+   const updateAccepted=()=>{
+    const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;
+    const rejected=Number(row.querySelector('[name=rejectedQuantity]').value)||0;
+    const damaged=Number(row.querySelector('[name=damagedQuantity]').value)||0;
+    row.querySelector('[name=acceptedQuantity]').value=Math.max(0,received-rejected-damaged).toFixed(3);
+   };
+   row.querySelectorAll('[name=receivedQuantity],[name=rejectedQuantity],[name=damagedQuantity]').forEach(el=>el.addEventListener('input',updateAccepted));
+   updateAccepted();
    row.querySelector('[data-remove-grn-line]').onclick=()=>{if(host.children.length>1)row.remove();else toast('A GRN must contain at least one medicine line',true);};
    host.appendChild(row);
   };
