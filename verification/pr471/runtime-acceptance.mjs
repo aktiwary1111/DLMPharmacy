@@ -282,6 +282,28 @@ try {
   const rejectedAuditResponse = await page.request.get(base + "/api/v1/pharmacy/procurement/orders/" + rejectedPoOrder.id + "/history");
   const rejectedAudit = await rejectedAuditResponse.json();
   check(rejectedAudit.some(event => event.action === "REJECTED" && event.reason === "Runtime rejection-state verification"), "purchase order rejection reason is retained in audit history");
+  const directInvoiceNumber = "PR472-INVOICE-FIRST-" + Date.now();
+  const directInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
+    supplierId, supplierInvoiceNumber: directInvoiceNumber, invoiceDate: today,
+    invoiceKind: "TAX_INVOICE", notes: "Invoice-first draft must remain pending receipt",
+    lines: [{ medicineId, batchNumber: "PR472-INVOICE-FIRST-BATCH", expiryDate: "2028-12-31",
+      quantity: 4, freeQuantity: 0, purchaseRate: 12.5, mrp: 20, gstRate: 5 }]
+  });
+  const directInvoiceBody = await directInvoiceResponse.text();
+  assert.equal(directInvoiceResponse.status(), 200, "direct invoice can be saved before a GRN exists: " + directInvoiceBody.slice(0, 500));
+  const directInvoice = JSON.parse(directInvoiceBody);
+  check(directInvoice.intake_status === "DRAFT" && directInvoice.goods_receipt_id === null,
+    "invoice-first draft persists without a premature GRN link");
+  const directInvoiceDb = await pool.query(
+    "SELECT goods_receipt_id,intake_status FROM pharmacy_purchase_invoices WHERE id=$1 AND business_id=$2 AND branch_id=$3",
+    [directInvoice.id, setupData.businessId, setupData.branchId]);
+  const prematurePayable = await pool.query(
+    "SELECT COUNT(*)::int AS count FROM pharmacy_supplier_ledger WHERE reference_id=$1 AND transaction_type='PURCHASE'",
+    [directInvoice.id]);
+  check(directInvoiceDb.rowCount === 1 && directInvoiceDb.rows[0].goods_receipt_id === null
+    && directInvoiceDb.rows[0].intake_status === "DRAFT" && prematurePayable.rows[0].count === 0,
+    "invoice-first draft is persisted in branch scope without recognising supplier payable");
+
 
   const partialMedicineRows = await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'PR472 GRN Medicine Two'),($1,$3,'PR472 GRN Medicine Three') RETURNING id", [setupData.businessId, "PR472-GRN-MED-2-" + Date.now(), "PR472-GRN-MED-3-" + Date.now()]);
   const partialMedicineIds = [medicineId, ...partialMedicineRows.rows.map(row => Number(row.id))];
