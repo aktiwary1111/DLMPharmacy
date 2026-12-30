@@ -769,7 +769,11 @@ try {
 
   await page.evaluate(() => window.go("procurement"));
   await page.getByRole("heading", { name: "Procurement Lifecycle" }).waitFor({ timeout: 30000 });
-  check(await page.locator(".proc-tabs button").count() === 5, "Procurement Lifecycle renders five work areas");
+  const procurementTabs = await page.locator(".proc-tabs button").allTextContents();
+  const expectedProcurementTabs = ["Requisitions", "Purchase Orders", "Goods Receipt", "Supplier Invoices", "Schemes", "Supplier Payments"];
+  check(expectedProcurementTabs.every(label => procurementTabs.some(actual => actual.trim() === label))
+    && procurementTabs.length === expectedProcurementTabs.length,
+    "Procurement Lifecycle renders all six expected work areas");
   await page.getByRole("button", { name: "Goods Receipt" }).click();
   await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Receive Purchase Order" }).click();
