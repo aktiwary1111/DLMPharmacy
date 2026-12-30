@@ -132,6 +132,8 @@ async function create(){
    const row=document.createElement('section');row.className='proc-req-line proc-grn-line';
    row.innerHTML='<div class="proc-grn-lines-head"><h4>Medicine line '+(host.children.length+1)+'</h4><button type="button" class="btn secondary" data-remove-grn-line>Remove</button></div>'+
     '<label>Order Line<select name="orderLineId"><option value="">Select order line</option></select></label>'+
+    '<label>PO Ordered Quantity<input name="orderedQuantityDisplay" readonly aria-readonly="true" value="—"></label>'+
+    '<label>PO Outstanding Quantity<input name="outstandingQuantityDisplay" readonly aria-readonly="true" value="—"></label>'+
     '<label>Medicine<select name="medicineId"><option value="">Select medicine</option>'+medOptions+'</select></label>'+
     '<label>Purchase Rate<input name="purchaseRate" type="number" min="0.0001" step="0.0001"></label>'+
     '<label>Received Quantity<input name="receivedQuantity" type="number" min="0.001" step="0.001" required></label>'+
@@ -154,6 +156,8 @@ async function create(){
     row.querySelector('[name=acceptedQuantity]').value=Math.max(0,received-rejected-damaged).toFixed(3);
    };
    row.querySelectorAll('[name=receivedQuantity],[name=rejectedQuantity],[name=damagedQuantity]').forEach(el=>el.addEventListener('input',updateAccepted));
+   row.querySelector('[name=orderLineId]').addEventListener('change',e=>{const option=e.target.selectedOptions[0];const remaining=Number(option?.dataset.outstanding||0);row.querySelector('[name=orderedQuantityDisplay]').value=option?.dataset.ordered||'—';row.querySelector('[name=outstandingQuantityDisplay]').value=option?.dataset.outstanding||'—';const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);});
+   row.querySelector('[name=receivedQuantity]').addEventListener('input',()=>{const option=row.querySelector('[name=orderLineId]').selectedOptions[0];if(option?.value){const remaining=Number(option.dataset.outstanding||0);const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);}});
    updateAccepted();
    row.querySelector('[data-remove-grn-line]').onclick=()=>{if(host.children.length>1)row.remove();else toast('A GRN must contain at least one medicine line',true);};
    host.appendChild(row);
@@ -173,7 +177,7 @@ async function create(){
   f.elements.receiptSource.addEventListener('change',sync);
   f.elements.orderId.addEventListener('change',async()=>{
    try{const o=await req('/orders/'+f.elements.orderId.value);f.elements.supplierId.value=o.supplier_id;
-    host.querySelectorAll('[name=orderLineId]').forEach(sel=>{sel.innerHTML='<option value="">Select order line</option>'+o.lines.map(l=>'<option value="'+l.id+'">Medicine '+l.medicine_id+' · Outstanding '+l.outstanding_quantity+'</option>').join('');});
+    host.querySelectorAll('[name=orderLineId]').forEach(sel=>{sel.innerHTML='<option value="">Select order line</option>'+o.lines.filter(l=>Number(l.outstanding_quantity)>0).map(l=>'<option value="'+l.id+'" data-ordered="'+esc(l.ordered_quantity)+'" data-outstanding="'+esc(l.outstanding_quantity)+'">Medicine '+l.medicine_id+' · Ordered '+l.ordered_quantity+' · Outstanding '+l.outstanding_quantity+'</option>').join('');});
    }catch(err){toast(err.message,true);}
   });
   f.querySelector('#addGrnLine').onclick=()=>{addLine();sync();};
