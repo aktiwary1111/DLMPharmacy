@@ -149,3 +149,8 @@ The same review found a calculation inconsistency: PO line totals added the sche
 - Scheme master data exists, but automatic scheme eligibility and application remain unproven.
 - Payment allocation concurrency, supplier-wide versus branch ledger semantics, and statement/reconciliation behavior still require dedicated tests.
 - OCR extraction is not implemented by the inspected review endpoint; it stores a supplied OCR payload and review timestamp.
+
+
+## 2026-12-31 — Supplier-declared invoice total reconciliation
+
+The invoice intake API now requires `supplierDeclaredGrandTotal`, stores it separately as `supplier_declared_grand_total`, and rejects a draft when the rounded calculated payable differs by more than ₹0.02. The posting endpoint repeats the comparison as a defence-in-depth check. The invoice register displays calculated and supplier-declared totals separately. Runtime acceptance includes a mismatched-total rejection and a matching ₹97.37 invoice case. This change is pending CI execution; it is not yet accepted as verified until the PostgreSQL/browser workflow passes.
