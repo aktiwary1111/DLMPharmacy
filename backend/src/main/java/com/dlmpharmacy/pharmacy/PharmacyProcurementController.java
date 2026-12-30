@@ -284,7 +284,7 @@ public class PharmacyProcurementController {
   return result;
  }
  @PutMapping("/orders/{id}") @Transactional public Map<String,Object> amendOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
-  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);
+  auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);Map<String,Object> before=order(id,b,br);long supplier=((Number)before.get("supplier_id")).longValue();
   int n=db.update("UPDATE pharmacy_purchase_orders SET expected_delivery_date=?,terms_conditions=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='DRAFT' AND business_id=? AND branch_id=?",date(body.get("expectedDeliveryDate")),str(body,"termsConditions"),id,b,br);
   if(n!=1)conflict("Only draft purchase orders can be amended");
   if(body.containsKey("lines")){List<?> items=(List<?>)body.get("lines");if(items==null||items.isEmpty())bad("An amended purchase order must contain at least one medicine line");
@@ -297,7 +297,7 @@ public class PharmacyProcurementController {
     BigDecimal q=positive(l,"quantity"),free=dec(l,"freeQuantity"),rate=positive(l,"ptr"),discount=dec(l,"discountPct"),scheme=resolveFixedSchemeAmount(b,supplier,num(l,"medicineId"),str(l,"schemeCode"),q,dec(l,"schemeAmount")),gst=dec(l,"gstRate");if(free.signum()<0||discount.signum()<0||discount.compareTo(new BigDecimal("100"))>0||scheme.signum()<0||gst.signum()<0||gst.compareTo(new BigDecimal("100"))>0)bad("Invalid free quantity, discount, scheme or GST");BigDecimal discountedBase=q.multiply(rate).multiply(BigDecimal.ONE.subtract(discount.movePointLeft(2)));if(scheme.compareTo(discountedBase)>0)bad("Scheme amount cannot exceed the PO line value after percentage discount");
     if(rid!=null){BigDecimal available=db.queryForObject("SELECT COALESCE((SELECT requested_quantity FROM pharmacy_purchase_requisition_lines WHERE requisition_id=? AND medicine_id=?),0)-COALESCE((SELECT SUM(pol.ordered_quantity) FROM pharmacy_purchase_orders po JOIN pharmacy_purchase_order_lines pol ON pol.order_id=po.id WHERE po.requisition_id=? AND po.id<>? AND po.status NOT IN ('CANCELLED','REJECTED') AND pol.medicine_id=?),0)",BigDecimal.class,rid,medicine,rid,id,medicine);if(q.compareTo(available)>0)bad("PO quantity exceeds the remaining approved requisition quantity for medicine "+medicine);}
     BigDecimal total=discountedBase.subtract(scheme).max(BigDecimal.ZERO).multiply(BigDecimal.ONE.add(gst.movePointLeft(2)));
-    db.update("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,free_quantity,outstanding_quantity,ptr,pts,discount_pct,scheme_code,scheme_amount,gst_rate,line_total,batch_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",id,medicine,q,free,q,rate,dec(l,"pts"),discount,str(l,"schemeCode"),dec(l,"schemeAmount"),gst,total,str(l,"batchNumber"));}
+    db.update("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,free_quantity,outstanding_quantity,ptr,pts,discount_pct,scheme_code,scheme_amount,gst_rate,line_total,batch_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",id,medicine,q,free,q,rate,dec(l,"pts"),discount,str(l,"schemeCode"),scheme,gst,total,str(l,"batchNumber"));}
    db.update("UPDATE pharmacy_purchase_orders SET subtotal=x.sub,discount_total=x.dis,tax_total=x.tax,expected_total=x.total FROM (SELECT COALESCE(SUM(ordered_quantity*ptr),0) sub,COALESCE(SUM(ordered_quantity*ptr*discount_pct/100+scheme_amount),0) dis,COALESCE(SUM(line_total),0)-COALESCE(SUM(ordered_quantity*ptr*(1-discount_pct/100)),0) tax,COALESCE(SUM(line_total),0) total FROM pharmacy_purchase_order_lines WHERE order_id=?) x WHERE id=?",id,id);
   }
   String amendmentReason=required(body,"reason");audit(b,br,"PURCHASE_ORDER",id,"AMENDED",auth.userId(req),before,body,amendmentReason);return order(id,b,br);
@@ -361,9 +361,9 @@ public class PharmacyProcurementController {
  private BigDecimal resolveFixedSchemeAmount(long businessId,long supplierId,long medicineId,String schemeCode,BigDecimal purchasedQuantity,BigDecimal enteredAmount){
   if(schemeCode==null||schemeCode.isBlank())return enteredAmount;
   List<Map<String,Object>> matches=db.queryForList("SELECT scheme_type,discount_value,buy_quantity FROM pharmacy_supplier_schemes WHERE business_id=? AND supplier_id=? AND scheme_code=? AND active=TRUE AND valid_from<=CURRENT_DATE AND (valid_to IS NULL OR valid_to>=CURRENT_DATE) AND (medicine_id IS NULL OR medicine_id=?)",businessId,supplierId,schemeCode,medicineId);
-  if(matches.size()!=1)bad("Scheme code is not active, valid for today, or eligible for this supplier and medicine");
+  if(matches.isEmpty())return enteredAmount;if(matches.size()!=1)bad("Scheme code is not uniquely eligible for this supplier and medicine");
   Map<String,Object> scheme=matches.get(0);
-  if(!"FIXED_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type"))))bad("This automatic calculation currently supports FIXED_DISCOUNT schemes only; other scheme types must not be entered as a manual scheme amount");
+  if(!"FIXED_DISCOUNT".equals(String.valueOf(scheme.get("scheme_type"))))return enteredAmount;
   BigDecimal amount=(BigDecimal)scheme.get("discount_value");
   if(amount==null||amount.signum()<=0)bad("Fixed discount scheme has no valid discount amount");
   if(enteredAmount.signum()>0&&enteredAmount.compareTo(amount)!=0)bad("Entered scheme amount does not match the supplier's fixed discount; the fixed discount is applied once per qualifying medicine line");
