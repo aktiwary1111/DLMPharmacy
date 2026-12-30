@@ -78,7 +78,7 @@ try{
   });
   const amendedPoText=await amendedPo.text();assert.equal(amendedPo.status(),200,"F-177-F182 draft PO amendment updates commercial lines: "+amendedPoText.slice(0,300));
   const amendedPoData=JSON.parse(amendedPoText);
-  check(amendedPoData.expected_delivery_date?.startsWith("2027-02-02")&&amendedPoData.terms_conditions==="Amended delivery and commercial terms"&&amendedPoData.lines.length===2&&+amendedPoData.lines[0].ordered_quantity===8&&+amendedPoData.lines[0].ptr===13,"PO amendment persists delivery date, terms and complete multi-line commercial snapshot");
+  check(amendedPoData.expected_delivery_date?.startsWith("2027-02-02")&&amendedPoData.terms_conditions==="Amended delivery and commercial terms"&&amendedPoData.lines.length===2&&+amendedPoData.lines[0].ordered_quantity===8&&+amendedPoData.lines[0].ptr===13&&+amendedPoData.lines[0].line_total===101.68,"PO amendment persists delivery date, terms and multi-line commercial snapshot with scheme deducted before GST");
   check(+amendedPoData.lines[0].pts===11&&amendedPoData.lines[0].batch_number==="BATCH-AMENDED-1"&&amendedPoData.lines[0].scheme_code==="AMENDED-SCHEME"&&+amendedPoData.lines[0].scheme_amount===3,"PO amendment persists updated PTS, batch requirement and scheme details");
   const amendmentHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(amendmentHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier confirmed revised delivery"&&e.actor_name===username),"PO amendment history records reason and actor");
