@@ -111,3 +111,26 @@ The workflow built the PR471 schema through the PR471 supplier migration, but di
 **PR472 is not yet proven complete for F-156–F-260.** The successful Run #134 is retained as valid evidence. The inherited PR471 workflow failure has a specific schema-fixture cause and a corrective workflow commit has been made; closure depends on the rerun. The functional gaps above remain open until implemented and tested.
 
 No live database was modified. No production migration was run. No PR merge was performed. The PR remains open for review; merge still requires separate explicit approval.
+
+
+## Revalidation addendum — 2026-12-30
+
+The earlier audit was rechecked against the current branch source at `d2b21fb006def3b5c612596856ee5e388c179ade`. The following earlier findings were stale and are superseded:
+
+- **Invoice-before-GRN draft creation:** not a current defect. The active invoice creation endpoints allow a draft with no GRN. The workflow gap is at posting: the active `/procurement/invoices/{id}/post` endpoint previously posted without requiring a linked posted GRN or complete accepted-quantity allocations.
+- **PO rejection status:** corrected. `PR472_PURCHASE_ORDER_REJECTION_STATUS.sql` adds `REJECTED` to the PO status constraint, and the approval endpoint writes `REJECTED` with a required reason.
+- **Audit immutability:** corrected for the procurement audit table. `PR472_REQUISITION_AUDIT_IMMUTABILITY_F166.sql` installs a trigger that rejects UPDATE and DELETE.
+
+### Confirmed current remediation
+
+The invoice posting endpoint now requires at least one linked, posted GRN from the same supplier/business/branch and requires every invoice line's billed and free quantities to reconcile exactly to accepted quantities allocated from posted GRN lines. A PO-based invoice may only be linked to a GRN belonging to that same PO. Runtime acceptance now verifies that premature invoice posting is rejected, links the matching posted GRN, and then posts the invoice without changing stock.
+
+### Remaining verified gaps / open evidence
+
+- **PO-line reconciliation remains incomplete:** the invoice-to-GRN allocator matches by medicine, batch and expiry but does not explicitly prove that the invoice line maps to the corresponding PO line or reconcile invoiced rate/value against PO commercial terms.
+- **Supplier-declared invoice total:** the current invoice API calculates its own grand total and checks internal arithmetic, but no separate supplier-entered grand total is persisted and compared.
+- **Schemes:** scheme master creation exists; automatic eligibility evaluation and application to eligible invoice/PO lines is not established by the inspected flow.
+- **Landed cost:** freight and other charges are included in invoice payable, but allocation to accepted stock batches/effective unit cost is not established.
+- **Payment concurrency and supplier-wide ledger semantics:** require dedicated concurrent runtime/database evidence; do not infer closure from ordinary happy-path tests.
+
+This addendum supersedes conflicting statements in the original audit table and confirmed-defect list. It does not claim full F-156–F-260 completion.

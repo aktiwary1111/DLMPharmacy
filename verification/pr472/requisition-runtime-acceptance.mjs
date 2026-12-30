@@ -253,7 +253,7 @@ try{
 
 
   const invoiceNumber="M5-INV-"+Date.now();
-  const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,lines:[{medicineId,quantity:4,freeQuantity:1,purchaseRate:20,mrp:30,discountPct:5,schemeAmount:2,gstRate:5,hsnCode:"300490"}]});
+  const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,lines:[{medicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:20,mrp:30,discountPct:5,schemeAmount:2,gstRate:5,hsnCode:"300490"}]});
   const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,"supplier invoice draft saves: "+invoiceText.slice(0,300));const invoice=JSON.parse(invoiceText),invoiceId=Number(invoice.id);
   check(invoice.intake_status==="DRAFT"&&invoice.lines.length===1&&invoice.lines[0].hsn_code==="300490","invoice captures supplier details, HSN, medicine quantity, discount, scheme and GST line data");
   check(Number(invoice.grand_total)>0&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"invoice total includes tax and landed-cost charges");
@@ -261,10 +261,14 @@ try{
   check(duplicateInvoice.status()===409,"duplicate supplier invoice number is rejected within the active branch");
   const reviewed=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/review",{ocrPayload:{reviewedManually:true,source:"M5 runtime acceptance"}});
   assert.equal(reviewed.status(),200,"invoice review saves");check((await reviewed.json()).intake_status==="REVIEW","invoice moves to review state with review metadata");
-  const stockBeforeInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
-  const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
-  const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
-  check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts independently from GRN stock receipt");
+   const stockBeforeInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+   const prematureInvoicePost=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
+   check(prematureInvoicePost.status()===400,"invoice posting is blocked until a posted GRN is linked and all line quantities are matched");
+   const invoiceGrnLink=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/link-grn",{grnId});
+   const invoiceGrnLinkText=await invoiceGrnLink.text();assert.equal(invoiceGrnLink.status(),200,"invoice links to the posted GRN and allocates accepted quantities: "+invoiceGrnLinkText.slice(0,300));
+   const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
+   const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
+   check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
   const invoiceLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE' AND reference_id=$1",[invoiceId]);
