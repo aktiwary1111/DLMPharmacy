@@ -300,3 +300,12 @@ A browser acceptance case now mocks the local OCR response and checks header pop
 The existing Supplier Invoice register now exposes **Cancel** for DRAFT and REVIEW invoices. The action opens a mandatory-reason prompt and calls the existing branch-scoped cancellation endpoint, which records the actor, timestamp, reason and procurement audit event. The packaged static asset is synchronized. Runtime/browser acceptance now creates a draft invoice, cancels it through the UI and verifies the persisted cancellation reason and status.
 
 **Boundary:** posted invoices remain deliberately non-cancellable through this endpoint. The backend rejects a posted-invoice cancellation until an approved stock/GRN and finance/payment reversal workflow exists; this prevents a ledger-only reversal from leaving stock or supplier balances inconsistent. Therefore F-230 is only partially implemented for pre-posting drafts; do not mark the full posted-invoice cancellation lifecycle complete. Current PR472 runtime acceptance is pending.
+
+
+## Follow-up implementation — 2026-12-31 — GRN excess quantity authorization (F-198)
+
+The source audit found that the GRN form captured an excess quantity, but the backend rejected every non-zero excess value. This made the field non-functional. The validation now requires the recorded excess to equal exactly the quantity received above the PO line's remaining outstanding quantity. At GRN posting, any excess line requires a separate non-empty `excessApprovalReason`; the reason is retained in the GRN POSTED audit event. The existing GRN approval UI detects excess lines and prompts for that reason before posting. Normal receipts continue through the existing approval path.
+
+Runtime acceptance now creates an excess receipt against a partially received PO, verifies the exact excess amount, verifies posting is rejected without the separate reason, then approves with a reason and asserts accepted excess quantity is written to stock exactly once and the reason is preserved in audit history.
+
+**Verification status:** source and test changes committed; PR472 PostgreSQL/browser acceptance is pending. This does not grant an unapproved excess receipt permission to post.
