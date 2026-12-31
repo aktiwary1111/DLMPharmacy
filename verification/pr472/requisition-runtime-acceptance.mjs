@@ -133,7 +133,7 @@ try{
  const bonusGrn=JSON.parse(bonusGrnText),bonusGrnLine=bonusGrn.lines[0];
  assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/lines/"+bonusGrnLine.id+"/inspection",{barcode:"BONUS-BC",batchNumber:bonusBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25,acceptedQuantity:10,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Bonus stock accepted"})).status(),200,"BONUS_STOCK GRN line inspection accepted");
  assert.equal((await post("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/approve-and-post",{approve:true})).status(),200,"BONUS_STOCK GRN posted");
- const bonusStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4",[sd.businessId,sd.branchId,medicineId,bonusBatch]);
+ const bonusStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4",[sd.businessId,sd.branchId,medicine2,bonusBatch]);
  const bonusLedger=await pool.query("SELECT COALESCE(SUM(quantity_in),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[bonusGrn.id]);
  check(bonusStock.rowCount===1&&Number(bonusStock.rows[0].quantity_on_hand)===12&&Number(bonusLedger.rows[0].quantity)===12,"F-238 posts all ten accepted paid units plus two accepted bonus units exactly once to stock and ledger");
 
