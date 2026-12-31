@@ -183,3 +183,23 @@ jobs:
         run: |
           tail -n 400 /tmp/pr472-app1.log || true
           tail -n 400 /tmp/pr472-app2.log || true
+
+  real-paddleocr-invoice-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/ocr/requirements.txt
+      - name: Install pinned local OCR engine and image/PDF dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/ocr/requirements.txt
+          python -c "from paddleocr import PaddleOCR; import pypdfium2; from PIL import Image; print('PaddleOCR runtime dependencies installed')"
+      - name: Run real PaddleOCR generated-invoice acceptance
+        run: python verification/pr472/ocr-engine-acceptance.py
