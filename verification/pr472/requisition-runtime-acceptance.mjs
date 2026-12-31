@@ -55,6 +55,29 @@ try{
  const m1=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'Requisition Medicine One',5,0) RETURNING id",[sd.businessId,"REQ1-"+Date.now()]);
  const m2=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'Requisition Medicine Two',2,0) RETURNING id",[sd.businessId,"REQ2-"+Date.now()]);
  const medicineId=Number(m1.rows[0].id),medicine2=Number(m2.rows[0].id);
+
+ // PO medicine identity is deliberately one line per medicine. Verify both
+ // creation and draft amendment enforce that invariant, and failed amendment
+ // rolls back the delete/replace transaction without losing the original line.
+ const duplicatePoResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-DUP-PO-"+Date.now(),lines:[
+  {medicineId,quantity:2,ptr:10,pts:9,discountPct:0,schemeAmount:0,gstRate:0},
+  {medicineId,quantity:3,ptr:10,pts:9,discountPct:0,schemeAmount:0,gstRate:0}
+ ]});
+ check(duplicatePoResponse.status()===400&&(await duplicatePoResponse.text()).includes("A medicine can appear only once"),"PO creation rejects duplicate medicine lines before creating an ambiguous PO-line identity");
+ const amendmentPoResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-AMEND-PO-"+Date.now(),lines:[
+  {medicineId,quantity:2,ptr:10,pts:9,discountPct:0,schemeAmount:0,gstRate:0},
+  {medicineId:medicine2,quantity:1,ptr:12,pts:11,discountPct:0,schemeAmount:0,gstRate:0}
+ ]});
+ const amendmentPoText=await amendmentPoResponse.text();assert.equal(amendmentPoResponse.status(),200,"draft PO amendment rollback fixture created: "+amendmentPoText.slice(0,250));
+ const amendmentPo=JSON.parse(amendmentPoText);
+ const duplicateAmendment=await put("/api/v1/pharmacy/procurement/orders/"+amendmentPo.id,{expectedDeliveryDate:"2027-01-20",termsConditions:"duplicate-line rollback check",reason:"Verify duplicate medicine protection",lines:[
+  {medicineId,quantity:4,ptr:10,pts:9,discountPct:0,schemeAmount:0,gstRate:0},
+  {medicineId,quantity:1,ptr:10,pts:9,discountPct:0,schemeAmount:0,gstRate:0}
+ ]});
+ check(duplicateAmendment.status()===400&&(await duplicateAmendment.text()).includes("A medicine can appear only once"),"draft PO amendment rejects duplicate medicine lines");
+ const preservedPo=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+amendmentPo.id)).json();
+ check(preservedPo.lines.length===2&&preservedPo.lines.some(x=>Number(x.medicine_id)===medicineId&&Number(x.ordered_quantity)===2)&&preservedPo.lines.some(x=>Number(x.medicine_id)===medicine2&&Number(x.ordered_quantity)===1),"failed duplicate-line PO amendment rolls back and preserves both original lines");
+
  const foreignBusiness=await pool.query("INSERT INTO businesses(name,phone,email) VALUES('PR472 Foreign Business','9876543213','foreign@pr472.invalid') RETURNING id");
  const foreignMedicine=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'Foreign Business Medicine') RETURNING id",[foreignBusiness.rows[0].id,"FOREIGN-"+Date.now()]);
  const foreignMedicineInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-FOREIGN-MED-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId:Number(foreignMedicine.rows[0].id),quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
