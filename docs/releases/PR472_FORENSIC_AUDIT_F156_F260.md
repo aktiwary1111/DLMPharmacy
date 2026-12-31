@@ -626,3 +626,153 @@ Remediation committed on the existing Procurement page (no duplicate page or fro
 Commits: 2211d280167ef1a54f23a7dd39838b77acfa587a (UI), 830b74feacd8c35dc095818fae7bd8aba2bd18f2 (invoice detail allocation data), 2efc77159d2070226c75a77380eacb9028d7050a (browser regression).
 
 **Status:** UI implementation and browser regression are committed. Run #576 is the current PR472 runtime acceptance for the latest test commit; do not mark the UI workflow accepted until that run completes successfully.
+
+
+## Current-head forensic revalidation — 2026-12-31 — Run #581
+
+**Audited head:** \`f9732d0cc28a1197dc41fdebebd729f068e4ea07\`  
+**PR:** [#19](https://github.com/aktiwary1111/DLMPharmacy/pull/19), OPEN and UNMERGED  
+**PR472 runtime:** [Run #581](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52966872592), SUCCESS  
+**Inherited PR-triggered checks on the same head:** PR459/460 backend and safety, PR464 Windows startup, PR471 business/branch, PR471 runtime/browser, PR460 PostgreSQL/browser/SMTP/HTTPS, PR468 catalogue, Windows package build — all SUCCESS.
+
+The Run #581 job logs were inspected, not just the run summary. Both jobs completed successfully:
+- \`real-paddleocr-invoice-acceptance\`: pinned PaddleOCR dependencies installed; actual PaddleOCR ran on the generated invoice image; all 10 assertions passed.
+- \`isolated-postgres-runtime-browser\`: isolated PostgreSQL and approved migrations, JS syntax, Maven build/tests, two actual Spring Boot instances, authenticated Chromium/two-instance session and persisted-data acceptance, and browser artifact upload all passed.
+- The browser log records **152 focused F-156–F-166 assertions passed**. It also records PO/requisition lifecycle, multi-line GRN inspection/posting, excess-receipt approval, invoice total/duplicate/GRN matching, scheme and landed-cost analytics, payment modes/allocations/reversal/ageing, concurrent allocation and supplier-ledger serialization, invoice reversal, and the actual Supplier Invoice UI Link GRN flow.
+- The previously failing Link GRN browser assertion now waits for the Existing GRN Allocations table, not the invoice-line table. The actual UI action and persisted allocation both passed.
+
+### Feature-by-feature evidence register (105 IDs)
+
+Status labels describe evidence on the audited head, not product-owner acceptance. “Verified” means a named runtime assertion exists in Run #581; “Partial” means code exists but a material part of the requirement or edge coverage is absent; “Source only” means implementation is present but this run did not prove the complete requirement.
+
+| ID | Locked requirement | Current evidence status | Audit note |
+|---|---|---|---|
+| F-156 | Medicine requirement | Verified | Multi-line requisition creation and reload. |
+| F-157 | Current available stock | Verified | Branch-scoped stock estimate and read-only UI field. |
+| F-158 | Minimum stock level | Verified | Medicine reorder master value displayed read-only. |
+| F-159 | Reorder quantity | Verified | Server-derived and recalculated on revision. |
+| F-160 | Expected demand | Verified | Branch sales-based demand calculation, with adjustment/revision assertions. |
+| F-161 | Preferred supplier | Verified | Captured and persisted on requisition line. |
+| F-162 | Requested quantity | Verified | Positive line quantity and multi-line persistence. |
+| F-163 | Requesting branch | Verified | Authenticated branch context persisted and asserted. |
+| F-164 | Requested by | Verified | Authenticated requester persisted and rendered. |
+| F-165 | Approval status | Verified | Submit/approve/reject/return reason and decision metadata exercised. |
+| F-166 | Requisition history | Verified | Before/after revision, actor, reason and append-only DB trigger tested. |
+| F-167 | Purchase order number | Verified | Generated/supplied PO reference persisted in tested lifecycle. |
+| F-168 | Supplier | Verified | Supplier/branch ownership and PO supplier tested. |
+| F-169 | Order date | Source + runtime | Date persisted; no independent date-boundary/time-zone test. |
+| F-170 | Expected delivery date | Verified | Create and draft amendment date persisted. |
+| F-171 | Medicine lines | Verified | Multi-line PO persisted and reloaded. |
+| F-172 | Batch requirements, where known | Verified | Batch requirement saved and shown in PO history fixture. |
+| F-173 | Quantity | Verified | Ordered quantities and requisition ceiling tested. |
+| F-174 | Free quantity expectations | Verified | PO scheme/free quantity persisted; Buy-X-Get-Y calculation tested. |
+| F-175 | PTR/PTS | Verified | Both commercial values persisted and amendment tested. |
+| F-176 | Discount | Verified | Percentage discount and fixed scheme line basis tested. |
+| F-177 | Scheme | Verified | Eligible fixed/percentage/quantity schemes applied; invalid/expired/wrong-medicine rejected. |
+| F-178 | GST | Source + runtime | GST rate and invoice tax arithmetic exercised; broad intra/inter-state tax cases remain untested. |
+| F-179 | Expected total | Verified | Amended PO total checked against corrected discount/scheme-before-GST calculation. |
+| F-180 | Terms and conditions | Verified | Draft PO terms amended and persisted. |
+| F-181 | Purchase order approval | Verified | Approval, rejection reason, distinct REJECTED status and actor history tested. |
+| F-182 | Partial order receipt | Verified | Partial multi-line GRN receipt and subsequent outstanding state tested. |
+| F-183 | Outstanding order quantity | Verified | Per-line outstanding quantities reconciled after receipt/rejection/damage. |
+| F-184 | Purchase order cancellation | Partial | Draft cancellation is used in fixture cleanup; cancellation after partial receipt and its supplier/stock consequences are not proven. |
+| F-185 | Purchase order amendment | Verified | Draft amendment updates delivery, terms and multiple commercial lines; history records reason. |
+| F-186 | Purchase order history | Verified | Rejection, amendment and approval actor/reason history endpoints tested; full user-facing history navigation coverage is narrower. |
+| F-187 | Select purchase order | Verified | PO selector and source-line linkage tested; explicit PO vs DIRECT_INVOICE source lineage migration passed. |
+| F-188 | Receive full or partial quantities | Verified | Multi-line partial receipt and per-line short/accepted quantity reconciliation tested. |
+| F-189 | Scan barcode | Partial | Barcode is captured as a field; physical scanner/hardware workflow and scanner-specific acceptance are not tested. |
+| F-190 | Capture batch number | Verified | Batch stored through GRN inspection and stock posting. |
+| F-191 | Capture manufacturing date | Verified | GRN line field and inspection request persist date; no date-boundary matrix. |
+| F-192 | Capture expiry date | Verified | GRN line expiry persisted; OCR generated fixture also parsed expiry. |
+| F-193 | Capture MRP | Verified | GRN line MRP persisted in the multi-line fixture. |
+| F-194 | Capture received quantity | Verified | Each GRN line's received quantity persisted and reconciled. |
+| F-195 | Capture free quantity | Source + runtime | Field and stock/PO model exist; broad partial-free-receipt combinations not proven. |
+| F-196 | Record damaged quantity | Verified | Damaged units excluded from accepted stock in multi-line GRN test. |
+| F-197 | Record short quantity | Verified | Short quantity recalculated from PO outstanding and persisted. |
+| F-198 | Record excess quantity | Verified | Excess requires a separate reason; authorized excess posts once and records reason. |
+| F-199 | Record wrong medicine | Source only | API supports wrong-medicine flag and zero accepted quantity; dedicated negative runtime assertion not evidenced in Run #581 log. |
+| F-200 | Record rejected quantity | Verified | Rejected units excluded from saleable stock in multi-line GRN test. |
+| F-201 | Record cold-chain condition | Partial | Header status is captured; breach evidence, temperature readings, corrective action and release approval are not proven. |
+| F-202 | Record supplier delivery document | Source + runtime | Attachment reference and secure business/branch storage path exist; complete download/access negative matrix remains open. |
+| F-203 | Attach photographs | Source only | Photo-path support exists; actual image upload, retrieval, file-signature and branch-isolation acceptance are not proven. |
+| F-204 | Inspection and acceptance | Verified | Per-line inspection and accepted/rejected/damaged quantity reconciliation tested. |
+| F-205 | GRN approval | Verified | Approval and posting of inspected multi-line GRN tested. |
+| F-206 | Post accepted quantity into inventory | Verified | Stock ledger and batch balance match accepted quantity; rejected/damaged excluded. |
+| F-207 | Supplier invoice number | Verified | Invoice number stored and duplicate detection tested. |
+| F-208 | Invoice date | Verified | Invoice date persisted; OCR date extraction tested on generated fixture. |
+| F-209 | Supplier GSTIN | Verified | GSTIN snapshot persisted; OCR GSTIN extraction tested on generated fixture. |
+| F-210 | Supplier drug licence information | Source + runtime | Invoice detail joins supplier drug-licence number from supplier master; OCR/licence validation and historical snapshot behaviour are not proven. |
+| F-211 | Invoice upload | Source + runtime | Attachment upload and controlled OCR-engine fallback preserve document under business/branch. |
+| F-212 | PDF/JPEG/image upload | Partial | PDF/image paths exist; representative PDF, JPEG, multi-page, malformed and size-limit matrix is not proven. |
+| F-213 | OCR extraction | Partial | Real PaddleOCR passed 10 assertions on one generated PNG only. Supplier-issued layout accuracy is not established. |
+| F-214 | Medicine matching | Partial | OCR candidate requires explicit Medicine Master selection; fuzzy/ambiguous/duplicate catalogue matching matrix not tested. |
+| F-215 | Batch extraction | Partial | Generated fixture batch extraction passed; real supplier batch formats not tested. |
+| F-216 | Quantity extraction | Partial | Generated fixture quantity extraction passed; decimal/locale/column variation not tested. |
+| F-217 | Rate extraction | Partial | Parser has heuristic numeric-tail mapping; actual-engine rate accuracy is not asserted by the fixture. |
+| F-218 | Discount extraction | Partial | Parser maps a possible numeric discount column heuristically; actual-engine accuracy and discount formats are not asserted. |
+| F-219 | Scheme extraction | Gap | OCR parser does not identify scheme code/type or reliably distinguish scheme/free-quantity text. Manual invoice entry remains available. |
+| F-220 | GST extraction | Partial | GSTIN header is extracted; GST rate and CGST/SGST/IGST line extraction accuracy is not established. |
+| F-221 | HSN extraction | Gap | HSN is entered/persisted on invoice lines; the OCR parser does not extract HSN. |
+| F-222 | Invoice total validation | Verified | Supplier-declared total is separately stored and compared with calculated total using ₹0.02 tolerance; mismatch rejected. |
+| F-223 | GRN matching | Partial | Actual Supplier Invoice UI links a posted GRN and persists allocation. Multiple GRNs can be linked, but one invoice line split across multiple GRNs is not yet tested. |
+| F-224 | Purchase order matching | Verified with edge gap | Medicine/commercial terms and cumulative paid/free quantity limits are checked; repeated medicine lines with differing PO terms and split allocations need additional adversarial cases. |
+| F-225 | Duplicate invoice detection | Verified | Duplicate supplier invoice number rejected within supplier/business/branch scope. |
+| F-226 | Tax calculation | Source + runtime | Taxable value and GST totals reconcile in tested case; broader tax types, rounding and place-of-supply combinations remain open. |
+| F-227 | Freight and additional charges | Verified | Freight included in declared/calculated payable and persisted landed-cost allocation. |
+| F-228 | Other landed-cost charges | Verified | Other charges included and allocated in tested single-line case. |
+| F-229 | Invoice posting | Verified | Posting requires posted GRN and full paid/free quantity allocation; creates one payable and no duplicate stock. |
+| F-230 | Invoice cancellation with authorization | Verified for tested cases | Draft cancellation reason and posted reversal tested, including payment-voucher block, blocked stock, exact stock/ledger reversal and duplicate reversal rejection. Multi-GRN split-line reversal remains untested. |
+| F-231 | Buy X get Y free | Verified | Ten purchased units at 5+1 scheme produce two free units. |
+| F-232 | Percentage discount | Verified | Active eligible 5% scheme applied to PO line; wrong/expired scope rejected. |
+| F-233 | Fixed discount | Verified | Fixed ₹2 discount applied once per eligible line, not multiplied by unit quantity. |
+| F-234 | Free quantity | Verified | Buy-X-Get-Y free quantity calculation persisted. |
+| F-235 | Scheme amount | Verified | Fixed amount persisted and cannot exceed discounted line value. |
+| F-236 | Manufacturer promotion | Verified | Promotion source persisted and included in tested profitability output. |
+| F-237 | Distributor promotion | Verified | Distributor scheme source exercised by fixed and quantity scheme fixtures. |
+| F-238 | Bonus stock | Partial | BONUS_STOCK shares the free-quantity resolver; separate bonus-stock lifecycle/accounting and stock-ledger acceptance is not proven. |
+| F-239 | Purchase price variance | Verified with limits | Purchase-price history and prior-rate variance are returned; multi-currency/time-period and outlier handling not tested. |
+| F-240 | Landed cost | Partial | Freight/other charges allocated by net line value (or accepted quantity fallback); only single-line allocation tested. Multi-line proportional rounding/reconciliation remains open. |
+| F-241 | Purchase margin | Verified, indicative | Margin calculated from MRP less pre-GST effective landed cost; it explicitly excludes overhead and final tax treatment. |
+| F-242 | Effective cost per unit | Verified for single line | Effective pre-GST unit cost asserted on one accepted line; multi-line allocation and free-unit valuation edge cases remain open. |
+| F-243 | Supplier-wise price comparison | Verified for fixture | Supplier comparison returned; broader historical comparable-product and date filters not tested. |
+| F-244 | Scheme profitability analysis | Verified, indicative | Gross margin and scheme benefit tested; not a complete accounting profitability statement. |
+| F-245 | Full payment | Verified | Full settlement of two posted invoices clears branch outstanding. |
+| F-246 | Partial payment | Verified | Partial payment reduces invoice outstanding and ageing. |
+| F-247 | Multiple invoice payment | Verified | One voucher allocates to two posted invoices and posts. |
+| F-248 | Advance payment | Verified | Unallocated advance posts without reducing invoice-specific outstanding. |
+| F-249 | Unallocated payment | Verified | Advance remains unallocated supplier credit in ledger. |
+| F-250 | Payment allocation | Verified | Over-allocation rejected; concurrent allocation race permits only one competing allocation. |
+| F-251 | Cash payment | Verified | CASH voucher persisted; reversal tested in shared payment lifecycle. |
+| F-252 | Bank payment | Verified | BANK voucher persisted; bank statement reconciliation is not included. |
+| F-253 | UPI payment | Verified | UPI requires and persists transaction reference/UTR. |
+| F-254 | NEFT/RTGS/IMPS reference | Verified | Each electronic mode requires and persists reference. |
+| F-255 | Cheque payment | Verified | Cheque number required and shown in UI; clearing/bounce lifecycle not proven. |
+| F-256 | Payment voucher | Verified | Voucher number, mode, amount, reference and status persisted. |
+| F-257 | Payment approval | Verified | Maker-checker prevents creator self-approval; independent approver path tested. |
+| F-258 | Payment cancellation/reversal | Verified for tested cases | Posted payment reversal creates traceable reversal and restores outstanding; cheque cancellation/bounce variants remain open. |
+| F-259 | Supplier outstanding calculation | Verified with scope caveat | Branch invoice outstanding and supplier-wide ledger balance are returned separately; cross-branch reconciliation semantics require a dedicated multi-branch test. |
+| F-260 | Payment ageing | Partial | Five ageing buckets are returned, but current implementation ages from invoice date, not contractual due date/payment terms. No due-date field is used in this calculation. |
+
+### Findings that need correction or further evidence
+
+1. **F-260 ageing basis is a concrete requirements gap.** The current SQL calculates \`age_days = CURRENT_DATE - invoice_date\`. Supplier payment terms are not used and the API does not calculate contractual due date. If the locked requirement means overdue ageing, it must be based on due date. The current output must be labelled invoice-ageing, not overdue-ageing, until the policy is decided and implemented.
+2. **F-223 split allocation is an evidence gap.** The API/UI supports linking multiple posted GRNs sequentially and allocations are many-to-many. Run #581 proves one invoice/one GRN UI allocation, not one invoice line distributed over two GRNs, nor reversal of that split allocation.
+3. **F-240/F-242 allocation rounding is an evidence gap.** The implementation allocates cents proportionally by net line value, assigning residual cents to the last line. Multi-line weighted allocation and exact sum reconciliation need runtime assertions.
+4. **F-213–F-221 OCR is materially partial.** The OCR parser extracts invoice number/date/GSTIN/grand total and heuristic line candidates. The generated fixture asserts medicine label, batch, expiry, paid/free quantity, but does not assert purchase rate, MRP, discount, GST rate, scheme, or HSN. Scheme and HSN extraction are absent in the parser. OCR output remains low-confidence and mandatory-review; it is not safe for auto-posting.
+5. **Representative supplier invoices are missing.** No supplier-issued invoice samples were present in the repository test fixtures. Accuracy on rotated, skewed, low-resolution, multi-page and supplier-specific formats cannot be responsibly certified without anonymized samples from actual suppliers.
+6. **F-189/F-201/F-203 operational acceptance is incomplete.** Barcode is a text input rather than a tested scanner workflow; cold-chain status lacks a tested breach/remediation/release path; inspection-photo upload/retrieval and attachment security are not demonstrated.
+7. **F-259 cross-branch ledger semantics need a multi-branch proof.** API intentionally exposes both branch outstanding and supplier-wide ledger balance. A test must establish the intended supplier ledger aggregation and reconciliation across branches.
+8. **Cross-business/branch child-ID adversarial tests remain incomplete.** Existing checks cover invalid supplier scope and normal active-branch flows, but do not comprehensively attempt foreign requisition/PO/GRN/invoice/payment line IDs, attachment IDs and allocation IDs against every mutation endpoint.
+9. **PO cancellation after receipt remains unproven.** Draft cancellation fixture cleanup is not evidence for cancellation after a partial receipt; that path needs an explicit policy and test.
+10. **No merge or live database operation occurred.** Run #581 used isolated PostgreSQL. PR #19 remains open and unmerged.
+
+### Next verification sequence
+
+1. Add runtime acceptance for one invoice line allocated across two posted GRNs, including posting and reversal with exact per-batch stock/ledger totals.
+2. Add multi-line landed-cost allocation tests: proportional weights, rounding residual, zero-value fallback and total allocated cents equal source freight/other charges.
+3. Add adversarial branch/business isolation tests for nested line IDs and attachment/GRN/payment allocations.
+4. Resolve F-260 ageing policy (invoice-date age vs due-date overdue age) before changing the calculation.
+5. Obtain anonymized real supplier invoice samples (PDF/JPEG; multiple suppliers and at least one multi-page/low-quality example) and validate OCR field-by-field before expanding extraction rules.
+6. Extend barcode, cold-chain breach and inspection-photo acceptance where the operational hardware/workflow is available.
+
+**Current conclusion:** CI is green on the audited head and substantial procurement flows are verified, but the feature register is not 105/105 complete. The largest remaining risks are OCR field/layout accuracy, split invoice-to-GRN allocation evidence, multi-line landed-cost rounding, ageing basis, and adversarial cross-branch security coverage. This is a source-backed feature-by-feature audit; it does not grant product-owner acceptance or merge approval.
