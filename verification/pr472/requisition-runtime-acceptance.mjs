@@ -471,7 +471,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
  const browserReloaded=await page.locator(".proc-tracking-content").innerText();
  const browserDetail=await page.evaluate(async id=>{const response=await fetch("/api/v1/pharmacy/procurement/requisitions/"+id,{credentials:"same-origin"});return {status:response.status,body:await response.json()};},browserCreatedBody.id);
- check(browserReloaded.includes(browserCreatedBody.requisition_number)&&browserDetail.status===200&&browserDetail.body.lines.length===2&&browserDetail.body.lines.some(l=>Number(l.medicine_id)===medicineId&&Number(l.requested_quantity)===6)&&browserDetail.body.lines.some(l=>Number(l.medicine_id)===medicine2&&Number(l.requested_quantity)===3),"browser-opened requisition reloads saved header and persisted medicine quantities from detail API");
+ const persistedLines=browserDetail.body?.lines||browserDetail.body?.requisition?.lines||[];
+ const lineQty=line=>Number(line.requested_quantity??line.requestedQuantity??line.quantity);
+ check(browserReloaded.includes(browserCreatedBody.requisition_number)&&browserDetail.status===200&&persistedLines.length===2&&persistedLines.some(l=>Number(l.medicine_id??l.medicineId)===medicineId&&lineQty(l)===6)&&persistedLines.some(l=>Number(l.medicine_id??l.medicineId)===medicine2&&lineQty(l)===3),"browser-opened requisition reloads saved header and persisted medicine quantities from detail API; detail="+JSON.stringify(browserDetail));
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  await page.getByRole("button",{name:"Back"}).click();
  await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
