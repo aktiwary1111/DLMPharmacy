@@ -7,7 +7,9 @@ def parse_invoice_rows(lines):
     """Conservative line-item candidates; uncertain values remain blank for human review."""
     candidates=[]
     date_re=re.compile(r'^(?:(?:0?[1-9]|[12][0-9]|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2,4}|(?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2})$')
-    number_re=re.compile(r'^\(?-?[0-9,]+(?:\.[0-9]{1,4})?\)?%?
+    number_re=re.compile(r'^\\(?-?[0-9,]+(?:\\.[0-9]{1,4})?\\)?%?$')
+    # Dosage strengths such as 500mg or 5ml are part of the medicine label, not batch IDs.
+    strength_re=re.compile(r'^\\d+(?:\\.\\d+)?(?:mg|mcg|µg|g|kg|ml|l|iu|units?|%)$',re.I)
     for item in lines:
         raw=(item.get('text') or '').strip()
         if len(raw)<8 or not re.search(r'[A-Za-z]{3}',raw):
