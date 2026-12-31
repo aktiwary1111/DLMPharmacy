@@ -70,8 +70,8 @@ try{
  const priorSupplierLedger=await pool.query("SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1",[supplierId]);
  const priorSupplierBalance=Number(priorSupplierLedger.rows[0]?.balance_after||0);
  await pool.query(
-  "INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'PURCHASE','PURCHASE_INVOICE',$2,20,0,$3,'F-259 sibling-branch ledger aggregation acceptance')",
-  [supplierId,siblingLedgerInvoice.rows[0].id,priorSupplierBalance+20]
+  "INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes,business_id,branch_id) VALUES($1,'PURCHASE','PURCHASE_INVOICE',$2,20,0,$3,'F-259 sibling-branch ledger aggregation acceptance',$4,$5)",
+  [supplierId,siblingLedgerInvoice.rows[0].id,priorSupplierBalance+20,sd.businessId,siblingBranch.rows[0].id]
  );
  const supplierBalanceAfterResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
  assert.equal(supplierBalanceAfterResponse.status(),200,"F-259 supplier outstanding remains available after sibling-branch posting");
