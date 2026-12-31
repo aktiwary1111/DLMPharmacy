@@ -30,14 +30,15 @@ public class PharmacyInvoiceOcrController {
   String ext=name.contains(".")?name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";
   if(!Set.of("pdf","png","jpg","jpeg").contains(ext)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Supported invoice formats: PDF, PNG and JPG.");
   if(file.getSize()>10L*1024*1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invoice file must be 10 MB or smaller.");
+  Path storedFile=null;
   try {
    Path dir=Paths.get(storage).toAbsolutePath().normalize(); Files.createDirectories(dir);
    String safe=UUID.randomUUID()+"."+ext; Path target=dir.resolve(safe).normalize(); if(!target.startsWith(dir)) throw new IOException("Invalid file path");
-   file.transferTo(target);
+   file.transferTo(target); storedFile=target;
    String mime=Objects.requireNonNullElse(file.getContentType(),"application/octet-stream");
    long attachmentId=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,businessId,branchId,"SUPPLIER_DOCUMENT",name,safe,mime,file.getSize(),auth.userId(req));
    Map<String,Object> result=new LinkedHashMap<>(); result.put("attachmentId",attachmentId); result.put("fileName",name); result.put("size",file.getSize());
-   Path runner=Paths.get("ocr/paddle_invoice_ocr.py").toAbsolutePath().normalize();
+   Path runner=resolveRunner();
    if(Files.exists(runner)) {
     try {
      String python=resolvePython();
@@ -57,7 +58,14 @@ public class PharmacyInvoiceOcrController {
     }
    } else {result.put("ocrStatus","NOT_INSTALLED");result.put("ocrMessage","OCR runner not found at "+runner+". Start the application with backend as the working directory.");}
    return result;
-  } catch(Exception ex){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not store or process the invoice file locally.",ex);}
+  } catch(Exception ex){if(storedFile!=null)try{Files.deleteIfExists(storedFile);}catch(IOException cleanup){ex.addSuppressed(cleanup);}throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not store or process the invoice file locally.",ex);}
+ }
+ private Path resolveRunner() {
+  Path fromBackend=Paths.get("ocr","paddle_invoice_ocr.py").toAbsolutePath().normalize();
+  if(Files.isRegularFile(fromBackend))return fromBackend;
+  Path fromRepository=Paths.get("backend","ocr","paddle_invoice_ocr.py").toAbsolutePath().normalize();
+  if(Files.isRegularFile(fromRepository))return fromRepository;
+  return fromBackend;
  }
  private String resolvePython() {
   if(configuredPython!=null && !configuredPython.isBlank()) return configuredPython;
