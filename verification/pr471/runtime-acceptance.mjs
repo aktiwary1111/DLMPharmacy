@@ -342,7 +342,7 @@ try {
   const partialOrder = await createApprovedOrder("PR472-GRN-PARTIAL-" + Date.now(), 100, partialMedicineIds);
   const partialBatch = "PR472-BATCH-PARTIAL-" + Date.now();
   const partialGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
-    orderId: partialOrder.orderId, supplierId,
+    sourceType: "PO", orderId: partialOrder.orderId, supplierId,
     lines: [{ orderLineId: partialOrder.lineId, receivedQuantity: 10, rejectedQuantity: 2,
       damagedQuantity: 2, shortQuantity: 95, excessQuantity: 0, wrongMedicine: false,
       batchNumber: partialBatch, manufacturingDate: today,
