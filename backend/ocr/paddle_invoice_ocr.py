@@ -55,7 +55,9 @@ def parse_invoice_rows(lines):
                 if 1<=month<=12 and 1<=day<=31:
                     row['expiryDate']=f'{year:04d}-{month:02d}-{day:02d}'
         # Batch is usually an alphanumeric token between the medicine label and expiry/quantity columns.
-        for token in tokens[boundary+1:]:
+        # Include the boundary token: when the batch token is the earliest
+        # non-description field, starting at boundary+1 silently skipped it.
+        for token in tokens[boundary:]:
             if re.search(r'[A-Za-z]',token) and re.search(r'\d',token) and not date_re.match(token) and len(token)>=4:
                 row['batchNumber']=token.strip(',:;')
                 break
