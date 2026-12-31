@@ -579,7 +579,15 @@ try{
  const invoiceReversalStockLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[invoiceId]);
  check(invoiceReversalLedger.rows[0].n===1&&Math.abs(Number(invoiceReversalLedger.rows[0].credit)-100.10)<0.001,"F-230 writes one traceable supplier payable credit for the reversed invoice");
  check(invoiceReversalStockLedger.rows[0].n===1&&Number(invoiceReversalStockLedger.rows[0].quantity)===5,"F-230 writes one traceable stock-out reversal ledger entry for the invoice's five units");
- const secondInvoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/reverse",{reason:"Reverse second invoice after shared payment reversal"});
+ const secondBatch=await pool.query("SELECT id FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='GRN-MULTI-BATCH-2'",[sd.businessId,sd.branchId]);
+ assert.equal(secondBatch.rowCount,1,"second invoice's posted GRN batch is uniquely traceable before reversal");
+ const stockHold=await pool.query("INSERT INTO pharmacy_stock_blocks(business_id,branch_id,block_number,batch_id,quantity_blocked,reason) VALUES($1,$2,$3,$4,3,'QUALITY_HOLD') RETURNING id",[sd.businessId,sd.branchId,"PR472-INVOICE-REVERSAL-HOLD-"+Date.now(),secondBatch.rows[0].id]);
+ const blockedSecondReverse=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/reverse",{reason:"Stock is under quality hold"});
+ check(blockedSecondReverse.status()===409&&(await blockedSecondReverse.text()).includes("unavailable"),"F-230 refuses invoice reversal while its GRN stock is actively blocked");
+ const blockedReversalLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[secondInvoiceId]);
+ check(blockedReversalLedger.rows[0].n===0,"blocked-stock rejection leaves the supplier ledger unchanged");
+ await pool.query("UPDATE pharmacy_stock_blocks SET quantity_released=quantity_blocked WHERE id=$1",[stockHold.rows[0].id]);
+ const secondInvoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/reverse",{reason:"Reverse second invoice after shared payment reversal and hold release"});
  const secondInvoiceReversalText=await secondInvoiceReversal.text();
  assert.equal(secondInvoiceReversal.status(),200,"second invoice in the shared GRN can be reversed independently after shared payment reversal: "+secondInvoiceReversalText.slice(0,300));
  const stockAfterSecondInvoiceReversal=await pool.query("SELECT batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='GRN-MULTI-BATCH-2'",[sd.businessId,sd.branchId]);
