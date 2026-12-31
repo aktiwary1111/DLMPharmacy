@@ -427,17 +427,21 @@ public class PharmacyProcurementController {
    """,id);
   if(!activeAllocations.isEmpty())conflict("Reverse or reject every linked payment voucher before reversing this invoice. A voucher allocated to multiple invoices must be reversed as a whole.");
   List<Map<String,Object>> stockRows=db.queryForList("""
+   WITH allocated AS (
+    SELECT b.id AS batch_id,gl.medicine_id,SUM(a.allocated_quantity+a.allocated_free_quantity) AS reversal_quantity
+    FROM pharmacy_purchase_invoice_grn_allocations a
+    JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED'
+    JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id AND gl.grn_id=g.id
+    JOIN pharmacy_stock_batches b ON b.business_id=a.business_id AND b.branch_id=a.branch_id
+     AND b.medicine_id=gl.medicine_id AND b.batch_number=gl.batch_number AND b.expiry_date=gl.expiry_date
+    WHERE a.purchase_invoice_id=? AND a.business_id=? AND a.branch_id=?
+    GROUP BY b.id,gl.medicine_id
+   )
    SELECT b.id AS batch_id,b.medicine_id,b.quantity_on_hand,
     COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed)
      FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) AS blocked_quantity,
-    SUM(a.allocated_quantity+a.allocated_free_quantity) AS reversal_quantity
-   FROM pharmacy_purchase_invoice_grn_allocations a
-   JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED'
-   JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id AND gl.grn_id=g.id
-   JOIN pharmacy_stock_batches b ON b.business_id=a.business_id AND b.branch_id=a.branch_id
-    AND b.medicine_id=gl.medicine_id AND b.batch_number=gl.batch_number AND b.expiry_date=gl.expiry_date
-   WHERE a.purchase_invoice_id=? AND a.business_id=? AND a.branch_id=?
-   GROUP BY b.id,b.medicine_id,b.quantity_on_hand
+    a.reversal_quantity
+   FROM allocated a JOIN pharmacy_stock_batches b ON b.id=a.batch_id
    ORDER BY b.id FOR UPDATE OF b
    """,id,b,br);
   if(stockRows.isEmpty())conflict("Invoice has no traceable posted GRN stock allocation. No financial reversal was applied.");
