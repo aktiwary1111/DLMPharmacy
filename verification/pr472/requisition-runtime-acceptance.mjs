@@ -133,6 +133,21 @@ try{
   assert.equal(photoInspection.status(),200,"active-branch inspection photo can be attached to its GRN line");
   const photoGrn=await photoInspection.json(),photoDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+photoAttachment.attachmentId);
   check(photoGrn.lines[0].photo_paths.map(Number).includes(Number(photoAttachment.attachmentId))&&photoDownload.status()===200&&Buffer.compare(await photoDownload.body(),pngBytes)===0,"inspection photo reference persists on the GRN line and image retrieves byte-for-byte");
+  const jpegBytes=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAEFAqf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/AX//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/AX//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAY/Al//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/IX//2Q==","base64");
+  const jpegToken=await csrf(),jpegUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"inspection.jpg",mimeType:"image/jpeg",buffer:jpegBytes}},headers:{[jpegToken.headerName]:jpegToken.token}});
+  assert.equal(jpegUpload.status(),200,"valid JPEG inspection photo upload succeeds");
+  const jpegMeta=await jpegUpload.json(),jpegDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+jpegMeta.attachmentId);
+  check(jpegDownload.status()===200&&Buffer.compare(await jpegDownload.body(),jpegBytes)===0,"JPEG inspection photo retrieves byte-for-byte");
+  const badJpegToken=await csrf(),badJpeg=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"fake.jpg",mimeType:"image/jpeg",buffer:Buffer.from("not jpeg")}},headers:{[badJpegToken.headerName]:badJpegToken.token}});
+  check(badJpeg.status()===400&&(await badJpeg.text()).includes("content does not match"),"JPEG extension and MIME cannot disguise non-JPEG content");
+  const webpBytes=Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==","base64");
+  const webpToken=await csrf(),webpUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"inspection.webp",mimeType:"image/webp",buffer:webpBytes}},headers:{[webpToken.headerName]:webpToken.token}});
+  assert.equal(webpUpload.status(),200,"valid WebP inspection photo upload succeeds");
+  const webpMeta=await webpUpload.json(),webpDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+webpMeta.attachmentId);
+  check(webpDownload.status()===200&&Buffer.compare(await webpDownload.body(),webpBytes)===0,"WebP inspection photo retrieves byte-for-byte");
+  const badWebpToken=await csrf(),badWebp=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"fake.webp",mimeType:"image/webp",buffer:Buffer.from("not webp")}},headers:{[badWebpToken.headerName]:badWebpToken.token}});
+  check(badWebp.status()===400&&(await badWebp.text()).includes("content does not match"),"WebP extension and MIME cannot disguise non-WebP content");
+
 
   const crossParentInvoiceLine=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:Number(foreignInvoiceLine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
   check(crossParentInvoiceLine.status()===400,"GRN rejects a supplier-invoice line ID belonging to a different invoice and business");
