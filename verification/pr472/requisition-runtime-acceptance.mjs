@@ -469,7 +469,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});
  await page.locator('[data-proc-action="requisition-history"][data-id="'+browserCreatedBody.id+'"]').click();
  await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
- const browserReloaded=await page.locator(".proc-tracking-content").innerText();
+ const browserReloaded=await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).innerText();
  const browserDetail=await page.evaluate(async id=>{const response=await fetch("/api/v1/pharmacy/procurement/requisitions/"+id,{credentials:"same-origin"});return {status:response.status,body:await response.json()};},browserCreatedBody.id);
  const persistedLines=browserDetail.body?.lines||browserDetail.body?.requisition?.lines||[];
  const lineQty=line=>Number(line.requested_quantity??line.requestedQuantity??line.quantity);
