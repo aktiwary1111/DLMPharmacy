@@ -227,6 +227,8 @@ try{
   check(amendmentHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier confirmed revised delivery"&&e.actor_name===username),"PO amendment history records reason and actor");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/submit",{})).status(),200,"replacement PO submits for approval");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/approve",{decision:"APPROVE"})).status(),200,"replacement PO approval succeeds");
+   const crossBranchOrderLine=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:reissuedPo.id,supplierId,lines:[{orderLineId:Number(siblingOrderLine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+   check(crossBranchOrderLine.status()===400,"GRN rejects a PO line ID owned by a different branch even when the PO header belongs to the active branch");
   const approvalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(approvalHistory.some(e=>e.action==="APPROVED"&&e.actor_name===username),"PO approval history records the approving actor and timestamp");
 
