@@ -478,6 +478,9 @@ public class PharmacyProcurementController {
   }
   if(db.queryForObject("SELECT COUNT(*) FROM pharmacy_supplier_payment_invoice_allocations a JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id WHERE a.purchase_invoice_id=? AND v.status IN ('PENDING_APPROVAL','APPROVED','POSTED')",Integer.class,id)>0)
    conflict("Remove or reverse supplier payment allocations before cancelling this invoice.");
+  // A cancelled unposted invoice must release its GRN reservations so another valid invoice can reconcile the same accepted receipt quantities.
+  db.update("DELETE FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_invoice_id=? AND business_id=? AND branch_id=?",id,b,br);
+  db.update("DELETE FROM pharmacy_purchase_invoice_grns WHERE purchase_invoice_id=? AND business_id=? AND branch_id=?",id,b,br);
   db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),reason,id);
   audit(b,br,"PURCHASE_INVOICE",id,"CANCELLED",auth.userId(req),p,body,str(body,"reason"));return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",id);
  }
