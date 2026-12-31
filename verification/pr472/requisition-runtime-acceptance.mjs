@@ -203,9 +203,12 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(reverseGrnResponse.status(),200,"GRN reversal fixture receipt created");
   const reverseGrn=await reverseGrnResponse.json(),reverseLine=reverseGrn.lines[0];
   assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/lines/"+reverseLine.id+"/inspection",{barcode:"GRN-REVERSAL-BC",batchNumber:reverseLine.batch_number,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"GRN reversal fixture"})).status(),200,"GRN reversal fixture inspected");
-  assert.equal((await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true})).status(),200,"GRN reversal fixture posted by independent approver");
-  const repeatedPost=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true});
-  check(repeatedPost.status()===409,"repeated GRN posting is rejected after the first committed posting");
+  const concurrentPosts=await Promise.all([
+   postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true}),
+   postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true})
+  ]);
+  const concurrentPostStatuses=await Promise.all(concurrentPosts.map(x=>x.status()));
+  check(concurrentPostStatuses.filter(x=>x===200).length===1&&concurrentPostStatuses.filter(x=>x===409).length===1,"concurrent duplicate GRN posting commits exactly once and rejects the competing request");
   const selfReverse=await post("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Self reversal must be blocked"});
   check(selfReverse.status()===409,"GRN receiver cannot reverse their own posted receipt");
   const reversed=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Supplier confirmed return before invoice posting; reverse accepted stock"});
