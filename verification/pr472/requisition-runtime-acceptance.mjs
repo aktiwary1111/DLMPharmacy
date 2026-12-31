@@ -391,6 +391,23 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(crossBranchOrderLine.status()===400,"GRN rejects a PO line ID owned by a different branch even when the PO header belongs to the active branch");
   const approvalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(approvalHistory.some(e=>e.action==="APPROVED"&&e.actor_name===username),"PO approval history records the approving actor and timestamp");
+  const returnPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-RETURN-"+Date.now(),supplierId,termsConditions:"PO return workflow fixture",lines:[{medicineId,quantity:3,ptr:12,pts:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}]});
+  const returnPoText=await returnPoResponse.text();assert.equal(returnPoResponse.status(),200,"PO return workflow fixture created: "+returnPoText.slice(0,250));
+  const returnPo=JSON.parse(returnPoText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/submit",{})).status(),200,"PO return workflow fixture submitted");
+  const missingReturnReason=await post("/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/approve",{decision:"RETURN"});
+  check(missingReturnReason.status()===400,"F-171 PO return without a correction reason is blocked");
+  const returnedPoResponse=await post("/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/approve",{decision:"RETURN",reason:"Correct supplier pricing and delivery date"});
+  const returnedPoText=await returnedPoResponse.text();assert.equal(returnedPoResponse.status(),200,"pending PO can be returned for correction: "+returnedPoText.slice(0,250));
+  check(JSON.parse(returnedPoText).status==="RETURNED","F-171 PO return is stored as a distinct RETURNED lifecycle state");
+  const returnedEdit=await put("/api/v1/pharmacy/procurement/orders/"+returnPo.id,{expectedDeliveryDate:"2027-02-10",termsConditions:"Corrected supplier pricing and delivery",reason:"Supplier sent corrected quotation",lines:[{medicineId,quantity:3,ptr:11.5,pts:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}]});
+  const returnedEditText=await returnedEdit.text();assert.equal(returnedEdit.status(),200,"returned PO can be amended transactionally: "+returnedEditText.slice(0,250));
+  check(JSON.parse(returnedEditText).status==="RETURNED"&&Number(JSON.parse(returnedEditText).lines[0].ptr)===11.5,"returned PO amendment persists corrected commercial terms without prematurely resubmitting");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/submit",{})).status(),200,"corrected returned PO can be resubmitted");
+  const returnedApproval=await post("/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/approve",{decision:"APPROVE"});
+  assert.equal(returnedApproval.status(),200,"resubmitted returned PO can be approved");
+  const returnedHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/history")).json();
+  check(returnedHistory.some(e=>e.action==="RETURNED"&&e.reason==="Correct supplier pricing and delivery date")&&returnedHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier sent corrected quotation")&&returnedHistory.some(e=>e.action==="APPROVED"),"F-172-F176 PO return, amendment and final approval are retained in actor-attributed audit history");
 
 
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
