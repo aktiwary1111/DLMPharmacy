@@ -68,6 +68,8 @@ try{
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
+  const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
+  check(invalidColdChain.status()===400&&(await invalidColdChain.text()).includes("Cold-chain status"),"F-201 rejects unsupported cold-chain status values instead of persisting arbitrary text");
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
   check(Number(scheme.medicine_id)===medicineId&&scheme.promotion_source==="MANUFACTURER"&&+scheme.discount_value===5,"F-232/F-236 scheme master persists medicine scope, percentage benefit and manufacturer source");
@@ -114,6 +116,26 @@ try{
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+fixedPo.id+"/cancel",{reason:"Fixed discount acceptance fixture cleanup"})).status(),200,"fixed scheme acceptance fixture order is cancelled");
 
 
+
+
+ const bonusSchemeCode="PR472-BONUS-"+Date.now();
+ const bonusSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:bonusSchemeCode,schemeName:"Bonus stock two free for ten",schemeType:"BONUS_STOCK",buyQuantity:5,freeQuantity:1,discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+ assert.equal(bonusSchemeResponse.status(),200,"BONUS_STOCK supplier scheme is created");
+ const bonusPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-BONUS-STOCK-"+Date.now(),supplierId,termsConditions:"Bonus stock end-to-end acceptance",lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeCode:bonusSchemeCode,schemeAmount:0,gstRate:0}]});
+ const bonusPoText=await bonusPoResponse.text();assert.equal(bonusPoResponse.status(),200,"BONUS_STOCK scheme is applied to a purchase order: "+bonusPoText.slice(0,250));
+ const bonusPo=JSON.parse(bonusPoText),bonusPoLine=bonusPo.lines[0];
+ check(Number(bonusPoLine.ordered_quantity)===10&&Number(bonusPoLine.free_quantity)===2,"F-238 BONUS_STOCK calculates two free units for ten paid units");
+ assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+bonusPo.id+"/submit",{})).status(),200,"BONUS_STOCK purchase order submitted");
+ assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+bonusPo.id+"/approve",{decision:"APPROVE"})).status(),200,"BONUS_STOCK purchase order approved");
+ const bonusBatch="BONUS-STOCK-"+Date.now();
+ const bonusGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",supplierId,orderId:bonusPo.id,coldChainStatus:"MAINTAINED",lines:[{orderLineId:bonusPoLine.id,receivedQuantity:10,freeQuantity:2,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:bonusBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25}]});
+ const bonusGrnText=await bonusGrnResponse.text();assert.equal(bonusGrnResponse.status(),200,"BONUS_STOCK GRN records paid and free quantities: "+bonusGrnText.slice(0,250));
+ const bonusGrn=JSON.parse(bonusGrnText),bonusGrnLine=bonusGrn.lines[0];
+ assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/lines/"+bonusGrnLine.id+"/inspection",{barcode:"BONUS-BC",batchNumber:bonusBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25,acceptedQuantity:10,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Bonus stock accepted"})).status(),200,"BONUS_STOCK GRN line inspection accepted");
+ assert.equal((await post("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/approve-and-post",{approve:true})).status(),200,"BONUS_STOCK GRN posted");
+ const bonusStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4",[sd.businessId,sd.branchId,medicineId,bonusBatch]);
+ const bonusLedger=await pool.query("SELECT COALESCE(SUM(quantity_in),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[bonusGrn.id]);
+ check(bonusStock.rowCount===1&&Number(bonusStock.rows[0].quantity_on_hand)===12&&Number(bonusLedger.rows[0].quantity)===12,"F-238 posts all ten accepted paid units plus two accepted bonus units exactly once to stock and ledger");
 
  const liveBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE+INTERVAL '180 days',2) RETURNING id",[sd.businessId,sd.branchId,medicineId,"REQ-LIVE-"+medicineId]);
  const expiredBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE-INTERVAL '1 day',20) RETURNING id",[sd.businessId,sd.branchId,medicineId,"REQ-EXPIRED-"+medicineId]);
@@ -276,7 +298,7 @@ try{
   check(await page.locator("#grnLines .proc-grn-line").count()===1&&await page.locator("#addGrnLine").count()===1,"GRN editor starts with one medicine line and Add another medicine control");
   check(await page.locator("[name=orderedQuantityDisplay]").count()===1&&await page.locator("[name=outstandingQuantityDisplay]").count()===1,"GRN line displays PO ordered and outstanding quantities separately");
   const poSelect=page.locator("#procForm select[name=orderId]");check(await poSelect.locator("option").count()>1,"GRN source selector lists approved purchase orders");await page.locator("#procForm input[name=sourceType][value=PO]").check();
-  await page.locator("#procForm select[name=coldChainStatus]").selectOption("NOT_APPLICABLE");
+  await page.locator("#procForm select[name=coldChainStatus]").selectOption("MAINTAINED");
   await poSelect.selectOption(String(reissuedPo.id));
   await page.waitForFunction(()=>Boolean(document.querySelector("#procForm select[name=supplierId]")?.value),"GRN supplier synchronizes from selected purchase order",{timeout:10000});
   check(Boolean(await page.locator("#procForm select[name=supplierId]").inputValue()),"selected purchase order populates its supplier before GRN submission");
@@ -312,6 +334,7 @@ try{
   assert.equal(grnResponse.status(),200,"multi-line GRN saves: "+grnText.slice(0,300));
   const grn=JSON.parse(grnText),grnId=Number(grn.id);
   check(grn.lines.length===2&&grn.status==="PENDING_INSPECTION","one GRN persists both medicine lines under one header");
+  check(grn.cold_chain_status==="MAINTAINED","F-201 persists the explicitly recorded maintained cold-chain condition on the GRN header");
   check(+grn.lines[0].received_quantity===7&&+grn.lines[0].short_quantity===1&&+grn.lines[1].received_quantity===4&&+grn.lines[1].short_quantity===1,"each GRN line preserves its own received and short quantities");
   await page.screenshot({path:"artifacts/pr472-multiline-grn-pending-inspection.png",fullPage:false});
   for(const [index,line] of grn.lines.entries()){
