@@ -377,11 +377,11 @@ public class PharmacyProcurementController {
   if(!"BREACHED".equals(status)&&!"PENDING_VERIFICATION".equals(status))conflict("Only a GRN with an unresolved cold-chain hold can be released");
   List<Map<String,Object>> coldLines=db.queryForList("SELECT DISTINCT m.id,m.medicine_name,m.cold_chain_required,m.cold_chain_min_temp_c,m.cold_chain_max_temp_c,m.cold_chain_max_excursion_minutes FROM pharmacy_goods_receipt_lines l JOIN pharmacy_medicines m ON m.id=l.medicine_id WHERE l.grn_id=? AND m.cold_chain_required=TRUE",id);
   if(coldLines.isEmpty())conflict("Cold-chain release requires at least one medicine marked as cold-chain controlled");
+  BigDecimal observedMin=dec(body,"observedMinC"),observedMax=dec(body,"observedMaxC"),observedExcursion=dec(body,"observedExcursionMinutes");
   for(Map<String,Object> medicine:coldLines){if(medicine.get("cold_chain_min_temp_c")==null||medicine.get("cold_chain_max_temp_c")==null||medicine.get("cold_chain_max_excursion_minutes")==null)conflict("Configure validated temperature and excursion-duration limits for every controlled medicine before release");if(observedMin.compareTo((BigDecimal)medicine.get("cold_chain_min_temp_c"))<0||observedMax.compareTo((BigDecimal)medicine.get("cold_chain_max_temp_c"))>0)conflict("Observed temperature is outside the configured validated range for medicine "+medicine.get("medicine_name"));if(observedExcursion.compareTo(new BigDecimal(String.valueOf(medicine.get("cold_chain_max_excursion_minutes"))))>0)conflict("Observed excursion duration exceeds the configured validated limit for medicine "+medicine.get("medicine_name"));}
 
   if(!"PENDING_INSPECTION".equals(String.valueOf(h.get("status"))))conflict("Cold-chain release is allowed only before GRN posting");
   if(actor.equals(h.get("received_by")))conflict("Cold-chain release requires an independent authorised reviewer; the GRN receiver cannot release their own hold");
-  BigDecimal observedMin=dec(body,"observedMinC"),observedMax=dec(body,"observedMaxC"),observedExcursion=dec(body,"observedExcursionMinutes");
   if(observedMin.compareTo(observedMax)>0)bad("Observed minimum temperature cannot exceed observed maximum temperature");
   if(observedExcursion.signum()<0)bad("Observed excursion duration cannot be negative");
   String evidence=required(body,"evidenceReference"),action=required(body,"correctiveAction"),reason=required(body,"releaseReason");
