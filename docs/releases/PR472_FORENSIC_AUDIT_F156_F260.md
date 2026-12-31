@@ -415,3 +415,12 @@ Rechecked against branch head `4bc286cbfb32ae653b3f89cd471054517213cbae` and the
 - **Payment maker-checker:** the active `approvePayment` endpoint compares the authenticated approver with the voucher's `created_by` and rejects self-approval with HTTP 409. The runtime acceptance creates a voucher, attempts approval as its creator, verifies rejection and then posts it through a distinct authorized approver. This closes the previously listed self-approval control gap for the exercised workflow.
 - **Explicit scheme-code validation:** the shared scheme resolver rejects a supplied code when no single active, date-valid scheme matches the business, supplier and medicine. The runtime suite verifies unknown-code rejection and rejects a percentage value combined with a fixed-discount scheme. The code path is present for expired and medicine-scope mismatches, but dedicated runtime cases for those two boundaries are being added in this revalidation; they are not yet claimed passed.
 - These corrections supersede the earlier “still open” status for payment self-approval, but do not close bank/cheque reconciliation, invoice reversal, OCR real-engine validation, or the other documented limitations.
+
+
+## Follow-up implementation — 2026-12-31 — OCR runner path and upload fallback
+
+The OCR controller previously resolved the runner only from `ocr/paddle_invoice_ocr.py`, which worked when the backend directory was the process working directory but returned NOT_INSTALLED when the application was launched from the repository root. Runner resolution now checks both the backend working-directory path and the repository-root `backend/ocr` path. If the attachment database insert fails after the file is written, the controller attempts to delete the newly stored file to avoid an orphaned local document.
+
+Runtime acceptance now calls the real authenticated multipart OCR upload endpoint with a controlled fixture document before installing the mocked successful OCR response used for UI candidate-review testing. It asserts that the endpoint returns a controlled `ENGINE_ERROR`/`NOT_INSTALLED` fallback and that the uploaded source document remains recorded against the authenticated business and branch. This proves the upload and unavailable-engine fallback path; it does not prove PaddleOCR extraction accuracy or a fully installed Windows OCR engine.
+
+**Verification status:** source and acceptance test changes committed; current CI run is pending. The latest run must pass before this fallback correction is accepted.
