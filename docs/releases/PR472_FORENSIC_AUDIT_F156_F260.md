@@ -874,3 +874,23 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Remaining boundary:** requisition lines are not accepted by client-supplied line ID in the current API; PO creation consumes a scoped requisition header and matches medicines against its own child rows. Therefore this run verifies the exposed header-reference attack surface, not a nonexistent requisition-line-ID mutation API. Payment allocation child rows are revalidated at approval, but the broader endpoint-by-endpoint security matrix is still open.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## Run #622 — 2026-12-31 — procurement attachment signature and retrieval acceptance
+
+**Head:** `b5574ebab6a14a1ae29e7eaa4c68a1d77df64b64`  
+**Run:** [#622 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52986409237)
+
+- Isolated PostgreSQL/runtime/browser acceptance passed. The focused F-156–F-166 suite passed with **192 assertions**.
+- Added actual multipart upload and byte-for-byte retrieval coverage for a supplier PDF and an inspection PNG.
+- Added a negative upload case proving a text file renamed as `.pdf` and labelled `application/pdf` is rejected.
+- Inspection-photo acceptance now verifies upload, attachment of the returned ID to a GRN line, persistence of that reference on the GRN response, and byte-for-byte download from the active branch.
+- Existing cross-branch attachment download and foreign inspection-photo reference rejection tests remain green.
+- **Production correction:** attachment upload previously trusted the filename extension and client-provided MIME type. It now requires an extension/MIME pairing and validates the file signature for PDF, PNG, JPEG and WebP before storage. Stored bytes are written only after signature validation.
+- The tested PDF/PNG cases passed. JPEG and WebP signature branches are implemented but still need dedicated positive and negative fixture coverage; full malware scanning and content-disarm/reconstruction are not claimed.
+
+**Inherited current-head checks:** PR459/PR460 Backend and Safety #624; PR460 PostgreSQL/Browser/SMTP/HTTPS #523; PR464 Windows Startup #427; PR468 Medicine Family/Variants/Substitutes #467; PR471 Runtime/Browser #675 and #676; PR471 Business/Branch Foundation #462; Windows package build #593 — all SUCCESS.
+
+**Updated disposition:** F-202/F-203 have stronger runtime evidence for active-branch upload, retrieval, attachment reference persistence, cross-branch rejection and file-signature validation. They remain partial until JPEG/WebP fixture coverage, broader attachment mutation-path isolation and additional operational photo workflows are proven.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
