@@ -462,6 +462,25 @@ try{
   assert.equal(secondLink.status(),200,"second invoice allocates the remaining accepted quantity from the same multi-line GRN");
   const secondPost=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/post",{});
   assert.equal(secondPost.status(),200,"second invoice posts against the second accepted GRN line");
+  // A second partial invoice must not let cumulative invoicing exceed the PO line, even when a further excess GRN is accepted.
+  const extraSecondMedicineGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[1].id,receivedQuantity:3,shortQuantity:0,excessQuantity:2,batchNumber:"GRN-PO-OVER-INVOICE",expiryDate:"2028-12-31",mrp:35.5}]});
+  const extraSecondMedicineGrn=await extraSecondMedicineGrnResponse.json();
+  assert.equal(extraSecondMedicineGrnResponse.status(),200,"additional accepted receipt can be recorded for cumulative PO invoice guard acceptance");
+  const extraSecondMedicineLine=extraSecondMedicineGrn.lines[0];
+  const extraSecondMedicineInspection=await put("/api/v1/pharmacy/procurement/grns/"+extraSecondMedicineGrn.id+"/lines/"+extraSecondMedicineLine.id+"/inspection",{barcode:"GRN-PO-OVER-INVOICE",batchNumber:"GRN-PO-OVER-INVOICE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:35.5,acceptedQuantity:3,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Cumulative PO invoice quantity guard fixture"});
+  assert.equal(extraSecondMedicineInspection.status(),200,"additional medicine receipt inspection saves");
+  const extraSecondMedicinePosted=await post("/api/v1/pharmacy/procurement/grns/"+extraSecondMedicineGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Authorized excess receipt for cumulative invoice control test"});
+  assert.equal(extraSecondMedicinePosted.status(),200,"authorized excess receipt posts before cumulative invoice guard test");
+  const overInvoicedNumber=invoiceNumber+"-CUMULATIVE-OVER";
+  const overInvoicedResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:overInvoicedNumber,invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:25.20,lines:[{medicineId:medicine2,batchNumber:"GRN-PO-OVER-INVOICE",expiryDate:"2028-12-31",quantity:3,freeQuantity:0,purchaseRate:8,mrp:35.5,discountPct:0,schemeAmount:0,gstRate:5,hsnCode:"300490"}]});
+  const overInvoicedText=await overInvoicedResponse.text();
+  assert.equal(overInvoicedResponse.status(),200,"second partial invoice draft is retained for cumulative PO quantity validation");
+  const overInvoiced=JSON.parse(overInvoicedText);
+  const overInvoiceLink=await post("/api/v1/pharmacy/procurement/invoices/"+overInvoiced.id+"/link-grn",{grnId:extraSecondMedicineGrn.id});
+  assert.equal(overInvoiceLink.status(),200,"over-quantity invoice can be matched to its own accepted GRN before PO cumulative validation");
+  const overInvoicePost=await post("/api/v1/pharmacy/procurement/invoices/"+overInvoiced.id+"/post",{});
+  const overInvoicePostText=await overInvoicePost.text();
+  check(overInvoicePost.status()===400&&overInvoicePostText.includes("Cumulative posted and current invoice quantities"),"PO posting guard rejects partial invoices whose cumulative posted and current quantities exceed the ordered quantity");
   const advanceResponse=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-ADVANCE",supplierId,paymentMode:"CASH",amount:5,allocations:[]});
   const advance=await advanceResponse.json();assert.equal(advanceResponse.status(),200,"supplier advance voucher can be created without invoice allocations");
   const advancePosted=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+advance.id+"/approve-and-post",{approve:true});
