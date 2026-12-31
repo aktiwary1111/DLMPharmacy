@@ -6,21 +6,10 @@ ALTER TABLE pharmacy_medicines
  ADD COLUMN IF NOT EXISTS cold_chain_max_temp_c NUMERIC(8,2),
  ADD COLUMN IF NOT EXISTS cold_chain_max_excursion_minutes INTEGER;
 
-DO $$
-BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_pr472_medicine_cold_chain_range') THEN
-  ALTER TABLE pharmacy_medicines ADD CONSTRAINT ck_pr472_medicine_cold_chain_range
-   CHECK (
-    (cold_chain_min_temp_c IS NULL AND cold_chain_max_temp_c IS NULL)
-    OR (cold_chain_min_temp_c IS NOT NULL AND cold_chain_max_temp_c IS NOT NULL
-        AND cold_chain_min_temp_c <= cold_chain_max_temp_c)
-   );
- END IF;
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_pr472_medicine_cold_chain_excursion') THEN
-  ALTER TABLE pharmacy_medicines ADD CONSTRAINT ck_pr472_medicine_cold_chain_excursion
-   CHECK (cold_chain_max_excursion_minutes IS NULL OR cold_chain_max_excursion_minutes >= 0);
- END IF;
-END $$;
+ALTER TABLE pharmacy_goods_receipts DROP CONSTRAINT IF EXISTS pharmacy_goods_receipts_status_check;
+ALTER TABLE pharmacy_goods_receipts DROP CONSTRAINT IF EXISTS ck_pr472_grn_status;
+ALTER TABLE pharmacy_goods_receipts ADD CONSTRAINT ck_pr472_grn_status
+ CHECK(status IN ('DRAFT','PENDING_INSPECTION','PENDING_APPROVAL','APPROVED','POSTED','REJECTED','CANCELLED','REVERSED'));
 
 DO $
 DECLARE status_constraint TEXT;
