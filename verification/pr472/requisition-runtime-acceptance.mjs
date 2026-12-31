@@ -406,7 +406,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"draft submits");
  const ret=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"RETURN",reason:"Correct requested quantity"});assert.equal(ret.status(),200,"return decision succeeds");const rd=await ret.json();
  check(rd.status==="RETURNED"&&rd.decision_reason==="Correct requested quantity"&&rd.approved_by_name===username&&rd.approved_at,"F-165 return reason, approver name and persisted decision timestamp are returned");
- const edit=await put("/api/v1/pharmacy/procurement/requisitions/"+id,{requiredByDate:"2027-01-20",notes:"Corrected",lines:[{medicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},{medicineId:medicine2,requestedQuantity:5,demandAdjustment:0}]});
+ const edit=await put("/api/v1/pharmacy/procurement/requisitions/"+id,{requiredByDate:"2027-01-20",notes:"Corrected",lines:[{medicineId:estimateMedicineId,preferredSupplierId:supplierId,requestedQuantity:9,demandAdjustment:2},{medicineId:medicine2,requestedQuantity:5,demandAdjustment:0}]});
  const eb=await edit.text();assert.equal(edit.status(),200,"returned requisition editable: "+eb.slice(0,300));const ed=JSON.parse(eb);
  check(+ed.revision_number===2&&+ed.lines[0].system_expected_demand===7&&+ed.lines[0].expected_demand===9&&+ed.lines[0].reorder_quantity===12.5,"revision preserves system demand, adds adjustment to demand and recalculates reorder quantity");
  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/submit",{})).status(),200,"corrected requisition resubmits");
