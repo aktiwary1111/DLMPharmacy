@@ -111,7 +111,15 @@ try{
  const siblingRequisitionLine=await pool.query("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,requested_quantity) VALUES($1,$2,1) RETURNING id",[siblingRequisition.rows[0].id,medicineId]);
  const foreignReqRead=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+Number(siblingRequisition.rows[0].id));
  check(!foreignReqRead.ok()&&!(await foreignReqRead.text()).includes("PR472-SIBLING-REQ-"),"requisition read does not disclose a sibling-branch requisition or its child lines");
- const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+Number(siblingRequisition.rows[0].id)+"/history");
+  const foreignReqEditTarget=await pool.query("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,status) VALUES($1,$2,$3,$4,'DRAFT') RETURNING id",[sd.businessId,siblingBranch.rows[0].id,"PR472-SIBLING-DRAFT-"+Date.now(),sd.superAdminUserId]);
+ await pool.query("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,requested_quantity) VALUES($1,$2,1)",[foreignReqEditTarget.rows[0].id,medicineId]);
+ const foreignReqEdit=await put("/api/v1/pharmacy/procurement/requisitions/"+Number(foreignReqEditTarget.rows[0].id),{requiredByDate:"2027-02-01",notes:"Cross-branch edit attempt",lines:[{medicineId,requestedQuantity:2}]});
+ check(!foreignReqEdit.ok(),"requisition edit rejects a sibling-branch draft ID");
+ const foreignReqApprovalTarget=await pool.query("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,status) VALUES($1,$2,$3,$4,'SUBMITTED') RETURNING id",[sd.businessId,siblingBranch.rows[0].id,"PR472-SIBLING-SUBMITTED-"+Date.now(),sd.superAdminUserId]);
+ await pool.query("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,requested_quantity) VALUES($1,$2,1)",[foreignReqApprovalTarget.rows[0].id,medicineId]);
+ const foreignReqApproval=await post("/api/v1/pharmacy/procurement/requisitions/"+Number(foreignReqApprovalTarget.rows[0].id)+"/approve",{decision:"APPROVE"});
+ check(!foreignReqApproval.ok(),"requisition approval rejects a sibling-branch submitted ID");
+const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+Number(siblingRequisition.rows[0].id)+"/history");
  check(!foreignReqHistory.ok(),"requisition history rejects a sibling-branch requisition ID");
  const foreignReqOrder=await post("/api/v1/pharmacy/procurement/orders",{supplierId,requisitionId:Number(siblingRequisition.rows[0].id),orderNumber:"PR472-FOREIGN-REQ-PO-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10}]});
  check(foreignReqOrder.status()===400,"purchase-order creation rejects an approved requisition header owned by a sibling branch");
@@ -450,6 +458,24 @@ try{
   check(rowGeometry.children.length===11&&rowGeometry.children.every(x=>Math.abs(x.top-rowGeometry.children[0].top)<1),
     "all medicine fields render on one horizontal row without wrapping");
  check(await page.locator(".proc-req-line [data-remove-line]").count()===2&&await page.locator(".proc-req-line [data-remove-line]").first().isVisible(),"each medicine row exposes a visible remove control");
+ // Exercise the browser form save path and reopen the persisted two-line requisition.
+ await page.locator("input[name=requiredByDate]").fill("2027-01-28");
+ await page.locator(".proc-req-line select[name=medicineId]").first().selectOption(String(medicineId));
+ await page.locator(".proc-req-line input[name=requestedQuantity]").first().fill("6");
+ await page.getByRole("button",{name:"Add medicine"}).click();
+ await page.locator(".proc-req-line select[name=medicineId]").nth(1).selectOption(String(medicine2));
+ await page.locator(".proc-req-line input[name=requestedQuantity]").nth(1).fill("3");
+ const browserCreateResponse=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/requisitions")&&r.request().method()==="POST");
+ await page.getByRole("button",{name:"Save Draft"}).click();
+ const browserCreated=await browserCreateResponse;
+ const browserCreatedBody=await browserCreated.json();
+ assert.equal(browserCreated.status(),200,"browser form saves a multi-line purchase requisition");
+ check(browserCreatedBody.lines.length===2&&browserCreatedBody.lines.some(l=>Number(l.medicine_id)===medicineId)&&browserCreatedBody.lines.some(l=>Number(l.medicine_id)===medicine2),"browser save persists both selected medicines and requested quantities");
+ await page.getByRole("heading",{name:"Purchase Requisitions"}).waitFor({timeout:15000});
+ await page.locator('[data-proc-action="requisition-history"][data-id="'+browserCreatedBody.id+'"]').click();
+ await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
+ const browserReloaded=await page.locator(".proc-tracking-content").innerText();
+ check(browserReloaded.includes(browserCreatedBody.requisition_number)&&browserReloaded.includes("6")&&browserReloaded.includes("3"),"browser-opened requisition reloads the saved header and both medicine quantities");
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
  await page.getByRole("button",{name:"Back"}).click();
  await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
