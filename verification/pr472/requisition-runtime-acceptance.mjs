@@ -149,7 +149,7 @@ try{
   const rollbackRoot=join(homedir(),".dlm-pharmacy","procurement");
   await mkdir(rollbackRoot,{recursive:true});
   const rollbackFilesBefore=new Set(await readdir(rollbackRoot));
-  await pool.query("CREATE OR REPLACE FUNCTION pr472_reject_attachment_insert() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN IF NEW.original_name = ''rollback-failure.pdf'' THEN RAISE EXCEPTION ''forced attachment persistence failure''; END IF; RETURN NEW;'");
+  await pool.query("CREATE OR REPLACE FUNCTION pr472_reject_attachment_insert() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''forced attachment persistence failure''; END;'");
   await pool.query("CREATE TRIGGER pr472_reject_attachment_insert BEFORE INSERT ON pharmacy_procurement_attachments FOR EACH ROW EXECUTE FUNCTION pr472_reject_attachment_insert()");
   let rollbackUpload;
   try{
