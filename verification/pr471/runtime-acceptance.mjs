@@ -442,7 +442,7 @@ try {
     { acceptedQuantity: 2, rejectedQuantity: 1, damagedQuantity: 1, wrongMedicine: false,
       batchNumber: partialBatch + "-3", manufacturingDate: today, expiryDate: "2028-12-31", mrp: 60 });
   assert.equal(inspectedThirdPartial.status(), 200, "third medicine line in the same GRN can be inspected independently");
-  const postedPartial = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
+  const postedPartial = await procurementPostAsApprover("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   const postedPartialBody = await postedPartial.text();
   assert.equal(postedPartial.status(), 200, "inspected partial GRN must post: " + postedPartialBody.slice(0, 500));
   const linkedInvoiceResponse = await procurementPost(
@@ -508,7 +508,7 @@ try {
       batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }
   );
   assert.equal(inspectedRejected.status(), 200, "fully rejected line inspection must save");
-  const postedRejected = await procurementPost("/api/v1/pharmacy/procurement/grns/" + rejectedGrn.id + "/approve-and-post", { approve: true });
+  const postedRejected = await procurementPostAsApprover("/api/v1/pharmacy/procurement/grns/" + rejectedGrn.id + "/approve-and-post", { approve: true });
   const postedRejectedBody = await postedRejected.text();
   assert.equal(postedRejected.status(), 200, "fully rejected inspected GRN must post: " + postedRejectedBody.slice(0, 500));
   const rejectedOrderDb = await pool.query(
@@ -577,7 +577,7 @@ try {
     { acceptedQuantity: 2, rejectedQuantity: 1, damagedQuantity: 1, wrongMedicine: false, batchNumber: "PR472-BATCH-DIRECT", manufacturingDate: today, expiryDate: "2028-12-31", mrp: 55, photoPaths: [photoAttachmentId] });
   const directInspectionBody = await directInspection.text();
   assert.equal(directInspection.status(), 200, "direct GRN inspection must save: " + directInspectionBody.slice(0, 300));
-  const directPost = await procurementPost("/api/v1/pharmacy/procurement/grns/" + directGrn.id + "/approve-and-post", { approve: true });
+  const directPost = await procurementPostAsApprover("/api/v1/pharmacy/procurement/grns/" + directGrn.id + "/approve-and-post", { approve: true });
   const directPostBody = await directPost.text();
   assert.equal(directPost.status(), 200, "direct GRN must post: " + directPostBody.slice(0, 300));
   const directStock = await pool.query("SELECT quantity_on_hand,purchase_rate FROM pharmacy_stock_batches WHERE medicine_id=$1 AND batch_number=$2", [medicineId, "PR472-BATCH-DIRECT"]);
