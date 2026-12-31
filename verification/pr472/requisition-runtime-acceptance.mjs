@@ -55,7 +55,7 @@ try{
  const medicineId=Number(m1.rows[0].id),medicine2=Number(m2.rows[0].id);
  const foreignBusiness=await pool.query("INSERT INTO businesses(name,phone,email) VALUES('PR472 Foreign Business','9876543213','foreign@pr472.invalid') RETURNING id");
  const foreignMedicine=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'Foreign Business Medicine') RETURNING id",[foreignBusiness.rows[0].id,"FOREIGN-"+Date.now()]);
- const crossBusinessGrn=await post("/api/v1/pharmacy/procurement/grns",{supplierId,lines:[{medicineId:Number(foreignMedicine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:10}]});
+ const crossBusinessGrn=await post("/api/v1/pharmacy/procurement/grns",{supplierId,lines:[{medicineId:Number(foreignMedicine.rows[0].id),purchaseRate:1,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:10}]});
  check(crossBusinessGrn.status()===400&&(await crossBusinessGrn.text()).includes("current business"),"direct GRN rejects a medicine owned by another business");
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
