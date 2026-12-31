@@ -3,6 +3,23 @@
 import json, re, sys
 from pathlib import Path
 
+def parse_scheme_metadata(text):
+    """Extract only explicitly labelled supplier scheme codes/types; never infer from discount amounts."""
+    code_match = re.search(
+        r'\\b(?:scheme|offer)\\s*(?:code|id|ref)\\s*[:#=-]\\s*([A-Z0-9][A-Z0-9/_-]{1,39})\\b',
+        text or '', re.I
+    )
+    type_match = re.search(
+        r'\\b(?:scheme|offer)\\s*type\\s*[:#=-]\\s*'
+        r'(BUY[\\s-]*X[\\s-]*GET[\\s-]*Y|PERCENT(?:AGE)?[\\s-]*DISCOUNT|'
+        r'FIXED[\\s-]*DISCOUNT|FREE[\\s-]*QUANTITY|BONUS[\\s-]*STOCK)\\b',
+        text or '', re.I
+    )
+    raw_type = re.sub(r'[\\s-]+', '_', type_match.group(1).upper()) if type_match else None
+    if raw_type and raw_type.startswith('PERCENTAGE_'):
+        raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
+    return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
+
 def parse_invoice_rows(lines):
     """Conservative invoice candidates; uncertain values remain blank for human review."""
     grouped=[]
@@ -66,7 +83,7 @@ def parse_invoice_rows(lines):
             'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':None,
             'sgstRate':sgst,'cgstRate':cgst,'gstRate':round(sgst+cgst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
-            'needsReview':True
+            'needsReview':True, **parse_scheme_metadata(' '.join(tokens))
         }
 
     candidates=[]
@@ -100,7 +117,7 @@ def parse_invoice_rows(lines):
         row={'medicineName':label,'batchNumber':None,'expiryDate':None,'quantity':None,'freeQuantity':None,
              'purchaseRate':None,'mrp':None,'discountPct':None,'gstRate':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
-             'needsReview':True}
+             'needsReview':True,**parse_scheme_metadata(raw)}
         if dates:
             dt=dates[-1][1]
             m_exp=re.match(r'^(\d{1,2})[/-](\d{2,4})$',dt)
@@ -176,7 +193,7 @@ def main(path):
       'invoiceDate': first(r'(?:invoice\s*date|date)\s*[:.-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})'),
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
-      'lines': parse_invoice_rows(lines),
+      'lines': parse_invoice_rows(lines),\n      **parse_scheme_metadata(joined),
       'textLines': lines,
       'reviewRequired': True
     }
