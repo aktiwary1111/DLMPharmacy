@@ -151,6 +151,9 @@ public class PharmacyProcurementController {
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
   String sourceType=required(body,"sourceType").toUpperCase(java.util.Locale.ROOT);
   if(!Set.of("PO","DIRECT_INVOICE").contains(sourceType))bad("GRN source type must be PO or DIRECT_INVOICE");
+  String coldChainStatus=str(body,"coldChainStatus").trim().toUpperCase(java.util.Locale.ROOT);
+  if(coldChainStatus.isBlank())coldChainStatus="NOT_APPLICABLE";
+  if(!Set.of("NOT_APPLICABLE","MAINTAINED","BREACHED","PENDING_VERIFICATION").contains(coldChainStatus))bad("Cold-chain status must be NOT_APPLICABLE, MAINTAINED, BREACHED or PENDING_VERIFICATION");
   Long order=nullableLong(body.get("orderId")),invoiceId=nullableLong(body.get("supplierInvoiceId"));long supplier=num(body,"supplierId");
   if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
   if("PO".equals(sourceType)){
@@ -170,7 +173,7 @@ public class PharmacyProcurementController {
   db.update("INSERT INTO pharmacy_grn_number_counters(branch_id,grn_year,last_number) VALUES(?,?,0) ON CONFLICT(branch_id,grn_year) DO NOTHING",br,year);
   long serial=db.queryForObject("UPDATE pharmacy_grn_number_counters SET last_number=last_number+1 WHERE branch_id=? AND grn_year=? RETURNING last_number",Long.class,br,year);
   String grnNumber=String.format(java.util.Locale.ROOT,"GRN-BR%02d-%d-%06d",br,year,serial);
-  long id=db.queryForObject("INSERT INTO pharmacy_goods_receipts(business_id,branch_id,source_type,order_id,supplier_invoice_id,supplier_id,grn_number,status,supplier_document_name,supplier_document_path,cold_chain_status,received_by,inspection_notes) VALUES(?,?,?,?,?,?,?,'PENDING_INSPECTION',?,?,?,?,?) RETURNING id",Long.class,b,br,sourceType,order,invoiceId,supplier,grnNumber,str(body,"supplierDocumentName"),attachmentPath(body.get("supplierDocumentAttachmentId"),b,br,"SUPPLIER_DOCUMENT"),body.getOrDefault("coldChainStatus","NOT_APPLICABLE"),actor,str(body,"inspectionNotes"));
+  long id=db.queryForObject("INSERT INTO pharmacy_goods_receipts(business_id,branch_id,source_type,order_id,supplier_invoice_id,supplier_id,grn_number,status,supplier_document_name,supplier_document_path,cold_chain_status,received_by,inspection_notes) VALUES(?,?,?,?,?,?,?,'PENDING_INSPECTION',?,?,?,?,?) RETURNING id",Long.class,b,br,sourceType,order,invoiceId,supplier,grnNumber,str(body,"supplierDocumentName"),attachmentPath(body.get("supplierDocumentAttachmentId"),b,br,"SUPPLIER_DOCUMENT"),coldChainStatus,actor,str(body,"inspectionNotes"));
   for(Object x:items){Map<String,Object> l=map(x);Long line=nullableLong(l.get("orderLineId"));long medicine;BigDecimal rate,remaining=BigDecimal.ZERO;
    Long invoiceLine=nullableLong(l.get("supplierInvoiceLineId"));
    if("PO".equals(sourceType)){Map<String,Object> ol=db.queryForMap("SELECT medicine_id,ptr,ordered_quantity,received_quantity,rejected_quantity FROM pharmacy_purchase_order_lines WHERE id=? AND order_id=? FOR UPDATE",line,order);medicine=((Number)ol.get("medicine_id")).longValue();rate=(BigDecimal)ol.get("ptr");remaining=((BigDecimal)ol.get("ordered_quantity")).subtract((BigDecimal)ol.get("received_quantity")).subtract((BigDecimal)ol.get("rejected_quantity"));}
