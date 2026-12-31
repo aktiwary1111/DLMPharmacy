@@ -184,6 +184,25 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
+  const reverseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-REVERSAL-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId:medicine2,quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0}]});
+  assert.equal(reverseInvoiceResponse.status(),200,"GRN reversal fixture invoice created");
+  const reverseInvoice=await reverseInvoiceResponse.json(),reverseInvoiceLine=reverseInvoice.lines[0];
+  const reverseGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:reverseInvoice.id,lines:[{supplierInvoiceLineId:reverseInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"GRN-REVERSAL-"+Date.now(),manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20}]});
+  assert.equal(reverseGrnResponse.status(),200,"GRN reversal fixture receipt created");
+  const reverseGrn=await reverseGrnResponse.json(),reverseLine=reverseGrn.lines[0];
+  assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/lines/"+reverseLine.id+"/inspection",{barcode:"GRN-REVERSAL-BC",batchNumber:reverseLine.batch_number,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"GRN reversal fixture"})).status(),200,"GRN reversal fixture inspected");
+  assert.equal((await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true})).status(),200,"GRN reversal fixture posted by independent approver");
+  const repeatedPost=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true});
+  check(repeatedPost.status()===409,"repeated GRN posting is rejected after the first committed posting");
+  const selfReverse=await post("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Self reversal must be blocked"});
+  check(selfReverse.status()===409,"GRN receiver cannot reverse their own posted receipt");
+  const reversed=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Supplier confirmed return before invoice posting; reverse accepted stock"});
+  const reversedText=await reversed.text();assert.equal(reversed.status(),200,"independent authorised user can reverse an eligible posted GRN: "+reversedText.slice(0,250));
+  const reversalState=await pool.query("SELECT g.status,g.reversal_reason,COALESCE(SUM(b.quantity_on_hand),0) AS remaining_stock FROM pharmacy_goods_receipts g JOIN pharmacy_goods_receipt_lines l ON l.grn_id=g.id LEFT JOIN pharmacy_stock_batches b ON b.business_id=g.business_id AND b.branch_id=g.branch_id AND b.medicine_id=l.medicine_id AND b.batch_number=l.batch_number AND b.expiry_date=l.expiry_date WHERE g.id=$1 GROUP BY g.id",[reverseGrn.id]);
+  check(reversalState.rows[0].status==="REVERSED"&&String(reversalState.rows[0].reversal_reason).includes("Supplier confirmed return")&&Number(reversalState.rows[0].remaining_stock)===0,"GRN reversal records its reason and removes only the accepted batch stock");
+  const reversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN_REVERSAL' AND reference_id=$1",[reverseGrn.id]);
+  check(reversalLedger.rows[0].n===1&&Number(reversalLedger.rows[0].quantity)===1,"GRN reversal writes one exact, traceable stock-ledger reversal");
+
   const badPdfToken=await csrf();
   const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
   check(badPdf.status()===400&&(await badPdf.text()).includes("content does not match"),"procurement upload rejects a renamed text file with a PDF extension and MIME type");
