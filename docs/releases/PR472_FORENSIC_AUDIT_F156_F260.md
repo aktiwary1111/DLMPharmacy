@@ -609,3 +609,20 @@ The current branch source also contains capabilities that were described as miss
 - The invoice-to-GRN schema is many-to-many, and /invoices/{invoiceId}/link-grn can be called for multiple posted GRNs while allocating remaining line quantities. The current runtime fixture verifies one invoice against one GRN and separate invoices against a shared multi-line GRN; it does not yet prove one invoice line split across multiple GRNs.
 
 Therefore, landed-cost allocation is implemented and has single-line runtime evidence, not an open implementation gap. Remaining evidence includes multi-line proportional allocation/rounding and one-invoice-to-multiple-GRNs acceptance. The cumulative PO quantity guard above is a separate correctness fix and remains pending CI.
+## Revalidation addendum — 2026-12-31 — supplier invoice GRN-link UI
+
+Run #574 on commit d8af2c966a2f396a2207589de8df003fb730a098 completed successfully. Its isolated PostgreSQL/Chromium job passed clean schema and migration setup, JavaScript syntax, Maven build/tests, two Spring Boot instances and authenticated browser acceptance. The real PaddleOCR generated-invoice acceptance job also passed. The procurement runtime log records the cumulative PO partial-invoice guard rejection and 150 focused F-156–F-166 assertions. The artifact includes requisition, procurement register, approval-tracking and supplier-invoice screenshots.
+
+Source review then found that invoice-to-GRN matching existed in the API but was not exposed in the existing Supplier Invoices register. This was a real UI discoverability/workflow gap, not a missing backend capability.
+
+Remediation committed on the existing Procurement page (no duplicate page or frontend module):
+- Added a Link GRN action for DRAFT and REVIEW supplier invoices.
+- Lists only posted GRNs for the same supplier and, when the invoice is PO-linked, the same purchase order.
+- Shows invoice line quantities, free quantities, remaining quantities, and existing GRN allocations.
+- Supports linking additional posted GRNs sequentially to allocate remaining quantities.
+- Invoice detail responses now include branch-scoped GRN allocation rows for display.
+- The browser acceptance replaces the previous direct API link with the actual Supplier Invoices UI workflow and verifies persisted allocation quantities.
+
+Commits: 2211d280167ef1a54f23a7dd39838b77acfa587a (UI), 830b74feacd8c35dc095818fae7bd8aba2bd18f2 (invoice detail allocation data), 2efc77159d2070226c75a77380eacb9028d7050a (browser regression).
+
+**Status:** UI implementation and browser regression are committed. Run #576 is the current PR472 runtime acceptance for the latest test commit; do not mark the UI workflow accepted until that run completes successfully.
