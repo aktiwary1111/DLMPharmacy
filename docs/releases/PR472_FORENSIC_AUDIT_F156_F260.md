@@ -1076,3 +1076,14 @@ Further inspection of the active `PharmacyProcurementController` at the same bra
 - **PO-to-invoice commercial matching is implemented.** For PO-linked invoices, posting locks the PO and checks invoice medicine, rate, discount, scheme amount, GST, free quantity and ordered quantity against PO lines; it also checks cumulative posted plus current invoice quantities against PO ordered/free quantities. This supersedes the earlier broad claim that PO-line commercial matching was absent. The implementation matches by medicine and commercial values rather than persisting an explicit PO-line foreign key on each invoice line; where a PO has repeated medicine lines or materially different terms, that design needs targeted tests or a stronger line-identity mapping.
 
 These findings are source-level corrections. They do not replace runtime acceptance for partial invoices, multiple GRNs, repeated medicine lines, multiple batches, scheme edge cases, landed-cost rounding, or concurrent posting. Overall F-156–F-260 completion remains unproven.
+
+
+## Revalidation addendum — 2027-01-01 — PO medicine identity and transaction rollback
+
+The runtime acceptance suite was extended at commit `3b60eae4dd17f18bac3ebbd83f896537b9d2a71a` to verify the purchase-order medicine identity invariant already enforced by the controller:
+
+- Creating a PO with the same medicine on two lines is rejected with the expected validation error.
+- Amending an existing draft PO to contain the same medicine twice is rejected.
+- After the rejected amendment, the original PO lines and quantities remain unchanged, demonstrating that the failed transactional amendment does not leave the order partially deleted or replaced.
+
+Both the PR472 Procurement Preview Runtime Acceptance workflow (run `53029371349`) and PR471 Runtime and Browser Acceptance workflow (run `53029371344`) completed successfully against this exact commit. The PR472 run's isolated PostgreSQL/browser job and real PaddleOCR acceptance job both passed. This verifies the duplicate-medicine guard and rollback assertions in the runtime suite; it does not establish completion of all F-156–F-260 requirements. Exact photographed supplier-invoice OCR remains unverified, and the other previously documented open items remain open until individually tested or implemented. PR #19 remains open and unmerged.
