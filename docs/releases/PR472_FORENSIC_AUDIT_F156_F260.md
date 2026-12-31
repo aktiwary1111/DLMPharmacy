@@ -751,7 +751,7 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 | F-257 | Payment approval | Verified | Maker-checker prevents creator self-approval; independent approver path tested. |
 | F-258 | Payment cancellation/reversal | Verified for tested cases | Posted payment reversal creates traceable reversal and restores outstanding; cheque cancellation/bounce variants remain open. |
 | F-259 | Supplier outstanding calculation | Verified with scope caveat | Branch invoice outstanding and supplier-wide ledger balance are returned separately; cross-branch reconciliation semantics require a dedicated multi-branch test. |
-| F-260 | Payment ageing | Partial | Five ageing buckets are returned, but current implementation ages from invoice date, not contractual due date/payment terms. No due-date field is used in this calculation. |
+| F-260 | Invoice ageing | Verified for tested cases | Architecture explicitly requires invoice ageing. API returns invoice-date age in calendar days; new runtime assertions compare every invoice age to PostgreSQL and reconcile all five ageing bucket totals to invoice outstanding balances. Contractual due-date overdue ageing is a separate feature and is not implied by the current requirement. |
 
 ### Findings that need correction or further evidence
 
@@ -802,3 +802,8 @@ Run #592 passed the parser regression on transcribed rows from page 1 and page 2
 - The two photographed pages are one supplier/layout sample, not evidence of broad supplier-format accuracy.
 
 The photograph totals appear to show subtotal ₹13,066.27 plus GST ₹653.34 = ₹13,719.61 while grand total is ₹13,720.00, with add/less ₹0.00. Treat this ₹0.39 as a manual reconciliation item; do not silently round or post it without an explicit tolerance/reconciliation rule.
+
+
+## F-260 clarification — invoice ageing versus due-date ageing
+
+The architecture specification explicitly lists **invoice ageing** as a required report. The implementation's `CURRENT_DATE - invoice_date` calculation therefore matches the documented requirement; it should not be labelled a defect merely because supplier credit terms are not used. New runtime assertions now compare each returned `age_days` value with PostgreSQL's calendar-day calculation and reconcile each of the five ageing bucket totals against the invoice-level outstanding amounts. Contractual overdue ageing based on payment terms would be an additional requirement and must not silently replace invoice ageing.
