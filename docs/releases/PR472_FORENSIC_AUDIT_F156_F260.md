@@ -969,3 +969,20 @@ The earlier cold-chain posting hold prevented stock posting for `BREACHED` and `
 **Updated disposition:** F-201 now has a tested hold, remediation record and authorised release path. The release action records observations and evidence reference; it does not itself establish that the observed temperatures meet a medicine-specific validated excursion limit, nor does it replace product-specific quality review. Hardware logger integration and independent maker-checker release separation remain unverified. F-201 is therefore **improved and runtime-verified for the implemented path, not fully closed**.
 
 No live database was modified. The new migration was applied only in isolated CI. PR #19 remains open and unmerged.
+
+
+## F-219 — conservative OCR scheme metadata extraction — 2026-12-31
+
+**Implementation head:** `fc1328d8c2fe600e351da09c2914f3832e74df93`  
+**PR472 runtime run:** [#53000227490 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53000227490)
+
+The OCR parser now extracts supplier scheme codes and supported scheme types only when the text contains explicit scheme/offer labels. Supported normalized types are `BUY_X_GET_Y`, `PERCENT_DISCOUNT`, `FIXED_DISCOUNT`, `FREE_QUANTITY`, and `BONUS_STOCK`. The parser does not infer a scheme from a discount amount; unlabelled/ambiguous text returns null scheme metadata. Explicitly labelled metadata is also attached to parsed line candidates where present.
+
+The PaddleOCR acceptance run passed:
+- Five deterministic assertions for labelled scheme code/type extraction, type normalization and fail-closed handling of unlabelled discount text.
+- Existing generated-invoice PaddleOCR acceptance (15 assertions).
+- Isolated PostgreSQL/browser runtime acceptance, including the F-201 cold-chain release flow, passed on this head.
+
+**Updated disposition:** F-219 is **partially implemented and verified for explicit labelled scheme metadata**. This does not prove extraction of implicit scheme codes embedded in supplier-specific table columns, scheme eligibility, or scheme application to invoice lines. Those remain open and require representative supplier invoice samples and layout-specific acceptance. The generated fixture is not a certification of real supplier layouts.
+
+PR #19 remains open and unmerged; no live database operation or merge was performed.
