@@ -666,6 +666,17 @@ try{
   await page.locator("#procAnalyticsMedicine").selectOption(String(medicineId));
   await page.getByText("Purchase Rate",{exact:true}).waitFor({timeout:10000});
   check((await page.locator("#procAnalyticsResult").innerText()).includes("19.4"),"Cost Analysis UI shows the persisted effective landed unit cost");
+  await page.evaluate(async()=>await window.DLMProcurement.openLanding("grns"));
+  await page.getByRole("button",{name:"Receive Purchase Order"}).click();
+  const scannerBarcode=page.locator('#procContent .proc-grn-line [name="barcode"]').first();
+  const scannerBatch=page.locator('#procContent .proc-grn-line [name="batchNumber"]').first();
+  await scannerBarcode.waitFor({state:"visible",timeout:10000});
+  await scannerBarcode.focus();
+  await page.keyboard.type("  SCAN-PR189-001  ");
+  await page.keyboard.press("Enter");
+  check(await scannerBarcode.inputValue()==="SCAN-PR189-001","F-189 keyboard-wedge barcode input trims scanner terminator whitespace");
+  check(await scannerBatch.evaluate(el=>el===document.activeElement),"F-189 scanner Enter moves focus directly to the matching batch-number field");
+  check(await page.locator('#procContent #procForm').count()===1&&await page.getByRole("heading",{name:"Receive Purchase Order"}).count()===1,"F-189 scanner Enter does not submit or navigate away from the GRN form");
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
   await page.getByRole("button",{name:"Capture Supplier Invoice"}).click();
   await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000}).catch(()=>{});
