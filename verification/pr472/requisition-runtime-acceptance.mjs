@@ -976,6 +976,7 @@ try{
   };
   await runLandedCostCase("UNEQUAL-WEIGHT",[1,1],[10,30],10,5,"NET_LINE_VALUE",[2.5,7.5],[1.25,3.75],[13.75,41.25]);
   await runLandedCostCase("ZERO-VALUE-FALLBACK",[1,3],[0,0],10,5,"ACCEPTED_QUANTITY",[2.5,7.5],[1.25,3.75],[3.75,3.75]);
+  await runLandedCostCase("ZERO-WEIGHT-LAST-LINE",[1,1],[10,0],0.01,0.01,"NET_LINE_VALUE",[0.01,0],[0.01,0],[10.02,0]);
   const cancelFixtureResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-F184-PARTIAL-CANCEL-"+Date.now(),supplierId,expectedDeliveryDate:"2027-01-25",termsConditions:"F-184 partial receipt cancellation acceptance",lines:[{medicineId,quantity:4,ptr:12.5,pts:10.5,batchNumber:"F184-PARTIAL-CANCEL-BATCH",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:5}]});
   const cancelFixtureText=await cancelFixtureResponse.text();assert.equal(cancelFixtureResponse.status(),200,"F-184 isolated partial-cancellation PO is created: "+cancelFixtureText.slice(0,250));
   const cancelFixture=JSON.parse(cancelFixtureText);
