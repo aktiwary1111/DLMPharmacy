@@ -1005,3 +1005,24 @@ The two user-approved redacted invoice table crops were inspected locally. Tesse
 The photographed invoice also requires manual reconciliation: the displayed grand total is 13,720.00, while the visible component figures previously read from the page imply a 13,719.61 subtotal-plus-tax amount. The 0.39 difference must remain a review exception until the source values and an explicit tolerance/rounding rule are confirmed; it must not be silently posted.
 
 **Next verification:** improve the OCR/token-normalization path against the retained noisy text, then add the actual redacted page images to CI fixtures and execute PaddleOCR on both pages before claiming supplier-layout acceptance.
+
+
+## Revalidation addendum — 2027-01-01 — F-156–F-166 requisition demand source-of-truth correction
+
+The original audit finding that available stock, minimum stock, demand and reorder quantity were simply accepted from the browser is **superseded** by current source inspection at `fe675c1f5b53e5374af422948a5052662a9e7ee6`.
+
+Evidence in `PharmacyProcurementController`:
+
+- `GET /requisitions/estimate/{medicineId}` derives available stock from active-branch, unexpired, non-recalled/non-quarantined batches, subtracting unreleased stock blocks.
+- It derives 60-day posted sales and subtracts posted returns for the same business, branch and medicine.
+- It reads minimum/reorder master values from the business-scoped medicine record and calculates a suggested reorder quantity server-side.
+- `saveRequisitionLines` repeats these calculations at persistence time; it does not trust browser-supplied stock, minimum stock, system demand or reorder quantity.
+- The saved snapshot distinguishes `system_expected_demand` / `demand_sales_quantity` from the editable forecast (`expected_demand`) and `demand_adjustment`.
+
+**Revised disposition:** this particular source-of-truth defect is not supported by current source and should not remain listed as an open implementation gap. The remaining acceptance work is to prove the UI presents these values as read-only, that forecast/adjustment edits behave as specified, and that the 60-day calculation excludes cancelled sales and returns without double counting. The server recomputes the stock/demand snapshot when saving; the estimate shown before save is informational and can change as branch transactions occur.
+
+## CI recheck — 2027-01-01 — current branch head
+
+The current branch head is `fe675c1f5b53e5374af422948a5052662a9e7ee6`. GitHub Actions shows nine associated workflows completed successfully: PR472 Procurement Preview Runtime Acceptance, PR471 Runtime and Browser Acceptance (push and pull-request runs), PR464 Windows Startup Script Validation, PR459/PR460 Backend and Safety CI, PR471 Business and Branch Foundation, PR468 Medicine Family/Variants/Substitutes, Windows package build, and PR460 PostgreSQL/Browser/SMTP/HTTPS Verification.
+
+This is workflow evidence for the current head, not a completion claim for every feature ID. Real photographed invoice PaddleOCR acceptance remains unverified as documented above. PR #19 remains open and unmerged.
