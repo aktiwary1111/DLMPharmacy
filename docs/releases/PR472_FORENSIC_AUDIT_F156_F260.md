@@ -585,3 +585,27 @@ The local PaddleOCR runtime and generated-invoice extraction test now pass on br
 **Evidence boundary:** this verifies the local OCR engine on a controlled generated invoice, not on a representative set of supplier-issued invoices. Supplier-specific layout accuracy, noisy scans, rotated pages, multi-page invoices and broader field extraction remain to be validated with representative samples. OCR values continue to require human review; the test does not authorize automatic invoice posting.
 
 PR #19 remains open and unmerged. No production database was modified.
+
+## Revalidation addendum — 2026-12-31 — cumulative PO partial-invoice quantity guard
+
+A further source review found a gap in PO-based partial invoice posting. The previous posting guard compared each invoice line independently with the PO line's ordered/free quantities. It did not aggregate quantities from already-posted invoices for the same PO and medicine. Consequently, two individually valid partial invoices could cumulatively exceed the PO quantity if sufficient accepted GRN stock existed (for example, through an authorised excess receipt).
+
+The branch now:
+- Locks the linked PO header before evaluating PO invoice quantities, serializing concurrent invoice posts against the same PO.
+- Matches each invoice line to at least one PO line with the same medicine and exact PTR, discount, scheme and GST terms.
+- Aggregates current invoice quantities by medicine and adds quantities from prior posted invoices for the same PO/business/branch.
+- Rejects paid or free quantities that would exceed the aggregate ordered/free quantities across the PO's lines for that medicine.
+- Retains draft invoice and GRN allocation when the cumulative posting guard rejects the invoice; no payable is posted.
+
+A runtime regression was added to create a second partial invoice after an earlier invoice for the same PO medicine has posted, receive and post an additional authorised excess GRN, fully allocate the new invoice to that GRN, and assert that invoice posting is rejected because cumulative invoicing exceeds the PO ordered quantity.
+
+**Status:** implementation and regression test committed; acceptance is pending the new GitHub Actions run. Do not mark the guard accepted until the isolated PostgreSQL/Chromium workflow passes.
+
+### Corrections to earlier family-level gap statements
+
+The current branch source also contains capabilities that were described as missing in earlier audit text:
+- PR472_LANDED_COST_ALLOCATION.sql persists per-invoice-line landed-cost allocation, including accepted quantity, net merchandise value, freight, other charges, total landed cost, effective pre-GST unit cost and allocation basis.
+- Invoice posting calls allocateInvoiceLandedCosts; the existing runtime suite verifies a single invoice line's freight/other allocation and effective unit cost.
+- The invoice-to-GRN schema is many-to-many, and /invoices/{invoiceId}/link-grn can be called for multiple posted GRNs while allocating remaining line quantities. The current runtime fixture verifies one invoice against one GRN and separate invoices against a shared multi-line GRN; it does not yet prove one invoice line split across multiple GRNs.
+
+Therefore, landed-cost allocation is implemented and has single-line runtime evidence, not an open implementation gap. Remaining evidence includes multi-line proportional allocation/rounding and one-invoice-to-multiple-GRNs acceptance. The cumulative PO quantity guard above is a separate correctness fix and remains pending CI.
