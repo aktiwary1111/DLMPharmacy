@@ -117,6 +117,23 @@ try{
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
+  const badPdfToken=await csrf();
+  const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
+  check(badPdf.status()===400&&(await badPdf.text()).includes("content does not match"),"procurement upload rejects a renamed text file with a PDF extension and MIME type");
+  const pdfBytes=Buffer.from("%PDF-1.4\\n%EOF","utf8"),pdfToken=await csrf();
+  const pdfUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"supplier-invoice.pdf",mimeType:"application/pdf",buffer:pdfBytes}},headers:{[pdfToken.headerName]:pdfToken.token}});
+  assert.equal(pdfUpload.status(),200,"valid PDF supplier document upload succeeds");
+  const pdfAttachment=await pdfUpload.json(),pdfDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+pdfAttachment.attachmentId);
+  check(pdfDownload.status()===200&&Buffer.compare(await pdfDownload.body(),pdfBytes)===0,"uploaded supplier PDF is retrievable byte-for-byte from the active branch");
+  const pngBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rWQAAAAASUVORK5CYII=","base64"),photoToken=await csrf();
+  const photoUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"inspection.png",mimeType:"image/png",buffer:pngBytes}},headers:{[photoToken.headerName]:photoToken.token}});
+  assert.equal(photoUpload.status(),200,"valid PNG inspection photo upload succeeds");
+  const photoAttachment=await photoUpload.json();
+  const photoInspection=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection",{barcode:"ACTIVE-LINE",batchNumber:"ACTIVE-LINE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,photoPaths:[photoAttachment.attachmentId]});
+  assert.equal(photoInspection.status(),200,"active-branch inspection photo can be attached to its GRN line");
+  const photoGrn=await photoInspection.json(),photoDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+photoAttachment.attachmentId);
+  check(photoGrn.lines[0].photo_paths.map(Number).includes(Number(photoAttachment.attachmentId))&&photoDownload.status()===200&&Buffer.compare(await photoDownload.body(),pngBytes)===0,"inspection photo reference persists on the GRN line and image retrieves byte-for-byte");
+
   const crossParentInvoiceLine=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:Number(foreignInvoiceLine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
   check(crossParentInvoiceLine.status()===400,"GRN rejects a supplier-invoice line ID belonging to a different invoice and business");
   const crossParentInspection=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+Number(siblingGrnLine.rows[0].id)+"/inspection",{barcode:"FOREIGN-LINE",batchNumber:"FOREIGN-LINE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
