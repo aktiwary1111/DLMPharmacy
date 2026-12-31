@@ -527,3 +527,16 @@ The current architecture document describes preserving an invoice draft before p
 - **Traceability gap:** the repository's architecture groups F-156–F-260 into seven feature families, but it does not contain an authoritative 105-row requirement-text-to-UI/API/schema/permission/audit/test matrix. Exact per-ID completion must not be inferred from family-level green checks.
 
 No production database was modified and PR #19 was not merged.
+
+
+## GRN source-lineage remediation — 2026-12-31 — CI pending
+
+The explicit GRN source-type gap has now been addressed in the branch source (not yet accepted by CI):
+
+- Added additive migration `PR472_GRN_EXPLICIT_SOURCE_LINEAGE.sql`. It persists `source_type` and `supplier_invoice_id` on the GRN header, and `supplier_invoice_line_id` on each GRN line. Existing direct GRNs are preserved as `LEGACY_DIRECT`; existing PO GRNs are backfilled as `PO`. No historical receipt or stock row is deleted or rewritten.
+- Added a database trigger that rejects a PO GRN line without a matching line from its selected PO, and rejects a direct-invoice GRN line without a matching line from its selected supplier invoice.
+- API creation now requires exactly `PO` or `DIRECT_INVOICE`. PO requires a valid approved/partially received PO and PO line references. Direct-invoice requires an editable draft/review invoice for the same supplier/business/branch and exact invoice-line references. The API derives the medicine and purchase rate from the referenced invoice line rather than accepting an unrelated medicine/rate from the browser.
+- The existing Procurement page now presents explicit radio choices for “Linked to Purchase Order (PO)” and “Direct Supplier Invoice (Without PO)”, and direct-invoice GRN lines are selected from the chosen invoice.
+- Runtime acceptance now includes missing-source and missing-invoice negative cases and a positive draft-invoice-to-direct-GRN header/line linkage case. Schema assertions check the new columns and trigger.
+
+**Important:** the new source-lineage code has not yet passed the clean PostgreSQL/Maven/Chromium workflow. Do not mark this gap complete until the run on the resulting branch head succeeds. Existing legacy direct receipts remain distinguishable and are not silently represented as invoice-linked records. The architecture's invoice-before-receipt rule remains intact: invoice draft creation precedes GRN; invoice posting still requires a posted GRN.
