@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Real PaddleOCR smoke/accuracy acceptance using a generated, known invoice image."""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
+SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
+OCR_MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(OCR_MODULE)
+
+# Deterministic parser regression: the batch token is the first token after
+# the medicine description and must not be skipped by the parser boundary.
+fixture_row = {
+    "text": "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75",
+    "confidence": 0.99,
+}
+parsed = OCR_MODULE.parse_invoice_rows([fixture_row])
+assert parsed, "Parser did not return the known medicine line"
+assert parsed[0]["medicineName"] == "Paracetamol 500mg", parsed[0]
+assert parsed[0]["batchNumber"] == "BATCH123", parsed[0]
+assert parsed[0]["expiryDate"] == "2028-12-31", parsed[0]
+assert parsed[0]["quantity"] == 10.0 and parsed[0]["freeQuantity"] == 2.0, parsed[0]
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except Exception as exc:
+    raise SystemExit("Pillow unavailable after OCR dependency installation: " + str(exc))
+
+font_candidates = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+]
+font_path = next((p for p in font_candidates if Path(p).exists()), None)
+font = ImageFont.truetype(font_path, 42) if font_path else ImageFont.load_default()
+image = Image.new("RGB", (2400, 1350), "white")
+draw = ImageDraw.Draw(image)
+lines = [
+    "SAMPLE MEDICAL DISTRIBUTORS",
+    "TAX INVOICE",
+    "Invoice No: TEST-INV-2026-001",
+    "Invoice Date: 31/12/2026",
+    "GSTIN: 29ABCDE1234F1Z5",
+    "Medicine                 Batch       Expiry    Qty  Free  Rate    MRP   Disc GST Amount",
+    "Paracetamol 500mg         BATCH123    12/2028   10   2     1.50   20.00 0    5   15.75",
+    "Grand Total: 15.75",
+]
+y = 100
+for line in lines:
+    draw.text((100, y), line, fill="black", font=font)
+    y += 135
+
+with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
+    fixture = Path(tmp) / "known-invoice.png"
+    image.save(fixture, format="PNG", dpi=(300, 300))
+    env = os.environ.copy()
+    env.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(fixture)],
+        capture_output=True, text=True, timeout=300, env=env,
+    )
+    combined = (result.stdout or "") + "\n" + (result.stderr or "")
+    if result.returncode != 0:
+        raise SystemExit("PaddleOCR runner failed (exit " + str(result.returncode) + "):\n" + combined[-5000:])
+    start, end = result.stdout.find("{"), result.stdout.rfind("}")
+    if start < 0 or end <= start:
+        raise SystemExit("PaddleOCR did not emit JSON. Output:\n" + combined[-5000:])
+    payload = json.loads(result.stdout[start:end + 1])
+    extracted = payload.get("extracted") or {}
+    checks = {
+        "invoice number": extracted.get("supplierInvoiceNumber") == "TEST-INV-2026-001",
+        "invoice date": extracted.get("invoiceDate") == "31/12/2026",
+        "GSTIN": extracted.get("supplierGstin") == "29ABCDE1234F1Z5",
+        "grand total": extracted.get("grandTotal") == "15.75",
+    }
+    candidates = extracted.get("lines") or []
+    candidate = next((x for x in candidates if "paracetamol" in (x.get("medicineName") or "").lower()), None)
+    checks["medicine candidate"] = candidate is not None
+    if candidate:
+        checks["batch number"] = candidate.get("batchNumber") == "BATCH123"
+        checks["expiry date"] = candidate.get("expiryDate") == "2028-12-31"
+        checks["quantity"] = candidate.get("quantity") == 10.0
+        checks["free quantity"] = candidate.get("freeQuantity") == 2.0
+        checks["human review flag"] = candidate.get("needsReview") is True
+    failed = [name for name, passed in checks.items() if not passed]
+    for name, passed in checks.items():
+        print(("PASS: " if passed else "FAIL: ") + "real PaddleOCR " + name)
+    if failed:
+        print("OCR text lines:", json.dumps(extracted.get("textLines", []), ensure_ascii=False))
+        print("OCR candidates:", json.dumps(candidates, ensure_ascii=False))
+        raise SystemExit("Real OCR acceptance failed: " + ", ".join(failed))
+    print("Real PaddleOCR generated-invoice acceptance passed: " + str(len(checks)) + " assertions.")
