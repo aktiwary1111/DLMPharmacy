@@ -437,6 +437,9 @@ try{
   const invoiceAgeRows=await pool.query("SELECT id,(CURRENT_DATE-invoice_date)::integer AS age_days FROM pharmacy_purchase_invoices WHERE supplier_id=$1 AND business_id=$2 AND branch_id=$3 AND intake_status='POSTED'",[supplierId,sd.businessId,sd.branchId]);
   const apiAgeById=new Map((outstandingData.invoices||[]).map(x=>[Number(x.id),Number(x.age_days)]));
   check(invoiceAgeRows.rows.every(x=>apiAgeById.get(Number(x.id))===Number(x.age_days)),"F-260 invoice-ageing days match PostgreSQL calendar-day calculation for every posted supplier invoice");
+  const expectedAgeing={current:0,days1to30:0,days31to60:0,days61to90:0,over90:0,totalOutstanding:0};
+  for(const inv of outstandingData.invoices||[]){const amount=Number(inv.outstanding),age=Number(inv.age_days);expectedAgeing.totalOutstanding+=amount;const bucket=age<=0?"current":age<=30?"days1to30":age<=60?"days31to60":age<=90?"days61to90":"over90";expectedAgeing[bucket]+=amount;}
+  check(Object.keys(expectedAgeing).every(k=>Math.abs(Number(outstandingData.ageing[k])-expectedAgeing[k])<0.001),"F-260 all five invoice-ageing buckets reconcile to each posted invoice outstanding balance");
   check(outstandingData.ageing&&["current","days1to30","days31to60","days61to90","over90","totalOutstanding"].every(k=>outstandingData.ageing[k]!==undefined),"F-260 supplier ageing returns all five ageing buckets and a total");
   const invalidSupplierOutstanding=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+(supplierId+999999)+"/outstanding");
   check(invalidSupplierOutstanding.status()===400,"supplier outstanding lookup rejects a supplier outside the active business/branch");
