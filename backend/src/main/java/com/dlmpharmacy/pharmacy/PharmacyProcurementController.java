@@ -412,6 +412,63 @@ public class PharmacyProcurementController {
   db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=?",auth.userId(req),reason,id);
   audit(b,br,"PURCHASE_INVOICE",id,"CANCELLED",auth.userId(req),p,body,str(body,"reason"));return db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=?",id);
  }
+ @PostMapping("/invoices/{id}/reverse") @Transactional public Map<String,Object> reversePostedInvoice(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
+  auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  Map<String,Object> invoice=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
+  if(!"POSTED".equals(String.valueOf(invoice.get("intake_status"))))conflict("Only a posted supplier invoice can be reversed.");
+  String reason=required(body,"reason");
+  long supplier=((Number)invoice.get("supplier_id")).longValue();
+  db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);
+  List<Map<String,Object>> activeAllocations=db.queryForList("""
+   SELECT v.id,v.status FROM pharmacy_supplier_payment_invoice_allocations a
+   JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id
+   WHERE a.purchase_invoice_id=? AND v.status IN ('PENDING_APPROVAL','APPROVED','POSTED')
+   ORDER BY v.id FOR UPDATE OF v
+   """,id);
+  if(!activeAllocations.isEmpty())conflict("Reverse or reject every linked payment voucher before reversing this invoice. A voucher allocated to multiple invoices must be reversed as a whole.");
+  List<Map<String,Object>> stockRows=db.queryForList("""
+   SELECT b.id AS batch_id,b.medicine_id,b.quantity_on_hand,
+    COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed)
+     FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) AS blocked_quantity,
+    SUM(a.allocated_quantity+a.allocated_free_quantity) AS reversal_quantity
+   FROM pharmacy_purchase_invoice_grn_allocations a
+   JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED'
+   JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id AND gl.grn_id=g.id
+   JOIN pharmacy_stock_batches b ON b.business_id=a.business_id AND b.branch_id=a.branch_id
+    AND b.medicine_id=gl.medicine_id AND b.batch_number=gl.batch_number AND b.expiry_date=gl.expiry_date
+   WHERE a.purchase_invoice_id=? AND a.business_id=? AND a.branch_id=?
+   GROUP BY b.id,b.medicine_id,b.quantity_on_hand
+   ORDER BY b.id FOR UPDATE OF b
+   """,id,b,br);
+  if(stockRows.isEmpty())conflict("Invoice has no traceable posted GRN stock allocation. No financial reversal was applied.");
+  BigDecimal allocatedTotal=BigDecimal.ZERO;
+  for(Map<String,Object> row:stockRows){
+   BigDecimal quantity=(BigDecimal)row.get("reversal_quantity");
+   BigDecimal physical=(BigDecimal)row.get("quantity_on_hand");
+   BigDecimal blocked=(BigDecimal)row.get("blocked_quantity");
+   if(quantity==null||quantity.signum()<=0)conflict("Invoice has an empty stock reversal allocation.");
+   if(physical.subtract(blocked).compareTo(quantity)<0)
+    conflict("Invoice stock cannot be reversed safely because some allocated units have been sold, transferred, blocked or are otherwise unavailable. Resolve the inventory movement first.");
+   allocatedTotal=allocatedTotal.add(quantity);
+  }
+  BigDecimal invoiceQuantity=db.queryForObject("SELECT COALESCE(SUM(quantity+free_quantity),0) FROM pharmacy_purchase_lines WHERE purchase_id=?",BigDecimal.class,id);
+  if(allocatedTotal.compareTo(invoiceQuantity)!=0)conflict("Invoice-to-GRN stock allocations do not reconcile exactly. No reversal was applied.");
+  for(Map<String,Object> row:stockRows){
+   long batchId=((Number)row.get("batch_id")).longValue();
+   long medicineId=((Number)row.get("medicine_id")).longValue();
+   BigDecimal quantity=(BigDecimal)row.get("reversal_quantity");
+   int changed=db.update("UPDATE pharmacy_stock_batches SET quantity_on_hand=quantity_on_hand-?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND quantity_on_hand>=?",quantity,batchId,quantity);
+   if(changed!=1)conflict("Stock changed while invoice reversal was being applied. Retry after reviewing inventory.");
+   BigDecimal balance=db.queryForObject("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE id=?",BigDecimal.class,batchId);
+   db.update("INSERT INTO pharmacy_stock_ledger(medicine_id,batch_id,transaction_type,reference_type,reference_id,quantity_out,balance_after,notes) VALUES(?,?,'PURCHASE_REVERSAL','PURCHASE_INVOICE_REVERSAL',?,?,?,?)",medicineId,batchId,id,quantity,balance,"Supplier invoice reversal: "+reason);
+  }
+  BigDecimal payable=(BigDecimal)invoice.get("grand_total");
+  BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplier);
+  db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'ADJUSTMENT','PURCHASE_INVOICE_REVERSAL',?,0,?,?,?)",supplier,id,payable,previous.subtract(payable),"Supplier invoice reversal: "+reason);
+  db.update("UPDATE pharmacy_purchase_invoices SET intake_status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancellation_reason=? WHERE id=? AND intake_status='POSTED'",auth.userId(req),reason,id);
+  audit(b,br,"PURCHASE_INVOICE",id,"REVERSED",auth.userId(req),invoice,body,reason);
+  return purchaseInvoice(id,b,br);
+ }
  @GetMapping("/schemes") public List<Map<String,Object>> schemes(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT * FROM pharmacy_supplier_schemes WHERE business_id=? ORDER BY active DESC,valid_from DESC",auth.businessId(req));}
  @PostMapping("/schemes") @Transactional public Map<String,Object> createScheme(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
