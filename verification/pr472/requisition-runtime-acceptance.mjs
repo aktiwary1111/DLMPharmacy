@@ -169,6 +169,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const directInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-DIRECT-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
   assert.equal(directInvoiceResponse.status(),200,"draft supplier invoice can be created before physical receipt");
   const directInvoice=await directInvoiceResponse.json(),directInvoiceLine=directInvoice.lines[0];
+   await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=TRUE,cold_chain_min_temp_c=2,cold_chain_max_temp_c=8,cold_chain_max_excursion_minutes=15 WHERE id=$1",[directInvoiceLine.medicine_id]);
+
   const directGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"DIRECT-GRN-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
