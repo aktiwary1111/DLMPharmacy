@@ -877,9 +877,9 @@ try{
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+termsPo.id+"/submit",{})).status(),200,"F-224 commercial guard PO submitted");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+termsPo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-224 commercial guard PO approved");
   const termsGrns=[];
-  for(const [suffix,batch,expiry] of [["A","TERMS-BATCH-A","2028-12-31"],["B","TERMS-BATCH-B","2029-12-31"]]){
+  for(const [suffix,batch,expiry,shortQuantity] of [["A","TERMS-BATCH-A","2028-12-31",1],["B","TERMS-BATCH-B","2029-12-31",0]]){
     const termsGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:termsPo.id,supplierId,lines:[
-      {orderLineId:termsPo.lines[0].id,receivedQuantity:1,shortQuantity:1,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"TERMS-BC-"+suffix,batchNumber:batch,manufacturingDate:"2026-01-01",expiryDate:expiry,mrp:20}
+      {orderLineId:termsPo.lines[0].id,receivedQuantity:1,shortQuantity,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"TERMS-BC-"+suffix,batchNumber:batch,manufacturingDate:"2026-01-01",expiryDate:expiry,mrp:20}
     ]});
     const termsGrnText=await termsGrnResponse.text();assert.equal(termsGrnResponse.status(),200,"F-224 "+suffix+" batch GRN saved: "+termsGrnText.slice(0,250));
     const termsGrn=JSON.parse(termsGrnText),line=termsGrn.lines[0];
