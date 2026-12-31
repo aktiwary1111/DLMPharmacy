@@ -986,3 +986,22 @@ The PaddleOCR acceptance run passed:
 **Updated disposition:** F-219 is **partially implemented and verified for explicit labelled scheme metadata**. This does not prove extraction of implicit scheme codes embedded in supplier-specific table columns, scheme eligibility, or scheme application to invoice lines. Those remain open and require representative supplier invoice samples and layout-specific acceptance. The generated fixture is not a certification of real supplier layouts.
 
 PR #19 remains open and unmerged; no live database operation or merge was performed.
+
+
+## Run #631 — 2027-01-01 — supplier-ledger scope and attachment rollback
+
+**Head:** `ee45ee6aa781191bc93e6355d83d6e044241967f`
+
+- **F-259 supplier-ledger branch semantics:** runtime assertions verify that a supplier-wide ledger balance includes a posted transaction from a sibling branch, while the active-branch invoice list and invoice outstanding exclude that sibling-branch invoice. These are intentionally different scopes: supplier ledger is supplier-wide; invoice outstanding is branch-specific. The earlier failed fixture was corrected to set both required `business_id` and `branch_id`; it was a fixture attribution defect, not evidence that the production ledger should be narrowed to one branch.
+- **F-202/F-203 attachment rollback:** the production attachment-storage path now removes the newly written file if metadata persistence fails. A PostgreSQL failure-injection trigger forces the metadata insert to fail; the Chromium runtime test verifies the API failure, absence of the orphaned file and absence of an attachment metadata row. The test passed on this head.
+- **CI:** the PR472 runtime workflow and the inherited PR471 runtime workflow triggered by push both completed successfully. The seven pull-request workflow runs associated with this head also completed successfully. PR #19 remains open and unmerged.
+
+## 2027-01-01 — real photographed invoice diagnostic (not yet PaddleOCR acceptance)
+
+The two user-approved redacted invoice table crops were inspected locally. Tesseract was run against both actual photographs as an independent diagnostic. It returned the expected medicine-row regions and the page-2 grand total of 13,720.00, but also visibly confused batch identifiers, HSN digits, decimal points and some quantity/pack text. The redacted diagnostic text is retained at `verification/pr472/fixtures/supplier-sample-001-tesseract-diagnostic.txt` for reproducible parser investigation.
+
+**Important limitation:** this is Tesseract diagnostic output, not a run of the repository's PaddleOCR engine. The existing CI PaddleOCR acceptance still uses a generated synthetic invoice image. The original photographed image binaries have not yet been committed as fixtures, and PaddleOCR has not yet been run against those photographs. Therefore real-photo PaddleOCR accuracy remains **unverified**; no claim of real-image OCR success is made. Header identifiers remain excluded from the committed diagnostic.
+
+The photographed invoice also requires manual reconciliation: the displayed grand total is 13,720.00, while the visible component figures previously read from the page imply a 13,719.61 subtotal-plus-tax amount. The 0.39 difference must remain a review exception until the source values and an explicit tolerance/rounding rule are confirmed; it must not be silently posted.
+
+**Next verification:** improve the OCR/token-normalization path against the retained noisy text, then add the actual redacted page images to CI fixtures and execute PaddleOCR on both pages before claiming supplier-layout acceptance.
