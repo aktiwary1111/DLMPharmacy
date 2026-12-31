@@ -1,7 +1,9 @@
 import {chromium} from "playwright";
 import pg from "pg";
 import assert from "node:assert/strict";
-import {mkdir} from "node:fs/promises";
+import {mkdir,readdir} from "node:fs/promises";
+import {homedir} from "node:os";
+import {join} from "node:path";
 const base=process.env.BASE_URL,second=process.env.SECOND_INSTANCE_URL;
 const pool=new pg.Pool({connectionString:process.env.TEST_DB_URL});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}});
@@ -143,6 +145,26 @@ try{
   const badPdfToken=await csrf();
   const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
   check(badPdf.status()===400&&(await badPdf.text()).includes("content does not match"),"procurement upload rejects a renamed text file with a PDF extension and MIME type");
+
+  const rollbackRoot=join(homedir(),".dlm-pharmacy","procurement");
+  await mkdir(rollbackRoot,{recursive:true});
+  const rollbackFilesBefore=new Set(await readdir(rollbackRoot));
+  await pool.query("CREATE OR REPLACE FUNCTION pr472_reject_attachment_insert() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.original_name='rollback-failure.pdf' THEN RAISE EXCEPTION 'forced attachment persistence failure'; END IF; RETURN NEW; END $");
+  await pool.query("CREATE TRIGGER pr472_reject_attachment_insert BEFORE INSERT ON pharmacy_procurement_attachments FOR EACH ROW EXECUTE FUNCTION pr472_reject_attachment_insert()");
+  let rollbackUpload;
+  try{
+    const rollbackToken=await csrf();
+    rollbackUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"rollback-failure.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\n%EOF","utf8")}},headers:{[rollbackToken.headerName]:rollbackToken.token}});
+  }finally{
+    await pool.query("DROP TRIGGER IF EXISTS pr472_reject_attachment_insert ON pharmacy_procurement_attachments");
+    await pool.query("DROP FUNCTION IF EXISTS pr472_reject_attachment_insert()");
+  }
+  const rollbackFilesAfter=await readdir(rollbackRoot);
+  const rollbackOrphans=rollbackFilesAfter.filter(name=>!rollbackFilesBefore.has(name));
+  const rollbackRows=await pool.query("SELECT COUNT(*)::int AS count FROM pharmacy_procurement_attachments WHERE original_name='rollback-failure.pdf'");
+  check(rollbackUpload&&rollbackUpload.status()>=500&&rollbackOrphans.length===0&&rollbackRows.rows[0].count===0,
+    "F-202/F-203 failed attachment metadata persistence removes the stored file and leaves no orphan record or file");
+
   const pdfBytes=Buffer.from("%PDF-1.4\\n%EOF","utf8"),pdfToken=await csrf();
   const pdfUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"supplier-invoice.pdf",mimeType:"application/pdf",buffer:pdfBytes}},headers:{[pdfToken.headerName]:pdfToken.token}});
   assert.equal(pdfUpload.status(),200,"valid PDF supplier document upload succeeds");
