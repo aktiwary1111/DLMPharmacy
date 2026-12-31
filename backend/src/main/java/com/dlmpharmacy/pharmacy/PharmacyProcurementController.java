@@ -418,7 +418,7 @@ public class PharmacyProcurementController {
  @PostMapping("/orders/{id}/cancel") @Transactional public Map<String,Object> cancelOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   String reason=required(body,"reason");
-  Map<String,Object> before=db.query("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",rs->rs.next()?mapRow(rs):null,id,b,br);
+  Map<String,Object> before=db.query("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",rs->rs.next()?new org.springframework.jdbc.core.ColumnMapRowMapper().mapRow(rs,0):null,id,b,br);
   if(before==null)bad("Purchase order not found in the active branch");
   String status=String.valueOf(before.get("status"));
   if(!Set.of("DRAFT","PENDING_APPROVAL","APPROVED","PARTIALLY_RECEIVED").contains(status))conflict("Only open purchase orders with an outstanding balance can be cancelled");
