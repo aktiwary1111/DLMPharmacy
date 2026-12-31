@@ -424,3 +424,14 @@ The OCR controller previously resolved the runner only from `ocr/paddle_invoice_
 Runtime acceptance now calls the real authenticated multipart OCR upload endpoint with a controlled fixture document before installing the mocked successful OCR response used for UI candidate-review testing. It asserts that the endpoint returns a controlled `ENGINE_ERROR`/`NOT_INSTALLED` fallback and that the uploaded source document remains recorded against the authenticated business and branch. This proves the upload and unavailable-engine fallback path; it does not prove PaddleOCR extraction accuracy or a fully installed Windows OCR engine.
 
 **Verification status:** source and acceptance test changes committed; current CI run is pending. The latest run must pass before this fallback correction is accepted.
+
+
+## CI forensic addendum — Run #522 — 2026-12-31
+
+- Commit tested: `3f544b78e2821bd14b8d4d6a94dddca34c5dc364`.
+- Workflow: PR472 Procurement Preview Runtime Acceptance, run #522; conclusion: **failure**.
+- Steps 1–11 passed: clean PostgreSQL schema and migrations, JS syntax, Maven clean verify, browser dependencies, and both Spring Boot instances.
+- Authenticated Chromium progressed through the procurement tests including supplier scheme validation (including the newly added expired and wrong-medicine checks), F-156–F-166 requisition calculation/revision/approval/audit checks, PO/GRN/invoice flows, landed-cost analytics and supplier payment checks. Invoice UI and cost analysis checks passed.
+- The first failing assertion was the newly added real OCR multipart upload at `verification/pr472/requisition-runtime-acceptance.mjs:482`. It returned HTTP 403 before reaching the OCR runner. Inspection showed the test called the protected multipart endpoint without obtaining and sending the session CSRF token. The controller's authorization/CSRF protections must remain enabled.
+- Corrective test-only change committed as `1fa5dc39d55fb91e7834d52c96040722b8004503`: obtain the CSRF token using the existing `csrf()` helper and include the returned header name/token in the multipart request. No security control was relaxed.
+- The corrected run is pending and must be observed before marking OCR fallback acceptance verified. This failure was a test harness defect; it did not establish an OCR engine failure or an application endpoint defect.
