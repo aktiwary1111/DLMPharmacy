@@ -875,7 +875,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByRole("button",{name:"Close"}).last().click();
   await page.waitForSelector(".proc-table-wrap");
   await page.getByRole("button",{name:"Cost Analysis"}).click();
-  await page.locator("#procAnalyticsMedicine").selectOption(String(medicineId));
+  await page.locator("#procAnalyticsMedicine").selectOption(String(estimateMedicineId));
   await page.getByText("Purchase Rate",{exact:true}).waitFor({timeout:10000});
   check((await page.locator("#procAnalyticsResult").innerText()).includes("19.4"),"Cost Analysis UI shows the persisted effective landed unit cost");
   await page.evaluate(async()=>await window.DLMProcurement.openLanding("grns"));
