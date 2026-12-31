@@ -59,6 +59,15 @@ try{
  check(foreignMedicineInvoice.status()===400&&(await foreignMedicineInvoice.text()).includes("active medicine from this business"),"supplier invoice rejects a medicine ID owned by another business before creating invoice rows");
  const siblingBranch=await pool.query("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,'PR472 Sibling Branch','9876543214','sibling@pr472.invalid') RETURNING id",[sd.businessId,"PR472-SIBLING-"+Date.now()]);
  const foreignBranch=await pool.query("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,'PR472 Foreign Branch','9876543215','foreign-branch@pr472.invalid') RETURNING id",[foreignBusiness.rows[0].id,"PR472-FOREIGN-"+Date.now()]);
+ const siblingRequisition=await pool.query("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,status) VALUES($1,$2,$3,$4,'APPROVED') RETURNING id",[sd.businessId,siblingBranch.rows[0].id,"PR472-SIBLING-REQ-"+Date.now(),sd.superAdminUserId]);
+ const siblingRequisitionLine=await pool.query("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,requested_quantity) VALUES($1,$2,1) RETURNING id",[siblingRequisition.rows[0].id,medicineId]);
+ const foreignReqRead=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+Number(siblingRequisition.rows[0].id));
+ check(!foreignReqRead.ok()&&!(await foreignReqRead.text()).includes("PR472-SIBLING-REQ-"),"requisition read does not disclose a sibling-branch requisition or its child lines");
+ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+Number(siblingRequisition.rows[0].id)+"/history");
+ check(!foreignReqHistory.ok(),"requisition history rejects a sibling-branch requisition ID");
+ const foreignReqOrder=await post("/api/v1/pharmacy/procurement/orders",{supplierId,requisitionId:Number(siblingRequisition.rows[0].id),orderNumber:"PR472-FOREIGN-REQ-PO-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10}]});
+ check(foreignReqOrder.status()===400,"purchase-order creation rejects an approved requisition header owned by a sibling branch");
+
  const foreignSupplier=await pool.query("INSERT INTO pharmacy_suppliers(business_id,branch_id,supplier_code,supplier_name) VALUES($1,$2,$3,'PR472 Foreign Supplier') RETURNING id",[foreignBusiness.rows[0].id,foreignBranch.rows[0].id,"PR472-FS-"+Date.now()]);
  const siblingOrder=await pool.query("INSERT INTO pharmacy_purchase_orders(business_id,branch_id,supplier_id,order_number,status,created_by) VALUES($1,$2,$3,$4,'APPROVED',$5) RETURNING id",[sd.businessId,siblingBranch.rows[0].id,supplierId,"PR472-SIBLING-PO-"+Date.now(),sd.superAdminUserId]);
  const siblingOrderLine=await pool.query("INSERT INTO pharmacy_purchase_order_lines(order_id,medicine_id,ordered_quantity,outstanding_quantity,ptr) VALUES($1,$2,1,1,10) RETURNING id",[siblingOrder.rows[0].id,medicineId]);
