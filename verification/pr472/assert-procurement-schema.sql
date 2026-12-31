@@ -2,6 +2,12 @@ DO $pr472_req$
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_invoices' AND column_name='supplier_declared_grand_total' AND data_type='numeric')
  THEN RAISE EXCEPTION 'PR472 supplier-declared invoice total column is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_goods_receipts' AND column_name='source_type')
+ OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_goods_receipts' AND column_name='supplier_invoice_id')
+ OR NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_goods_receipt_lines' AND column_name='supplier_invoice_line_id')
+ THEN RAISE EXCEPTION 'PR472 explicit GRN source and invoice-line lineage columns are missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='trg_pr472_validate_grn_line_source' AND NOT tgisinternal)
+ THEN RAISE EXCEPTION 'PR472 GRN source-line consistency trigger is missing'; END IF;
  IF to_regclass('public.pharmacy_purchase_requisitions') IS NULL OR to_regclass('public.pharmacy_purchase_requisition_lines') IS NULL
  THEN RAISE EXCEPTION 'F-156-F166 requisition tables are missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_requisition_lines' AND column_name='system_expected_demand')
