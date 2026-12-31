@@ -1,4 +1,5 @@
 -- PR472 GRN closure hardening: explicit cold-chain policy, reversal metadata and indexes.
+-- This migration is intentionally additive and safe for clean-install CI and existing branch databases.
 BEGIN;
 
 ALTER TABLE pharmacy_medicines
