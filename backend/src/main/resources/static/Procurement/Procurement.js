@@ -145,7 +145,7 @@ async function create(){
     '<label>Medicine<select name="medicineId"><option value="">Select medicine</option>'+medOptions+'</select></label>'+
     '<label>Purchase Rate<input name="purchaseRate" type="number" min="0.0001" step="0.0001"></label>'+
     '<label>Received Quantity<input name="receivedQuantity" type="number" min="0.001" step="0.001" required></label>'+
-    '<label>Barcode<input name="barcode"></label><label>Batch Number<input name="batchNumber" required></label>'+
+    '<label>Barcode<input name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan barcode, then press Enter"></label><label>Batch Number<input name="batchNumber" required></label>'+
     '<label>Manufacturing Date<input name="manufacturingDate" type="date"></label>'+
     '<label>Expiry Date<input name="expiryDate" type="date" required></label>'+
     '<label>MRP<input name="mrp" type="number" min="0.01" step="0.01" required></label>'+
@@ -164,6 +164,15 @@ async function create(){
     row.querySelector('[name=acceptedQuantity]').value=Math.max(0,received-rejected-damaged).toFixed(3);
    };
    row.querySelectorAll('[name=receivedQuantity],[name=rejectedQuantity],[name=damagedQuantity]').forEach(el=>el.addEventListener('input',updateAccepted));
+   // Keyboard-wedge barcode scanners type into the focused field and commonly send Enter.
+   // Consume that terminator so it does not submit the GRN; move directly to batch capture.
+   const barcodeInput=row.querySelector('[name=barcode]');
+   barcodeInput.addEventListener('keydown',event=>{
+    if(event.key!=='Enter')return;
+    event.preventDefault();
+    barcodeInput.value=barcodeInput.value.trim();
+    row.querySelector('[name=batchNumber]').focus();
+   });
    row.querySelector('[name=orderLineId]').addEventListener('change',e=>{const option=e.target.selectedOptions[0];const remaining=Number(option?.dataset.outstanding||0);row.querySelector('[name=orderedQuantityDisplay]').value=option?.dataset.ordered||'—';row.querySelector('[name=outstandingQuantityDisplay]').value=option?.dataset.outstanding||'—';const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);});
    row.querySelector('[name=supplierInvoiceLineId]').addEventListener('change',e=>{const option=e.target.selectedOptions[0];row.querySelector('[name=medicineId]').value=option?.dataset.medicine||'';row.querySelector('[name=purchaseRate]').value=option?.dataset.rate||'';});
    row.querySelector('[name=receivedQuantity]').addEventListener('input',()=>{const option=row.querySelector('[name=orderLineId]').selectedOptions[0];if(option?.value){const remaining=Number(option.dataset.outstanding||0);const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);}});
