@@ -414,11 +414,9 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/invoices/{id}/reverse") @Transactional public Map<String,Object> reversePostedInvoice(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
-  Map<String,Object> invoice=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
-  if(!"POSTED".equals(String.valueOf(invoice.get("intake_status"))))conflict("Only a posted supplier invoice can be reversed.");
+  Map<String,Object> invoice=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=?",id,b,br);
   String reason=required(body,"reason");
-  long supplier=((Number)invoice.get("supplier_id")).longValue();
-  db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);
+  // Lock vouchers before the invoice, matching payment approval's voucher -> invoice lock order.
   List<Map<String,Object>> activeAllocations=db.queryForList("""
    SELECT v.id,v.status FROM pharmacy_supplier_payment_invoice_allocations a
    JOIN pharmacy_supplier_payment_vouchers v ON v.id=a.voucher_id
@@ -426,6 +424,10 @@ public class PharmacyProcurementController {
    ORDER BY v.id FOR UPDATE OF v
    """,id);
   if(!activeAllocations.isEmpty())conflict("Reverse or reject every linked payment voucher before reversing this invoice. A voucher allocated to multiple invoices must be reversed as a whole.");
+  invoice=db.queryForMap("SELECT * FROM pharmacy_purchase_invoices WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",id,b,br);
+  if(!"POSTED".equals(String.valueOf(invoice.get("intake_status"))))conflict("Only a posted supplier invoice can be reversed.");
+  long supplier=((Number)invoice.get("supplier_id")).longValue();
+  db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? FOR UPDATE",Long.class,supplier);
   List<Map<String,Object>> stockRows=db.queryForList("""
    WITH allocated AS (
     SELECT b.id AS batch_id,gl.medicine_id,SUM(a.allocated_quantity+a.allocated_free_quantity) AS reversal_quantity
