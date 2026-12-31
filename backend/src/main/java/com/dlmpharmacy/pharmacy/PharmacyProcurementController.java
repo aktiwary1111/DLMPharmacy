@@ -225,20 +225,48 @@ public class PharmacyProcurementController {
    """,Integer.class,id,id,b,br,id,b,br);
   if(allocationMismatch==null||allocationMismatch>0)bad("Every invoice line must be fully matched to accepted quantities on posted GRNs before posting");
   if(p.get("purchase_order_id")!=null){
+   long purchaseOrderId=((Number)p.get("purchase_order_id")).longValue();
+   // Serialize invoice posting per PO so concurrent partial invoices cannot both consume the same remaining quantity.
+   db.queryForObject("SELECT id FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",Long.class,purchaseOrderId,b,br);
    Integer poMismatch=db.queryForObject("""
     SELECT COUNT(*) FROM pharmacy_purchase_lines pl
-    LEFT JOIN pharmacy_purchase_order_lines pol ON pol.order_id=? AND pol.medicine_id=pl.medicine_id
-    WHERE pl.purchase_id=? AND (
-     pol.id IS NULL
-     OR pl.purchase_rate<>pol.ptr
-     OR pl.discount_pct<>pol.discount_pct
-     OR pl.scheme_amount<>pol.scheme_amount
-     OR pl.gst_rate<>pol.gst_rate
-     OR pl.free_quantity>pol.free_quantity
-     OR pl.quantity>pol.ordered_quantity
+    WHERE pl.purchase_id=? AND NOT EXISTS(
+     SELECT 1 FROM pharmacy_purchase_order_lines pol
+     WHERE pol.order_id=? AND pol.medicine_id=pl.medicine_id
+      AND pl.purchase_rate=pol.ptr
+      AND pl.discount_pct=pol.discount_pct
+      AND pl.scheme_amount=pol.scheme_amount
+      AND pl.gst_rate=pol.gst_rate
+      AND pl.free_quantity<=pol.free_quantity
+      AND pl.quantity<=pol.ordered_quantity
     )
-    """,Integer.class,p.get("purchase_order_id"),id);
+    """,Integer.class,id,purchaseOrderId);
    if(poMismatch==null||poMismatch>0)bad("Invoice lines must match the linked purchase order's medicine, quantity, PTR, discount, scheme and GST terms");
+   Integer cumulativePoMismatch=db.queryForObject("""
+    SELECT COUNT(*) FROM (
+     SELECT pl.medicine_id,SUM(pl.quantity) AS current_quantity,SUM(pl.free_quantity) AS current_free_quantity
+     FROM pharmacy_purchase_lines pl WHERE pl.purchase_id=? GROUP BY pl.medicine_id
+    ) current_invoice
+    JOIN LATERAL (
+     SELECT COALESCE(SUM(pol.ordered_quantity),0) AS ordered_quantity,
+      COALESCE(SUM(pol.free_quantity),0) AS ordered_free_quantity
+     FROM pharmacy_purchase_order_lines pol
+     WHERE pol.order_id=? AND pol.medicine_id=current_invoice.medicine_id
+    ) po_limits ON TRUE
+    LEFT JOIN (
+     SELECT prior_line.medicine_id,SUM(prior_line.quantity) AS posted_quantity,
+      SUM(prior_line.free_quantity) AS posted_free_quantity
+     FROM pharmacy_purchase_invoices prior_invoice
+     JOIN pharmacy_purchase_lines prior_line ON prior_line.purchase_id=prior_invoice.id
+     WHERE prior_invoice.purchase_order_id=? AND prior_invoice.id<>?
+      AND prior_invoice.intake_status='POSTED'
+      AND prior_invoice.business_id=? AND prior_invoice.branch_id=?
+     GROUP BY prior_line.medicine_id
+    ) posted ON posted.medicine_id=current_invoice.medicine_id
+    WHERE current_invoice.current_quantity+COALESCE(posted.posted_quantity,0)>po_limits.ordered_quantity
+     OR current_invoice.current_free_quantity+COALESCE(posted.posted_free_quantity,0)>po_limits.ordered_free_quantity
+    """,Integer.class,id,purchaseOrderId,purchaseOrderId,id,b,br);
+   if(cumulativePoMismatch==null||cumulativePoMismatch>0)bad("Cumulative posted and current invoice quantities cannot exceed the linked purchase order's ordered and free quantities");
   }
   Long grn=nullableLong(body.get("grnId"));if(grn!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_invoice_grns WHERE purchase_invoice_id=? AND grn_id=? AND business_id=? AND branch_id=?)",id,grn,b,br))bad("The requested GRN must be linked and reconciled before invoice posting");
   allocateInvoiceLandedCosts(id,b,br,(BigDecimal)p.get("freight_amount"),(BigDecimal)p.get("other_landed_cost"));
