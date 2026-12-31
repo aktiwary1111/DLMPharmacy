@@ -6,6 +6,23 @@ from pathlib import Path
 def parse_invoice_rows(lines):
     """Conservative line-item candidates; uncertain values remain blank for human review."""
     candidates=[]
+    # PaddleOCR may return invoice columns as separate boxes on the same visual
+    # row. Reassemble only boxes with near-identical vertical centres before
+    # applying the conservative row parser; deterministic text-only fixtures
+    # continue to work unchanged.
+    grouped=[]
+    for entry in lines:
+        y=entry.get('y')
+        if y is None:
+            grouped.append(dict(entry))
+            continue
+        match=next((g for g in reversed(grouped) if g.get('y') is not None and abs(g['y']-y)<=38),None)
+        if match:
+            match['text']=(match.get('text') or '').strip()+' '+(entry.get('text') or '').strip()
+            match['confidence']=min(float(match.get('confidence',1)),float(entry.get('confidence',1)))
+        else:
+            grouped.append(dict(entry))
+    lines=grouped
     date_re=re.compile(r'^(?:(?:0?[1-9]|[12][0-9]|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2,4}|(?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2})$')
     number_re=re.compile(r'^\(?-?[0-9,]+(?:\.[0-9]{1,4})?\)?%?$')
     # Dosage strengths such as 500mg or 5ml are part of the medicine label, not batch IDs.
@@ -102,7 +119,10 @@ def main(path):
                 try:
                     text=item[1][0]
                     confidence=float(item[1][1])
-                    lines.append({'text':text,'confidence':round(confidence,4)})
+                    # Preserve vertical position so medicine, batch, expiry
+                    # and numeric columns printed on one row can be combined.
+                    y_center=sum(float(point[1]) for point in item[0])/len(item[0])
+                    lines.append({'text':text,'confidence':round(confidence,4),'y':round(y_center,2)})
                 except Exception:
                     pass
     joined='\n'.join(x['text'] for x in lines)
