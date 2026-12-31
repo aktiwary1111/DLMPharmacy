@@ -912,3 +912,23 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Updated disposition:** F-202/F-203 attachment format handling now has positive/negative signature tests for PDF, PNG, JPEG and WebP, byte-for-byte retrieval tests for PDF/JPEG/WebP, and photo-reference persistence coverage for PNG. Remaining work includes stronger decoded-image validation, upload rollback/orphan-file handling, and systematic attachment authorization checks across all mutation endpoints.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## Run #628 — 2026-12-31 — cold-chain posting hold
+
+**Head:** `0687b6231745be696d797a3bec10818ca76a13e6`  
+**Run:** [#628 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52990055160)
+
+- Focused F-156–F-166 runtime acceptance passed with **202 assertions**.
+- Added a server-side GRN posting guard: receipts with `BREACHED` or `PENDING_VERIFICATION` cold-chain status cannot be approved and posted.
+- Runtime tests create both kinds of GRN, complete line inspection, attempt approval, and verify:
+  - Approval returns a controlled conflict.
+  - No branch stock quantity is added.
+  - GRN remains `PENDING_INSPECTION`.
+  - Original cold-chain status is retained.
+- `MAINTAINED` and `NOT_APPLICABLE` are not blocked by this guard.
+- This is a **safety hold**, not a complete cold-chain workflow. Temperature readings, breach evidence, corrective action, authorized release approval, and audit of release decisions remain unimplemented/unverified. The blocked GRN currently needs an operational resolution path before it can be posted.
+
+**Inherited current-head checks:** PR459/PR460 Backend and Safety #630; PR460 PostgreSQL/Browser/SMTP/HTTPS #529; PR464 Windows Startup #433; PR468 Medicine Family/Variants/Substitutes #473; PR471 Runtime/Browser #687 and #688; PR471 Business/Branch Foundation #468; Windows package build #599 — all SUCCESS.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
