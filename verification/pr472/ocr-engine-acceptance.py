@@ -175,3 +175,104 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
         print("OCR candidates:", json.dumps(candidates, ensure_ascii=False))
         raise SystemExit("Real OCR acceptance failed: " + ", ".join(failed))
     print("Real PaddleOCR generated-invoice acceptance passed: " + str(len(checks)) + " assertions.")
+
+# Multi-page invoice acceptance: two pages are one PDF/one invoice. The first
+# page carries the header and first medicine; the second carries more medicine
+# lines and the final total. One runner invocation must return one JSON invoice.
+with tempfile.TemporaryDirectory(prefix="dlm-ocr-multipage-") as tmp:
+    page1 = Image.new("RGB", (2400, 1350), "white")
+    page2 = Image.new("RGB", (2400, 1350), "white")
+    d1, d2 = ImageDraw.Draw(page1), ImageDraw.Draw(page2)
+    page1_lines = [
+        "SAMPLE MEDICAL DISTRIBUTORS", "TAX INVOICE",
+        "Invoice No: MULTI-2026-007", "Invoice Date: 31/12/2026",
+        "GSTIN: 29ABCDE1234F1Z5",
+        "Medicine Batch Expiry Qty Free Rate MRP Disc GST Amount",
+        "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75",
+    ]
+    page2_lines = [
+        "Invoice No: MULTI-2026-007 - Page 2",
+        "Medicine Batch Expiry Qty Free Rate MRP Disc GST Amount",
+        "Amoxicillin 250mg BATCH456 11/2028 5 0 4.00 30.00 0 5 21.00",
+        "Grand Total: 36.75",
+    ]
+    for target, content in ((d1, page1_lines), (d2, page2_lines)):
+        yy = 100
+        for line in content:
+            target.text((100, yy), line, fill="black", font=font)
+            yy += 145
+    pdf = Path(tmp) / "two-page-single-invoice.pdf"
+    page1.save(pdf, "PDF", resolution=300, save_all=True, append_images=[page2])
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(pdf)],
+        capture_output=True, text=True, timeout=300, env=os.environ.copy(),
+    )
+    combined = (result.stdout or "") + "\n" + (result.stderr or "")
+    if result.returncode != 0:
+        raise SystemExit("Two-page PaddleOCR run failed:\n" + combined[-5000:])
+    start, end = result.stdout.find("{"), result.stdout.rfind("}")
+    if start < 0 or end <= start:
+        raise SystemExit("Two-page PaddleOCR did not emit one JSON object:\n" + combined[-5000:])
+    payload = json.loads(result.stdout[start:end + 1])
+    extracted = payload.get("extracted") or {}
+    text_lines = extracted.get("textLines") or []
+    page_ids = {line.get("page") for line in text_lines}
+    multi_checks = {
+        "single invoice number across both pages": extracted.get("supplierInvoiceNumber") == "MULTI-2026-007",
+        "both PDF pages were OCR processed": page_ids == {0, 1},
+        "page-one medicine retained": any("paracetamol" in (x.get("medicineName") or "").lower() for x in extracted.get("lines", [])),
+        "page-two medicine retained": any("amoxicillin" in (x.get("medicineName") or "").lower() for x in extracted.get("lines", [])),
+        "one invoice payload returned": isinstance(payload.get("extracted"), dict) and len(payload) == 1,
+        "human review remains mandatory": extracted.get("reviewRequired") is True,
+    }
+    for name, passed in multi_checks.items():
+        print(("PASS: " if passed else "FAIL: ") + "multi-page invoice " + name)
+    if not all(multi_checks.values()):
+        print("Multi-page OCR lines:", json.dumps(text_lines, ensure_ascii=False))
+        print("Multi-page OCR candidates:", json.dumps(extracted.get("lines", []), ensure_ascii=False))
+        raise SystemExit("Two-page single-invoice acceptance failed: " + ", ".join(k for k,v in multi_checks.items() if not v))
+    print("PASS: two physical pages were processed as one invoice (" + str(len(multi_checks)) + " assertions)")
+
+# Alternate supplier layout acceptance: a separate single-page invoice with a
+# different header and tabular layout must remain a separate invoice payload.
+with tempfile.TemporaryDirectory(prefix="dlm-ocr-alternate-layout-") as tmp:
+    alternate = Image.new("RGB", (2400, 1350), "white")
+    draw_alt = ImageDraw.Draw(alternate)
+    alternate_lines = [
+        "CITY HEALTHCARE WHOLESALE", "INVOICE",
+        "Bill No: CITY-INV-88", "Date: 30/12/2026",
+        "GSTIN: 27PQRSX6789L1Z2",
+        "Item Description Batch Expiry Qty Rate Amount",
+        "Cetirizine 10mg CTZ881 10/2028 12 2.00 24.00",
+        "Net Amount: 24.00",
+    ]
+    yy = 100
+    for line in alternate_lines:
+        draw_alt.text((100, yy), line, fill="black", font=font)
+        yy += 145
+    image_path = Path(tmp) / "alternate-supplier-invoice.png"
+    alternate.save(image_path, format="PNG", dpi=(300, 300))
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(image_path)],
+        capture_output=True, text=True, timeout=300, env=os.environ.copy(),
+    )
+    combined = (result.stdout or "") + "\n" + (result.stderr or "")
+    if result.returncode != 0:
+        raise SystemExit("Alternate supplier PaddleOCR run failed:\n" + combined[-5000:])
+    start, end = result.stdout.find("{"), result.stdout.rfind("}")
+    if start < 0 or end <= start:
+        raise SystemExit("Alternate supplier OCR did not emit JSON:\n" + combined[-5000:])
+    alternate_payload = json.loads(result.stdout[start:end + 1])
+    alternate_extracted = alternate_payload.get("extracted") or {}
+    alternate_checks = {
+        "different supplier invoice number": alternate_extracted.get("supplierInvoiceNumber") == "CITY-INV-88",
+        "different invoice date": alternate_extracted.get("invoiceDate") == "30/12/2026",
+        "review flag retained": alternate_extracted.get("reviewRequired") is True,
+    }
+    for name, passed in alternate_checks.items():
+        print(("PASS: " if passed else "FAIL: ") + "alternate-layout invoice " + name)
+    if not all(alternate_checks.values()):
+        print("Alternate-layout OCR lines:", json.dumps(alternate_extracted.get("textLines", []), ensure_ascii=False))
+        raise SystemExit("Alternate supplier layout acceptance failed: " + ", ".join(k for k,v in alternate_checks.items() if not v))
+    print("PASS: separate supplier invoice layout acceptance (" + str(len(alternate_checks)) + " assertions)")
+
