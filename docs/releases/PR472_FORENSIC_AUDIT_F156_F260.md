@@ -932,3 +932,20 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Inherited current-head checks:** PR459/PR460 Backend and Safety #630; PR460 PostgreSQL/Browser/SMTP/HTTPS #529; PR464 Windows Startup #433; PR468 Medicine Family/Variants/Substitutes #473; PR471 Runtime/Browser #687 and #688; PR471 Business/Branch Foundation #468; Windows package build #599 — all SUCCESS.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## Run #630 — 2026-12-31 — partial purchase-order cancellation after receipt
+
+**Head:** `7e2af0e15e1f242b44680e063031c8dce5aa0e25`  
+**PR472 runtime run:** [#52992159202 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52992159202)  
+**PR471 inherited runtime run:** [#52992166762 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52992166762)
+
+- The corrected isolated fixture creates and approves a purchase order, posts a partial GRN receipt, then cancels only the remaining PO balance.
+- Runtime assertions verify the received quantity remains unchanged, outstanding quantity becomes zero, existing stock is unchanged by cancellation, supplier ledger is unchanged, and the cancellation reason is retained in the audit event.
+- The prior failing test had reused a PO whose remaining balance had already been consumed by later test steps. The replacement fixture isolates the partial-receipt cancellation lifecycle; this corrects the test setup rather than weakening the production guard.
+- PR472 runtime job passed schema/migration setup, browser syntax, Maven tests, two actual Spring Boot instances, authenticated Chromium, cross-instance session and persisted-data acceptance, and artifact upload. PaddleOCR generated-invoice acceptance also passed.
+- All nine workflows associated with this head completed successfully, including PR471 runtime/browser, PR472 runtime, backend/safety, business/branch, medicine-family, Windows startup, Windows package, and PostgreSQL/browser/SMTP/HTTPS checks.
+
+**Updated disposition:** F-184 is now runtime-verified for cancellation of the remaining balance after a posted partial receipt in the tested lifecycle. This does not establish every cancellation edge case (for example, pending GRNs, concurrent receipt/cancellation races, or all status transitions); those remain subject to the broader PO lifecycle matrix.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
