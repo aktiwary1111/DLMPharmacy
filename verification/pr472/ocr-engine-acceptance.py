@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
         checks["free quantity"] = candidate.get("freeQuantity") == 2.0
         checks["purchase rate"] = candidate.get("purchaseRate") == 1.5
         checks["MRP"] = candidate.get("mrp") == 20.0
-        checks["discount percentage"] = candidate.get("discountPct") == 0.0
+        checks["discount percentage stays unknown when OCR merges zero with MRP"] = candidate.get("discountPct") is None
         checks["GST rate"] = candidate.get("gstRate") == 5.0
         checks["line amount"] = candidate.get("amount") == 15.75
         checks["human review flag"] = candidate.get("needsReview") is True
