@@ -1026,3 +1026,17 @@ Evidence in `PharmacyProcurementController`:
 The current branch head is `fe675c1f5b53e5374af422948a5052662a9e7ee6`. GitHub Actions shows nine associated workflows completed successfully: PR472 Procurement Preview Runtime Acceptance, PR471 Runtime and Browser Acceptance (push and pull-request runs), PR464 Windows Startup Script Validation, PR459/PR460 Backend and Safety CI, PR471 Business and Branch Foundation, PR468 Medicine Family/Variants/Substitutes, Windows package build, and PR460 PostgreSQL/Browser/SMTP/HTTPS Verification.
 
 This is workflow evidence for the current head, not a completion claim for every feature ID. Real photographed invoice PaddleOCR acceptance remains unverified as documented above. PR #19 remains open and unmerged.
+
+
+## Revalidation addendum — 2027-01-01 — requisition multi-line UI finding corrected
+
+The original audit table's statement that the requisition UI captures one medicine line is also stale against the current source at `ace067b0e1895ef7251de273c25615b73e342372`.
+
+The current `frontend/Procurement/Procurement.js` requisition form:
+- Creates repeatable medicine-line rows and exposes an Add Medicine Line control.
+- Supports removing a row while preventing removal of the final required line.
+- Captures medicine, preferred supplier, requested quantity, demand adjustment, optional forecast demand and line notes per row.
+- Loads available stock, minimum stock, 60-day net sales and suggested reorder quantity into read-only fields when a medicine is selected.
+- Submits the complete `lines` array to the requisition create/update API.
+
+The backend `saveRequisitionLines` persists each requested line and rejects duplicate medicine entries. Therefore **F-156–F-166 should not retain the old single-line requisition UI finding as an open gap**. Multi-line requisition UI and persistence are present in source. Remaining verification should focus on browser interaction with two or more distinct medicine lines, recalculation after medicine changes, and correct persistence of each line's forecast/adjustment values. This source correction does not establish multi-line PO or GRN UI completion.
