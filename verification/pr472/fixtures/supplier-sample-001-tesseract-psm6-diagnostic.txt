@@ -1,0 +1,43 @@
+# Redacted supplier invoice OCR diagnostic — Tesseract PSM 6
+# Source: user-approved redacted table crops from the two photographed invoice pages.
+# This file records a second OCR segmentation profile run locally against the actual crops.
+# Engine: Tesseract; this is NOT PaddleOCR acceptance evidence and must not be treated as verified invoice data.
+# Supplier/customer/header identifiers are excluded. OCR errors are retained for parser regression analysis.
+
+[PAGE 1 — supplier-sample-001-page-1-q20.webp]
+rH 12|200ML | CYPOLACTIN SYP 1KL26D1039 | 3/28 | 21069099} 123.00] 28.00] 4,76] 250] 2.50) 336.00}
+6}100ML | KOFCLEARLS SYP IKCLS26001S [12/27 | 30042019} 12935] 29.50] 4.76] 250] 250 177.00]
+20/2010 | P40 DSRCAP |PDC26047PK 12/27 | 30049039) 164.05} 18.25] 4.76] 2.50] 2.50] 365.00}
+20/10°15T| CIPCAL HD12 |AMQO2BPB | 4/28 | 30049021 148.00] 29.34] 4.76] 250] 2.50 586,80}
+31)20°1ST) ALKEMVIT CEE TAB 20°15 1V261152003 | 6/28 | 30049099} 115.00) 2850) 4.76) 2.50) 250 $83.50)
+20|4*SML | DREXCEL D3 NANO SHOT |AABI3AGB | 9/27 | 30049099) 271.40} 75.00) 4.76) 250) 250 1500.00}
+toliort0 | GABAVILE 100 TAB px.26008 | 278 | 30049009] 131.41] 2500] 476] 250] 250] 35000)
+50) 10°10T | PREDNIKEM-4MG 1°10 30049099} S775) 1814] 4.76} 250] 250 907.00)
+20/10°1ST | SITASURE-MS0 |26S3G1B278 | 7/28 | 30049099] 1218.50] $100) 476) 250) 250 1020.00
+20)20°10T | ARTIFLEX SP FORT TAB |TGP-260263 [12/27 | 30049069) 145.00) 18.00} 476] 250] 2.50 360.00)
+40/20°10T | -ARTIFLEX-MR TAB TGP-261002 | 3/28 | 30049069) 117.19} 20.00) 4.76) 250} 2.50, 800.00}
+2o}10r10T | ETORIS-90 }EFT-032505 | 2/27] 300490] 216.00] 24.00) 4,76] 250] 250) 480100
+20/10°10T | HEMOGLEN-XT TAB |GF013009 428 | 30049099) 206 00) 28.00) 4.76] 2.50} 2.50, 560.00}
+32/70"200 | MULTIVOTOL TOTAL 200. KLN26G1147 12/27 | 30049069} 222.00] 34.50] 4:76] 250] 250] . 414.00)
+20\h0*I*1 | D3 GREAT 60K TAB LXZAE004 6'28 | 30049099] 39635} 49.00] 4.76] 250} 250) 980,00
+
+[PAGE 2 — supplier-sample-001-page-2-q20.webp]
+OTAL Bit 9619.30)
+2o|10°1"1| LINEZO-ACTION TAB |AHZDFG007 | 7/28 | 30049099 374.99) 75.00| 4.76} 2.50} 2.50 1500.00}
+20/20°1ST| PANTAPOINT-40 TAB 30049099) 163.08) 22.00] 4.76] 2.50] 250 440.00)
+10]10*1SC] _PANTAPOINT-DSR CAP |FHYBY00S 9/28 | 30049099) 252.13} 32.00] 4.76} 250] 2.50) 320.00]
+30]/10*10T | GEMSOLIN-D3 MAX 300490) 428.00] $3.00] 4.76} 250] 2.50) 1590.00}
+20/10 TAB] P40MG /PFT2S005PK | 6/27 3004) 107.81] 12.50] 4.76] 2.50] 250 250.00]
+SProrac] sex [pise]scst] cast] _torat esr]
+a SE — S
+SP | 5 sol — v0] -eix0s | —so0er| roar ainsi] | scsrpavaL ed
+O00 —o00]— 000] — 00} — oof oo] : 32667
+EO |= 0001 — 000 —0.00.| —n00 —a00] hae 32667
+so} 2001 [600] Abbas 0.09
+4 - 26
+
+# Interpretation boundary
+# - OCR text contains merged/misread columns, e.g. decimal points, batch IDs, pack and quantity.
+# - Do not auto-post values from this diagnostic. Operator confirmation remains mandatory.
+# - Use the source image plus supplier invoice totals as the ground truth during acceptance.
+# - Next acceptance must run PaddleOCR on the actual redacted image binaries, not on this text file.
