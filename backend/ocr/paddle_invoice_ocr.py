@@ -193,7 +193,8 @@ def main(path):
       'invoiceDate': first(r'(?:invoice\s*date|date)\s*[:.-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})'),
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
-      'lines': parse_invoice_rows(lines),\n      **parse_scheme_metadata(joined),
+      'lines': parse_invoice_rows(lines),
+      **parse_scheme_metadata(joined),
       'textLines': lines,
       'reviewRequired': True
     }
