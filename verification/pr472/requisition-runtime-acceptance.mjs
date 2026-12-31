@@ -58,7 +58,7 @@ try{
  const missingDirectInvoice=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,lines:[{receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:10}]});
   check(missingDirectInvoice.status()===400&&(await missingDirectInvoice.text()).includes("supplier invoice"),"direct-invoice GRN requires a supplier invoice header before line creation");
   const missingSource=await post("/api/v1/pharmacy/procurement/grns",{supplierId,lines:[{receivedQuantity:1,mrp:10}]});
-  check(missingSource.status()===400&&(await missingSource.text()).includes("source type"),"GRN rejects requests that omit explicit source type");
+  check(missingSource.status()===400&&(await missingSource.text()).includes("sourceType"),"GRN rejects requests that omit explicit source type");
   const directInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-DIRECT-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
   assert.equal(directInvoiceResponse.status(),200,"draft supplier invoice can be created before physical receipt");
   const directInvoice=await directInvoiceResponse.json(),directInvoiceLine=directInvoice.lines[0];
