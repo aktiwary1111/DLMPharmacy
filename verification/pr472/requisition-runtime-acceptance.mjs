@@ -970,6 +970,27 @@ try{
   const termsPost=await post("/api/v1/pharmacy/procurement/invoices/"+termsInvoice.id+"/post",{});
   const termsPostText=await termsPost.text();
   check(termsPost.status()>=400&&/match the linked purchase order/i.test(termsPostText),"F-224 invoice posting rejects a repeated medicine line whose PTR differs from the approved PO commercial terms");
+  const termsCancel=await post("/api/v1/pharmacy/procurement/invoices/"+termsInvoice.id+"/cancel",{reason:"Release GRN reservations after commercial mismatch rejection"});
+  assert.equal(termsCancel.status(),200,"cancelled unposted PO invoice releases its GRN reservations");
+  const releasedAllocations=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_invoice_id=$1",[termsInvoice.id]);
+  const releasedLinks=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_purchase_invoice_grns WHERE purchase_invoice_id=$1",[termsInvoice.id]);
+  check(releasedAllocations.rows[0].n===0&&releasedLinks.rows[0].n===0,"F-224 cancellation removes invoice-to-GRN allocation and link reservations");
+  const validTermsInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:termsPo.id,supplierInvoiceNumber:"TERMS-VALID-INV-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:20,freightAmount:0,otherLandedCost:0,lines:[
+    {medicineId,batchNumber:"TERMS-BATCH-A",expiryDate:"2028-12-31",quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"},
+    {medicineId,batchNumber:"TERMS-BATCH-B",expiryDate:"2029-12-31",quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"}
+  ]});
+  const validTermsInvoiceText=await validTermsInvoiceResponse.text();assert.equal(validTermsInvoiceResponse.status(),200,"F-224 repeated medicine invoice with matching PO terms is saved: "+validTermsInvoiceText.slice(0,250));
+  const validTermsInvoice=JSON.parse(validTermsInvoiceText);
+  for(const termsGrn of termsGrns){
+    const termsLinked=await post("/api/v1/pharmacy/procurement/invoices/"+validTermsInvoice.id+"/link-grn",{grnId:termsGrn.id});
+    assert.equal(termsLinked.status(),200,"F-224 released GRN can be reallocated to valid replacement invoice");
+  }
+  const validTermsAllocations=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(allocated_quantity),0) AS quantity FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_invoice_id=$1",[validTermsInvoice.id]);
+  check(validTermsAllocations.rows[0].n===2&&Number(validTermsAllocations.rows[0].quantity)===2,"F-224 repeated same-medicine invoice lines allocate independently by batch after cancelled reservation is released");
+  const validTermsPost=await post("/api/v1/pharmacy/procurement/invoices/"+validTermsInvoice.id+"/post",{});
+  const validTermsPostText=await validTermsPost.text();
+  assert.equal(validTermsPost.status(),200,"F-224 repeated medicine invoice with matching PO terms and distinct batches posts: "+validTermsPostText.slice(0,250));
+
 
   const runLandedCostCase=async(label,quantities,rates,freight,other,expectedBasis,expectedFreight,expectedOther,expectedEffective)=>{
     const caseLines=quantities.map((quantity,i)=>({medicineId:i===0?medicineId:medicine2,quantity,freeQuantity:0,purchaseRate:rates[i],mrp:Math.max(20,rates[i]+10),discountPct:0,schemeAmount:0,gstRate:0,batchNumber:label+"-BATCH-"+i,expiryDate:"2028-12-31"}));
