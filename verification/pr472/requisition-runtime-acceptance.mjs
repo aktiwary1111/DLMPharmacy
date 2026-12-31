@@ -340,6 +340,11 @@ try{
   check(poLines.rowCount===2&&poLines.rows.every(x=>Number(x.outstanding_quantity)===1),"PO outstanding quantities are independently reduced by each line's received/rejected/damaged reconciliation");
   const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
   check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===2&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both line inspections and posting");
+  const cancelAfterReceipt=await post("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/cancel",{reason:"Attempted cancellation after partial posted receipt"});
+  const cancelAfterReceiptBody=await cancelAfterReceipt.text();
+  check(cancelAfterReceipt.status()===409&&cancelAfterReceiptBody.includes("cannot be cancelled after any GRN has posted"),"F-184 PO cancellation is blocked after partial posted GRN receipt");
+  const poAfterBlockedCancel=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id)).json();
+  check(poAfterBlockedCancel.status==="PARTIALLY_RECEIVED","F-184 blocked cancellation preserves the partially received PO state and outstanding quantities");
   const excessGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:1,batchNumber:"GRN-EXCESS-BATCH",expiryDate:"2028-12-31",mrp:25.5}]});
   const excessGrn=await excessGrnResponse.json();assert.equal(excessGrnResponse.status(),200,"F-198 excess quantity can be recorded against an order line when it exactly reconciles above outstanding quantity");
   check(Number(excessGrn.lines[0].excess_quantity)===1,"GRN persists the exact excess quantity independently from the ordered balance");
