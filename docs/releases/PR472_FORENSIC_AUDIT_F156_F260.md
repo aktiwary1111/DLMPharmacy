@@ -824,3 +824,28 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Updated disposition:** F-240 is verified for equal and unequal positive line values, accepted-quantity fallback when all line values are zero, and residual-cent handling in the tested cases. F-242 is verified for effective unit-cost calculations across those cases. This does not close the other open F-156–F-260 security, OCR, operational or cross-branch evidence gaps listed above.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+## Run #613 — 2026-12-31 — adversarial business/branch isolation
+
+**Head:** `cd4f6e944ba64559868f55ff60bee3ea4cfc3315`  
+**Run:** [#613 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52983233890)
+
+- Isolated PostgreSQL/runtime/browser job: SUCCESS. Clean schema/migrations, browser syntax, Maven tests, two Spring Boot instances, authenticated Chromium acceptance and browser artifact upload all passed.
+- Focused F-156–F-166 regression remained green: **182 assertions passed**.
+- New adversarial assertions passed for:
+  - GRN creation with a purchase-order header from another branch of the same business.
+  - GRN creation with a supplier-invoice header from another business/branch.
+  - GRN creation with an invoice-line ID belonging to a different invoice/business.
+  - GRN creation with a PO-line ID belonging to another branch while the PO header is in the active branch.
+  - GRN inspection with a line ID from another GRN/branch.
+  - GRN inspection with an inspection-photo attachment ID from another branch.
+  - Supplier invoice creation with an attachment ID from another branch.
+  - Supplier payment allocation with a supplier-invoice ID from another business/branch.
+  - Payment reversal with a voucher ID from another branch.
+  - GRN read and attachment download attempts against records from another branch; no record content was disclosed.
+- **Production correction:** attachmentPath previously used queryForMap for an out-of-branch attachment ID, which rejected access but surfaced an uncontrolled server error. It now performs an explicit scoped existence check and returns a controlled validation rejection. The supplier-invoice attachment isolation assertion passed after this change.
+- Inherited checks on this head also passed: PR471 Runtime/Browser #658 and #657; PR471 Business/Branch #453; PR460 PostgreSQL/Browser/SMTP/HTTPS #514; PR459/PR460 Backend/Safety #615; PR468 Medicine Family/Variants/Substitutes #458; PR464 Windows Startup #418; Windows package build #584.
+
+**Updated disposition:** the tested nested PO/GRN/invoice/payment/attachment references are now verified against the adversarial cross-branch/business cases above. This is not a complete proof for every mutation endpoint or every nested child ID. Remaining work includes a systematic endpoint-by-endpoint negative matrix, foreign requisition and payment-allocation child IDs, and successful inspection-photo upload/retrieval plus file-signature and path-isolation tests. F-202/F-203 therefore remain partial rather than fully verified.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
