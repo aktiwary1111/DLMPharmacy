@@ -557,3 +557,16 @@ The reversal is transactional and preserves the original invoice, GRN, payment a
 Runtime acceptance was extended to cover a shared payment voucher blocking invoice reversal, reversal of that voucher before invoice reversal, independent reversal of two invoices allocated to separate lines of one GRN, exact stock quantity reductions, supplier-ledger credit entries, and duplicate-reversal rejection.
 
 **Evidence boundary:** these changes are not accepted until the PR472 clean PostgreSQL/Maven/Chromium workflow passes on the commit containing this implementation. No production database was modified; PR #19 remains unmerged.
+
+## Verification addendum — 2026-12-31 — F-230 reversal accepted in Run #558
+
+The F-230 implementation described above is now runtime-verified on branch head `b055225441db2db19fbe05a383ee2454afd600ce`.
+
+- PR472 Procurement Preview Runtime Acceptance **Run #558** completed successfully: https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52958257053
+- Clean PostgreSQL schema and approved migrations, JavaScript syntax, Maven build/tests, two Spring Boot instances, authenticated Chromium acceptance, cross-instance session and persisted-data checks all passed.
+- The browser/API acceptance log explicitly passed: shared active payment voucher blocks invoice reversal; payment voucher reversal is retained; posted invoice reversal records CANCELLED status and mandatory reason; duplicate reversal is rejected; exactly five accepted units are reversed from the first GRN batch; one supplier payable credit and one stock-ledger reversal entry are created; actively blocked stock prevents reversal without supplier-ledger changes; and a second invoice independently reverses exactly three accepted units with its own payable credit.
+- The inherited PR471 runtime integration workflow **Run #548** also completed successfully: https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52958257029. Its clean-install schema, backend tests, two Spring Boot instances, authenticated browser/session and persisted-data checks passed.
+
+**Updated status:** F-230 posted supplier-invoice reversal is implemented and accepted for the tested cases. This does not close the wider F-222–F-230 family: broader multi-GRN/partial invoice and variance-resolution cases remain open. Real PaddleOCR extraction accuracy remains unverified; the OCR acceptance still proves controlled engine-unavailable fallback, upload persistence and manual candidate-review behavior, not real-engine extraction quality.
+
+PR #19 remains open and unmerged. No production database was modified.
