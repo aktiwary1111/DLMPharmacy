@@ -16,7 +16,7 @@ def parse_invoice_rows(lines):
         if y is None:
             grouped.append(dict(entry))
             continue
-        match=next((g for g in reversed(grouped) if g.get('y') is not None and abs(g['y']-y)<=38),None)
+        match=next((g for g in reversed(grouped) if g.get('y') is not None and g.get('page')==entry.get('page') and abs(g['y']-y)<=38),None)
         if match:
             match['text']=(match.get('text') or '').strip()+' '+(entry.get('text') or '').strip()
             match['confidence']=min(float(match.get('confidence',1)),float(entry.get('confidence',1)))
@@ -109,7 +109,7 @@ def main(path):
         pages=[Image.open(source).convert('RGB')]
     lines=[]
     import numpy as np
-    for page_image in pages:
+    for page_number,page_image in enumerate(pages):
         # PaddleOCR 2.x expects an image path or a NumPy array, not a PIL Image.
         # Passing PIL images can fail at runtime even when PaddleOCR is installed.
         image_array=np.asarray(page_image.convert('RGB'))
@@ -122,7 +122,7 @@ def main(path):
                     # Preserve vertical position so medicine, batch, expiry
                     # and numeric columns printed on one row can be combined.
                     y_center=sum(float(point[1]) for point in item[0])/len(item[0])
-                    lines.append({'text':text,'confidence':round(confidence,4),'y':round(y_center,2)})
+                    lines.append({'text':text,'confidence':round(confidence,4),'y':round(y_center,2),'page':page_number})
                 except Exception:
                     pass
     joined='\n'.join(x['text'] for x in lines)
