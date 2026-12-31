@@ -530,7 +530,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByRole("button",{name:"Confirm"}).click();
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="RETURNED",uiReturnPo.id,{timeout:10000});
   const uiReturnedEdit=page.locator('[data-proc-action="amend-order"][data-id="'+uiReturnPo.id+'"]');
-  check(await uiReturnedEdit.count()===1,"Purchase Orders UI exposes Edit for a returned PO");
+  await uiReturnedEdit.waitFor({state:"visible",timeout:10000});
+  check(await uiReturnedEdit.count()===1,"Purchase Orders UI exposes Edit for a returned PO after the refreshed order list loads");
   await uiReturnedEdit.click();
   await page.getByRole("heading",{name:/Edit Draft Purchase Order/}).waitFor({timeout:10000});
   await page.locator("#procForm input[name=expectedDeliveryDate]").fill("2027-02-12");
