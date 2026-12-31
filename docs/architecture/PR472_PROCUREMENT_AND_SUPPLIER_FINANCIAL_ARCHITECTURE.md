@@ -111,6 +111,7 @@ The invoice page must not silently mark goods as accepted or post stock.
 ### 4.3 Matching rules
 
 - Direct invoice: PO matching is optional; GRN matching is required before stock and payable completion.
+- GRN source lineage is explicit: `source_type=PO` requires a purchase-order header and a matching purchase-order line on every GRN line; `source_type=DIRECT_INVOICE` requires a supplier-invoice header and a matching supplier-invoice line on every GRN line. The direct-invoice draft may exist before receipt; the GRN is linked to that draft and invoice posting still requires a posted GRN.
 - PO-based invoice: match to the relevant PO and one or more GRNs.
 - Partial delivery: match invoice quantities to accepted quantities and retain unresolved variances.
 - Invoice received before goods: preserve as a draft/pending-receipt item; do not prematurely post inventory or payable.
