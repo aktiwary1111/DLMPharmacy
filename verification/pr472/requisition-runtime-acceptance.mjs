@@ -648,6 +648,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     const inspectedGrn=JSON.parse(inspectedText),saved=inspectedGrn.lines.find(x=>Number(x.id)===Number(line.id));
     check(saved.inspection_status==="ACCEPTED"&&+saved.accepted_quantity===accepted&&+saved.rejected_quantity===rejected&&+saved.damaged_quantity===damaged,"GRN line "+(index+1)+" inspection quantities reconcile exactly");
   }
+  const selfApproveGrn=await post("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
+  check(selfApproveGrn.status()===409,"GRN receiver cannot approve and post their own receipt");
   const approveGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
   const approveText=await approveGrn.text();assert.equal(approveGrn.status(),200,"inspected multi-line GRN approves and posts: "+approveText.slice(0,300));
   check(JSON.parse(approveText).status==="POSTED","single multi-line GRN is approved and posted");
