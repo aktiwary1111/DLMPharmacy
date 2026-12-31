@@ -363,6 +363,7 @@ public class PharmacyProcurementController {
   String status=String.valueOf(h.get("cold_chain_status"));
   if(!"BREACHED".equals(status)&&!"PENDING_VERIFICATION".equals(status))conflict("Only a GRN with an unresolved cold-chain hold can be released");
   if(!"PENDING_INSPECTION".equals(String.valueOf(h.get("status"))))conflict("Cold-chain release is allowed only before GRN posting");
+  if(actor.equals(h.get("received_by")))conflict("Cold-chain release requires an independent authorised reviewer; the GRN receiver cannot release their own hold");
   BigDecimal observedMin=dec(body,"observedMinC"),observedMax=dec(body,"observedMaxC");
   if(observedMin.compareTo(observedMax)>0)bad("Observed minimum temperature cannot exceed observed maximum temperature");
   String evidence=required(body,"evidenceReference"),action=required(body,"correctiveAction"),reason=required(body,"releaseReason");
