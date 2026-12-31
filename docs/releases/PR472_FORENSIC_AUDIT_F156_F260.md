@@ -406,3 +406,12 @@ No feature ID will be marked complete merely because a field exists or a broad w
 5. The exact feature ID updated in the master checklist with the test/run and commit references.
 
 Until those gates are met, PR472 remains implementation-in-progress for F-156–F-260. Do not merge on the basis of the previous core runtime pass alone.
+
+
+## Revalidation addendum — 2026-12-31 — Payment maker-checker and strict scheme selection
+
+Rechecked against branch head `4bc286cbfb32ae653b3f89cd471054517213cbae` and the passing PR472 runtime run #517.
+
+- **Payment maker-checker:** the active `approvePayment` endpoint compares the authenticated approver with the voucher's `created_by` and rejects self-approval with HTTP 409. The runtime acceptance creates a voucher, attempts approval as its creator, verifies rejection and then posts it through a distinct authorized approver. This closes the previously listed self-approval control gap for the exercised workflow.
+- **Explicit scheme-code validation:** the shared scheme resolver rejects a supplied code when no single active, date-valid scheme matches the business, supplier and medicine. The runtime suite verifies unknown-code rejection and rejects a percentage value combined with a fixed-discount scheme. The code path is present for expired and medicine-scope mismatches, but dedicated runtime cases for those two boundaries are being added in this revalidation; they are not yet claimed passed.
+- These corrections supersede the earlier “still open” status for payment self-approval, but do not close bank/cheque reconciliation, invoice reversal, OCR real-engine validation, or the other documented limitations.
