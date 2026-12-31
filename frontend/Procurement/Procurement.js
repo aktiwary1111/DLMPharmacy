@@ -95,10 +95,10 @@ async function create(){
   const f=form('New Purchase Order',select('Approved Requisition','requisitionId',options)+
    '<label>Business<input name="businessDisplay" readonly></label><label>Branch<input name="branchDisplay" readonly></label>'+
    select('Supplier','supplierId',suppliers.map(v=>({value:v.id,label:v.supplier_name})))+
-   input('Expected Delivery','expectedDeliveryDate','date')+
+   input('Order Date','orderDate','date')+input('Expected Delivery','expectedDeliveryDate','date')+
    '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine lines</h3><span class="proc-hint">Choose quantities up to the remaining approved requisition quantity.</span></div><div id="poLines"></div></section>'+
    input('Terms & Conditions','termsConditions','text',false),'Save Draft');
-  const access=window.EFFECTIVE_ACCESS||{};f.elements.businessDisplay.value=access.businessName||access.business?.name||'Current business';f.elements.branchDisplay.value=access.activeBranchName||access.activeBranch?.name||access.branchName||'Current branch';
+  const access=window.EFFECTIVE_ACCESS||{};f.elements.businessDisplay.value=access.businessName||access.business?.name||'Current business';f.elements.branchDisplay.value=access.activeBranchName||access.activeBranch?.name||access.branchName||'Current branch';f.elements.orderDate.value=new Date().toISOString().slice(0,10);
   const rows=f.querySelector('#poLines');let requisition=null;
   const medicineById=new Map(meds.map(m=>[String(m.id),m]));
   const addLine=(line,remaining)=>{const node=document.createElement('section');node.className='proc-req-line';node.dataset.medicineId=line.medicine_id;
@@ -118,7 +118,7 @@ async function create(){
   f.elements.requisitionId.addEventListener('change',()=>loadRequisition().catch(e=>toast(e.message,true)));
   f.onsubmit=async e=>{e.preventDefault();if(!requisition){toast('Select an approved requisition',true);return;}const lines=[...rows.children].map(n=>({medicineId:n.dataset.medicineId,quantity:n.querySelector('[name=quantity]').value,ptr:n.querySelector('[name=ptr]').value,freeQuantity:n.querySelector('[name=freeQuantity]').value,pts:n.querySelector('[name=pts]').value,batchNumber:n.querySelector('[name=batchNumber]').value,discountPct:n.querySelector('[name=discountPct]').value,schemeCode:n.querySelector('[name=schemeCode]').value,schemeAmount:n.querySelector('[name=schemeAmount]').value,gstRate:n.querySelector('[name=gstRate]').value}));if(!lines.length||lines.some(l=>!l.quantity||!l.ptr)){toast('Enter quantity and PTR for at least one medicine',true);return;}
    const now=new Date(),orderNumber='PO-'+now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0')+'-'+now.getTime();
-   await req('/orders',{method:'POST',body:JSON.stringify({orderNumber,requisitionId:requisition.id,supplierId:f.elements.supplierId.value,expectedDeliveryDate:f.elements.expectedDeliveryDate.value||null,termsConditions:f.elements.termsConditions.value,lines})});toast('Purchase order saved as Draft');load();
+   await req('/orders',{method:'POST',body:JSON.stringify({orderNumber,requisitionId:requisition.id,supplierId:f.elements.supplierId.value,orderDate:f.elements.orderDate.value,expectedDeliveryDate:f.elements.expectedDeliveryDate.value||null,termsConditions:f.elements.termsConditions.value,lines})});toast('Purchase order saved as Draft');load();
   };
  }
  if(active==='grns'){
