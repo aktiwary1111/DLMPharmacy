@@ -61,6 +61,22 @@ try {
   const loginData = await login.json();
   check(loginData.authenticated === true && loginData.activeBranch?.id === setupData.branchId,
     "authenticated administrator receives the expected active branch");
+  const approverUser=await pool.query(`INSERT INTO app_users(business_id,username,email,password_hash,first_name,last_name,active,account_status,password_change_required)
+    SELECT business_id,'pr471approver','approver@pr471.invalid',password_hash,'PR471','Approver',TRUE,'ACTIVE',FALSE
+    FROM app_users WHERE username=$1 RETURNING id,business_id`,[username]);
+  assert.equal(approverUser.rowCount,1,"independent GRN approver account is created");
+  const approverRole=await pool.query("SELECT id FROM roles WHERE business_id=$1 AND code='ADMIN' AND active=TRUE",[setupData.businessId]);
+  await pool.query("INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)",[approverUser.rows[0].id,approverRole.rows[0].id]);
+  await pool.query(`INSERT INTO role_page_permissions(role_id,page_id,access_level,created_by,updated_by)
+    SELECT $1,id,'OPERATE',$2,$2 FROM security_pages WHERE page_code='PURCHASE_INVOICES'
+    ON CONFLICT(role_id,page_id) DO UPDATE SET access_level='OPERATE',updated_by=EXCLUDED.updated_by,updated_at=CURRENT_TIMESTAMP`,
+    [approverRole.rows[0].id,approverUser.rows[0].id]);
+  await pool.query("INSERT INTO user_branch_access(user_id,branch_id,is_default,can_operate,can_view) VALUES($1,$2,TRUE,TRUE,TRUE)",[approverUser.rows[0].id,setupData.branchId]);
+  const approverContext=await browser.newContext(),approverPage=await approverContext.newPage();
+  const approverCsrf=await approverPage.request.get(base+"/api/v1/auth/csrf"),approverCsrfData=await approverCsrf.json();
+  const approverLogin=await approverPage.request.post(base+"/api/v1/auth/login",{data:{username:"pr471approver",password,loginIdentifierType:"EMPLOYEE_ID"},headers:{[approverCsrfData.headerName]:approverCsrfData.token}});
+  assert.equal(approverLogin.status(),200,"independent GRN approver authenticates");
+
 
   const sessionCookies = (await page.context().cookies()).filter(c => ["JSESSIONID", "XSRF-TOKEN"].includes(c.name));
   const sessionCookie = sessionCookies.find(c => c.name === "JSESSIONID");
@@ -226,6 +242,7 @@ try {
     assert.equal(response.status(), 200, "procurement CSRF token must be available");
     return response.json();
   };
+  const procurementPostAsApprover = async (path,data) => { const tokenResponse=await approverPage.request.get(base+"/api/v1/auth/csrf"); const token=await tokenResponse.json(); return approverPage.request.post(base+path,{data,headers:{[token.headerName]:token.token}}); };
   const procurementPost = async (path, data) => {
     const token = await procurementCsrf();
     return page.request.post(base + path, { data, headers: { [token.headerName]: token.token } });
@@ -393,7 +410,7 @@ try {
   check(prematureFinancialRows.rows[0].payable_rows === 0
     && prematureFinancialRows.rows[0].stock_rows === 0,
     "unposted GRN and invoice draft create neither stock nor supplier payable");
-  const pendingPost = await procurementPost("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
+  const pendingPost = await procurementPostAsApprover("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   check(pendingPost.status() === 409, "GRN posting is blocked while inspection remains pending");
   const partialLineId = Number(partialGrn.lines[0].id);
   const partialSecondLineId = Number(partialGrn.lines[1].id);
@@ -946,6 +963,7 @@ try {
   check(logs.rows[0].count === 1, "one bootstrap audit event persisted");
   console.log(`PR471 runtime acceptance passed: ${checks} assertions.`);
 } finally {
+  await approverContext.close();
   await browser.close();
   await pool.end();
 }
