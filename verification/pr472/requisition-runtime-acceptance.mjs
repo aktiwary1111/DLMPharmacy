@@ -119,9 +119,9 @@ try{
 
 
  const bonusSchemeCode="PR472-BONUS-"+Date.now();
- const bonusSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicine2,schemeCode:bonusSchemeCode,schemeName:"Bonus stock two free for ten",schemeType:"BONUS_STOCK",buyQuantity:5,freeQuantity:1,discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+ const bonusSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:medicine2,schemeCode:bonusSchemeCode,schemeName:"Bonus stock two free for ten",schemeType:"BONUS_STOCK",buyQuantity:5,freeQuantity:1,discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
  assert.equal(bonusSchemeResponse.status(),200,"BONUS_STOCK supplier scheme is created");
- const bonusPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-BONUS-STOCK-"+Date.now(),supplierId,termsConditions:"Bonus stock end-to-end acceptance",lines:[{medicine2,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeCode:bonusSchemeCode,schemeAmount:0,gstRate:0}]});
+ const bonusPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-BONUS-STOCK-"+Date.now(),supplierId,termsConditions:"Bonus stock end-to-end acceptance",lines:[{medicineId:medicine2,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeCode:bonusSchemeCode,schemeAmount:0,gstRate:0}]});
  const bonusPoText=await bonusPoResponse.text();assert.equal(bonusPoResponse.status(),200,"BONUS_STOCK scheme is applied to a purchase order: "+bonusPoText.slice(0,250));
  const bonusPo=JSON.parse(bonusPoText),bonusPoLine=bonusPo.lines[0];
  check(Number(bonusPoLine.ordered_quantity)===10&&Number(bonusPoLine.free_quantity)===2,"F-238 BONUS_STOCK calculates two free units for ten paid units");
