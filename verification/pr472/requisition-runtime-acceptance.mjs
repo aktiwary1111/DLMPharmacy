@@ -89,7 +89,7 @@ try{
  const foreignAllocation=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"PR472-FOREIGN-ALLOC-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[{invoiceId:Number(foreignInvoice.rows[0].id),amount:1}]});
  check(foreignAllocation.status()===400,"supplier payment rejects an invoice allocation ID owned by another business and branch");
  for(const [label,invoiceRef] of [["foreign-business",Number(foreignInvoice.rows[0].id)],["sibling-branch",Number(siblingInvoice.rows[0].id)]]){
-  const tamperedVoucherResponse=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"PR472-TAMPERED-ALLOC-"+label+"-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[]});
+  const tamperedVoucherResponse=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"TAMP-"+(label==="foreign-business"?"FB":"SB")+"-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[]});
   assert.equal(tamperedVoucherResponse.status(),200,label+" allocation tamper voucher is created without allocations");
   const tamperedVoucher=await tamperedVoucherResponse.json();
   await pool.query("INSERT INTO pharmacy_supplier_payment_invoice_allocations(voucher_id,purchase_invoice_id,amount) VALUES($1,$2,1)",[tamperedVoucher.id,invoiceRef]);
