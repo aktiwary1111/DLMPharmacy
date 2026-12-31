@@ -417,8 +417,19 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/orders/{id}/cancel") @Transactional public Map<String,Object> cancelOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CANCEL");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
-  int n=db.update("UPDATE pharmacy_purchase_orders SET status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancel_reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status IN ('DRAFT','PENDING_APPROVAL','APPROVED') AND NOT EXISTS(SELECT 1 FROM pharmacy_goods_receipts g WHERE g.order_id=pharmacy_purchase_orders.id AND g.status='POSTED')",auth.userId(req),required(body,"reason"),id,b,br);
-  if(n!=1)conflict("Order cannot be cancelled after any GRN has posted");audit(b,br,"PURCHASE_ORDER",id,"CANCELLED",auth.userId(req),null,body,str(body,"reason"));return order(id,b,br);
+  String reason=required(body,"reason");
+  Map<String,Object> before=db.query("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",rs->rs.next()?mapRow(rs):null,id,b,br);
+  if(before==null)bad("Purchase order not found in the active branch");
+  String status=String.valueOf(before.get("status"));
+  if(!Set.of("DRAFT","PENDING_APPROVAL","APPROVED","PARTIALLY_RECEIVED").contains(status))conflict("Only open purchase orders with an outstanding balance can be cancelled");
+  db.queryForList("SELECT id FROM pharmacy_purchase_order_lines WHERE order_id=? FOR UPDATE",id);
+  if(exists("SELECT EXISTS(SELECT 1 FROM pharmacy_goods_receipts WHERE order_id=? AND status NOT IN ('POSTED','CANCELLED','REJECTED'))",id))conflict("Resolve or cancel every pending goods receipt before cancelling the remaining purchase order quantity");
+  BigDecimal outstanding=db.queryForObject("SELECT COALESCE(SUM(outstanding_quantity),0) FROM pharmacy_purchase_order_lines WHERE order_id=?",BigDecimal.class,id);
+  if(outstanding==null||outstanding.signum()<=0)conflict("Purchase order has no outstanding quantity to cancel");
+  db.update("UPDATE pharmacy_purchase_order_lines SET outstanding_quantity=0 WHERE order_id=? AND outstanding_quantity>0",id);
+  int n=db.update("UPDATE pharmacy_purchase_orders SET status='CANCELLED',cancelled_by=?,cancelled_at=CURRENT_TIMESTAMP,cancel_reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status IN ('DRAFT','PENDING_APPROVAL','APPROVED','PARTIALLY_RECEIVED')",auth.userId(req),reason,id,b,br);
+  if(n!=1)conflict("Purchase order changed while cancellation was being processed");
+  Map<String,Object> after=order(id,b,br);audit(b,br,"PURCHASE_ORDER",id,"CANCELLED",auth.userId(req),before,after,reason);return after;
  }
  @GetMapping("/suppliers/{supplierId}/outstanding") public Map<String,Object> supplierOutstanding(HttpServletRequest req,@PathVariable long supplierId){
   auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);
