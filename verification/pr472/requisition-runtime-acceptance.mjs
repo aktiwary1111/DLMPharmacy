@@ -868,6 +868,38 @@ try{
   const batchExpiryAllocations=await pool.query("SELECT pl.batch_number AS invoice_batch,pl.expiry_date AS invoice_expiry,gl.batch_number AS grn_batch,gl.expiry_date AS grn_expiry,a.allocated_quantity FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id WHERE pl.purchase_id=$1 ORDER BY pl.id",[batchExpiryInvoice.id]);
   check(batchExpiryAllocations.rowCount===2&&batchExpiryAllocations.rows.every(x=>x.invoice_batch===x.grn_batch&&String(x.invoice_expiry).slice(0,10)===String(x.grn_expiry).slice(0,10)&&Number(x.allocated_quantity)===1)&&batchExpiryAllocations.rows[0].invoice_batch!==batchExpiryAllocations.rows[1].invoice_batch,"F-223 repeated medicine invoice lines remain separately allocated by exact batch and expiry");
 
+  // An invoice may split a medicine across batch lines, but every repeated line must retain the PO's commercial terms.
+  const termsPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-TERMS-GUARD-"+Date.now(),supplierId,termsConditions:"F-224 repeated medicine commercial terms guard",lines:[
+    {medicineId,quantity:2,ptr:10,pts:9,batchNumber:"TERMS-PO-BATCH",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]});
+  const termsPoText=await termsPoResponse.text();assert.equal(termsPoResponse.status(),200,"F-224 commercial guard PO created: "+termsPoText.slice(0,250));
+  const termsPo=JSON.parse(termsPoText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+termsPo.id+"/submit",{})).status(),200,"F-224 commercial guard PO submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+termsPo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-224 commercial guard PO approved");
+  const termsGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:termsPo.id,supplierId,lines:[
+    {orderLineId:termsPo.lines[0].id,receivedQuantity:1,shortQuantity:1,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"TERMS-BC-A",batchNumber:"TERMS-BATCH-A",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20},
+    {orderLineId:termsPo.lines[0].id,receivedQuantity:1,shortQuantity:1,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"TERMS-BC-B",batchNumber:"TERMS-BATCH-B",manufacturingDate:"2026-01-01",expiryDate:"2029-12-31",mrp:20}
+  ]});
+  const termsGrnText=await termsGrnResponse.text();assert.equal(termsGrnResponse.status(),200,"F-224 repeated medicine batch GRN saved: "+termsGrnText.slice(0,250));
+  const termsGrn=JSON.parse(termsGrnText);
+  for(const line of termsGrn.lines){
+    const inspected=await put("/api/v1/pharmacy/procurement/grns/"+termsGrn.id+"/lines/"+line.id+"/inspection",{barcode:line.barcode,batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:line.expiry_date,mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"F-224 commercial term guard"});
+    assert.equal(inspected.status(),200,"F-224 repeated medicine GRN line inspected");
+  }
+  const termsGrnPosted=await post("/api/v1/pharmacy/procurement/grns/"+termsGrn.id+"/approve-and-post",{approve:true});
+  assert.equal(termsGrnPosted.status(),200,"F-224 repeated medicine GRN posted");
+  const termsInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:termsPo.id,supplierInvoiceNumber:"TERMS-GUARD-INV-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:21,freightAmount:0,otherLandedCost:0,lines:[
+    {medicineId,batchNumber:"TERMS-BATCH-A",expiryDate:"2028-12-31",quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"},
+    {medicineId,batchNumber:"TERMS-BATCH-B",expiryDate:"2029-12-31",quantity:1,freeQuantity:0,purchaseRate:11,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"}
+  ]});
+  const termsInvoiceText=await termsInvoiceResponse.text();assert.equal(termsInvoiceResponse.status(),200,"F-224 adversarial invoice draft with a mismatched repeated medicine line saved for review: "+termsInvoiceText.slice(0,250));
+  const termsInvoice=JSON.parse(termsInvoiceText);
+  const termsLinked=await post("/api/v1/pharmacy/procurement/invoices/"+termsInvoice.id+"/link-grn",{grnId:termsGrn.id});
+  assert.equal(termsLinked.status(),200,"F-224 matching GRN linked to repeated medicine invoice lines");
+  const termsPost=await post("/api/v1/pharmacy/procurement/invoices/"+termsInvoice.id+"/post",{});
+  const termsPostText=await termsPost.text();
+  check(termsPost.status()>=400&&/match the linked purchase order/i.test(termsPostText),"F-224 invoice posting rejects a repeated medicine line whose PTR differs from the approved PO commercial terms");
+
   const runLandedCostCase=async(label,quantities,rates,freight,other,expectedBasis,expectedFreight,expectedOther,expectedEffective)=>{
     const caseLines=quantities.map((quantity,i)=>({medicineId:i===0?medicineId:medicine2,quantity,freeQuantity:0,purchaseRate:rates[i],mrp:Math.max(20,rates[i]+10),discountPct:0,schemeAmount:0,gstRate:0,batchNumber:label+"-BATCH-"+i,expiryDate:"2028-12-31"}));
     const declared=quantities.reduce((sum,q,i)=>sum+q*rates[i],0)+freight+other;
