@@ -42,6 +42,36 @@ assert split_parsed[0]["medicineName"] == "Paracetamol 500mg", split_parsed[0]
 assert split_parsed[0]["batchNumber"] == "BATCH123", split_parsed[0]
 assert split_parsed[0]["quantity"] == 10.0 and split_parsed[0]["freeQuantity"] == 2.0, split_parsed[0]
 
+# Real supplier sample layout regression (two pages, HSN + MRP + Rate + Dis +
+# SGST + CGST + Amount; no free-quantity column).
+supplier_page1 = OCR_MODULE.parse_invoice_rows([{
+    "text": "1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00",
+    "confidence": 0.96,
+}])
+assert len(supplier_page1) == 1, supplier_page1
+row1 = supplier_page1[0]
+assert row1["medicineName"] == "CYPOLACTIN SYP", row1
+assert row1["batchNumber"] == "KL26D1039" and row1["expiryDate"] == "2028-03-31", row1
+assert row1["hsnCode"] == "21069099" and row1["quantity"] == 12.0, row1
+assert row1["freeQuantity"] is None, row1
+assert row1["mrp"] == 123.0 and row1["purchaseRate"] == 28.0, row1
+assert row1["discountValue"] == 4.76 and row1["discountPct"] is None, row1
+assert row1["sgstRate"] == 2.5 and row1["cgstRate"] == 2.5 and row1["gstRate"] == 5.0, row1
+assert row1["amount"] == 336.0 and row1["needsReview"] is True, row1
+
+supplier_page2 = OCR_MODULE.parse_invoice_rows([{
+    "text": "16 20 10*1*1 LINEZO-ACTION TAB AHZDFG007 7/28 30049099 374.99 75.00 4.76 2.50 2.50 1500.00",
+    "confidence": 0.94,
+}])
+assert len(supplier_page2) == 1, supplier_page2
+row2 = supplier_page2[0]
+assert row2["medicineName"] == "LINEZO-ACTION TAB", row2
+assert row2["batchNumber"] == "AHZDFG007" and row2["expiryDate"] == "2028-07-31", row2
+assert row2["hsnCode"] == "30049099" and row2["quantity"] == 20.0, row2
+assert row2["mrp"] == 374.99 and row2["purchaseRate"] == 75.0, row2
+assert row2["amount"] == 1500.0 and row2["gstRate"] == 5.0, row2
+print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
+
 try:
     from PIL import Image, ImageDraw, ImageFont
 except Exception as exc:
