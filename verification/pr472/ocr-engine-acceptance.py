@@ -101,6 +101,11 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
         checks["expiry date"] = candidate.get("expiryDate") == "2028-12-31"
         checks["quantity"] = candidate.get("quantity") == 10.0
         checks["free quantity"] = candidate.get("freeQuantity") == 2.0
+        checks["purchase rate"] = candidate.get("purchaseRate") == 1.5
+        checks["MRP"] = candidate.get("mrp") == 20.0
+        checks["discount percentage"] = candidate.get("discountPct") == 0.0
+        checks["GST rate"] = candidate.get("gstRate") == 5.0
+        checks["line amount"] = candidate.get("amount") == 15.75
         checks["human review flag"] = candidate.get("needsReview") is True
     failed = [name for name, passed in checks.items() if not passed]
     for name, passed in checks.items():
