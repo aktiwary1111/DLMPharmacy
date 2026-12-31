@@ -59,6 +59,16 @@ try{
   const schemeList=await page.request.get(base+"/api/v1/pharmacy/procurement/schemes");assert.equal(schemeList.status(),200);check((await schemeList.json()).some(x=>Number(x.id)===Number(scheme.id)),"saved supplier scheme is returned by the business-scoped scheme register");
   const invalidScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:999999999,schemeCode:"PR472-INVALID-"+Date.now(),schemeName:"Invalid medicine scope",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",promotionSource:"DISTRIBUTOR"});
   check(invalidScheme.status()===400,"scheme creation rejects a medicine that is not active in the current business");
+  const expiredSchemeCode="PR472-EXPIRED-"+Date.now();
+  const expiredScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:expiredSchemeCode,schemeName:"Expired scheme must fail closed",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2025-01-01",validTo:"2025-12-31",promotionSource:"MANUFACTURER"});
+  assert.equal(expiredScheme.status(),200,"expired scheme fixture is retained as historical scheme master data");
+  const expiredSchemeOrder=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-EXPIRED-SCHEME-"+Date.now(),supplierId,termsConditions:"Expired scheme must not be applied",lines:[{medicineId,quantity:1,ptr:10,discountPct:0,schemeCode:expiredSchemeCode,schemeAmount:0,gstRate:5}]});
+  check(expiredSchemeOrder.status()===400,"purchase order rejects an explicitly selected expired supplier scheme");
+  const scopedSchemeCode="PR472-SCOPED-"+Date.now();
+  const scopedScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:scopedSchemeCode,schemeName:"Medicine scoped scheme",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
+  assert.equal(scopedScheme.status(),200,"medicine-scoped scheme fixture is created");
+  const wrongMedicineScheme=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-WRONG-MED-SCHEME-"+Date.now(),supplierId,termsConditions:"Medicine-scoped scheme must not leak",lines:[{medicineId:medicine2,quantity:1,ptr:10,discountPct:0,schemeCode:scopedSchemeCode,schemeAmount:0,gstRate:5}]});
+  check(wrongMedicineScheme.status()===400,"purchase order rejects a supplier scheme scoped to a different medicine");
   const percentSchemeCode="PR472-PERCENT-"+Date.now();
   const percentSchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:percentSchemeCode,schemeName:"Automatic percentage discount",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   assert.equal(percentSchemeResponse.status(),200,"percentage scheme is created");
