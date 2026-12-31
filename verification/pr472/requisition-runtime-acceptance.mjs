@@ -623,7 +623,70 @@ try{
  check(beforeSecond&&stockAfterSecondInvoiceReversal.rowCount===1&&Number(stockAfterSecondInvoiceReversal.rows[0].quantity_on_hand)===Number(beforeSecond.quantity_on_hand)-3,"F-230 independently reverses the second invoice's three accepted units without duplicating or reversing the first line");
  const secondReversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[secondInvoiceId]);
  check(secondReversalLedger.rows[0].n===1&&Math.abs(Number(secondReversalLedger.rows[0].credit)-25.20)<0.001,"second invoice reversal creates exactly one supplier payable credit for its own amount");
- const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
+   // Split one invoice line across two posted GRNs and verify multi-line landed-cost rounding.
+  const splitPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-SPLIT-GRN-"+Date.now(),supplierId,termsConditions:"Split GRN and landed-cost acceptance",lines:[
+    {medicineId,quantity:4,ptr:10,pts:9,batchNumber:"SPLIT-GRN-BATCH",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId:medicine2,quantity:2,ptr:20,pts:18,batchNumber:"SPLIT-GRN-BATCH-2",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]});
+  const splitPoText=await splitPoResponse.text();assert.equal(splitPoResponse.status(),200,"split-GRN PO created: "+splitPoText.slice(0,250));
+  const splitPo=JSON.parse(splitPoText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+splitPo.id+"/submit",{})).status(),200,"split-GRN PO submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+splitPo.id+"/approve",{decision:"APPROVE"})).status(),200,"split-GRN PO approved");
+  const createAndPostSplitGrn=async(label,lines)=>{
+    const created=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:splitPo.id,supplierId,lines});
+    const createdText=await created.text();assert.equal(created.status(),200,label+" GRN saved: "+createdText.slice(0,250));
+    const grnBody=JSON.parse(createdText);
+    for(const line of grnBody.lines){
+      const inspected=await put("/api/v1/pharmacy/procurement/grns/"+grnBody.id+"/lines/"+line.id+"/inspection",{
+        barcode:line.barcode,batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:line.expiry_date,mrp:line.mrp,
+        acceptedQuantity:Number(line.received_quantity)-Number(line.damaged_quantity)-Number(line.rejected_quantity),
+        rejectedQuantity:line.rejected_quantity,damagedQuantity:line.damaged_quantity,wrongMedicine:false,notes:label+" inspection"
+      });
+      const inspectedText=await inspected.text();assert.equal(inspected.status(),200,label+" GRN line inspected: "+inspectedText.slice(0,200));
+    }
+    const posted=await post("/api/v1/pharmacy/procurement/grns/"+grnBody.id+"/approve-and-post",{approve:true});
+    const postedText=await posted.text();assert.equal(posted.status(),200,label+" GRN posted: "+postedText.slice(0,250));
+    return grnBody;
+  };
+  const splitGrnOne=await createAndPostSplitGrn("first partial",[
+    {orderLineId:splitPo.lines[0].id,receivedQuantity:2,shortQuantity:2,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"SPLIT-BC-1",batchNumber:"SPLIT-GRN-BATCH",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20},
+    {orderLineId:splitPo.lines[1].id,receivedQuantity:2,shortQuantity:0,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"SPLIT-BC-2",batchNumber:"SPLIT-GRN-BATCH-2",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:35}
+  ]);
+  const splitGrnTwo=await createAndPostSplitGrn("second partial",[
+    {orderLineId:splitPo.lines[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:0,freeQuantity:0,damagedQuantity:0,rejectedQuantity:0,barcode:"SPLIT-BC-1B",batchNumber:"SPLIT-GRN-BATCH",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20}
+  ]);
+  const splitInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:splitPo.id,supplierInvoiceNumber:"SPLIT-GRN-INV-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:95.02,freightAmount:10.01,otherLandedCost:5.01,lines:[
+    {medicineId,batchNumber:"SPLIT-GRN-BATCH",expiryDate:"2028-12-31",quantity:4,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"},
+    {medicineId:medicine2,batchNumber:"SPLIT-GRN-BATCH-2",expiryDate:"2028-12-31",quantity:2,freeQuantity:0,purchaseRate:20,mrp:35,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"}
+  ]});
+  const splitInvoiceText=await splitInvoiceResponse.text();assert.equal(splitInvoiceResponse.status(),200,"split-GRN multi-line invoice draft saved: "+splitInvoiceText.slice(0,250));
+  const splitInvoice=JSON.parse(splitInvoiceText),splitInvoiceId=Number(splitInvoice.id);
+  assert.equal((await post("/api/v1/pharmacy/procurement/invoices/"+splitInvoiceId+"/link-grn",{grnId:splitGrnOne.id})).status(),200,"first posted GRN linked to multi-line invoice");
+  assert.equal((await post("/api/v1/pharmacy/procurement/invoices/"+splitInvoiceId+"/link-grn",{grnId:splitGrnTwo.id})).status(),200,"second posted GRN linked to the same invoice line");
+  const splitAllocations=await pool.query("SELECT pl.id,COUNT(a.id)::int AS allocation_count,COALESCE(SUM(a.allocated_quantity),0) AS allocated_quantity FROM pharmacy_purchase_lines pl LEFT JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id WHERE pl.purchase_id=$1 GROUP BY pl.id ORDER BY pl.id",[splitInvoiceId]);
+  check(splitAllocations.rowCount===2&&splitAllocations.rows[0].allocation_count===2&&Number(splitAllocations.rows[0].allocated_quantity)===4&&splitAllocations.rows[1].allocation_count===1&&Number(splitAllocations.rows[1].allocated_quantity)===2,"F-223 one invoice line allocates across two GRNs and the second line remains matched");
+  const splitStockBefore=await pool.query("SELECT medicine_id,batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number IN ('SPLIT-GRN-BATCH','SPLIT-GRN-BATCH-2') ORDER BY batch_number",[sd.businessId,sd.branchId]);
+  const splitPosted=await post("/api/v1/pharmacy/procurement/invoices/"+splitInvoiceId+"/post",{});
+  const splitPostedText=await splitPosted.text();assert.equal(splitPosted.status(),200,"invoice with one line split over two GRNs posts: "+splitPostedText.slice(0,250));
+  const splitLandedResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+splitInvoiceId+"/landed-cost");
+  assert.equal(splitLandedResponse.status(),200,"multi-line landed-cost allocation is available");
+  const splitLanded=await splitLandedResponse.json();
+  const splitLandedRows=splitLanded.allocations.sort((a,b)=>Number(a.purchase_line_id)-Number(b.purchase_line_id));
+  check(splitLandedRows.length===2&&Math.abs(splitLandedRows.reduce((n,x)=>n+Number(x.freight_allocated),0)-10.01)<0.001&&Math.abs(splitLandedRows.reduce((n,x)=>n+Number(x.other_cost_allocated),0)-5.01)<0.001,"F-240 multi-line landed cost reconciles every cent of freight and other charges");
+  check(Number(splitLandedRows[0].freight_allocated)===5&&Number(splitLandedRows[1].freight_allocated)===5.01&&Number(splitLandedRows[0].other_cost_allocated)===2.5&&Number(splitLandedRows[1].other_cost_allocated)===2.51,"F-240 proportional allocation assigns residual cents to final invoice line");
+  check(Math.abs(Number(splitLandedRows[0].effective_cost_per_unit)-11.875)<0.000001&&Math.abs(Number(splitLandedRows[1].effective_cost_per_unit)-23.76)<0.000001,"F-242 multi-line effective unit cost includes each line's allocated landed charges");
+  const splitInvoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+splitInvoiceId+"/reverse",{reason:"Split-GRN allocation and landed-cost reversal acceptance"});
+  const splitInvoiceReversalText=await splitInvoiceReversal.text();assert.equal(splitInvoiceReversal.status(),200,"invoice split across two GRNs reverses atomically: "+splitInvoiceReversalText.slice(0,250));
+  const splitStockAfter=await pool.query("SELECT medicine_id,batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number IN ('SPLIT-GRN-BATCH','SPLIT-GRN-BATCH-2') ORDER BY batch_number",[sd.businessId,sd.branchId]);
+  check(splitStockBefore.rowCount===2&&splitStockAfter.rowCount===2&&splitStockBefore.rows.every(before=>{
+    const after=splitStockAfter.rows.find(x=>Number(x.medicine_id)===Number(before.medicine_id)&&x.batch_number===before.batch_number);
+    const expectedOut=before.batch_number==="SPLIT-GRN-BATCH"?4:2;
+    return after&&Math.abs(Number(after.quantity_on_hand)-(Number(before.quantity_on_hand)-expectedOut))<0.001;
+  }),"F-230 split-GRN reversal removes exact accepted quantities from both stock batches");
+  const splitReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[splitInvoiceId]);
+  const splitReverseStockLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[splitInvoiceId]);
+  check(splitReverseLedger.rows[0].n===1&&Math.abs(Number(splitReverseLedger.rows[0].credit)-95.02)<0.001&&splitReverseStockLedger.rows[0].n===2&&Number(splitReverseStockLedger.rows[0].quantity)===6,"F-230 split-GRN reversal writes one exact payable credit and two stock reversal entries");
+const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
 }finally{await browser.close();await pool.end();}
