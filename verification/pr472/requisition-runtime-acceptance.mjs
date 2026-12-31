@@ -402,7 +402,7 @@ try{
   const invalidSupplierOutstanding=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+(supplierId+999999)+"/outstanding");
   check(invalidSupplierOutstanding.status()===400,"supplier outstanding lookup rejects a supplier outside the active business/branch");
   check(Math.abs(Number(outstandingData.branchOutstanding)-40.10)<0.001&&Math.abs(Number(outstandingData.ageing.totalOutstanding)-40.10)<0.001,"F-249/F-250 partial payment reduces branch invoice outstanding and ageing by the posted allocation");
-  const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40.11,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40}]});
+  const excessPayment=await post("/api/v1/pharmacy/procurement/payments",{voucherNumber:paymentNumber+"-EXCESS",supplierId,paymentMode:"BANK",amount:40.11,referenceNumber:"PR472-EXCESS-REF",allocations:[{invoiceId,amount:40.11}]});
   const excessPaymentText=await excessPayment.text();
   check(excessPayment.status()===400&&excessPaymentText.includes("outstanding balance"),"F-250 payment creation blocks an allocation exceeding the invoice's remaining outstanding balance");
   const paymentReversal=await post("/api/v1/pharmacy/procurement/payments/"+paymentId+"/reverse",{reason:"PR472 payment reversal acceptance"});
