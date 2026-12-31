@@ -79,6 +79,17 @@ try{
  check(foreignAttachmentInvoice.status()===400,"supplier invoice rejects an attachment ID owned by another branch");
  const foreignAllocation=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"PR472-FOREIGN-ALLOC-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[{invoiceId:Number(foreignInvoice.rows[0].id),amount:1}]});
  check(foreignAllocation.status()===400,"supplier payment rejects an invoice allocation ID owned by another business and branch");
+ for(const [label,invoiceRef] of [["foreign-business",Number(foreignInvoice.rows[0].id)],["sibling-branch",Number(siblingInvoice.rows[0].id)]]){
+  const tamperedVoucherResponse=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"PR472-TAMPERED-ALLOC-"+label+"-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[]});
+  assert.equal(tamperedVoucherResponse.status(),200,label+" allocation tamper voucher is created without allocations");
+  const tamperedVoucher=await tamperedVoucherResponse.json();
+  await pool.query("INSERT INTO pharmacy_supplier_payment_invoice_allocations(voucher_id,purchase_invoice_id,amount) VALUES($1,$2,1)",[tamperedVoucher.id,invoiceRef]);
+  const tamperedApproval=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+tamperedVoucher.id+"/approve-and-post",{approve:true});
+  const tamperedBody=await tamperedApproval.text();
+  check(tamperedApproval.status()===400&&tamperedBody.includes("Every payment allocation must reference a posted invoice"),"payment approval rejects a persisted "+label+" invoice allocation and does not post it");
+  const persistedVoucher=await pool.query("SELECT status FROM pharmacy_supplier_payment_vouchers WHERE id=$1",[tamperedVoucher.id]);
+  check(persistedVoucher.rows[0].status==="PENDING_APPROVAL","rejected "+label+" allocation leaves payment voucher pending and unposted");
+ }
  const foreignVoucherReverse=await post("/api/v1/pharmacy/procurement/payments/"+Number(siblingVoucher.rows[0].id)+"/reverse",{reason:"Cross-branch ID isolation test"});
  check(!foreignVoucherReverse.ok(),"payment reversal rejects a voucher ID owned by another branch");
  const foreignGrnRead=await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+Number(siblingGrn.rows[0].id));
