@@ -581,7 +581,7 @@ try{
  check(invoiceReversalStockLedger.rows[0].n===1&&Number(invoiceReversalStockLedger.rows[0].quantity)===5,"F-230 writes one traceable stock-out reversal ledger entry for the invoice's five units");
  const secondBatch=await pool.query("SELECT id FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='GRN-MULTI-BATCH-2'",[sd.businessId,sd.branchId]);
  assert.equal(secondBatch.rowCount,1,"second invoice's posted GRN batch is uniquely traceable before reversal");
- const stockHold=await pool.query("INSERT INTO pharmacy_stock_blocks(business_id,branch_id,block_number,batch_id,quantity_blocked,reason) VALUES($1,$2,$3,$4,3,'QUALITY_HOLD') RETURNING id",[sd.businessId,sd.branchId,"PR472-INVOICE-REVERSAL-HOLD-"+Date.now(),secondBatch.rows[0].id]);
+ const stockHold=await pool.query("INSERT INTO pharmacy_stock_blocks(business_id,branch_id,block_number,batch_id,quantity_blocked,reason) VALUES($1,$2,$3,$4,3,'QUALITY_HOLD') RETURNING id",[sd.businessId,sd.branchId,"REVHOLD-"+Date.now(),secondBatch.rows[0].id]);
  const blockedSecondReverse=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/reverse",{reason:"Stock is under quality hold"});
  check(blockedSecondReverse.status()===409&&(await blockedSecondReverse.text()).includes("unavailable"),"F-230 refuses invoice reversal while its GRN stock is actively blocked");
  const blockedReversalLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[secondInvoiceId]);
