@@ -522,7 +522,7 @@ The current architecture document describes preserving an invoice draft before p
 - **Fully complete F-156–F-260:** not established.
 - **Confirmed remaining implementation gap:** explicit GRN source type and direct invoice/line lineage.
 - **Confirmed unfinished lifecycle:** posted supplier invoice reversal across GRN/stock and payment/ledger effects.
-- **Real OCR engine accuracy:** not established; only upload, controlled engine-unavailable fallback and mocked candidate-review UX are verified.
+- **Real OCR engine accuracy:** the local PaddleOCR runtime and generated-invoice extraction are verified by Run #570; supplier-layout diversity and representative real supplier invoices remain unverified.
 - **Other unproven/partial areas:** scanner hardware integration, cold-chain/photo acceptance, complex PO/GRN/invoice variance resolution, multi-GRN edge combinations, mixed/stacked scheme policy, formal bank/cheque statement reconciliation, and full adversarial RLS/child-ID/attachment security matrix.
 - **Traceability gap:** the repository's architecture groups F-156–F-260 into seven feature families, but it does not contain an authoritative 105-row requirement-text-to-UI/API/schema/permission/audit/test matrix. Exact per-ID completion must not be inferred from family-level green checks.
 
@@ -567,6 +567,21 @@ The F-230 implementation described above is now runtime-verified on branch head 
 - The browser/API acceptance log explicitly passed: shared active payment voucher blocks invoice reversal; payment voucher reversal is retained; posted invoice reversal records CANCELLED status and mandatory reason; duplicate reversal is rejected; exactly five accepted units are reversed from the first GRN batch; one supplier payable credit and one stock-ledger reversal entry are created; actively blocked stock prevents reversal without supplier-ledger changes; and a second invoice independently reverses exactly three accepted units with its own payable credit.
 - The inherited PR471 runtime integration workflow **Run #548** also completed successfully: https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52958257029. Its clean-install schema, backend tests, two Spring Boot instances, authenticated browser/session and persisted-data checks passed.
 
-**Updated status:** F-230 posted supplier-invoice reversal is implemented and accepted for the tested cases. This does not close the wider F-222–F-230 family: broader multi-GRN/partial invoice and variance-resolution cases remain open. Real PaddleOCR extraction accuracy remains unverified; the OCR acceptance still proves controlled engine-unavailable fallback, upload persistence and manual candidate-review behavior, not real-engine extraction quality.
+**Updated status:** F-230 posted supplier-invoice reversal is implemented and accepted for the tested cases. This does not close the wider F-222–F-230 family: broader multi-GRN/partial invoice and variance-resolution cases remain open. Real PaddleOCR now passes a generated-invoice acceptance fixture in Run #570, including invoice number/date/GSTIN/grand total and medicine candidate, batch, expiry, paid quantity, free quantity and mandatory human-review flag. This proves the installed local engine can extract the controlled fixture; it does not establish accuracy across real supplier invoice layouts.
+
+PR #19 remains open and unmerged. No production database was modified.
+
+
+## Verification addendum — 2026-12-31 — local PaddleOCR generated-invoice acceptance passed in Run #570
+
+The local PaddleOCR runtime and generated-invoice extraction test now pass on branch head `c8ddcb42d6483c1c528a627b6803d0b977acf23a`.
+
+- PR472 Procurement Preview Runtime Acceptance **Run #570** completed successfully: https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52964393241
+- Both jobs passed: isolated PostgreSQL/runtime/browser acceptance and real PaddleOCR generated-invoice acceptance.
+- The OCR job installed the pinned PaddleOCR dependencies and executed the actual local OCR engine against a generated invoice image. Its log records **10 passing assertions**: invoice number, invoice date, GSTIN, grand total, medicine candidate, batch number, expiry date, quantity, free quantity and human-review flag.
+- The failure preceding this run was caused by PaddleOCR returning invoice columns as separate text boxes, while the parser expected one combined text line. The parser now groups text boxes by visual row and page before line-item parsing. A deterministic split-column regression test was added. A no-discount invoice-tail mapping was also added.
+- All inherited checks on the same commit completed successfully: PR459/PR460 backend and safety, PR468 medicine family/variants/substitutes, PR471 business/branch foundation, PR471 runtime/browser acceptance, PR460 PostgreSQL/browser/SMTP/HTTPS, PR464 Windows startup validation and Windows package build.
+
+**Evidence boundary:** this verifies the local OCR engine on a controlled generated invoice, not on a representative set of supplier-issued invoices. Supplier-specific layout accuracy, noisy scans, rotated pages, multi-page invoices and broader field extraction remain to be validated with representative samples. OCR values continue to require human review; the test does not authorize automatic invoice posting.
 
 PR #19 remains open and unmerged. No production database was modified.
