@@ -434,6 +434,9 @@ try{
   const outstandingAfterPayment=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
   assert.equal(outstandingAfterPayment.status(),200,"supplier outstanding and ageing endpoint responds");
   const outstandingData=await outstandingAfterPayment.json();
+  const invoiceAgeRows=await pool.query("SELECT id,(CURRENT_DATE-invoice_date)::integer AS age_days FROM pharmacy_purchase_invoices WHERE supplier_id=$1 AND business_id=$2 AND branch_id=$3 AND intake_status='POSTED'",[supplierId,sd.businessId,sd.branchId]);
+  const apiAgeById=new Map((outstandingData.invoices||[]).map(x=>[Number(x.id),Number(x.age_days)]));
+  check(invoiceAgeRows.rows.every(x=>apiAgeById.get(Number(x.id))===Number(x.age_days)),"F-260 invoice-ageing days match PostgreSQL calendar-day calculation for every posted supplier invoice");
   check(outstandingData.ageing&&["current","days1to30","days31to60","days61to90","over90","totalOutstanding"].every(k=>outstandingData.ageing[k]!==undefined),"F-260 supplier ageing returns all five ageing buckets and a total");
   const invalidSupplierOutstanding=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+(supplierId+999999)+"/outstanding");
   check(invalidSupplierOutstanding.status()===400,"supplier outstanding lookup rejects a supplier outside the active business/branch");
