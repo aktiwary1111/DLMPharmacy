@@ -1040,3 +1040,28 @@ The current `frontend/Procurement/Procurement.js` requisition form:
 - Submits the complete `lines` array to the requisition create/update API.
 
 The backend `saveRequisitionLines` persists each requested line and rejects duplicate medicine entries. Therefore **F-156–F-166 should not retain the old single-line requisition UI finding as an open gap**. Multi-line requisition UI and persistence are present in source. Remaining verification should focus on browser interaction with two or more distinct medicine lines, recalculation after medicine changes, and correct persistence of each line's forecast/adjustment values. This source correction does not establish multi-line PO or GRN UI completion.
+
+
+## Revalidation addendum — 2027-01-01 (invoice total and OCR evidence)
+
+The active branch source was rechecked at commit `e65cc4feb51b86b19760b43500622fc3fbfd9c5f`. The following points refine earlier audit statements:
+
+### Supplier-declared invoice total — implementation present
+
+- The invoice capture UI includes a required `Supplier Declared Grand Total (₹)` field.
+- When OCR extracts a grand total, the UI places it in that field for human review; the user can correct it before saving.
+- The active `PharmacyProcurementController.createPurchaseInvoice` path requires a non-negative supplier-declared total and compares it with the calculated total using a ₹0.02 tolerance before persisting the invoice.
+- The declared total is stored in `supplier_declared_grand_total`, returned in the invoice listing, and checked again during posting.
+
+Therefore, the previous “supplier-declared invoice total absent” finding is superseded for this active procurement workflow. This is source-level and UI-wiring evidence; it does not, by itself, establish that every rounding/tax/charge edge case has passed runtime tests.
+
+### OCR — what is and is not proven
+
+- The current OCR acceptance workflow runs PaddleOCR against generated single-page, two-page PDF, and alternate-layout invoices. The latest run on `e65cc4f` passed these checks.
+- The parser also has deterministic regression coverage for the observed supplier table format, including rows with blank batch/expiry fields.
+- The actual two-page redacted supplier photographs were visually inspected, but they have not yet been processed by PaddleOCR in CI. Generated-image acceptance must not be represented as acceptance of those exact photographs.
+- The two photographed pages are one invoice continuation; the visual reference shows 15 medicine rows on page 1 and 5 on page 2, with a final grand total of ₹13,720.00. These are visual observations, not OCR-extracted assertions.
+
+### Current conclusion
+
+The invoice-total requirement is implemented in the active capture/controller path, subject to broader edge-case runtime coverage. Exact photographed-invoice OCR acceptance remains open. The overall F-156–F-260 feature set remains only partially complete; this addendum does not change that conclusion.
