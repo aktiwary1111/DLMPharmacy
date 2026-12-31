@@ -746,7 +746,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(landedCost.allocations.length===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"F-240 landed-cost allocation uses five accepted units, including accepted quantity basis");
   check(Number(landedCost.allocations[0].freight_allocated)===25&&Number(landedCost.allocations[0].other_cost_allocated)===10&&Number(landedCost.allocations[0].total_landed_cost)===35,"F-240 allocates all freight and other landed charges exactly once");
   check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-19.4)<0.000001,"F-242 effective pre-GST unit cost includes net line value and allocated landed charges across accepted units");
-  const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+medicineId);
+  const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
   assert.equal(analyticsResponse.status(),200,"medicine procurement analytics endpoint is available");
   const analytics=await analyticsResponse.json();
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
