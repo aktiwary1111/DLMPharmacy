@@ -462,3 +462,68 @@ This matrix supersedes earlier status rows above where later source changes and 
 The core path across all seven feature families is substantially implemented. It is not defensible to call all 105 IDs fully complete yet. In particular, the posted-invoice reversal lifecycle and real-engine OCR validation are genuine unfinished/untested areas; scanner hardware, cold-chain/photo acceptance, formal bank/cheque reconciliation and advanced scheme/accounting behavior are not demonstrated as complete. Some broad architecture items are not necessarily individual F-IDs and must not be counted as failed IDs without the authoritative feature-to-requirement mapping.
 
 The next audit deliverable must map each individual F-156 through F-260 to: exact requirement text; UI control/page; API method; database table/constraint; permission/business-branch scope; positive and negative test; latest commit/run evidence; and final status. This family-level matrix is an interim engineering status, not a substitute for that 105-row traceability matrix.
+
+
+## Final CI and source revalidation — 2026-12-31 — head 299eea6
+
+### Latest PR head and CI
+
+**PR #19 head:** `299eea662d5a2861e85ee49698358381ef112000`  
+**PR state:** open, not merged.
+
+The previously failing PR472 runtime was corrected without weakening security. The latest run on the current head is:
+
+- **PR472 Procurement Preview Runtime Acceptance — Run #530: SUCCESS.**
+- Clean PostgreSQL baseline and all approved migrations: passed.
+- JavaScript syntax checks: passed.
+- Maven clean verify: passed.
+- Two actual Spring Boot instances and shared session: passed.
+- Authenticated Chromium and persisted-data acceptance: passed.
+- Browser evidence artifact upload: passed.
+- The runtime script reports **136 assertions** in its requisition-focused summary and the job log contains the broader procurement acceptance checks.
+
+Additional latest-head workflow results:
+- PR471 Runtime and Browser Acceptance — Run #498: success.
+- PR471 Runtime and Browser Acceptance (PR event) — Run #499: success.
+- PR464 Windows Startup Script Validation — Run #342: success.
+- PR471 Business and Branch Foundation — Run #377: success.
+- PR468 Medicine Family, Variants and Substitutes — Run #382: success.
+- PR459/PR460 Backend and Safety CI — Run #539: success.
+- DLM Pharmacy Windows package build — Run #508: success.
+- PR460 PostgreSQL, Browser, SMTP and HTTPS Verification — Run #438: success.
+
+**CI conclusion:** all observed required workflows for this head completed successfully. This is a green integration baseline, not proof that all 105 feature IDs are complete.
+
+### Additional source defects fixed and verified in Run #530
+
+1. **Direct GRN cross-business medicine reference:** the direct supplier receipt path previously checked only that the medicine ID existed. It now requires an active medicine belonging to the authenticated business. A runtime negative test creates a medicine under a second business and verifies that the direct GRN request is rejected.
+2. **Invoice scheme over-discount:** invoice intake previously capped the combined discount at the gross line value, which could silently swallow an invalid fixed scheme amount greater than the discounted line value. It now rejects the scheme amount explicitly, consistent with PO calculation rules. A runtime negative test verifies rejection.
+3. **OCR CSRF acceptance:** the real multipart OCR upload test now obtains and sends the session CSRF token. The real endpoint fallback test passed and verified that the uploaded source document remains stored against the authenticated business and branch. This proves the controlled engine-unavailable path, not real OCR extraction accuracy.
+
+### Additional unresolved requirement gap — GRN source type
+
+The locked GRN source-type requirement is **not fully implemented** in the inspected branch:
+
+- The current GRN UI exposes a select with `ORDER` and `DIRECT`, not the agreed explicit PO vs Direct Supplier Invoice source-type control.
+- The API accepts optional `orderId`; it does not persist an explicit `source_type`.
+- The GRN schema does not persist the required `supplier_invoice_id` and `supplier_invoice_line_id` lineage for the direct-invoice source.
+- Therefore the database cannot independently enforce the agreed invariant: PO source requires PO header/line references; direct-invoice source requires supplier invoice header/line references.
+
+This is a real implementation gap even though multi-line PO-based and direct supplier GRNs work. It needs a schema/API/UI change and dedicated negative/positive tests before the GRN source-type requirement can be marked complete.
+
+### Invoice draft / GRN sequencing decision must be reconciled
+
+The current architecture document describes preserving an invoice draft before physical receipt and linking posted GRNs before invoice posting. Earlier locked project notes also state that a GRN is mandatory for supplier-invoice creation, while allowing a draft against an existing unposted GRN. These are not the same rule. Current API behavior permits invoice draft creation without a GRN and enforces posted-GRN matching only at invoice posting. Do not silently label this as complete against both statements; the authoritative product decision must be reconciled in the architecture and acceptance test before changing behavior.
+
+### Final evidence-based status
+
+- **Green CI:** yes, including PR472 Run #530 and the inherited PR471/PR460/PR464/PR468/Windows checks listed above.
+- **Core lifecycle implementation:** substantial and exercised across requisition, PO, GRN, invoice, scheme/landed cost and payment families.
+- **Fully complete F-156–F-260:** not established.
+- **Confirmed remaining implementation gap:** explicit GRN source type and direct invoice/line lineage.
+- **Confirmed unfinished lifecycle:** posted supplier invoice reversal across GRN/stock and payment/ledger effects.
+- **Real OCR engine accuracy:** not established; only upload, controlled engine-unavailable fallback and mocked candidate-review UX are verified.
+- **Other unproven/partial areas:** scanner hardware integration, cold-chain/photo acceptance, complex PO/GRN/invoice variance resolution, multi-GRN edge combinations, mixed/stacked scheme policy, formal bank/cheque statement reconciliation, and full adversarial RLS/child-ID/attachment security matrix.
+- **Traceability gap:** the repository's architecture groups F-156–F-260 into seven feature families, but it does not contain an authoritative 105-row requirement-text-to-UI/API/schema/permission/audit/test matrix. Exact per-ID completion must not be inferred from family-level green checks.
+
+No production database was modified and PR #19 was not merged.
