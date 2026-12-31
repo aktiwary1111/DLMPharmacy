@@ -460,11 +460,6 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  check(await page.locator(".proc-req-line [data-remove-line]").count()===2&&await page.locator(".proc-req-line [data-remove-line]").first().isVisible(),"each medicine row exposes a visible remove control");
  // Exercise the browser form save path and reopen the persisted two-line requisition.
  await page.locator("input[name=requiredByDate]").fill("2027-01-28");
- await page.locator(".proc-req-line select[name=medicineId]").first().selectOption(String(medicineId));
- await page.locator(".proc-req-line input[name=requestedQuantity]").first().fill("6");
- await page.getByRole("button",{name:"Add medicine"}).click();
- await page.locator(".proc-req-line select[name=medicineId]").nth(1).selectOption(String(medicine2));
- await page.locator(".proc-req-line input[name=requestedQuantity]").nth(1).fill("3");
  const browserCreateResponse=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/requisitions")&&r.request().method()==="POST");
  await page.getByRole("button",{name:"Save Draft"}).click();
  const browserCreated=await browserCreateResponse;
