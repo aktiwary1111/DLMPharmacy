@@ -292,12 +292,20 @@ public class PharmacyProcurementController {
   BigDecimal totalWeight=BigDecimal.ZERO;boolean byValue=false;
   for(Map<String,Object> row:rows){BigDecimal accepted=(BigDecimal)row.get("accepted_quantity");if(accepted==null||accepted.signum()<=0)bad("Every invoice line requires accepted paid or free quantity before landed-cost allocation");BigDecimal net=(BigDecimal)row.get("net_value");if(net.signum()>0)byValue=true;totalWeight=totalWeight.add(net.max(BigDecimal.ZERO));}
   if(!byValue){totalWeight=BigDecimal.ZERO;for(Map<String,Object> row:rows)totalWeight=totalWeight.add((BigDecimal)row.get("accepted_quantity"));}
+  if(totalWeight.signum()<=0)bad("Landed-cost allocation requires a positive allocation weight");
+  int lastWeightedIndex=-1;
+  for(int i=0;i<rows.size();i++){
+   Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);
+   BigDecimal weight=byValue?net:accepted;
+   if(weight.signum()>0)lastWeightedIndex=i;
+  }
+  if(lastWeightedIndex<0)bad("Landed-cost allocation requires at least one positive-weight invoice line");
   BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO;
   for(int i=0;i<rows.size();i++){
    Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);
    BigDecimal weight=byValue?net:accepted;
-   BigDecimal lineFreight=i==rows.size()-1?freight.subtract(freightAllocated):freight.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
-   BigDecimal lineOther=i==rows.size()-1?other.subtract(otherAllocated):other.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
+   BigDecimal lineFreight=i==lastWeightedIndex?freight.subtract(freightAllocated):freight.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
+   BigDecimal lineOther=i==lastWeightedIndex?other.subtract(otherAllocated):other.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
    freightAllocated=freightAllocated.add(lineFreight);otherAllocated=otherAllocated.add(lineOther);
    BigDecimal total=lineFreight.add(lineOther),effective=net.add(total).divide(accepted,6,java.math.RoundingMode.HALF_UP);
    db.update("INSERT INTO pharmacy_purchase_line_landed_costs(business_id,branch_id,purchase_invoice_id,purchase_line_id,accepted_quantity,net_merchandise_value,freight_allocated,other_cost_allocated,total_landed_cost,effective_cost_per_unit,allocation_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(purchase_line_id) DO NOTHING",businessId,branchId,invoiceId,row.get("id"),accepted,net,lineFreight,lineOther,total,effective,byValue?"NET_LINE_VALUE":"ACCEPTED_QUANTITY");
