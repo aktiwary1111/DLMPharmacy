@@ -233,11 +233,11 @@ async function create(){
 async function reasonEntry(title,label,path,method){return new Promise(resolve=>{const f=form(title,input(label,'reason','text',true),'Confirm');let done=false;const finish=v=>{if(done)return;done=true;resolve(v)};f.onsubmit=async e=>{e.preventDefault();const reason=String(new FormData(f).get('reason')||'').trim();if(!reason){toast('A reason is required',true);return}try{await req(path,{method,body:JSON.stringify({reason,decision:title.startsWith('Reject')?'REJECT':'RETURN'})});finish(reason);toast('Action recorded');load()}catch(err){toast(err.message,true)}}})}
 async function showInvoiceGrnLink(id){
  const invoice=await req('/invoices/'+id),grns=await req('/grns');
- const candidates=grns.filter(g=>g.status==='POSTED'&&Number(g.supplier_id)===Number(invoice.supplier_id)&&(invoice.purchase_order_id==null||Number(g.order_id)===Number(invoice.purchase_order_id)));
  const allocations=invoice.grn_allocations||[];
+ const linkedGrnIds=new Set(allocations.map(a=>Number(a.grn_id)));
+ const candidates=grns.filter(g=>g.status==='POSTED'&&Number(g.supplier_id)===Number(invoice.supplier_id)&&!linkedGrnIds.has(Number(g.id))&&(invoice.purchase_order_id==null||Number(g.order_id)===Number(invoice.purchase_order_id)));
  const allocatedByLine=new Map();
- for(const a of allocations)allocatedByLine.set(Number(a.purchase_line_id),(allocatedByLine.get(Number(a.purchase_line_id))||{quantity:0,free:0}));
- for(const a of allocations){const v=allocatedByLine.get(Number(a.purchase_line_id));v.quantity+=Number(a.allocated_quantity||0);v.free+=Number(a.allocated_free_quantity||0);}
+ for(const a of allocations){const key=Number(a.purchase_line_id),v=allocatedByLine.get(key)||{quantity:0,free:0};v.quantity+=Number(a.allocated_quantity||0);v.free+=Number(a.allocated_free_quantity||0);allocatedByLine.set(key,v);}
  const lineRows=(invoice.lines||[]).map(line=>{const a=allocatedByLine.get(Number(line.id))||{quantity:0,free:0};return '<tr><td>'+esc(line.medicine_id)+'</td><td>'+esc(line.batch_number||'—')+'</td><td>'+esc(line.quantity)+'</td><td>'+esc(line.free_quantity||0)+'</td><td>'+Math.max(0,Number(line.quantity)-a.quantity)+'</td><td>'+Math.max(0,Number(line.free_quantity||0)-a.free)+'</td></tr>';}).join('');
  const allocationRows=allocations.map(a=>'<tr><td>'+esc(a.grn_number||('GRN '+a.grn_id))+'</td><td>'+esc(a.medicine_id)+'</td><td>'+esc(a.batch_number||'—')+'</td><td>'+esc(a.expiry_date||'—')+'</td><td>'+esc(a.allocated_quantity)+'</td><td>'+esc(a.allocated_free_quantity)+'</td></tr>').join('');
  const options=candidates.map(g=>({value:g.id,label:(g.grn_number||('GRN '+g.id))+' · '+(g.order_number||'Direct receipt')+' · '+(g.received_at||g.created_at||'')})); 
