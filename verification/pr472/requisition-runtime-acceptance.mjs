@@ -171,6 +171,15 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const directInvoice=await directInvoiceResponse.json(),directInvoiceLine=directInvoice.lines[0];
    await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=TRUE,cold_chain_min_temp_c=2,cold_chain_max_temp_c=8,cold_chain_max_excursion_minutes=15 WHERE id=$1",[directInvoiceLine.medicine_id]);
 
+  const varianceInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-DIRECT-VARIANCE-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:30,lines:[{medicineId,quantity:3,freeQuantity:1,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
+  assert.equal(varianceInvoiceResponse.status(),200,"direct-invoice variance fixture created");
+  const varianceInvoice=await varianceInvoiceResponse.json(),varianceLine=varianceInvoice.lines[0];
+  const missingVariance=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:varianceInvoice.id,lines:[{supplierInvoiceLineId:varianceLine.id,receivedQuantity:2,freeQuantity:1,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"DIRECT-SHORT-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
+  check(missingVariance.status()===400&&(await missingVariance.text()).includes("Short quantity"),"F-197 direct-invoice receipt requires exact short variance against invoice line quantity");
+  const directShort=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:varianceInvoice.id,lines:[{supplierInvoiceLineId:varianceLine.id,receivedQuantity:2,freeQuantity:1,rejectedQuantity:0,damagedQuantity:0,shortQuantity:1,excessQuantity:0,batchNumber:"DIRECT-SHORT-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
+  assert.equal(directShort.status(),200,"F-197 direct-invoice short quantity is reconciled and saved");
+  const overFree=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:varianceInvoice.id,lines:[{supplierInvoiceLineId:varianceLine.id,receivedQuantity:1,freeQuantity:1,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"DIRECT-FREE-OVER-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
+  check(overFree.status()===400&&(await overFree.text()).includes("Free quantity"),"direct-invoice free quantity cannot exceed invoice-line free quantity");
   const directGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"DIRECT-GRN-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
@@ -243,13 +252,13 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const coldInspection=await put("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/lines/"+coldLine.id+"/inspection",{barcode:"COLD-HOLD",batchNumber:"COLD-HOLD-"+coldStatus,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
    assert.equal(coldInspection.status(),200,coldStatus+" GRN line can be inspected without releasing the cold-chain hold");
    const stockBefore=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
-   const coldApproval=await post("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/approve-and-post",{approve:true});
+   const coldApproval=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/approve-and-post",{approve:true});
    check(coldApproval.status()===409&&(await coldApproval.text()).includes("Cold-chain breach or pending verification"),coldStatus+" GRN cannot be posted while cold-chain status is unresolved");
    const stockAfter=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
    check(String(stockAfter.rows[0].qty)===String(stockBefore.rows[0].qty),"cold-chain "+coldStatus+" rejection leaves branch stock unchanged");
    const coldPersisted=await pool.query("SELECT status,cold_chain_status FROM pharmacy_goods_receipts WHERE id=$1",[coldGrn.id]);
    check(coldPersisted.rows[0].status==="PENDING_INSPECTION"&&coldPersisted.rows[0].cold_chain_status===coldStatus,"cold-chain "+coldStatus+" GRN remains pending inspection and retains its hold status");
-   const selfRelease=await post("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,evidenceReference:"TEMP-LOG-SELF-"+coldStatus,correctiveAction:"Moved to monitored quarantine and repeated temperature check",releaseReason:"Creator must not self-release"});
+   const selfRelease=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,evidenceReference:"TEMP-LOG-SELF-"+coldStatus,correctiveAction:"Moved to monitored quarantine and repeated temperature check",releaseReason:"Creator must not self-release"});
    check(selfRelease.status()===409&&(await selfRelease.text()).includes("independent authorised reviewer"),"F-201 rejects cold-chain release by the user who received the GRN");
    const invalidRelease=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:8,observedMaxC:2,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine and repeated temperature check",releaseReason:"Invalid temperature range test"});
    check(invalidRelease.status()===400,"cold-chain release rejects inverted observed temperature range");
@@ -325,7 +334,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const bonusGrnText=await bonusGrnResponse.text();assert.equal(bonusGrnResponse.status(),200,"BONUS_STOCK GRN records paid and free quantities: "+bonusGrnText.slice(0,250));
  const bonusGrn=JSON.parse(bonusGrnText),bonusGrnLine=bonusGrn.lines[0];
  assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/lines/"+bonusGrnLine.id+"/inspection",{barcode:"BONUS-BC",batchNumber:bonusBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25,acceptedQuantity:10,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Bonus stock accepted"})).status(),200,"BONUS_STOCK GRN line inspection accepted");
- assert.equal((await post("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/approve-and-post",{approve:true})).status(),200,"BONUS_STOCK GRN posted");
+ assert.equal((await postAsApprover("/api/v1/pharmacy/procurement/grns/"+bonusGrn.id+"/approve-and-post",{approve:true})).status(),200,"BONUS_STOCK GRN posted");
  const bonusStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4",[sd.businessId,sd.branchId,medicine2,bonusBatch]);
  const bonusLedger=await pool.query("SELECT COALESCE(SUM(quantity_in),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[bonusGrn.id]);
  check(bonusStock.rowCount===1&&Number(bonusStock.rows[0].quantity_on_hand)===12&&Number(bonusLedger.rows[0].quantity)===12,"F-238 posts all ten accepted paid units plus two accepted bonus units exactly once to stock and ledger");
@@ -620,7 +629,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     const inspectedGrn=JSON.parse(inspectedText),saved=inspectedGrn.lines.find(x=>Number(x.id)===Number(line.id));
     check(saved.inspection_status==="ACCEPTED"&&+saved.accepted_quantity===accepted&&+saved.rejected_quantity===rejected&&+saved.damaged_quantity===damaged,"GRN line "+(index+1)+" inspection quantities reconcile exactly");
   }
-  const approveGrn=await post("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
+  const approveGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
   const approveText=await approveGrn.text();assert.equal(approveGrn.status(),200,"inspected multi-line GRN approves and posts: "+approveText.slice(0,300));
   check(JSON.parse(approveText).status==="POSTED","single multi-line GRN is approved and posted");
   const stockCheck=await pool.query(`
@@ -639,9 +648,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const excessLine=excessGrn.lines[0];
   const excessInspection=await put("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/lines/"+excessLine.id+"/inspection",{barcode:"EXCESS-BARCODE",batchNumber:"GRN-EXCESS-BATCH",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25.5,acceptedQuantity:2,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Excess quantity inspection"});
   assert.equal(excessInspection.status(),200,"excess GRN line can be inspected before approval");
-  const excessWithoutReason=await post("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true});
+  const excessWithoutReason=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true});
   check(excessWithoutReason.status()===400,"F-198 excess receipt cannot post without a separate authorization reason");
-  const excessApproved=await post("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Supplier delivered an additional unit; accepted after authorized inspection"});
+  const excessApproved=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+excessGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Supplier delivered an additional unit; accepted after authorized inspection"});
   assert.equal(excessApproved.status(),200,"authorized excess GRN quantity is approved and posted");
   const excessLedger=await pool.query("SELECT quantity_in FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[excessGrn.id]);
   check(excessLedger.rowCount===1&&Number(excessLedger.rows[0].quantity_in)===2,"approved excess quantity enters stock exactly once after explicit authorization");
@@ -779,7 +788,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const extraSecondMedicineLine=extraSecondMedicineGrn.lines[0];
   const extraSecondMedicineInspection=await put("/api/v1/pharmacy/procurement/grns/"+extraSecondMedicineGrn.id+"/lines/"+extraSecondMedicineLine.id+"/inspection",{barcode:"GRN-PO-OVER-INVOICE",batchNumber:"GRN-PO-OVER-INVOICE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:35.5,acceptedQuantity:3,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Cumulative PO invoice quantity guard fixture"});
   assert.equal(extraSecondMedicineInspection.status(),200,"additional medicine receipt inspection saves");
-  const extraSecondMedicinePosted=await post("/api/v1/pharmacy/procurement/grns/"+extraSecondMedicineGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Authorized excess receipt for cumulative invoice control test"});
+  const extraSecondMedicinePosted=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+extraSecondMedicineGrn.id+"/approve-and-post",{approve:true,excessApprovalReason:"Authorized excess receipt for cumulative invoice control test"});
   assert.equal(extraSecondMedicinePosted.status(),200,"authorized excess receipt posts before cumulative invoice guard test");
   const overInvoicedNumber=invoiceNumber+"-CUMULATIVE-OVER";
   const overInvoicedResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:overInvoicedNumber,invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:25.20,lines:[{medicineId:medicine2,batchNumber:"GRN-PO-OVER-INVOICE",expiryDate:"2028-12-31",quantity:3,freeQuantity:0,purchaseRate:8,mrp:35.5,discountPct:0,schemeAmount:0,gstRate:5,hsnCode:"300490"}]});
@@ -956,7 +965,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
       });
       const inspectedText=await inspected.text();assert.equal(inspected.status(),200,label+" GRN line inspected: "+inspectedText.slice(0,200));
     }
-    const posted=await post("/api/v1/pharmacy/procurement/grns/"+grnBody.id+"/approve-and-post",{approve:true});
+    const posted=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+grnBody.id+"/approve-and-post",{approve:true});
     const postedText=await posted.text();assert.equal(posted.status(),200,label+" GRN posted: "+postedText.slice(0,250));
     return grnBody;
   };
@@ -1013,7 +1022,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     const inspected=await put("/api/v1/pharmacy/procurement/grns/"+batchExpiryGrn.id+"/lines/"+line.id+"/inspection",{barcode:line.barcode,batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:line.expiry_date,mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"distinct batch and expiry acceptance"});
     assert.equal(inspected.status(),200,"different-batch/expiry GRN line inspected");
   }
-  const batchExpiryPosted=await post("/api/v1/pharmacy/procurement/grns/"+batchExpiryGrn.id+"/approve-and-post",{approve:true});
+  const batchExpiryPosted=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+batchExpiryGrn.id+"/approve-and-post",{approve:true});
   assert.equal(batchExpiryPosted.status(),200,"different-batch/expiry GRN posted");
   const batchExpiryLinked=await post("/api/v1/pharmacy/procurement/invoices/"+batchExpiryInvoice.id+"/link-grn",{grnId:batchExpiryGrn.id});
   assert.equal(batchExpiryLinked.status(),200,"different-batch/expiry GRN linked to invoice");
@@ -1037,7 +1046,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     const termsGrn=JSON.parse(termsGrnText),line=termsGrn.lines[0];
     const inspected=await put("/api/v1/pharmacy/procurement/grns/"+termsGrn.id+"/lines/"+line.id+"/inspection",{barcode:line.barcode,batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:line.expiry_date,mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"F-224 commercial term guard"});
     assert.equal(inspected.status(),200,"F-224 "+suffix+" GRN line inspected");
-    const posted=await post("/api/v1/pharmacy/procurement/grns/"+termsGrn.id+"/approve-and-post",{approve:true});
+    const posted=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+termsGrn.id+"/approve-and-post",{approve:true});
     assert.equal(posted.status(),200,"F-224 "+suffix+" GRN posted");
     termsGrns.push(termsGrn);
   }
@@ -1089,7 +1098,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
       const inspected=await put("/api/v1/pharmacy/procurement/grns/"+caseGrn.id+"/lines/"+line.id+"/inspection",{barcode:label+"-BC",batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:label+" landed-cost inspection"});
       assert.equal(inspected.status(),200,label+" GRN line inspected");
     }
-    const postedGrn=await post("/api/v1/pharmacy/procurement/grns/"+caseGrn.id+"/approve-and-post",{approve:true});
+    const postedGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+caseGrn.id+"/approve-and-post",{approve:true});
     assert.equal(postedGrn.status(),200,label+" GRN posted");
     const linked=await post("/api/v1/pharmacy/procurement/invoices/"+caseInvoice.id+"/link-grn",{grnId:caseGrn.id});
     assert.equal(linked.status(),200,label+" posted GRN linked to invoice");
@@ -1115,7 +1124,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const cancelGrn=JSON.parse(cancelGrnText),cancelGrnLine=cancelGrn.lines[0];
   const cancelInspection=await put("/api/v1/pharmacy/procurement/grns/"+cancelGrn.id+"/lines/"+cancelGrnLine.id+"/inspection",{barcode:"F184-CANCEL-BC",batchNumber:"F184-PARTIAL-CANCEL-BATCH",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25.5,acceptedQuantity:2,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"F-184 partial receipt before cancellation"});
   assert.equal(cancelInspection.status(),200,"F-184 partial-cancellation GRN line inspection succeeds");
-  assert.equal((await post("/api/v1/pharmacy/procurement/grns/"+cancelGrn.id+"/approve-and-post",{approve:true})).status(),200,"F-184 partial-cancellation GRN posts accepted stock");
+  assert.equal((await postAsApprover("/api/v1/pharmacy/procurement/grns/"+cancelGrn.id+"/approve-and-post",{approve:true})).status(),200,"F-184 partial-cancellation GRN posts accepted stock");
   const poBeforePartialCancel=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+cancelFixture.id)).json();
   check(poBeforePartialCancel.status==="PARTIALLY_RECEIVED"&&Number(poBeforePartialCancel.lines[0].received_quantity)===2&&Number(poBeforePartialCancel.lines[0].outstanding_quantity)===2,"F-184 fixture reaches a genuine partially received state with two units outstanding");
   const stockBeforePartialCancel=await pool.query("SELECT medicine_id,batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='F184-PARTIAL-CANCEL-BATCH'",[sd.businessId,sd.branchId]);
