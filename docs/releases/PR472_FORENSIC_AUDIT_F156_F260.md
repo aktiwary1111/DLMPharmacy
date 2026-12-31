@@ -1065,3 +1065,14 @@ Therefore, the previous “supplier-declared invoice total absent” finding is 
 ### Current conclusion
 
 The invoice-total requirement is implemented in the active capture/controller path, subject to broader edge-case runtime coverage. Exact photographed-invoice OCR acceptance remains open. The overall F-156–F-260 feature set remains only partially complete; this addendum does not change that conclusion.
+
+
+## Revalidation addendum — 2027-01-01 (scheme, landed cost and PO matching)
+
+Further inspection of the active `PharmacyProcurementController` at the same branch head supersedes additional stale gaps in the earlier audit:
+
+- **Supplier scheme application is implemented for explicitly selected eligible schemes.** PO and invoice line creation call eligibility-backed resolvers for buy-X-get-Y/free quantity, percentage discount and fixed discount. The resolvers validate supplier/medicine/validity eligibility and reject incompatible manually entered benefit values. This does not prove automatic scheme discovery/selection when a user leaves the scheme code blank, nor does it establish every scheme stacking or manufacturer-reimbursement scenario.
+- **Landed-cost allocation is implemented.** On invoice posting, freight and other landed costs are allocated across invoice lines by positive net line value, falling back to accepted quantity when no positive net values exist. The controller persists per-line allocated amounts and effective cost per accepted unit in `pharmacy_purchase_line_landed_costs`; the analytics endpoint reads these values. The prior claim that landed cost was not allocated to accepted batch/line costs is therefore stale. The allocation is line-level (not a distinct per-batch allocation where one invoice line spans multiple batches), and rounding/concurrency/reversal scenarios still need explicit acceptance evidence.
+- **PO-to-invoice commercial matching is implemented.** For PO-linked invoices, posting locks the PO and checks invoice medicine, rate, discount, scheme amount, GST, free quantity and ordered quantity against PO lines; it also checks cumulative posted plus current invoice quantities against PO ordered/free quantities. This supersedes the earlier broad claim that PO-line commercial matching was absent. The implementation matches by medicine and commercial values rather than persisting an explicit PO-line foreign key on each invoice line; where a PO has repeated medicine lines or materially different terms, that design needs targeted tests or a stronger line-identity mapping.
+
+These findings are source-level corrections. They do not replace runtime acceptance for partial invoices, multiple GRNs, repeated medicine lines, multiple batches, scheme edge cases, landed-cost rounding, or concurrent posting. Overall F-156–F-260 completion remains unproven.
