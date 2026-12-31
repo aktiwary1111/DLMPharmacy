@@ -540,3 +540,20 @@ The explicit GRN source-type gap has now been addressed in the branch source (no
 - Runtime acceptance now includes missing-source and missing-invoice negative cases and a positive draft-invoice-to-direct-GRN header/line linkage case. Schema assertions check the new columns and trigger.
 
 **Important:** the new source-lineage code has not yet passed the clean PostgreSQL/Maven/Chromium workflow. Do not mark this gap complete until the run on the resulting branch head succeeds. Existing legacy direct receipts remain distinguishable and are not silently represented as invoice-linked records. The architecture's invoice-before-receipt rule remains intact: invoice draft creation precedes GRN; invoice posting still requires a posted GRN.
+
+## Follow-up implementation — 2026-12-31 — F-230 guarded posted supplier-invoice reversal
+
+A dedicated POST /api/v1/pharmacy/procurement/invoices/{id}/reverse endpoint and a Reverse action in the existing Supplier Invoices register have been added. This is a source implementation update; runtime acceptance is pending.
+
+The reversal is transactional and preserves the original invoice, GRN, payment allocation and ledger history. It:
+- Locks active linked payment vouchers before locking the invoice, matching the payment-approval lock order. Any pending, approved or posted payment allocation blocks invoice reversal; a voucher allocated across multiple invoices must be reversed as a whole first.
+- Requires a posted invoice and a mandatory reversal reason.
+- Derives stock quantities only from the invoice's persisted invoice-line-to-posted-GRN-line allocations, including accepted free quantity.
+- Requires every allocated stock batch to be traceable and the complete allocated quantity to remain physically available after active stock blocks. If stock has been sold, transferred, blocked or otherwise become unavailable, reversal is rejected without changing inventory or finance records.
+- Decrements the exact batch quantity and appends a PURCHASE_INVOICE_REVERSAL stock-ledger quantity-out record.
+- Appends one PURCHASE_INVOICE_REVERSAL supplier-ledger credit for the invoice payable and marks the invoice CANCELLED with actor, timestamp and reason.
+- Uses the database transaction so a failure in any stock or ledger step rolls back all changes. Repeated reversal is rejected by the posted-state guard.
+
+Runtime acceptance was extended to cover a shared payment voucher blocking invoice reversal, reversal of that voucher before invoice reversal, independent reversal of two invoices allocated to separate lines of one GRN, exact stock quantity reductions, supplier-ledger credit entries, and duplicate-reversal rejection.
+
+**Evidence boundary:** these changes are not accepted until the PR472 clean PostgreSQL/Maven/Chromium workflow passes on the commit containing this implementation. No production database was modified; PR #19 remains unmerged.
