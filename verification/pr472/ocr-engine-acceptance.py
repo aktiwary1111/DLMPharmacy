@@ -85,6 +85,23 @@ assert row3["amount"] == 440.0 and row3["gstRate"] == 5.0, row3
 print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
 
+# F-219: scheme extraction is conservative and requires explicit labels.
+scheme = OCR_MODULE.parse_scheme_metadata(
+    "Scheme Code: DIST-FREE-10\\nScheme Type: Buy X Get Y"
+)
+assert scheme["schemeCode"] == "DIST-FREE-10", scheme
+assert scheme["schemeType"] == "BUY_X_GET_Y", scheme
+percent_scheme = OCR_MODULE.parse_scheme_metadata(
+    "Offer Code: MFR-APR-05; Offer Type: Percentage Discount"
+)
+assert percent_scheme["schemeCode"] == "MFR-APR-05", percent_scheme
+assert percent_scheme["schemeType"] == "PERCENT_DISCOUNT", percent_scheme
+fixed_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Type: Fixed Discount")
+assert fixed_scheme["schemeType"] == "FIXED_DISCOUNT", fixed_scheme
+unknown_scheme = OCR_MODULE.parse_scheme_metadata("Discount: 5%")
+assert unknown_scheme == {"schemeCode": None, "schemeType": None}, unknown_scheme
+print("PASS: explicit scheme code/type extraction and fail-closed unknown handling (5 assertions)")
+
 try:
     from PIL import Image, ImageDraw, ImageFont
 except Exception as exc:
