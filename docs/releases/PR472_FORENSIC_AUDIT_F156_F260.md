@@ -807,3 +807,20 @@ The photograph totals appear to show subtotal ₹13,066.27 plus GST ₹653.34 = 
 ## F-260 clarification — invoice ageing versus due-date ageing
 
 The architecture specification explicitly lists **invoice ageing** as a required report. The implementation's `CURRENT_DATE - invoice_date` calculation therefore matches the documented requirement; it should not be labelled a defect merely because supplier credit terms are not used. New runtime assertions now compare each returned `age_days` value with PostgreSQL's calendar-day calculation and reconcile each of the five ageing bucket totals against the invoice-level outstanding amounts. Contractual overdue ageing based on payment terms would be an additional requirement and must not silently replace invoice ageing.
+
+## Run #605 — 2026-12-31 — landed-cost weighting and current-head CI
+
+**Head:** `9dea8d095653d596818d86f9c9fa663cbae31695`  
+**Run:** [#605 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52981397596)
+
+- Isolated PostgreSQL/runtime/browser job: SUCCESS. Schema setup, browser module syntax, Maven build/tests, two Spring Boot instances, authenticated Chromium/two-instance session and persisted-data acceptance all passed.
+- Real PaddleOCR generated-invoice acceptance: **15 assertions passed**, including invoice number/date, GSTIN, grand total, medicine candidate, batch, expiry, paid/free quantity, purchase rate, MRP, GST rate and line amount. The zero-discount merge remains safely unknown/null and human review remains required.
+- F-156–F-166 focused requisition acceptance: **171 assertions passed**.
+- **F-240 unequal-weight case:** verified NET_LINE_VALUE weighting. Freight allocations ₹2.50/₹7.50 and other-charge allocations ₹1.25/₹3.75 for the two invoice lines.
+- **F-240 zero-value fallback:** verified ACCEPTED_QUANTITY weighting. Freight allocations ₹2.50/₹7.50 and other-charge allocations ₹1.25/₹3.75.
+- **F-242:** both new cases asserted expected effective pre-GST unit costs for each line.
+- Inherited current-head PR checks also completed successfully: PR459/PR460 Backend and Safety #607; PR460 PostgreSQL/Browser/SMTP/HTTPS #506; PR464 Windows Startup #410; PR468 Medicine Family/Variants/Substitutes #450; PR471 Runtime/Browser #642; PR471 Business/Branch Foundation #445; Windows package build #576.
+
+**Updated disposition:** F-240 is verified for equal and unequal positive line values, accepted-quantity fallback when all line values are zero, and residual-cent handling in the tested cases. F-242 is verified for effective unit-cost calculations across those cases. This does not close the other open F-156–F-260 security, OCR, operational or cross-branch evidence gaps listed above.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
