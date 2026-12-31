@@ -146,7 +146,8 @@ public class PharmacyProcurementController {
  @GetMapping("/orders/{id}") public Map<String,Object> getOrder(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return order(id,auth.businessId(req),auth.activeBranch(req));}
  @GetMapping("/grns") public List<Map<String,Object>> listGrns(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT g.*,o.order_number,g.supplier_id,s.supplier_name FROM pharmacy_goods_receipts g LEFT JOIN pharmacy_purchase_orders o ON o.id=g.order_id JOIN pharmacy_suppliers s ON s.id=g.supplier_id WHERE g.business_id=? AND g.branch_id=? ORDER BY g.created_at DESC",auth.businessId(req),auth.activeBranch(req));}
  @GetMapping("/payments") public List<Map<String,Object>> listPayments(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT p.*,s.supplier_name FROM pharmacy_supplier_payment_vouchers p JOIN pharmacy_suppliers s ON s.id=p.supplier_id WHERE p.business_id=? AND p.branch_id=? ORDER BY p.created_at DESC",auth.businessId(req),auth.activeBranch(req));}
- @PostMapping("/grns") @Transactional public Map<String,Object> createGrn(HttpServletRequest req,@RequestBody Map<String,Object> body){
+ // New GRNs must retain explicit PO-header/line or supplier-invoice-header/line lineage.
+  @PostMapping("/grns") @Transactional public Map<String,Object> createGrn(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);UUID actor=auth.userId(req);
   String sourceType=required(body,"sourceType").toUpperCase(java.util.Locale.ROOT);
   if(!Set.of("PO","DIRECT_INVOICE").contains(sourceType))bad("GRN source type must be PO or DIRECT_INVOICE");
