@@ -474,7 +474,7 @@ try {
 
   const rejectedOrder = await createApprovedOrder("PR472-GRN-REJECTED-" + Date.now(), 20);
   const rejectedGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
-    orderId: rejectedOrder.orderId, supplierId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
+    sourceType: "PO", orderId: rejectedOrder.orderId, supplierId, grnNumber: "PR472-GRN-REJECTED-" + Date.now(),
     lines: [{ orderLineId: rejectedOrder.lineId, receivedQuantity: 5, rejectedQuantity: 5,
       damagedQuantity: 0, shortQuantity: 20, excessQuantity: 0, wrongMedicine: true,
       batchNumber: "PR472-BATCH-REJECTED", expiryDate: "2028-12-31", mrp: 60 }]
@@ -524,18 +524,30 @@ try {
   const photoBody = await photoUpload.text();
   assert.equal(photoUpload.status(), 200, "secure inspection photo upload must succeed: " + photoBody.slice(0, 300));
   const photoAttachmentId = Number(JSON.parse(photoBody).attachmentId);
+  const directInvoiceResponse = await procurementPost("/api/v1/pharmacy/procurement/invoices", {
+    supplierId, supplierInvoiceNumber: "PR472-DIRECT-GRN-INVOICE-" + Date.now(), invoiceDate: today,
+    supplierDeclaredGrandTotal: 149, lines: [{ medicineId, quantity: 4, freeQuantity: 0,
+      purchaseRate: 37.25, mrp: 55, discountPct: 0, schemeAmount: 0, gstRate: 0 }]
+  });
+  const directInvoiceBody = await directInvoiceResponse.text();
+  assert.equal(directInvoiceResponse.status(), 200, "direct GRN invoice draft must be created: " + directInvoiceBody.slice(0, 300));
+  const directInvoice = JSON.parse(directInvoiceBody), directInvoiceLine = directInvoice.lines[0];
   const directGrnResponse = await procurementPost("/api/v1/pharmacy/procurement/grns", {
-    orderId: null, supplierId, supplierDocumentAttachmentId: documentAttachmentId,
+    sourceType: "DIRECT_INVOICE", supplierId, supplierInvoiceId: directInvoice.id,
+    supplierDocumentAttachmentId: documentAttachmentId,
     grnNumber: "PR472-GRN-DIRECT-" + Date.now(),
-    lines: [{ medicineId, purchaseRate: 37.25, receivedQuantity: 4, rejectedQuantity: 1,
+    lines: [{ supplierInvoiceLineId: directInvoiceLine.id, receivedQuantity: 4, rejectedQuantity: 1,
       damagedQuantity: 1, shortQuantity: 0, excessQuantity: 0, wrongMedicine: false,
-      batchNumber: "PR472-BATCH-DIRECT-" + Date.now(), manufacturingDate: today,
+      batchNumber: "PR472-BATCH-DIRECT", manufacturingDate: today,
       expiryDate: "2028-12-31", mrp: 55 }]
   });
   const directGrnBody = await directGrnResponse.text();
   assert.equal(directGrnResponse.status(), 200, "direct supplier GRN must be created without a PO: " + directGrnBody.slice(0, 300));
   const directGrn = JSON.parse(directGrnBody);
-  check(directGrn.order_id == null && Number(directGrn.supplier_id) === supplierId
+  check(directGrn.order_id == null && directGrn.source_type === "DIRECT_INVOICE"
+    && Number(directGrn.supplier_invoice_id) === Number(directInvoice.id)
+    && Number(directGrn.lines[0].supplier_invoice_line_id) === Number(directInvoiceLine.id)
+    && Number(directGrn.supplier_id) === supplierId
     && String(directGrn.supplier_document_path) === String(documentAttachmentId),
     "direct GRN retains supplier and secure document attachment");
   const directLineId = Number(directGrn.lines[0].id);
