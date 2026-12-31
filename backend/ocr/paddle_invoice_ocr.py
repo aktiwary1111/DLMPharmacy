@@ -82,6 +82,10 @@ def parse_invoice_rows(lines):
                 break
         if len(tail)>=7:
             row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','discountPct','gstRate','amount'],tail)))
+        elif len(tail)==6:
+            # Common layout without a printed discount column:
+            # qty, free qty, rate, MRP, GST, line amount.
+            row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','gstRate','amount'],tail)))
         elif len(tail)>=3:
             row['quantity'],row['purchaseRate'],row['amount']=tail[0],tail[-2],tail[-1]
         candidates.append(row)
