@@ -70,6 +70,19 @@ assert row2["batchNumber"] == "AHZDFG007" and row2["expiryDate"] == "2028-07-31"
 assert row2["hsnCode"] == "30049099" and row2["quantity"] == 20.0, row2
 assert row2["mrp"] == 374.99 and row2["purchaseRate"] == 75.0, row2
 assert row2["amount"] == 1500.0 and row2["gstRate"] == 5.0, row2
+
+supplier_blank_batch = OCR_MODULE.parse_invoice_rows([{
+    "text": "17 20 20*15T PANTAPOINT-40 TAB 30049099 163.08 22.00 4.76 2.50 2.50 440.00",
+    "confidence": 0.91,
+}])
+assert len(supplier_blank_batch) == 1, supplier_blank_batch
+row3 = supplier_blank_batch[0]
+assert row3["medicineName"] == "PANTAPOINT-40 TAB", row3
+assert row3["batchNumber"] is None and row3["expiryDate"] is None, row3
+assert row3["hsnCode"] == "30049099" and row3["quantity"] == 20.0, row3
+assert row3["mrp"] == 163.08 and row3["purchaseRate"] == 22.0, row3
+assert row3["amount"] == 440.0 and row3["gstRate"] == 5.0, row3
+print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
 
 try:
