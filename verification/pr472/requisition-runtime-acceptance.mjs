@@ -418,7 +418,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(returnedApproval.status(),200,"resubmitted returned PO can be approved");
   const returnedHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+returnPo.id+"/history")).json();
   check(returnedHistory.some(e=>e.action==="RETURNED"&&e.reason==="Correct supplier pricing and delivery date")&&returnedHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier sent corrected quotation")&&returnedHistory.some(e=>e.action==="APPROVED"),"F-181/F-185/F-186 PO return, amendment and final approval are retained in actor-attributed audit history");
-  check(returnedHistory.some(e=>e.action==="RETURNED"&&e.before_state?.status==="PENDING_APPROVAL"&&e.after_state?.status==="RETURNED")&&returnedHistory.some(e=>e.action==="APPROVED"&&e.before_state?.status==="PENDING_APPROVAL"&&e.after_state?.status==="APPROVED"),"F-181/F-186 return and final approval retain before/after status snapshots");
+  check(returnedHistory.some(e=>e.action==="RETURNED"&&auditState(e.before_state)?.status==="PENDING_APPROVAL"&&auditState(e.after_state)?.status==="RETURNED")&&returnedHistory.some(e=>e.action==="APPROVED"&&auditState(e.before_state)?.status==="PENDING_APPROVAL"&&auditState(e.after_state)?.status==="APPROVED"),"F-181/F-186 return and final approval retain before/after status snapshots");
 
 
  const hr=await page.request.get(base+"/api/v1/pharmacy/procurement/requisitions/"+id+"/history"),hb=await hr.text();assert.equal(hr.status(),200,"history endpoint succeeds");const events=JSON.parse(hb);
