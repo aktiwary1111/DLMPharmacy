@@ -58,6 +58,29 @@ try{
  const foreignMedicineInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-FOREIGN-MED-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId:Number(foreignMedicine.rows[0].id),quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
  check(foreignMedicineInvoice.status()===400&&(await foreignMedicineInvoice.text()).includes("active medicine from this business"),"supplier invoice rejects a medicine ID owned by another business before creating invoice rows");
  const siblingBranch=await pool.query("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,'PR472 Sibling Branch','9876543214','sibling@pr472.invalid') RETURNING id",[sd.businessId,"PR472-SIBLING-"+Date.now()]);
+
+ // F-259: supplier ledger is supplier-wide; invoice outstanding is active-branch scoped.
+ const supplierBalanceBeforeResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
+ assert.equal(supplierBalanceBeforeResponse.status(),200,"F-259 supplier outstanding is available before sibling-branch posting");
+ const supplierBalanceBefore=await supplierBalanceBeforeResponse.json();
+ const siblingLedgerInvoice=await pool.query(
+  "INSERT INTO pharmacy_purchase_invoices(supplier_id,supplier_invoice_number,invoice_date,intake_status,subtotal,grand_total,business_id,branch_id,supplier_declared_grand_total) VALUES($1,$2,CURRENT_DATE,'POSTED',20,20,$3,$4,20) RETURNING id",
+  [supplierId,"PR472-F259-SIBLING-LEDGER-"+Date.now(),sd.businessId,siblingBranch.rows[0].id]
+ );
+ const priorSupplierLedger=await pool.query("SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 ORDER BY id DESC LIMIT 1",[supplierId]);
+ const priorSupplierBalance=Number(priorSupplierLedger.rows[0]?.balance_after||0);
+ await pool.query(
+  "INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES($1,'PURCHASE','PURCHASE_INVOICE',$2,20,0,$3,'F-259 sibling-branch ledger aggregation acceptance')",
+  [supplierId,siblingLedgerInvoice.rows[0].id,priorSupplierBalance+20]
+ );
+ const supplierBalanceAfterResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/suppliers/"+supplierId+"/outstanding");
+ assert.equal(supplierBalanceAfterResponse.status(),200,"F-259 supplier outstanding remains available after sibling-branch posting");
+ const supplierBalanceAfter=await supplierBalanceAfterResponse.json();
+ check(Math.abs(Number(supplierBalanceAfter.supplierWideLedgerBalance)-(priorSupplierBalance+20))<0.001,
+  "F-259 supplier-wide ledger balance includes a posted transaction from a sibling branch");
+ check(Math.abs(Number(supplierBalanceAfter.branchOutstanding)-Number(supplierBalanceBefore.branchOutstanding))<0.001
+  && !supplierBalanceAfter.invoices.some(x=>Number(x.id)===Number(siblingLedgerInvoice.rows[0].id)),
+  "F-259 active-branch outstanding and invoice list exclude the sibling-branch invoice");
  const foreignBranch=await pool.query("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,'PR472 Foreign Branch','9876543215','foreign-branch@pr472.invalid') RETURNING id",[foreignBusiness.rows[0].id,"PR472-FOREIGN-"+Date.now()]);
  const siblingRequisition=await pool.query("INSERT INTO pharmacy_purchase_requisitions(business_id,branch_id,requisition_number,requested_by,status) VALUES($1,$2,$3,$4,'APPROVED') RETURNING id",[sd.businessId,siblingBranch.rows[0].id,"PR472-SIBLING-REQ-"+Date.now(),sd.superAdminUserId]);
  const siblingRequisitionLine=await pool.query("INSERT INTO pharmacy_purchase_requisition_lines(requisition_id,medicine_id,requested_quantity) VALUES($1,$2,1) RETURNING id",[siblingRequisition.rows[0].id,medicineId]);
