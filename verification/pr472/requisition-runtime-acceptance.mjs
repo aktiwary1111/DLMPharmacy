@@ -277,11 +277,14 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const foreignPhotoInspection=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection",{barcode:"ACTIVE-LINE",batchNumber:"ACTIVE-LINE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,photoPaths:[Number(siblingPhotoAttachment.rows[0].id)]});
   check(foreignPhotoInspection.status()===400,"GRN inspection rejects an inspection-photo attachment ID owned by another branch");
 
-  await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=TRUE WHERE id=$1",[directInvoiceLine.medicine_id]);
-  const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
+  const coldInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-COLD-CHAIN-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:20,lines:[{medicineId:directInvoiceLine.medicine_id,quantity:2,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
+  assert.equal(coldInvoiceResponse.status(),200,"isolated cold-chain supplier invoice fixture created");
+  const coldInvoice=await coldInvoiceResponse.json(),coldInvoiceLine=coldInvoice.lines[0];
+  await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=TRUE WHERE id=$1",[coldInvoiceLine.medicine_id]);
+  const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:coldInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:coldInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
   check(invalidColdChain.status()===400&&(await invalidColdChain.text()).includes("Cold-chain status"),"F-201 rejects unsupported cold-chain status values instead of persisting arbitrary text");
   for(const coldStatus of ["BREACHED","PENDING_VERIFICATION"]){
-   const coldGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:coldStatus,inspectionNotes:"PR472 adversarial cold-chain hold",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"COLD-HOLD-"+coldStatus+"-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
+   const coldGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:coldInvoice.id,coldChainStatus:coldStatus,inspectionNotes:"PR472 adversarial cold-chain hold",lines:[{supplierInvoiceLineId:coldInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"COLD-HOLD-"+coldStatus+"-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
    assert.equal(coldGrnResponse.status(),200,coldStatus+" GRN fixture created");const coldGrn=await coldGrnResponse.json();
    const coldLine=coldGrn.lines[0];
    const coldInspection=await put("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/lines/"+coldLine.id+"/inspection",{barcode:"COLD-HOLD",batchNumber:"COLD-HOLD-"+coldStatus,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
@@ -311,7 +314,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(releaseAudit.rowCount===1&&releaseAudit.rows[0].reason.includes("Authorised quality review"),"F-201 release decision is recorded in procurement audit");
 
   }
-  await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=FALSE WHERE id=$1",[directInvoiceLine.medicine_id]);
+  await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=FALSE WHERE id=$1",[coldInvoiceLine.medicine_id]);
 
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
