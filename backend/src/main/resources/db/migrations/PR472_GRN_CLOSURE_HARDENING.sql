@@ -11,18 +11,7 @@ ALTER TABLE pharmacy_goods_receipts DROP CONSTRAINT IF EXISTS ck_pr472_grn_statu
 ALTER TABLE pharmacy_goods_receipts ADD CONSTRAINT ck_pr472_grn_status
  CHECK(status IN ('DRAFT','PENDING_INSPECTION','PENDING_APPROVAL','APPROVED','POSTED','REJECTED','CANCELLED','REVERSED'));
 
-DO $
-DECLARE status_constraint TEXT;
-BEGIN
- SELECT conname INTO status_constraint FROM pg_constraint
- WHERE conrelid='pharmacy_goods_receipts'::regclass AND contype='c'
-   AND pg_get_constraintdef(oid) ILIKE '%status%';
- IF status_constraint IS NOT NULL THEN
-  EXECUTE format('ALTER TABLE pharmacy_goods_receipts DROP CONSTRAINT %I',status_constraint);
- END IF;
- ALTER TABLE pharmacy_goods_receipts ADD CONSTRAINT ck_pr472_grn_status
-  CHECK(status IN ('DRAFT','PENDING_INSPECTION','PENDING_APPROVAL','APPROVED','POSTED','REJECTED','CANCELLED','REVERSED'));
-END $;
+
 
 ALTER TABLE pharmacy_goods_receipts
  ADD COLUMN IF NOT EXISTS reversed_by UUID REFERENCES app_users(id),
