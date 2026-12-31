@@ -849,3 +849,28 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Updated disposition:** the tested nested PO/GRN/invoice/payment/attachment references are now verified against the adversarial cross-branch/business cases above. This is not a complete proof for every mutation endpoint or every nested child ID. Remaining work includes a systematic endpoint-by-endpoint negative matrix, foreign requisition and payment-allocation child IDs, and successful inspection-photo upload/retrieval plus file-signature and path-isolation tests. F-202/F-203 therefore remain partial rather than fully verified.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## Run #619 — 2026-12-31 — requisition and payment-allocation isolation
+
+**Head:** `7f65b599df5f187561b9b0e273c1a1b173a22d6b`  
+**Run:** [#619 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52985329853)
+
+- Isolated PostgreSQL/runtime/browser acceptance passed, including clean schema/migrations, Maven verification, two Spring Boot instances, authenticated Chromium and persisted-data checks.
+- Focused F-156–F-166 acceptance passed with **189 assertions**.
+- Requisition isolation checks passed:
+  - A sibling-branch requisition is not disclosed by the detail endpoint.
+  - Its history endpoint rejects the foreign requisition ID.
+  - Purchase-order creation rejects an approved requisition belonging to a sibling branch.
+- **Production correction:** purchase-order creation previously used `queryForMap` for the scoped approved-requisition lookup. A foreign branch ID was rejected, but the missing row surfaced as an uncontrolled server error. The lookup now preserves `FOR UPDATE` and returns a controlled validation rejection when no approved requisition exists in the active branch.
+- Payment-allocation isolation checks passed:
+  - Approval rejects a persisted allocation to an invoice owned by another business.
+  - Approval rejects a persisted allocation to an invoice owned by a sibling branch.
+  - Both rejected vouchers remain `PENDING_APPROVAL`; no payment posting occurs.
+- **Production correction:** payment approval now revalidates every persisted allocation against the voucher supplier, business, branch and posted-invoice status before calculating or posting the payment. The subsequent invoice-lock query is also scoped to those same ownership attributes.
+
+**Inherited current-head checks:** PR459/PR460 Backend and Safety #621; PR460 PostgreSQL/Browser/SMTP/HTTPS #520; PR464 Windows Startup #424; PR468 Medicine Family/Variants/Substitutes #464; PR471 Runtime/Browser #669 and #670; PR471 Business/Branch Foundation #459; Windows package build #590 — all SUCCESS.
+
+**Remaining boundary:** requisition lines are not accepted by client-supplied line ID in the current API; PO creation consumes a scoped requisition header and matches medicines against its own child rows. Therefore this run verifies the exposed header-reference attack surface, not a nonexistent requisition-line-ID mutation API. Payment allocation child rows are revalidated at approval, but the broader endpoint-by-endpoint security matrix is still open.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
