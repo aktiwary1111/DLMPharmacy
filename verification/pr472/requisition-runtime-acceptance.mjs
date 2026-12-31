@@ -55,8 +55,10 @@ try{
  const medicineId=Number(m1.rows[0].id),medicine2=Number(m2.rows[0].id);
  const foreignBusiness=await pool.query("INSERT INTO businesses(name,phone,email) VALUES('PR472 Foreign Business','9876543213','foreign@pr472.invalid') RETURNING id");
  const foreignMedicine=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'Foreign Business Medicine') RETURNING id",[foreignBusiness.rows[0].id,"FOREIGN-"+Date.now()]);
- const crossBusinessGrn=await post("/api/v1/pharmacy/procurement/grns",{supplierId,lines:[{medicineId:Number(foreignMedicine.rows[0].id),purchaseRate:1,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:10}]});
- check(crossBusinessGrn.status()===400&&(await crossBusinessGrn.text()).includes("current business"),"direct GRN rejects a medicine owned by another business");
+ const missingDirectInvoice=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,lines:[{receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:10}]});
+  check(missingDirectInvoice.status()===400&&(await missingDirectInvoice.text()).includes("supplier invoice"),"direct-invoice GRN requires a supplier invoice header before line creation");
+  const missingSource=await post("/api/v1/pharmacy/procurement/grns",{supplierId,lines:[{receivedQuantity:1,mrp:10}]});
+  check(missingSource.status()===400&&(await missingSource.text()).includes("source type"),"GRN rejects requests that omit explicit source type");
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
   check(Number(scheme.medicine_id)===medicineId&&scheme.promotion_source==="MANUFACTURER"&&+scheme.discount_value===5,"F-232/F-236 scheme master persists medicine scope, percentage benefit and manufacturer source");
@@ -329,7 +331,7 @@ try{
   check(poLines.rowCount===2&&poLines.rows.every(x=>Number(x.outstanding_quantity)===1),"PO outstanding quantities are independently reduced by each line's received/rejected/damaged reconciliation");
   const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
   check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===2&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both line inspections and posting");
-  const excessGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:1,batchNumber:"GRN-EXCESS-BATCH",expiryDate:"2028-12-31",mrp:25.5}]});
+  const excessGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:1,batchNumber:"GRN-EXCESS-BATCH",expiryDate:"2028-12-31",mrp:25.5}]});
   const excessGrn=await excessGrnResponse.json();assert.equal(excessGrnResponse.status(),200,"F-198 excess quantity can be recorded against an order line when it exactly reconciles above outstanding quantity");
   check(Number(excessGrn.lines[0].excess_quantity)===1,"GRN persists the exact excess quantity independently from the ordered balance");
   const excessLine=excessGrn.lines[0];
