@@ -31,6 +31,10 @@ def parse_invoice_rows(lines):
         if len(raw)<8 or not re.search(r'[A-Za-z]{3}',raw):
             continue
         tokens=raw.split()
+        indian_row=parse_indian_hsn_row(tokens,item)
+        if indian_row is not None:
+            candidates.append(indian_row)
+            continue
         numeric=[(i,t) for i,t in enumerate(tokens) if number_re.match(t.replace('₹',''))]
         dates=[(i,t) for i,t in enumerate(tokens) if date_re.match(t)]
         # Skip totals/tax/footer rows; candidates need a plausible medicine label and numeric columns.
