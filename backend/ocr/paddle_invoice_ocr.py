@@ -6,16 +6,16 @@ from pathlib import Path
 def parse_scheme_metadata(text):
     """Extract only explicitly labelled supplier scheme codes/types; never infer from discount amounts."""
     code_match = re.search(
-        r'\\b(?:scheme|offer)\\s*(?:code|id|ref)\\s*[:#=-]\\s*([A-Z0-9][A-Z0-9/_-]{1,39})\\b',
+        r'\b(?:scheme|offer)\s*(?:code|id|ref)\s*[:#=-]\s*([A-Z0-9][A-Z0-9/_-]{1,39})\b',
         text or '', re.I
     )
     type_match = re.search(
-        r'\\b(?:scheme|offer)\\s*type\\s*[:#=-]\\s*'
-        r'(BUY[\\s-]*X[\\s-]*GET[\\s-]*Y|PERCENT(?:AGE)?[\\s-]*DISCOUNT|'
-        r'FIXED[\\s-]*DISCOUNT|FREE[\\s-]*QUANTITY|BONUS[\\s-]*STOCK)\\b',
+        r'\b(?:scheme|offer)\s*type\s*[:#=-]\s*'
+        r'(BUY[\s-]*X[\s-]*GET[\s-]*Y|PERCENT(?:AGE)?[\s-]*DISCOUNT|'
+        r'FIXED[\s-]*DISCOUNT|FREE[\s-]*QUANTITY|BONUS[\s-]*STOCK)\b',
         text or '', re.I
     )
-    raw_type = re.sub(r'[\\s-]+', '_', type_match.group(1).upper()) if type_match else None
+    raw_type = re.sub(r'[\s-]+', '_', type_match.group(1).upper()) if type_match else None
     if raw_type and raw_type.startswith('PERCENTAGE_'):
         raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
