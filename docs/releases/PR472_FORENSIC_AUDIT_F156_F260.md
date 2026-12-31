@@ -704,24 +704,24 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 | F-210 | Supplier drug licence information | Source + runtime | Invoice detail joins supplier drug-licence number from supplier master; OCR/licence validation and historical snapshot behaviour are not proven. |
 | F-211 | Invoice upload | Source + runtime | Attachment upload and controlled OCR-engine fallback preserve document under business/branch. |
 | F-212 | PDF/JPEG/image upload | Partial | PDF/image paths exist; representative PDF, JPEG, multi-page, malformed and size-limit matrix is not proven. |
-| F-213 | OCR extraction | Partial | Real PaddleOCR passed 10 assertions on one generated PNG only. Supplier-issued layout accuracy is not established. |
+| F-213 | OCR extraction | Partial | Run #585 passed 15 actual PaddleOCR assertions on one generated PNG. Header and selected line fields parse; real supplier-issued layout accuracy is not established. |
 | F-214 | Medicine matching | Partial | OCR candidate requires explicit Medicine Master selection; fuzzy/ambiguous/duplicate catalogue matching matrix not tested. |
 | F-215 | Batch extraction | Partial | Generated fixture batch extraction passed; real supplier batch formats not tested. |
 | F-216 | Quantity extraction | Partial | Generated fixture quantity extraction passed; decimal/locale/column variation not tested. |
-| F-217 | Rate extraction | Partial | Parser has heuristic numeric-tail mapping; actual-engine rate accuracy is not asserted by the fixture. |
-| F-218 | Discount extraction | Partial | Parser maps a possible numeric discount column heuristically; actual-engine accuracy and discount formats are not asserted. |
+| F-217 | Rate extraction | Verified on generated fixture | Actual PaddleOCR generated fixture parsed purchase rate 1.50; real supplier layout and numeric-column variation remain unverified. |
+| F-218 | Discount extraction | Partial / fail-safe | PaddleOCR merged the printed zero discount into the MRP token; parser returned null rather than inventing zero. This is an observed extraction limitation, retained as a human-review gap. |
 | F-219 | Scheme extraction | Gap | OCR parser does not identify scheme code/type or reliably distinguish scheme/free-quantity text. Manual invoice entry remains available. |
-| F-220 | GST extraction | Partial | GSTIN header is extracted; GST rate and CGST/SGST/IGST line extraction accuracy is not established. |
+| F-220 | GST extraction | Verified on generated fixture | Actual PaddleOCR parsed GST rate 5% and header GSTIN; real supplier layouts and CGST/SGST/IGST column extraction remain unverified. |
 | F-221 | HSN extraction | Gap | HSN is entered/persisted on invoice lines; the OCR parser does not extract HSN. |
 | F-222 | Invoice total validation | Verified | Supplier-declared total is separately stored and compared with calculated total using ₹0.02 tolerance; mismatch rejected. |
-| F-223 | GRN matching | Partial | Actual Supplier Invoice UI links a posted GRN and persists allocation. Multiple GRNs can be linked, but one invoice line split across multiple GRNs is not yet tested. |
+| F-223 | GRN matching | Verified for tested split case | Run #584/#585 allocated one invoice line across two posted GRNs, matched a second line, posted the invoice and verified allocation totals. Other batch/expiry and free-quantity combinations remain open. |
 | F-224 | Purchase order matching | Verified with edge gap | Medicine/commercial terms and cumulative paid/free quantity limits are checked; repeated medicine lines with differing PO terms and split allocations need additional adversarial cases. |
 | F-225 | Duplicate invoice detection | Verified | Duplicate supplier invoice number rejected within supplier/business/branch scope. |
 | F-226 | Tax calculation | Source + runtime | Taxable value and GST totals reconcile in tested case; broader tax types, rounding and place-of-supply combinations remain open. |
 | F-227 | Freight and additional charges | Verified | Freight included in declared/calculated payable and persisted landed-cost allocation. |
 | F-228 | Other landed-cost charges | Verified | Other charges included and allocated in tested single-line case. |
 | F-229 | Invoice posting | Verified | Posting requires posted GRN and full paid/free quantity allocation; creates one payable and no duplicate stock. |
-| F-230 | Invoice cancellation with authorization | Verified for tested cases | Draft cancellation reason and posted reversal tested, including payment-voucher block, blocked stock, exact stock/ledger reversal and duplicate reversal rejection. Multi-GRN split-line reversal remains untested. |
+| F-230 | Invoice cancellation with authorization | Verified for tested cases | Draft cancellation reason and posted reversal tested, including payment-voucher block, blocked stock, duplicate reversal rejection, and a split-GRN invoice reversed with exact batch-level stock and payable ledger totals. |
 | F-231 | Buy X get Y free | Verified | Ten purchased units at 5+1 scheme produce two free units. |
 | F-232 | Percentage discount | Verified | Active eligible 5% scheme applied to PO line; wrong/expired scope rejected. |
 | F-233 | Fixed discount | Verified | Fixed ₹2 discount applied once per eligible line, not multiplied by unit quantity. |
@@ -731,9 +731,9 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 | F-237 | Distributor promotion | Verified | Distributor scheme source exercised by fixed and quantity scheme fixtures. |
 | F-238 | Bonus stock | Partial | BONUS_STOCK shares the free-quantity resolver; separate bonus-stock lifecycle/accounting and stock-ledger acceptance is not proven. |
 | F-239 | Purchase price variance | Verified with limits | Purchase-price history and prior-rate variance are returned; multi-currency/time-period and outlier handling not tested. |
-| F-240 | Landed cost | Partial | Freight/other charges allocated by net line value (or accepted quantity fallback); only single-line allocation tested. Multi-line proportional rounding/reconciliation remains open. |
+| F-240 | Landed cost | Verified for tested cases | Multi-line net-value allocation reconciles ₹10.01 freight and ₹5.01 other charges exactly; residual cents are assigned to the final line. Zero-value fallback remains a separate edge case. |
 | F-241 | Purchase margin | Verified, indicative | Margin calculated from MRP less pre-GST effective landed cost; it explicitly excludes overhead and final tax treatment. |
-| F-242 | Effective cost per unit | Verified for single line | Effective pre-GST unit cost asserted on one accepted line; multi-line allocation and free-unit valuation edge cases remain open. |
+| F-242 | Effective cost per unit | Verified for tested cases | Effective pre-GST unit costs asserted for two invoice lines with proportional landed-cost allocation; free-unit valuation variants remain open. |
 | F-243 | Supplier-wise price comparison | Verified for fixture | Supplier comparison returned; broader historical comparable-product and date filters not tested. |
 | F-244 | Scheme profitability analysis | Verified, indicative | Gross margin and scheme benefit tested; not a complete accounting profitability statement. |
 | F-245 | Full payment | Verified | Full settlement of two posted invoices clears branch outstanding. |
@@ -755,10 +755,10 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 
 ### Findings that need correction or further evidence
 
-1. **F-260 ageing basis is a concrete requirements gap.** The current SQL calculates \`age_days = CURRENT_DATE - invoice_date\`. Supplier payment terms are not used and the API does not calculate contractual due date. If the locked requirement means overdue ageing, it must be based on due date. The current output must be labelled invoice-ageing, not overdue-ageing, until the policy is decided and implemented.
-2. **F-223 split allocation is an evidence gap.** The API/UI supports linking multiple posted GRNs sequentially and allocations are many-to-many. Run #581 proves one invoice/one GRN UI allocation, not one invoice line distributed over two GRNs, nor reversal of that split allocation.
-3. **F-240/F-242 allocation rounding is an evidence gap.** The implementation allocates cents proportionally by net line value, assigning residual cents to the last line. Multi-line weighted allocation and exact sum reconciliation need runtime assertions.
-4. **F-213–F-221 OCR is materially partial.** The OCR parser extracts invoice number/date/GSTIN/grand total and heuristic line candidates. The generated fixture asserts medicine label, batch, expiry, paid/free quantity, but does not assert purchase rate, MRP, discount, GST rate, scheme, or HSN. Scheme and HSN extraction are absent in the parser. OCR output remains low-confidence and mandatory-review; it is not safe for auto-posting.
+1. **F-260 ageing basis needs a product-policy decision, not an assumed defect.** The current SQL calculates `age_days = CURRENT_DATE - invoice_date`; the locked checklist says “Payment ageing” but does not state whether buckets mean invoice age or overdue age. Supplier master payment terms exist but are not used in the current calculation. Confirm the intended basis before changing it; label the present output as invoice-ageing in the meantime.
+2. **F-223 split allocation is now verified for the tested case.** Run #584/#585 proves one invoice line distributed over two posted GRNs, another invoice line matched to the first GRN, invoice posting and split-GRN reversal. Different batches/expiry dates for a single invoice line and free-quantity splits remain to be tested.
+3. **F-240/F-242 multi-line allocation is now verified for the tested case.** Two equal-net-value invoice lines reconciled freight and other charges to the cent and asserted effective unit costs. Zero-net-value accepted-quantity fallback and unequal weights still need dedicated coverage.
+4. **F-213–F-221 OCR is materially partial.** Run #585 asserts actual PaddleOCR extraction of invoice number/date/GSTIN/grand total, medicine label, batch, expiry, paid/free quantity, purchase rate, MRP, GST rate and amount. It also proves the printed zero discount can be merged into the MRP token, leaving discount null. Scheme and HSN extraction are absent. OCR remains low-confidence and mandatory-review; it is not safe for auto-posting.
 5. **Representative supplier invoices are missing.** No supplier-issued invoice samples were present in the repository test fixtures. Accuracy on rotated, skewed, low-resolution, multi-page and supplier-specific formats cannot be responsibly certified without anonymized samples from actual suppliers.
 6. **F-189/F-201/F-203 operational acceptance is incomplete.** Barcode is a text input rather than a tested scanner workflow; cold-chain status lacks a tested breach/remediation/release path; inspection-photo upload/retrieval and attachment security are not demonstrated.
 7. **F-259 cross-branch ledger semantics need a multi-branch proof.** API intentionally exposes both branch outstanding and supplier-wide ledger balance. A test must establish the intended supplier ledger aggregation and reconciliation across branches.
@@ -768,11 +768,24 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 
 ### Next verification sequence
 
-1. Add runtime acceptance for one invoice line allocated across two posted GRNs, including posting and reversal with exact per-batch stock/ledger totals.
-2. Add multi-line landed-cost allocation tests: proportional weights, rounding residual, zero-value fallback and total allocated cents equal source freight/other charges.
-3. Add adversarial branch/business isolation tests for nested line IDs and attachment/GRN/payment allocations.
-4. Resolve F-260 ageing policy (invoice-date age vs due-date overdue age) before changing the calculation.
-5. Obtain anonymized real supplier invoice samples (PDF/JPEG; multiple suppliers and at least one multi-page/low-quality example) and validate OCR field-by-field before expanding extraction rules.
-6. Extend barcode, cold-chain breach and inspection-photo acceptance where the operational hardware/workflow is available.
+1. Add zero-net-value landed-cost fallback and unequal-weight/rounding regression cases.
+2. Add adversarial branch/business isolation tests for nested line IDs and attachment/GRN/payment allocations.
+3. Confirm F-260 invoice-ageing vs due-date overdue-ageing policy before changing the calculation.
+4. Obtain anonymized real supplier invoice samples (PDF/JPEG; multiple suppliers and at least one multi-page/low-quality example) and validate OCR field-by-field before expanding extraction rules.
+5. Extend barcode, cold-chain breach and inspection-photo acceptance where the operational hardware/workflow is available.
 
 **Current conclusion:** CI is green on the audited head and substantial procurement flows are verified, but the feature register is not 105/105 complete. The largest remaining risks are OCR field/layout accuracy, split invoice-to-GRN allocation evidence, multi-line landed-cost rounding, ageing basis, and adversarial cross-branch security coverage. This is a source-backed feature-by-feature audit; it does not grant product-owner acceptance or merge approval.
+
+
+## Run #585 — 2026-12-31 — latest regression checkpoint
+
+**Head:** \`240f5b3c9d96198bd6c08e83c31e7388e12524c3\`  
+**Run:** [#585 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52968610450)
+
+- PostgreSQL/runtime/browser job: SUCCESS. Clean schema/migrations, JavaScript syntax, Maven, two Spring Boot instances, authenticated Chromium, persisted data and artifact upload passed.
+- Browser evidence: one invoice line split across two GRNs; second line matched to first GRN; exact freight/other landed-cost allocation and residual cents; two effective unit costs; split-GRN invoice reversal with exact stock batches and supplier ledger; 158 focused F-156–F-166 assertions.
+- Actual PaddleOCR generated-invoice acceptance: **15 assertions passed**. The discount assertion deliberately verifies fail-safe null behaviour when OCR merges the printed zero into the MRP token. It does not claim successful discount extraction.
+- Run #584’s browser job also passed the new split-GRN and multi-line landed-cost tests; its OCR job failed only because the initial test expected a zero discount that PaddleOCR did not separately return. The assertion was changed to verify the safe unknown/null result; Run #585 then passed.
+- This is generated-fixture evidence, not real supplier invoice format certification.
+
+**Updated disposition:** F-223 split allocation and F-230 split-GRN reversal are verified for the tested same-batch/expiry case. F-240 multi-line landed-cost allocation and F-242 multi-line effective unit cost are verified for equal line weights and residual-cent handling. F-218 discount extraction remains partial. Real supplier invoice samples, zero-value fallback, unequal-weight allocation, and security/operational edge cases remain open.
