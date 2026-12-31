@@ -478,7 +478,8 @@ try{
   await page.getByRole("button",{name:"Capture Supplier Invoice"}).click();
   await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000}).catch(()=>{});
   if(!(await page.locator('#procContent input[name="invoiceFile"]').count())) throw new Error("Supplier invoice form did not render after Capture Supplier Invoice: "+(await page.locator("#procContent").innerText()).slice(0,1600));
-  const realOcrFallback=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"ocr-engine-fallback.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\nDLM OCR fallback acceptance fixture\n%%EOF")}}});
+  const ocrCsrf=await csrf();
+  const realOcrFallback=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"ocr-engine-fallback.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\\nDLM OCR fallback acceptance fixture\\n%%EOF")}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
   const realOcrFallbackText=await realOcrFallback.text();assert.equal(realOcrFallback.status(),200,"real OCR endpoint retains uploaded document when local OCR engine is unavailable: "+realOcrFallbackText.slice(0,300));
   const realOcrFallbackBody=JSON.parse(realOcrFallbackText);
   check(Number(realOcrFallbackBody.attachmentId)>0&&["ENGINE_ERROR","NOT_INSTALLED"].includes(realOcrFallbackBody.ocrStatus),"F-213 real OCR endpoint reports a controlled engine-unavailable fallback instead of losing the invoice attachment");
