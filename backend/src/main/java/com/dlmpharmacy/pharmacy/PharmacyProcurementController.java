@@ -135,14 +135,18 @@ public class PharmacyProcurementController {
  }
  @PostMapping("/orders/{id}/submit") @Transactional public Map<String,Object> submitOrder(HttpServletRequest req,@PathVariable long id){
   auth.requireOperation(req,PAGE,"UPDATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
+  Map<String,Object> before=order(id,b,br);
   int n=db.update("UPDATE pharmacy_purchase_orders SET status='PENDING_APPROVAL',updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status IN ('DRAFT','RETURNED') AND EXISTS(SELECT 1 FROM pharmacy_purchase_order_lines l WHERE l.order_id=pharmacy_purchase_orders.id)",id,b,br);
-  if(n!=1)conflict("Only a non-empty draft or returned purchase order in the active branch can be submitted");audit(b,br,"PURCHASE_ORDER",id,"SUBMITTED",auth.userId(req),null,null,null);return order(id,b,br);
+  if(n!=1)conflict("Only a non-empty draft or returned purchase order in the active branch can be submitted");
+  Map<String,Object> after=order(id,b,br);audit(b,br,"PURCHASE_ORDER",id,"SUBMITTED",auth.userId(req),before,after,null);return after;
  }
  @PostMapping("/orders/{id}/approve") @Transactional public Map<String,Object> approveOrder(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"APPROVE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);
   String decision=str(body,"decision").trim().toUpperCase(java.util.Locale.ROOT);if(decision.isBlank())decision=Boolean.FALSE.equals(body.get("approve"))?"REJECT":"APPROVE";if(!Set.of("APPROVE","REJECT","RETURN").contains(decision))bad("PO decision must be APPROVE, REJECT or RETURN");String decisionReason=str(body,"reason").trim();if(!"APPROVE".equals(decision)&&decisionReason.isBlank())bad("A reason is required for rejection or return for correction");String nextStatus=switch(decision){case "APPROVE"->"APPROVED";case "REJECT"->"REJECTED";default->"RETURNED";};
+  Map<String,Object> before=order(id,b,br);
   int n=db.update("UPDATE pharmacy_purchase_orders SET status=?,approved_by=?,approved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND business_id=? AND branch_id=? AND status='PENDING_APPROVAL'",nextStatus,auth.userId(req),id,b,br);
-  if(n!=1)conflict("Only pending purchase orders can be decided");audit(b,br,"PURCHASE_ORDER",id,nextStatus,auth.userId(req),null,body,decisionReason.isBlank()?null:decisionReason);return order(id,b,br);
+  if(n!=1)conflict("Only pending purchase orders can be decided");
+  Map<String,Object> after=order(id,b,br);audit(b,br,"PURCHASE_ORDER",id,nextStatus,auth.userId(req),before,after,decisionReason.isBlank()?null:decisionReason);return after;
  }
  @GetMapping("/orders/{id}/history") public List<Map<String,Object>> orderHistory(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);long b=auth.businessId(req),br=auth.activeBranch(req);if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?)",id,b,br))bad("Purchase order not found in the active branch");return db.queryForList("SELECT a.*,u.username AS actor_name FROM pharmacy_procurement_audit a LEFT JOIN app_users u ON u.id=a.actor_id WHERE a.entity_type='PURCHASE_ORDER' AND a.entity_id=? AND a.business_id=? AND a.branch_id=? ORDER BY a.created_at,a.id",id,b,br);}
  @GetMapping("/orders/{id}") public Map<String,Object> getOrder(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return order(id,auth.businessId(req),auth.activeBranch(req));}
