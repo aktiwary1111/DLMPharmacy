@@ -87,7 +87,7 @@ print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22
 
 # F-219: scheme extraction is conservative and requires explicit labels.
 scheme = OCR_MODULE.parse_scheme_metadata(
-    "Scheme Code: DIST-FREE-10\\nScheme Type: Buy X Get Y"
+    "Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y"
 )
 assert scheme["schemeCode"] == "DIST-FREE-10", scheme
 assert scheme["schemeType"] == "BUY_X_GET_Y", scheme
