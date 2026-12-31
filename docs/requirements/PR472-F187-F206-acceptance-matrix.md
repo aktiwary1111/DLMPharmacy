@@ -3,7 +3,7 @@
 **Repository:** `aktiwary1111/DLMPharmacy`  
 **Branch:** `PR472-preview-purchase-lifecycle`  
 **Initial evidence baseline:** `9885bc00a90de16d7b589b3f7bd96554e4118933`  
-**Closure patch:** pending CI verification on the latest branch head.  
+**Closure patch commit:** `890f000c33f590af98a6376a6c2caf6e9567fd4b` (cleaned migration constraint update; final CI rerun pending).  
 **Scope:** F-187–F-206 only. This matrix does not change the locked procurement architecture and does not claim product-owner acceptance.
 
 ## Locked architecture invariants
