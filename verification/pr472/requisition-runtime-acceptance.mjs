@@ -158,6 +158,21 @@ try{
 
   const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
   check(invalidColdChain.status()===400&&(await invalidColdChain.text()).includes("Cold-chain status"),"F-201 rejects unsupported cold-chain status values instead of persisting arbitrary text");
+  for(const coldStatus of ["BREACHED","PENDING_VERIFICATION"]){
+   const coldGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:coldStatus,inspectionNotes:"PR472 adversarial cold-chain hold",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"COLD-HOLD-"+coldStatus+"-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
+   assert.equal(coldGrnResponse.status(),200,coldStatus+" GRN fixture created");const coldGrn=await coldGrnResponse.json();
+   const coldLine=coldGrn.lines[0];
+   const coldInspection=await put("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/lines/"+coldLine.id+"/inspection",{barcode:"COLD-HOLD",batchNumber:"COLD-HOLD-"+coldStatus,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
+   assert.equal(coldInspection.status(),200,coldStatus+" GRN line can be inspected without releasing the cold-chain hold");
+   const stockBefore=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+   const coldApproval=await post("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/approve-and-post",{approve:true});
+   check(coldApproval.status()===409&&(await coldApproval.text()).includes("Cold-chain breach or pending verification"),coldStatus+" GRN cannot be posted while cold-chain status is unresolved");
+   const stockAfter=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+   check(String(stockAfter.rows[0].qty)===String(stockBefore.rows[0].qty),"cold-chain "+coldStatus+" rejection leaves branch stock unchanged");
+   const coldPersisted=await pool.query("SELECT status,cold_chain_status FROM pharmacy_goods_receipts WHERE id=$1",[coldGrn.id]);
+   check(coldPersisted.rows[0].status==="PENDING_INSPECTION"&&coldPersisted.rows[0].cold_chain_status===coldStatus,"cold-chain "+coldStatus+" GRN remains pending inspection and retains its hold status");
+  }
+
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   const schemeText=await schemeResponse.text();assert.equal(schemeResponse.status(),200,"medicine-specific supplier scheme created: "+schemeText.slice(0,300));const scheme=JSON.parse(schemeText);
   check(Number(scheme.medicine_id)===medicineId&&scheme.promotion_source==="MANUFACTURER"&&+scheme.discount_value===5,"F-232/F-236 scheme master persists medicine scope, percentage benefit and manufacturer source");
