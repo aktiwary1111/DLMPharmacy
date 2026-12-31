@@ -94,6 +94,11 @@ try{
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
+  const crossParentInvoiceLine=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:Number(foreignInvoiceLine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+  check(crossParentInvoiceLine.status()===400,"GRN rejects a supplier-invoice line ID belonging to a different invoice and business");
+  const crossParentInspection=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+Number(siblingGrnLine.rows[0].id)+"/inspection",{barcode:"FOREIGN-LINE",batchNumber:"FOREIGN-LINE",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
+  check(!crossParentInspection.ok(),"GRN inspection rejects a receipt-line ID belonging to a different GRN and branch");
+
   const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
   check(invalidColdChain.status()===400&&(await invalidColdChain.text()).includes("Cold-chain status"),"F-201 rejects unsupported cold-chain status values instead of persisting arbitrary text");
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
