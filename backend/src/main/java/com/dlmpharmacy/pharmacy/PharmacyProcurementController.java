@@ -117,7 +117,8 @@ public class PharmacyProcurementController {
   long supplier=num(body,"supplierId");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
   Long rid=nullableLong(body.get("requisitionId"));Map<Long,BigDecimal> remaining=new java.util.HashMap<>();
   if(rid!=null){
-   Map<String,Object> approved=db.queryForMap("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=? AND status='APPROVED' FOR UPDATE",rid,b,br);
+   Long approved=db.query("SELECT id FROM pharmacy_purchase_requisitions WHERE id=? AND business_id=? AND branch_id=? AND status='APPROVED' FOR UPDATE",rs->rs.next()?rs.getLong(1):null,rid,b,br);
+   if(approved==null)bad("Only an approved requisition in the active branch can be used to create a purchase order");
    for(Map<String,Object> rl:db.queryForList("SELECT l.medicine_id,l.requested_quantity-COALESCE((SELECT SUM(pol.ordered_quantity) FROM pharmacy_purchase_orders po JOIN pharmacy_purchase_order_lines pol ON pol.order_id=po.id WHERE po.requisition_id=l.requisition_id AND po.status NOT IN ('CANCELLED','REJECTED') AND pol.medicine_id=l.medicine_id),0) remaining FROM pharmacy_purchase_requisition_lines l WHERE l.requisition_id=?",rid))remaining.put(((Number)rl.get("medicine_id")).longValue(),(BigDecimal)rl.get("remaining"));
   }
   String no=required(body,"orderNumber");java.util.Set<Long> medicines=new java.util.HashSet<>();
