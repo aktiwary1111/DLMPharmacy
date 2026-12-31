@@ -10,6 +10,7 @@ const page = await browser.newPage();
 const password = "PR471-CI-Only!Pass2026";
 const username = "pr471admin";
 let checks = 0;
+let approverContext;
 const check = (condition, message) => { assert.ok(condition, message); checks++; console.log("PASS:", message); };
 
 try {
@@ -72,7 +73,8 @@ try {
     ON CONFLICT(role_id,page_id) DO UPDATE SET access_level='OPERATE',updated_by=EXCLUDED.updated_by,updated_at=CURRENT_TIMESTAMP`,
     [approverRole.rows[0].id,approverUser.rows[0].id]);
   await pool.query("INSERT INTO user_branch_access(user_id,branch_id,is_default,can_operate,can_view) VALUES($1,$2,TRUE,TRUE,TRUE)",[approverUser.rows[0].id,setupData.branchId]);
-  const approverContext=await browser.newContext(),approverPage=await approverContext.newPage();
+  approverContext=await browser.newContext();
+  const approverPage=await approverContext.newPage();
   const approverCsrf=await approverPage.request.get(base+"/api/v1/auth/csrf"),approverCsrfData=await approverCsrf.json();
   const approverLogin=await approverPage.request.post(base+"/api/v1/auth/login",{data:{username:"pr471approver",password,loginIdentifierType:"EMPLOYEE_ID"},headers:{[approverCsrfData.headerName]:approverCsrfData.token}});
   assert.equal(approverLogin.status(),200,"independent GRN approver authenticates");
