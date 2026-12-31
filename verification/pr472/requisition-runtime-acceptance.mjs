@@ -847,6 +847,27 @@ try{
   const splitReverseStockLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[splitInvoiceId]);
   check(splitReverseLedger.rows[0].n===1&&Math.abs(Number(splitReverseLedger.rows[0].credit)-95.02)<0.001&&splitReverseStockLedger.rows[0].n===2&&Number(splitReverseStockLedger.rows[0].quantity)===8,"F-230 split-GRN reversal writes one exact payable credit and two stock reversal entries");
 
+  // Distinct batches and expiry dates for repeated medicine invoice lines must remain separately matched.
+  const batchExpiryInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"BATCH-EXPIRY-INV-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:20,freightAmount:0,otherLandedCost:0,lines:[
+    {medicineId,batchNumber:"BATCH-EXPIRY-A",expiryDate:"2028-12-31",quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"},
+    {medicineId,batchNumber:"BATCH-EXPIRY-B",expiryDate:"2029-12-31",quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0,hsnCode:"300490"}
+  ]});
+  const batchExpiryInvoiceText=await batchExpiryInvoiceResponse.text();assert.equal(batchExpiryInvoiceResponse.status(),200,"same-medicine different-batch invoice draft saved: "+batchExpiryInvoiceText.slice(0,250));
+  const batchExpiryInvoice=JSON.parse(batchExpiryInvoiceText);
+  const batchExpiryGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:batchExpiryInvoice.id,lines:batchExpiryInvoice.lines.map((line,i)=>({supplierInvoiceLineId:line.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:i===0?"BATCH-EXPIRY-A":"BATCH-EXPIRY-B",manufacturingDate:"2026-01-01",expiryDate:i===0?"2028-12-31":"2029-12-31",mrp:20}))});
+  const batchExpiryGrnText=await batchExpiryGrnResponse.text();assert.equal(batchExpiryGrnResponse.status(),200,"different-batch/expiry direct GRN saved: "+batchExpiryGrnText.slice(0,250));
+  const batchExpiryGrn=JSON.parse(batchExpiryGrnText);
+  for(const line of batchExpiryGrn.lines){
+    const inspected=await put("/api/v1/pharmacy/procurement/grns/"+batchExpiryGrn.id+"/lines/"+line.id+"/inspection",{barcode:line.barcode,batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:line.expiry_date,mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"distinct batch and expiry acceptance"});
+    assert.equal(inspected.status(),200,"different-batch/expiry GRN line inspected");
+  }
+  const batchExpiryPosted=await post("/api/v1/pharmacy/procurement/grns/"+batchExpiryGrn.id+"/approve-and-post",{approve:true});
+  assert.equal(batchExpiryPosted.status(),200,"different-batch/expiry GRN posted");
+  const batchExpiryLinked=await post("/api/v1/pharmacy/procurement/invoices/"+batchExpiryInvoice.id+"/link-grn",{grnId:batchExpiryGrn.id});
+  assert.equal(batchExpiryLinked.status(),200,"different-batch/expiry GRN linked to invoice");
+  const batchExpiryAllocations=await pool.query("SELECT pl.batch_number AS invoice_batch,pl.expiry_date AS invoice_expiry,gl.batch_number AS grn_batch,gl.expiry_date AS grn_expiry,a.allocated_quantity FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id JOIN pharmacy_goods_receipt_lines gl ON gl.id=a.grn_line_id WHERE pl.purchase_id=$1 ORDER BY pl.id",[batchExpiryInvoice.id]);
+  check(batchExpiryAllocations.rowCount===2&&batchExpiryAllocations.rows.every(x=>x.invoice_batch===x.grn_batch&&String(x.invoice_expiry).slice(0,10)===String(x.grn_expiry).slice(0,10)&&Number(x.allocated_quantity)===1)&&batchExpiryAllocations.rows[0].invoice_batch!==batchExpiryAllocations.rows[1].invoice_batch,"F-223 repeated medicine invoice lines remain separately allocated by exact batch and expiry");
+
   const runLandedCostCase=async(label,quantities,rates,freight,other,expectedBasis,expectedFreight,expectedOther,expectedEffective)=>{
     const caseLines=quantities.map((quantity,i)=>({medicineId:i===0?medicineId:medicine2,quantity,freeQuantity:0,purchaseRate:rates[i],mrp:Math.max(20,rates[i]+10),discountPct:0,schemeAmount:0,gstRate:0,batchNumber:label+"-BATCH-"+i,expiryDate:"2028-12-31"}));
     const declared=quantities.reduce((sum,q,i)=>sum+q*rates[i],0)+freight+other;
