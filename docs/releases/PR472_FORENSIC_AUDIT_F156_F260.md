@@ -894,3 +894,21 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Updated disposition:** F-202/F-203 have stronger runtime evidence for active-branch upload, retrieval, attachment reference persistence, cross-branch rejection and file-signature validation. They remain partial until JPEG/WebP fixture coverage, broader attachment mutation-path isolation and additional operational photo workflows are proven.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## Run #624 — 2026-12-31 — JPEG and WebP attachment acceptance
+
+**Head:** `ca983597eaf1f5af31cf87554802cda16f8277bd`  
+**Run:** [#624 — SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52988487708)
+
+- Focused F-156–F-166 runtime acceptance passed with **196 assertions**.
+- Added positive JPEG and WebP inspection-photo uploads and byte-for-byte retrieval checks.
+- Added negative JPEG and WebP tests proving text content cannot be accepted merely by using the corresponding extension and MIME type.
+- Existing PDF/PNG positive retrieval and fake-PDF rejection tests continue to pass.
+- The runtime suite now covers all four implemented signature branches (PDF, PNG, JPEG, WebP) with positive/negative evidence. This is signature-level validation, not full media decoding, malware scanning or content-disarm/reconstruction.
+
+**Inherited current-head checks:** PR459/PR460 Backend and Safety #626; PR460 PostgreSQL/Browser/SMTP/HTTPS #525; PR464 Windows Startup #429; PR468 Medicine Family/Variants/Substitutes #469; PR471 Runtime/Browser #679 and #680; PR471 Business/Branch Foundation #464; Windows package build #595 — all SUCCESS.
+
+**Updated disposition:** F-202/F-203 attachment format handling now has positive/negative signature tests for PDF, PNG, JPEG and WebP, byte-for-byte retrieval tests for PDF/JPEG/WebP, and photo-reference persistence coverage for PNG. Remaining work includes stronger decoded-image validation, upload rollback/orphan-file handling, and systematic attachment authorization checks across all mutation endpoints.
+
+**PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
