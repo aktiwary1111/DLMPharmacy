@@ -475,7 +475,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const lineQty=line=>Number(line.requested_quantity??line.requestedQuantity??line.quantity);
  check(browserReloaded.includes(browserCreatedBody.requisition_number)&&browserDetail.status===200&&persistedLines.length===2&&persistedLines.some(l=>Number(l.medicine_id??l.medicineId)===medicineId&&lineQty(l)===6)&&persistedLines.some(l=>Number(l.medicine_id??l.medicineId)===medicine2&&lineQty(l)===3),"browser-opened requisition reloads saved header and persisted medicine quantities from detail API; detail="+JSON.stringify(browserDetail));
  await mkdir("artifacts",{recursive:true});await page.screenshot({path:"artifacts/pr472-requisition-f156-f166.png",fullPage:false});
- await page.getByRole("button",{name:"Back"}).click();
+ await page.locator("#procHistoryDone").click();
  await page.locator('[data-proc-action="requisition-history"][data-id="'+id+'"]').click();
  await page.getByRole("heading",{name:/Requisition Approval & Tracking/}).waitFor({timeout:10000});
  const trackingText=await page.locator(".proc-tracking-content").innerText();
