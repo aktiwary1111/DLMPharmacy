@@ -722,6 +722,35 @@ try{
   const splitReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[splitInvoiceId]);
   const splitReverseStockLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[splitInvoiceId]);
   check(splitReverseLedger.rows[0].n===1&&Math.abs(Number(splitReverseLedger.rows[0].credit)-95.02)<0.001&&splitReverseStockLedger.rows[0].n===2&&Number(splitReverseStockLedger.rows[0].quantity)===6,"F-230 split-GRN reversal writes one exact payable credit and two stock reversal entries");
+
+  const runLandedCostCase=async(label,quantities,rates,freight,other,expectedBasis,expectedFreight,expectedOther,expectedEffective)=>{
+    const caseLines=quantities.map((quantity,i)=>({medicineId:i===0?medicineId:medicine2,quantity,freeQuantity:0,purchaseRate:rates[i],mrp:Math.max(20,rates[i]+10),discountPct:0,schemeAmount:0,gstRate:0,batchNumber:label+"-BATCH-"+i,expiryDate:"2028-12-31"}));
+    const declared=quantities.reduce((sum,q,i)=>sum+q*rates[i],0)+freight+other;
+    const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:label+"-INV-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:declared,freightAmount:freight,otherLandedCost:other,lines:caseLines});
+    const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,label+" invoice draft saved: "+invoiceText.slice(0,250));
+    const caseInvoice=JSON.parse(invoiceText);
+    const grnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:caseInvoice.id,lines:caseInvoice.lines.map((line,i)=>({supplierInvoiceLineId:line.id,receivedQuantity:quantities[i],freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:label+"-BATCH-"+i,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:Math.max(20,rates[i]+10)}))});
+    const grnText=await grnResponse.text();assert.equal(grnResponse.status(),200,label+" direct invoice GRN saved: "+grnText.slice(0,250));
+    const caseGrn=JSON.parse(grnText);
+    for(const line of caseGrn.lines){
+      const inspected=await put("/api/v1/pharmacy/procurement/grns/"+caseGrn.id+"/lines/"+line.id+"/inspection",{barcode:label+"-BC",batchNumber:line.batch_number,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:line.mrp,acceptedQuantity:line.received_quantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:label+" landed-cost inspection"});
+      assert.equal(inspected.status(),200,label+" GRN line inspected");
+    }
+    const postedGrn=await post("/api/v1/pharmacy/procurement/grns/"+caseGrn.id+"/approve-and-post",{approve:true});
+    assert.equal(postedGrn.status(),200,label+" GRN posted");
+    const linked=await post("/api/v1/pharmacy/procurement/invoices/"+caseInvoice.id+"/link-grn",{grnId:caseGrn.id});
+    assert.equal(linked.status(),200,label+" posted GRN linked to invoice");
+    const postedInvoice=await post("/api/v1/pharmacy/procurement/invoices/"+caseInvoice.id+"/post",{});
+    const postedText=await postedInvoice.text();assert.equal(postedInvoice.status(),200,label+" invoice posts: "+postedText.slice(0,250));
+    const costResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+caseInvoice.id+"/landed-cost");
+    assert.equal(costResponse.status(),200,label+" landed-cost allocation available");
+    const allocations=(await costResponse.json()).allocations.sort((a,b)=>Number(a.purchase_line_id)-Number(b.purchase_line_id));
+    check(allocations.length===2&&allocations.every((x,i)=>Math.abs(Number(x.freight_allocated)-expectedFreight[i])<0.001&&Math.abs(Number(x.other_cost_allocated)-expectedOther[i])<0.001),label+" allocates freight and other charges using "+expectedBasis+" weights: "+JSON.stringify(allocations.map(x=>({freight:x.freight_allocated,other:x.other_cost_allocated,basis:x.allocation_basis}))));
+    check(allocations.every((x,i)=>Math.abs(Number(x.effective_cost_per_unit)-expectedEffective[i])<0.000001),label+" effective unit cost matches the expected landed cost for each line");
+    return caseInvoice.id;
+  };
+  await runLandedCostCase("UNEQUAL-WEIGHT",[1,1],[10,30],10,5,"NET_LINE_VALUE",[2.5,7.5],[1.25,3.75],[13.75,41.25]);
+  await runLandedCostCase("ZERO-VALUE-FALLBACK",[1,3],[0,0],10,5,"ACCEPTED_QUANTITY",[2.5,7.5],[1.25,3.75],[3.75,3.75]);
 const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
