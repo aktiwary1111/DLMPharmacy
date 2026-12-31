@@ -122,11 +122,11 @@ async function create(){
   };
  }
  if(active==='grns'){
-  const [suppliers,meds]=await Promise.all([master('supplier-master/suppliers'),master('medicines')]);
+  const [suppliers,meds,invoices]=await Promise.all([master('supplier-master/suppliers'),master('medicines'),req('/invoices')]);
   const orders=(cache.orders||[]).filter(o=>['APPROVED','PARTIALLY_RECEIVED'].includes(o.status));
   const medOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const f=form('Receive Purchase Order',
-   select('Receipt Source','receiptSource',[{value:'ORDER',label:'Against Purchase Order'},{value:'DIRECT',label:'Direct Supplier Receipt'}])+
+   '<fieldset class="proc-source-type"><legend>GRN Source Type</legend><label><input type="radio" name="sourceType" value="PO" checked> Linked to Purchase Order (PO)</label><label><input type="radio" name="sourceType" value="DIRECT_INVOICE"> Direct Supplier Invoice (Without PO)</label></fieldset>'+select('Supplier Invoice','supplierInvoiceId',[{value:'',label:'Select draft supplier invoice'},...invoices.filter(x=>['DRAFT','REVIEW'].includes(x.intake_status)).map(x=>({value:x.id,label:x.supplier_invoice_number+' · '+x.supplier_name}))])+
    select('Supplier','supplierId',suppliers.map(s=>({value:s.id,label:s.supplier_name})))+
    select('Approved Order','orderId',orders.map(o=>({value:o.id,label:o.order_number+' · '+o.supplier_name})))+
    '<section class="proc-req-lines"><div class="proc-grn-lines-head"><h3>Medicine lines</h3><button type="button" class="btn secondary" id="addGrnLine">Add another medicine</button></div><div id="grnLines"></div></section>'+
@@ -134,12 +134,12 @@ async function create(){
    input('Supplier Document Name','supplierDocumentName','text',false)+
    '<label>Supplier Document (PDF/JPG/PNG)<input name="supplierDocumentFile" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>'+
    input('Receipt / Inspection Notes','inspectionNotes','text',false),'Save for Inspection');
-  const host=f.querySelector('#grnLines');let selectedOrder=null;
+  const host=f.querySelector('#grnLines');let selectedOrder=null,selectedInvoice=null;
   const orderLineOptions=o=>'<option value="">Select order line</option>'+o.lines.filter(l=>Number(l.outstanding_quantity)>0).map(l=>'<option value="'+l.id+'" data-ordered="'+esc(l.ordered_quantity)+'" data-outstanding="'+esc(l.outstanding_quantity)+'">Medicine '+l.medicine_id+' · Ordered '+l.ordered_quantity+' · Outstanding '+l.outstanding_quantity+'</option>').join('');
   const addLine=()=>{
    const row=document.createElement('section');row.className='proc-req-line proc-grn-line';
    row.innerHTML='<div class="proc-grn-lines-head"><h4>Medicine line '+(host.children.length+1)+'</h4><button type="button" class="btn secondary" data-remove-grn-line>Remove</button></div>'+
-    '<label>Order Line<select name="orderLineId"><option value="">Select order line</option></select></label>'+
+    '<label>PO Line<select name="orderLineId"><option value="">Select order line</option></select></label>'+ '<label>Supplier Invoice Line<select name="supplierInvoiceLineId"><option value="">Select invoice line</option></select></label>'+
     '<label>PO Ordered Quantity<input name="orderedQuantityDisplay" readonly aria-readonly="true" value="—"></label>'+
     '<label>PO Outstanding Quantity<input name="outstandingQuantityDisplay" readonly aria-readonly="true" value="—"></label>'+
     '<label>Medicine<select name="medicineId"><option value="">Select medicine</option>'+medOptions+'</select></label>'+
@@ -165,24 +165,26 @@ async function create(){
    };
    row.querySelectorAll('[name=receivedQuantity],[name=rejectedQuantity],[name=damagedQuantity]').forEach(el=>el.addEventListener('input',updateAccepted));
    row.querySelector('[name=orderLineId]').addEventListener('change',e=>{const option=e.target.selectedOptions[0];const remaining=Number(option?.dataset.outstanding||0);row.querySelector('[name=orderedQuantityDisplay]').value=option?.dataset.ordered||'—';row.querySelector('[name=outstandingQuantityDisplay]').value=option?.dataset.outstanding||'—';const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);});
+   row.querySelector('[name=supplierInvoiceLineId]').addEventListener('change',e=>{const option=e.target.selectedOptions[0];row.querySelector('[name=medicineId]').value=option?.dataset.medicine||'';row.querySelector('[name=purchaseRate]').value=option?.dataset.rate||'';});
    row.querySelector('[name=receivedQuantity]').addEventListener('input',()=>{const option=row.querySelector('[name=orderLineId]').selectedOptions[0];if(option?.value){const remaining=Number(option.dataset.outstanding||0);const received=Number(row.querySelector('[name=receivedQuantity]').value)||0;row.querySelector('[name=shortQuantity]').value=Math.max(0,remaining-received).toFixed(3);}});
    updateAccepted();
    row.querySelector('[data-remove-grn-line]').onclick=()=>{if(host.children.length>1)row.remove();else toast('A GRN must contain at least one medicine line',true);};
-   host.appendChild(row);if(selectedOrder)row.querySelector('[name=orderLineId]').innerHTML=orderLineOptions(selectedOrder);
+   host.appendChild(row);if(selectedOrder)row.querySelector('[name=orderLineId]').innerHTML=orderLineOptions(selectedOrder);if(selectedInvoice)row.querySelector('[name=supplierInvoiceLineId]').innerHTML=invoiceLineOptions(selectedInvoice);
   };
+  const invoiceLineOptions=inv=>'<option value="">Select invoice line</option>'+(inv.lines||[]).map(l=>'<option value="'+esc(l.id)+'" data-medicine="'+esc(l.medicine_id)+'" data-rate="'+esc(l.purchase_rate)+'">Medicine '+esc(l.medicine_id)+' · Qty '+esc(l.quantity)+'</option>').join('');
   const sync=()=>{
-   const direct=f.elements.receiptSource.value==='DIRECT';
+   const direct=f.querySelector('[name=sourceType]:checked').value==='DIRECT_INVOICE';
    f.elements.orderId.disabled=direct;f.elements.orderId.required=!direct;
+   f.elements.supplierInvoiceId.disabled=!direct;f.elements.supplierInvoiceId.required=direct;
    host.querySelectorAll('.proc-grn-line').forEach(row=>{
-    row.querySelector('[name=orderLineId]').disabled=direct;
-    row.querySelector('[name=orderLineId]').required=!direct;
-    row.querySelector('[name=medicineId]').disabled=!direct;
-    row.querySelector('[name=medicineId]').required=direct;
-    row.querySelector('[name=purchaseRate]').disabled=!direct;
-    row.querySelector('[name=purchaseRate]').required=direct;
+    row.querySelector('[name=orderLineId]').disabled=direct;row.querySelector('[name=orderLineId]').required=!direct;
+    row.querySelector('[name=supplierInvoiceLineId]').disabled=!direct;row.querySelector('[name=supplierInvoiceLineId]').required=direct;
+    row.querySelector('[name=medicineId]').disabled=true;row.querySelector('[name=medicineId]').required=false;
+    row.querySelector('[name=purchaseRate]').disabled=true;row.querySelector('[name=purchaseRate]').required=false;
    });
   };
-  f.elements.receiptSource.addEventListener('change',sync);
+  f.querySelectorAll('[name=sourceType]').forEach(r=>r.addEventListener('change',sync));
+  f.elements.supplierInvoiceId.addEventListener('change',async()=>{try{selectedInvoice=f.elements.supplierInvoiceId.value?await req('/invoices/'+f.elements.supplierInvoiceId.value):null;if(selectedInvoice){f.elements.supplierId.value=selectedInvoice.supplier_id;host.querySelectorAll('[name=supplierInvoiceLineId]').forEach(sel=>sel.innerHTML=invoiceLineOptions(selectedInvoice));}else host.querySelectorAll('[name=supplierInvoiceLineId]').forEach(sel=>sel.innerHTML='<option value="">Select invoice line</option>');}catch(err){toast(err.message,true);}});
   f.elements.orderId.addEventListener('change',async()=>{
    try{const o=await req('/orders/'+f.elements.orderId.value);selectedOrder=o;f.elements.supplierId.value=o.supplier_id;
     host.querySelectorAll('[name=orderLineId]').forEach(sel=>{sel.innerHTML=orderLineOptions(o);});
@@ -192,13 +194,13 @@ async function create(){
   addLine();sync();
   f.onsubmit=async e=>{
    e.preventDefault();
-   const direct=f.elements.receiptSource.value==='DIRECT';
+   const direct=f.querySelector('[name=sourceType]:checked').value==='DIRECT_INVOICE';
    const file=f.elements.supplierDocumentFile.files[0];
    const supplierDocumentAttachmentId=file?await uploadAttachment(file,'SUPPLIER_DOCUMENT'):null;
    const lines=[...host.querySelectorAll('.proc-grn-line')].map(row=>({
     orderLineId:direct?null:row.querySelector('[name=orderLineId]').value,
-    medicineId:direct?row.querySelector('[name=medicineId]').value:null,
-    purchaseRate:direct?row.querySelector('[name=purchaseRate]').value:null,
+    supplierInvoiceLineId:direct?row.querySelector('[name=supplierInvoiceLineId]').value:null,
+    medicineId:null,purchaseRate:null,
     receivedQuantity:row.querySelector('[name=receivedQuantity]').value,
     barcode:row.querySelector('[name=barcode]').value,batchNumber:row.querySelector('[name=batchNumber]').value,
     manufacturingDate:row.querySelector('[name=manufacturingDate]').value,expiryDate:row.querySelector('[name=expiryDate]').value,
@@ -207,8 +209,8 @@ async function create(){
     excessQuantity:row.querySelector('[name=excessQuantity]').value,wrongMedicine:row.querySelector('[name=wrongMedicine]').value==='true',
     freeQuantity:row.querySelector('[name=freeQuantity]').value,inspectionNotes:row.querySelector('[name=inspectionNotes]').value
    }));
-   if(!lines.length||lines.some(l=>!l.receivedQuantity||!l.batchNumber||!l.expiryDate||!l.mrp||(direct&&(!l.medicineId||!l.purchaseRate))||(!direct&&!l.orderLineId))){toast('Complete the required fields for every medicine line',true);return;}
-   await req('/grns',{method:'POST',body:JSON.stringify({receiptSource:direct?'DIRECT':'ORDER',supplierId:f.elements.supplierId.value,orderId:direct?null:f.elements.orderId.value,coldChainStatus:f.elements.coldChainStatus.value,supplierDocumentName:f.elements.supplierDocumentName.value,supplierDocumentAttachmentId,inspectionNotes:f.elements.inspectionNotes.value,lines})});
+   if(!lines.length||lines.some(l=>!l.receivedQuantity||!l.batchNumber||!l.expiryDate||!l.mrp||(direct&&!l.supplierInvoiceLineId)||(!direct&&!l.orderLineId))){toast('Complete the required fields for every medicine line',true);return;}
+   await req('/grns',{method:'POST',body:JSON.stringify({sourceType:direct?'DIRECT_INVOICE':'PO',supplierId:f.elements.supplierId.value,orderId:direct?null:f.elements.orderId.value,supplierInvoiceId:direct?f.elements.supplierInvoiceId.value:null,coldChainStatus:f.elements.coldChainStatus.value,supplierDocumentName:f.elements.supplierDocumentName.value,supplierDocumentAttachmentId,inspectionNotes:f.elements.inspectionNotes.value,lines})});
    toast('GRN saved for inspection');load();
   };
  }
