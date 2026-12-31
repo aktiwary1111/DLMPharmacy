@@ -1087,3 +1087,44 @@ The runtime acceptance suite was extended at commit `3b60eae4dd17f18bac3ebbd83f8
 - After the rejected amendment, the original PO lines and quantities remain unchanged, demonstrating that the failed transactional amendment does not leave the order partially deleted or replaced.
 
 Both the PR472 Procurement Preview Runtime Acceptance workflow (run `53029371349`) and PR471 Runtime and Browser Acceptance workflow (run `53029371344`) completed successfully against this exact commit. The PR472 run's isolated PostgreSQL/browser job and real PaddleOCR acceptance job both passed. This verifies the duplicate-medicine guard and rollback assertions in the runtime suite; it does not establish completion of all F-156–F-260 requirements. Exact photographed supplier-invoice OCR remains unverified, and the other previously documented open items remain open until individually tested or implemented. PR #19 remains open and unmerged.
+
+
+
+## Reconciled closure baseline — 2027-01-01 — branch head 7131ca4
+
+This section supersedes older gap lists where later addenda document a correction. It is intended to prevent fixed defects from being counted repeatedly. The canonical feature catalogue contains exactly 105 IDs (F-156 through F-260). The following is the current evidence-based area-level reconciliation; it is **not** a declaration that every ID in a range is complete.
+
+### Verified corrections that must not be reopened as the same defect
+
+- F-156–F-166: requisition stock, minimum, reorder and 60-day net demand are derived server-side; multi-line requisition UI and persistence are present in source. Targeted browser acceptance of multi-line edits/recalculation and demand exclusions remains outstanding.
+- F-167–F-186: duplicate medicine PO creation/amendment is rejected, and failed amendment rollback preserves original lines. PO commercial terms and partial-receipt cancellation have targeted runtime coverage. These tests do not close the complete PO lifecycle or UI history/variance paths.
+- F-187–F-206: cold-chain hold and authorised release record are implemented and tested; attachment failure cleanup and audit evidence are tested. Multi-line GRN UI, complete variance/correction lifecycle and physical scanner/logger integration are not established.
+- F-207–F-221: generated-invoice PaddleOCR, deterministic parser cases and labelled scheme metadata extraction are tested. Actual redacted photographed supplier pages have not yet been processed by PaddleOCR; supplier-layout accuracy is still unverified.
+- F-222–F-230: declared invoice total validation, PO commercial matching, accepted GRN allocation, cumulative quantity checks, landed-cost rounding correction and cancelled-draft GRN reservation release have implementation/test evidence. Broader partial/multi-GRN/batch mapping and reversal/concurrency cases still need acceptance.
+- F-231–F-244: explicit eligible scheme resolution and line-level landed-cost/effective-unit-cost allocation exist. Automatic scheme discovery, stacking/reimbursement, per-batch allocation where an invoice line spans batches, and complete price/margin/profitability evidence remain open.
+- F-245–F-260: payment voucher, approval/posting, allocation/reversal and supplier ledger behaviour exist in the inspected implementation; supplier-wide ledger versus branch invoice scope and attachment rollback have runtime evidence. Concurrency, complete payment-method/cheque/bank reconciliation, statement and ageing acceptance remain open.
+
+### Remaining closure work — deduplicated
+
+1. **Browser workflow acceptance:** exercise two or more requisition, PO and GRN lines in the real Procurement UI; verify edits, approvals, history, partial receipts, short/excess/rejected/damaged quantities and corrections.
+2. **Invoice/OCR on the real sample:** run PaddleOCR against both approved redacted supplier pages, assert all 20 medicine rows and critical fields, preserve uncertain values for human review, and resolve the observed ₹0.39 displayed-total discrepancy as a review exception rather than silently posting it.
+3. **Invoice/GRN/stock/landed-cost lifecycle:** add targeted end-to-end cases for partial invoice posting, multiple GRNs, batch/expiry-specific allocation, quantity and commercial variance, landed-cost allocation/rounding/reversal and transaction retries.
+4. **Scheme completeness:** test Buy-X-Get-Y, percentage, fixed, free quantity and bonus stock with supplier/medicine/date eligibility, invalid scope, stacking rules and persisted benefit accounting. Do not claim automatic discovery where the user must select a scheme.
+5. **Supplier payments:** verify concurrent allocations/postings, partial and multiple-invoice allocation, advances/unallocated balances, cheque lifecycle, bank/UPI references, reversal, statement reconciliation and ageing basis.
+6. **Cross-cutting security:** finish negative cross-business/branch tests for nested records and attachments, audit immutability at DB boundary, non-owner DB role/RLS enforcement, and idempotent concurrent posting/reversal.
+7. **Final evidence:** rerun the required workflows on the exact final commit, reconcile this document with the canonical feature register, and obtain user acceptance. Laptop-only SMTP, remote-network and deployment checks must be labelled blocked until actually exercised on the target environment.
+
+### Counting rule and current confidence
+
+- Total in scope: **105 Feature IDs**.
+- Features fully closed by this reconciliation: **not yet countable**. The historical register records broad ranges and test cases, but does not yet map every individual ID to its own acceptance evidence and user-acceptance state. We will not invent a completed-ID count.
+- Confirmed targeted fixes/tests are retained as evidence above; they are not counted again as fresh work.
+- The earlier five-batch estimate is a planning estimate only, not a verified remaining-effort count. A defensible count requires the individual-ID traceability pass and the end-to-end evidence listed above.
+
+### Current repository state
+
+- Branch: `PR472-preview-purchase-lifecycle`
+- Head at this reconciliation: `7131ca46b9ed378d9d562e01723bc5a0a997707f`
+- PR #19: open and unmerged.
+- No production database operation, destructive reset, or merge was performed.
+
