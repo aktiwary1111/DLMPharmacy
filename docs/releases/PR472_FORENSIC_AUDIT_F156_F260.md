@@ -949,3 +949,23 @@ The architecture specification explicitly lists **invoice ageing** as a required
 **Updated disposition:** F-184 is now runtime-verified for cancellation of the remaining balance after a posted partial receipt in the tested lifecycle. This does not establish every cancellation edge case (for example, pending GRNs, concurrent receipt/cancellation races, or all status transitions); those remain subject to the broader PO lifecycle matrix.
 
 **PR status:** PR #19 remains open and unmerged. No live database operation or merge was performed.
+
+
+## F-201 remediation release — 2026-12-31
+
+**Implementation head:** `c0564e8ccc7ad9bbfaa7cb1c59acbd4d1e3990a3`  
+**PR472 runtime run #641:** [SUCCESS](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/52999385220)
+
+The earlier cold-chain posting hold prevented stock posting for `BREACHED` and `PENDING_VERIFICATION`, but had no documented path to resolve the hold. The following additive workflow is now implemented:
+
+- A branch-scoped `pharmacy_grn_cold_chain_releases` table stores observed minimum/maximum temperatures, an evidence reference, corrective action, release reason, releasing user and timestamp. The table is protected by branch RLS.
+- An authorised `APPROVE` operation can release only a GRN currently in `PENDING_INSPECTION` with `BREACHED` or `PENDING_VERIFICATION` status. Inverted temperature observations are rejected.
+- Release requires an evidence reference, corrective action and explicit release reason. It changes the GRN cold-chain status to `MAINTAINED` and writes a `COLD_CHAIN_RELEASED` procurement audit event.
+- The GRN inspection UI exposes the release action only for the two held states. The response includes the recorded release details.
+- Runtime acceptance exercises both held states, rejects inverted temperature ranges, verifies persisted evidence/corrective action and confirms the audit event.
+
+**Verification:** PR472 runtime run #641 passed the clean PostgreSQL migration setup, browser module syntax, Maven build/tests, two Spring Boot instances, authenticated Chromium/two-instance/persisted-data acceptance, and generated-invoice PaddleOCR acceptance. The PR471 runtime/browser workflow on the same head also passed. The inherited PR460 PostgreSQL/Browser/SMTP/HTTPS workflow was still running at the time of this audit update and is not counted as passed here.
+
+**Updated disposition:** F-201 now has a tested hold, remediation record and authorised release path. The release action records observations and evidence reference; it does not itself establish that the observed temperatures meet a medicine-specific validated excursion limit, nor does it replace product-specific quality review. Hardware logger integration and independent maker-checker release separation remain unverified. F-201 is therefore **improved and runtime-verified for the implemented path, not fully closed**.
+
+No live database was modified. The new migration was applied only in isolated CI. PR #19 remains open and unmerged.
