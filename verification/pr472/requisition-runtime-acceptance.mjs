@@ -375,9 +375,10 @@ try{
    await page.getByRole("heading",{name:/Link Posted GRN to Supplier Invoice/}).waitFor({timeout:10000});
    await page.locator('#procContent select[name="grnId"]').selectOption(String(grnId));
    await page.getByRole("button",{name:"Link GRN",exact:true}).click();
-   await page.getByText("GRN-MULTI-BATCH-1",{exact:true}).waitFor({timeout:10000});
+   const allocationTable=page.locator("#procContent .proc-table-wrap").nth(1);
+   await allocationTable.getByText("GRN-MULTI-BATCH-1",{exact:true}).waitFor({timeout:10000});
    const uiGrnAllocation=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(allocated_quantity),0) AS qty FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_invoice_id=$1",[invoiceId]);
-   check(uiGrnAllocation.rows[0].n===1&&Number(uiGrnAllocation.rows[0].qty)===5,"Supplier Invoice UI links the posted GRN and persists the accepted five-unit allocation");
+   check(uiGrnAllocation.rows[0].n===1&&Number(uiGrnAllocation.rows[0].qty)===5,"Supplier Invoice UI links the posted GRN and persists the accepted five-unit allocation; DB rows="+JSON.stringify(uiGrnAllocation.rows));
    check((await page.locator("#procContent").innerText()).includes("Remaining Qty"),"Supplier Invoice GRN matching UI displays invoice-line remaining quantities and existing allocation details");
    const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
