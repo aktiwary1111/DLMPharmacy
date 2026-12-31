@@ -281,6 +281,11 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(selfRelease.status()===409&&(await selfRelease.text()).includes("independent authorised reviewer"),"F-201 rejects cold-chain release by the user who received the GRN");
    const invalidRelease=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:8,observedMaxC:2,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine and repeated temperature check",releaseReason:"Invalid temperature range test"});
    check(invalidRelease.status()===400,"cold-chain release rejects inverted observed temperature range");
+    const outOfRangeRelease=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:9,observedExcursionMinutes:5,evidenceReference:"TEMP-OUT-OF-RANGE-"+coldStatus,correctiveAction:"Quarantine and investigate",releaseReason:"Out-of-range acceptance must be blocked"});
+    check(outOfRangeRelease.status()===409,"F-201 rejects observed temperatures outside medicine-specific validated limits");
+    const excessiveExcursion=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,observedExcursionMinutes:16,evidenceReference:"TEMP-EXCURSION-"+coldStatus,correctiveAction:"Quarantine and investigate",releaseReason:"Excursion duration exceeds validated policy"});
+    check(excessiveExcursion.status()===409,"F-201 rejects excursion duration above the medicine-specific validated limit");
+
    const releasedResponse=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,observedExcursionMinutes:5,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine; repeated temperature check and documented stable readings",releaseReason:"Authorised quality review confirms corrective action and permits release"});
    const releasedText=await releasedResponse.text();assert.equal(releasedResponse.status(),200,"authorised cold-chain remediation release: "+releasedText.slice(0,300));
    const released=JSON.parse(releasedText);
