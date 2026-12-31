@@ -400,7 +400,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(crossBranchOrderLine.status()===400,"GRN rejects a PO line ID owned by a different branch even when the PO header belongs to the active branch");
   const approvalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(approvalHistory.some(e=>e.action==="APPROVED"&&e.actor_name===username),"F-181/F-186 PO approval history records the approving actor and timestamp");
-  check(approvalHistory.some(e=>e.action==="APPROVED"&&e.before_state?.status==="PENDING_APPROVAL"&&e.after_state?.status==="APPROVED"&&e.after_state?.approved_by),"F-181/F-186 approval audit stores actual before/after PO state and approver identity");
+  check(approvalHistory.some(e=>e.action==="APPROVED"&&auditState(e.before_state)?.status==="PENDING_APPROVAL"&&auditState(e.after_state)?.status==="APPROVED"&&auditState(e.after_state)?.approved_by),"F-181/F-186 approval audit stores actual before/after PO state and approver identity");
   const returnPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-RETURN-"+Date.now(),supplierId,termsConditions:"PO return workflow fixture",lines:[{medicineId,quantity:3,ptr:12,pts:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}]});
   const returnPoText=await returnPoResponse.text();assert.equal(returnPoResponse.status(),200,"PO return workflow fixture created: "+returnPoText.slice(0,250));
   const returnPo=JSON.parse(returnPoText);
