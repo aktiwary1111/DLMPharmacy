@@ -559,6 +559,34 @@ try{
   await ledgerClientB.query("ROLLBACK").catch(()=>{});
   throw error;
  }finally{ledgerClientA.release();ledgerClientB.release();}
+ // Posted invoice reversal is exercised after all payment-allocation scenarios.
+ const blockedInvoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"Must first reverse shared settlement"});
+ check(blockedInvoiceReversal.status()===409&&(await blockedInvoiceReversal.text()).includes("payment voucher"),"F-230 prevents invoice reversal while a posted shared payment voucher is still allocated");
+ const stockBeforeInvoiceReversal=await pool.query("SELECT batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number IN ('GRN-MULTI-BATCH-1','GRN-MULTI-BATCH-2')",[sd.businessId,sd.branchId]);
+ const fullPaymentReversal=await post("/api/v1/pharmacy/procurement/payments/"+fullPayment.id+"/reverse",{reason:"Reverse shared settlement before supplier invoice reversal"});
+ assert.equal(fullPaymentReversal.status(),200,"shared multi-invoice payment can be reversed before invoice reversal");
+ check((await fullPaymentReversal.json()).status==="REVERSED","shared payment voucher reversal preserves the payment's reversal state");
+ const invoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"Supplier invoice duplicate and receipt reversal acceptance"});
+ const invoiceReversalText=await invoiceReversal.text();
+ assert.equal(invoiceReversal.status(),200,"F-230 posted supplier invoice reverses its linked GRN stock and supplier payable: "+invoiceReversalText.slice(0,300));
+ check(JSON.parse(invoiceReversalText).intake_status==="CANCELLED"&&JSON.parse(invoiceReversalText).cancellation_reason==="Supplier invoice duplicate and receipt reversal acceptance","posted invoice reversal records cancelled status and mandatory reason");
+ const invoiceReversalRepeat=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"Duplicate reversal must be blocked"});
+ check(invoiceReversalRepeat.status()===409,"F-230 repeated posted invoice reversal is rejected without duplicate ledger or stock movements");
+ const stockAfterFirstInvoiceReversal=await pool.query("SELECT batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='GRN-MULTI-BATCH-1'",[sd.businessId,sd.branchId]);
+ const beforeFirst=stockBeforeInvoiceReversal.rows.find(x=>x.batch_number==="GRN-MULTI-BATCH-1");
+ check(beforeFirst&&stockAfterFirstInvoiceReversal.rowCount===1&&Number(stockAfterFirstInvoiceReversal.rows[0].quantity_on_hand)===Number(beforeFirst.quantity_on_hand)-5,"F-230 reverses exactly five accepted paid units from the linked GRN batch");
+ const invoiceReversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[invoiceId]);
+ const invoiceReversalStockLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[invoiceId]);
+ check(invoiceReversalLedger.rows[0].n===1&&Math.abs(Number(invoiceReversalLedger.rows[0].credit)-100.10)<0.001,"F-230 writes one traceable supplier payable credit for the reversed invoice");
+ check(invoiceReversalStockLedger.rows[0].n===1&&Number(invoiceReversalStockLedger.rows[0].quantity)===5,"F-230 writes one traceable stock-out reversal ledger entry for the invoice's five units");
+ const secondInvoiceReversal=await post("/api/v1/pharmacy/procurement/invoices/"+secondInvoiceId+"/reverse",{reason:"Reverse second invoice after shared payment reversal"});
+ const secondInvoiceReversalText=await secondInvoiceReversal.text();
+ assert.equal(secondInvoiceReversal.status(),200,"second invoice in the shared GRN can be reversed independently after shared payment reversal: "+secondInvoiceReversalText.slice(0,300));
+ const stockAfterSecondInvoiceReversal=await pool.query("SELECT batch_number,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND batch_number='GRN-MULTI-BATCH-2'",[sd.businessId,sd.branchId]);
+ const beforeSecond=stockBeforeInvoiceReversal.rows.find(x=>x.batch_number==="GRN-MULTI-BATCH-2");
+ check(beforeSecond&&stockAfterSecondInvoiceReversal.rowCount===1&&Number(stockAfterSecondInvoiceReversal.rows[0].quantity_on_hand)===Number(beforeSecond.quantity_on_hand)-3,"F-230 independently reverses the second invoice's three accepted units without duplicating or reversing the first line");
+ const secondReversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[secondInvoiceId]);
+ check(secondReversalLedger.rows[0].n===1&&Math.abs(Number(secondReversalLedger.rows[0].credit)-25.20)<0.001,"second invoice reversal creates exactly one supplier payable credit for its own amount");
  const db=await pool.query("SELECT status,revision_number,business_id,branch_id FROM pharmacy_purchase_requisitions WHERE id=$1",[id]);
  check(db.rowCount===1&&db.rows[0].status==="APPROVED"&&+db.rows[0].revision_number===2&&+db.rows[0].business_id===+sd.businessId&&+db.rows[0].branch_id===+sd.branchId,"approved requisition and branch ownership persisted");
  console.log("F-156-F166 focused requisition acceptance passed: "+checks+" assertions.");
