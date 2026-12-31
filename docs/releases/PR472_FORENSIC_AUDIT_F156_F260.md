@@ -712,7 +712,7 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 | F-218 | Discount extraction | Partial / fail-safe | PaddleOCR merged the printed zero discount into the MRP token; parser returned null rather than inventing zero. This is an observed extraction limitation, retained as a human-review gap. |
 | F-219 | Scheme extraction | Gap | OCR parser does not identify scheme code/type or reliably distinguish scheme/free-quantity text. Manual invoice entry remains available. |
 | F-220 | GST extraction | Verified on generated fixture | Actual PaddleOCR parsed GST rate 5% and header GSTIN; real supplier layouts and CGST/SGST/IGST column extraction remain unverified. |
-| F-221 | HSN extraction | Gap | HSN is entered/persisted on invoice lines; the OCR parser does not extract HSN. |
+| F-221 | HSN extraction | Partial — parser implemented | The Indian distributor-layout parser now extracts 4–8 digit HSN tokens and the page-1/page-2 deterministic regressions assert HSN values. Actual PaddleOCR extraction from the uploaded photographs remains unverified until the image fixtures are run through the OCR engine. |
 | F-222 | Invoice total validation | Verified | Supplier-declared total is separately stored and compared with calculated total using ₹0.02 tolerance; mismatch rejected. |
 | F-223 | GRN matching | Verified for tested split case | Run #584/#585 allocated one invoice line across two posted GRNs, matched a second line, posted the invoice and verified allocation totals. Other batch/expiry and free-quantity combinations remain open. |
 | F-224 | Purchase order matching | Verified with edge gap | Medicine/commercial terms and cumulative paid/free quantity limits are checked; repeated medicine lines with differing PO terms and split allocations need additional adversarial cases. |
@@ -789,3 +789,16 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 - This is generated-fixture evidence, not real supplier invoice format certification.
 
 **Updated disposition:** F-223 split allocation and F-230 split-GRN reversal are verified for the tested same-batch/expiry case. F-240 multi-line landed-cost allocation and F-242 multi-line effective unit cost are verified for equal line weights and residual-cent handling. F-218 discount extraction remains partial. Real supplier invoice samples, zero-value fallback, unequal-weight allocation, and security/operational edge cases remain open.
+
+
+## Supplier Sample 001 — parser evidence and remaining image-fixture work
+
+The user supplied two photographs showing a two-page Indian distributor GST invoice. The visible table structure is Qty / Pack / Product / Batch / Exp. / HSN / MRP / Rate / Dis / SGST / CGST / Amount. The OCR parser now has a dedicated conservative path for this column order. It preserves absent batch/expiry as null, emits HSN, separates MRP/rate/discount amount and SGST/CGST, and retains mandatory human review.
+
+Run #592 passed the parser regression on transcribed rows from page 1 and page 2 (22 assertions) plus the missing batch/expiry case (7 assertions). This is deterministic parser evidence, not PaddleOCR-on-the-photographs evidence. The two binary redacted image fixtures have not yet been committed to the repository. Therefore:
+- F-221 moves from Gap to Partial — parser implemented; real image extraction still needs validation.
+- F-218 remains partial because the current PaddleOCR output can merge the printed discount token into MRP.
+- F-219 remains a gap: no reliable scheme code/type extraction has been implemented.
+- The two photographed pages are one supplier/layout sample, not evidence of broad supplier-format accuracy.
+
+The photograph totals appear to show subtotal ₹13,066.27 plus GST ₹653.34 = ₹13,719.61 while grand total is ₹13,720.00, with add/less ₹0.00. Treat this ₹0.39 as a manual reconciliation item; do not silently round or post it without an explicit tolerance/reconciliation rule.
