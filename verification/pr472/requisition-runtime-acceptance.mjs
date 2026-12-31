@@ -171,6 +171,16 @@ try{
    check(String(stockAfter.rows[0].qty)===String(stockBefore.rows[0].qty),"cold-chain "+coldStatus+" rejection leaves branch stock unchanged");
    const coldPersisted=await pool.query("SELECT status,cold_chain_status FROM pharmacy_goods_receipts WHERE id=$1",[coldGrn.id]);
    check(coldPersisted.rows[0].status==="PENDING_INSPECTION"&&coldPersisted.rows[0].cold_chain_status===coldStatus,"cold-chain "+coldStatus+" GRN remains pending inspection and retains its hold status");
+   const invalidRelease=await post("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:8,observedMaxC:2,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine and repeated temperature check",releaseReason:"Invalid temperature range test"});
+   check(invalidRelease.status()===400,"cold-chain release rejects inverted observed temperature range");
+   const releasedResponse=await post("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine; repeated temperature check and documented stable readings",releaseReason:"Authorised quality review confirms corrective action and permits release"});
+   const releasedText=await releasedResponse.text();assert.equal(releasedResponse.status(),200,"authorised cold-chain remediation release: "+releasedText.slice(0,300));
+   const released=JSON.parse(releasedText);
+   check(released.cold_chain_status==="MAINTAINED"&&released.cold_chain_releases?.length===1,"F-201 stores the authorised cold-chain release and clears the posting hold");
+   check(released.cold_chain_releases[0].evidence_reference==="TEMP-LOG-"+coldStatus&&released.cold_chain_releases[0].corrective_action.includes("monitored quarantine"),"F-201 persists temperature evidence reference and corrective action");
+   const releaseAudit=await pool.query("SELECT action,reason FROM pharmacy_procurement_audit WHERE entity_type='GRN' AND entity_id=$1 AND action='COLD_CHAIN_RELEASED'",[coldGrn.id]);
+   check(releaseAudit.rowCount===1&&releaseAudit.rows[0].reason.includes("Authorised quality review"),"F-201 release decision is recorded in procurement audit");
+
   }
 
   const schemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-SCHEME-"+Date.now(),schemeName:"Medicine-specific percentage promotion",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
