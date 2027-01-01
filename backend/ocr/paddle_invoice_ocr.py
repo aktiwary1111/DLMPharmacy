@@ -65,7 +65,10 @@ def apply_document_scheme_metadata(rows, metadata):
 def parse_invoice_rows(lines):
     """Conservative invoice candidates; uncertain values remain blank for human review."""
     grouped=[]
-    for entry in lines:
+    # PaddleOCR returns detections in an implementation-dependent order. Sort by
+    # page, vertical baseline, then horizontal position before joining table cells.
+    ordered_lines=sorted(lines,key=lambda entry:(entry.get("page",0),entry.get("y",0),entry.get("x",0)))
+    for entry in ordered_lines:
         y=entry.get('y')
         if y is None:
             grouped.append(dict(entry))
@@ -264,7 +267,8 @@ def main(path):
                     # Preserve vertical position so medicine, batch, expiry
                     # and numeric columns printed on one row can be combined.
                     y_center=sum(float(point[1]) for point in item[0])/len(item[0])
-                    lines.append({'text':text,'confidence':round(confidence,4),'y':round(y_center,2),'page':page_number})
+                    x_center=sum(float(point[0]) for point in item[0])/len(item[0])
+                    lines.append({'text':text,'confidence':round(confidence,4),'x':round(x_center,2),'y':round(y_center,2),'page':page_number})
                 except Exception:
                     pass
     joined='\n'.join(x['text'] for x in lines)
