@@ -194,6 +194,9 @@ def parse_invoice_rows(lines):
         if len(raw)<8 or not re.search(r'[A-Za-z]{3}',raw):
             continue
         tokens=raw.split()
+        # Tax-summary and invoice-total rows are not medicine candidates.
+        if re.match(r'^(?:GST|TOTAL|CLASS|SUB.?TOTAL|GRAND.?TOTAL|ROUND.?OFF|TAXABLE)\\b',raw,re.I):
+            continue
         indian_row=parse_indian_hsn_row(tokens,item)
         if indian_row is not None:
             candidates.append(indian_row)
