@@ -573,7 +573,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         "page-two candidates carry page 2 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 2) == 5,
         "all 20 photographed medicine names recognized": all(any("".join(ch for ch in expected.upper() if ch.isalnum()) in actual for actual in normalized_names) for expected in expected_products),
         "all candidates require human review": all(x.get("needsReview") is True for x in photo_lines),
-        "grand total 13720.00 extracted from explicit label": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"},
+        "grand total 13720.00 retained only as an OCR candidate because the printed field is clipped": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"} and photo_extracted.get("reviewRequired") is True,
         "invoice remains review-required": photo_extracted.get("reviewRequired") is True,
     }
     for name, passed in photo_checks.items():
