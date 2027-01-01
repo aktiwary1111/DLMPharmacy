@@ -117,7 +117,12 @@ def parse_invoice_rows(lines):
     hsn_anchors=[entry for entry in ordered_lines
                  if entry.get('y') is not None
                  and re.fullmatch(r'\d{4,8}',(entry.get('text') or '').strip())
-                 and float(entry.get('x',0)) >= page_max_x.get(entry.get('page',0),0.0)*0.55]
+                 # HSN occupies its own printed column between batch/expiry
+                 # and MRP. Do not let the adjacent MRP/rate/tax/amount cells
+                 # become row anchors merely because they are numeric too.
+                 and page_max_x.get(entry.get('page',0),0.0)*0.60
+                     <= float(entry.get('x',0))
+                     <= page_max_x.get(entry.get('page',0),0.0)*0.75]
     if hsn_anchors:
         # Associate cells with the nearest HSN row on the same page. A fixed
         # pixel radius drops valid cells when the photographed columns have
