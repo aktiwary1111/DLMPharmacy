@@ -75,10 +75,14 @@ def parse_invoice_rows(lines):
             continue
         match=next((g for g in reversed(grouped) if g.get('y') is not None and g.get('page')==entry.get('page') and abs(g['y']-y)<=38),None)
         if match:
-            match['text']=(match.get('text') or '').strip()+' '+(entry.get('text') or '').strip()
+            segments=match.setdefault('_segments',[(float(match.get('x',0)),(match.get('text') or '').strip())])
+            segments.append((float(entry.get('x',0)),(entry.get('text') or '').strip()))
+            match['text']=' '.join(value for _,value in sorted(segments) if value)
             match['confidence']=min(float(match.get('confidence',1)),float(entry.get('confidence',1)))
         else:
-            grouped.append(dict(entry))
+            candidate=dict(entry)
+            candidate['_segments']=[(float(entry.get('x',0)),(entry.get('text') or '').strip())]
+            grouped.append(candidate)
     date_re=re.compile(r'^(?:(?:0?[1-9]|[12][0-9]|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2,4}|(?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2})$')
     expiry_re=re.compile(r'^(0?[1-9]|1[0-2])[/-](\d{2}|\d{4})$')
     number_re=re.compile(r'^\(?-?[0-9,]+(?:\.[0-9]{1,4})?\)?%?$')
