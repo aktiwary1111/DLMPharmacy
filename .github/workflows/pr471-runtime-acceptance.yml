@@ -92,6 +92,7 @@ jobs:
           # Apply PR472's additive migrations only to this disposable CI database.
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_DECLARED_TOTAL_RECONCILIATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_SUPPLIER_LICENSE_SNAPSHOT.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_ORDER_REJECTION_STATUS.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_ORDER_RETURN_WORKFLOW.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_NUMBER_SEQUENCE.sql
