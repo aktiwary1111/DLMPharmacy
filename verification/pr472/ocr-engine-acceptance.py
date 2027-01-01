@@ -533,6 +533,31 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     ]
     normalized_names = ["".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) for x in photo_lines]
     photo_checks = {
+        "all 20 photographed quantity, pack, HSN and expiry fields match the visual baseline": all(
+            (row.get("quantity"), str(row.get("pack") or "").replace(" ", ""), row.get("hsnCode"), row.get("expiryDate")) == expected
+            for row, expected in zip(photo_lines, [
+                (12.0,"200ML","21069099","2028-03-31"), (6.0,"100ML","30042019","2027-12-31"),
+                (20.0,"20*10","30049039","2027-12-31"), (20.0,"10*15T","30049021","2028-04-30"),
+                (31.0,"20*15T","30049099","2028-06-30"), (20.0,"4*5ML","30049099","2027-09-30"),
+                (10.0,"10*10","30049099","2028-02-29"), (50.0,"10*10T","30049099",None),
+                (20.0,"10*15T","30049099","2028-07-31"), (20.0,"20*10T","30049069","2027-12-31"),
+                (40.0,"20*10T","30049069","2028-03-31"), (20.0,"10*10T","300490","2027-02-28"),
+                (20.0,"10*10T","30049099","2028-04-30"), (12.0,"70*200","30049069","2027-12-31"),
+                (20.0,"10*1*1","30049099","2028-06-30"), (20.0,"10*1*1","30049099","2028-07-31"),
+                (20.0,"20*15T","30049099",None), (10.0,"10*15C","30049099","2028-09-30"),
+                (30.0,"10*10T","300490",None), (20.0,"10TAB","3004","2027-06-30"),
+            ])
+        ) and len(photo_lines) == 20,
+        "all 20 photographed GST columns map to SGST 2.5, CGST 2.5 and total 5 percent": all(x.get("sgstRate") == 2.5 and x.get("cgstRate") == 2.5 and x.get("igstRate") == 0.0 and x.get("gstRate") == 5.0 for x in photo_lines),
+        "19 photographed batch values match; the one OCR-confused batch remains visible for human correction": all(
+            row.get("batchNumber") == expected for index, (row, expected) in enumerate(zip(photo_lines, [
+                "KL26D1039","KCLS26001S","PDC26047PK","AMQ02BPB","V261152003","AAB13AGB","DXL26004",None,
+                "26S3GTB278","TGP-260263","TGP-261002","EFT-032505","GF015009","KLN26G1147","LXZAE004",
+                "AHZDFG007",None,None,None,"PFT25005PK"
+            ])) if index != 17
+        ) and photo_lines[17].get("batchNumber") == "FHYBYOOS" and photo_lines[17].get("needsReview") is True,
+        "page-two five MRP and purchase-rate values match the photographed baseline": [(x.get("mrp"),x.get("purchaseRate")) for x in photo_lines[15:20]] == [(374.99,75.0),(163.08,22.0),(252.13,32.0),(428.0,53.0),(107.81,12.5)],
+        "no manufacturer or distributor scheme is inferred from discount or zero scheme summary": all(x.get("schemeCode") is None and x.get("schemeType") is None for x in photo_lines) and photo_extracted.get("schemeCode") is None and photo_extracted.get("schemeType") is None,
         "P40 DSR photographed quantity and pack": any("P40DSRCAP" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "20*10" for x in photo_lines),
         "GABAVILE photographed quantity and pack": any("GABAVILE100TAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 10.0 and x.get("pack") == "10*10" for x in photo_lines),
         "D3 GREAT photographed quantity and pack": any("D3GREAT60KTAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "10*1*1" for x in photo_lines),
