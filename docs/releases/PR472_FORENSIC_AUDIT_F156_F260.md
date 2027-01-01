@@ -1267,3 +1267,19 @@ This addendum supersedes the earlier statements that the original two-page suppl
 **Still open / evidence boundary:** the PANTAPOINT-DSR batch needs operator correction from `FHYBYOOS` to the visually reviewed `FHYBY005`; OCR name variants such as SITASURE-M50 and ARTIFLEX SP FORT remain suggestions requiring explicit Medicine Master selection. The extracted ₹13,720.00 grand-total value remains an OCR candidate because the printed grand-total field is partially clipped in the source review; it is not claimed as visually confirmed. Supplier GSTIN recognition from the photographed page also remains unaccepted where PaddleOCR's raw text differs from the visually reviewed GSTIN. This is meaningful real-photo acceptance, but it does **not** close every F-207–F-221 edge case or establish full production accuracy across other suppliers, camera qualities, rotations or layouts.
 
 PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-02 — supplier GSTIN OCR safety and manual correction
+
+Verified on commit `38c557cd6d5c3c1ae40878bcc3d997859ce16a63`.
+
+- PaddleOCR reads the photographed GSTIN line as `J0AOAPXZI5OPIZH`; the visual-review baseline records `10AQAPY7150P1ZH`. The candidate does not satisfy the GSTIN positional format. The OCR parser now preserves the exact raw candidate and its source text-box confidence, returns no normalized supplier GSTIN, and does not guess or hard-code replacement characters.
+- The active Supplier Invoice UI now displays the raw candidate, its text-box confidence, and an explicit instruction to verify the source photograph and enter the GSTIN manually. A malformed OCR value is not copied into the Supplier GSTIN form field. A structurally valid candidate may be prefilled, but the UI still instructs the operator to verify it.
+- The confidence field is explicitly labelled `PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED`. PaddleOCR's score belongs to the detected text box; this implementation does not pretend it is a calibrated GSTIN-field confidence. Medicine row confidence remains a conservative row-level score, and each editable line field still requires operator confirmation.
+- Added parser tests for malformed and structurally valid GSTIN candidates, plus real-photo assertions that the malformed raw value and confidence basis are retained. The actual OCR job passed these tests.
+- PR472 Procurement Preview Runtime Acceptance run **#53195603536** completed successfully: real PaddleOCR job `164730843901` and isolated PostgreSQL/runtime/browser job `164730844302` both passed. Related workflows on this head also completed successfully, including PR471 Runtime and Browser, PR460 PostgreSQL/Browser/SMTP/HTTPS, Windows package build, PR464 startup validation, PR468 medicine catalogue and PR459/PR460 backend safety.
+- The active frontend and packaged static Procurement.js copies are synchronized. The browser/runtime acceptance passed after the GSTIN hint was added.
+
+**Still open:** the supplier GSTIN requires manual correction from the raw OCR candidate to the visually reviewed source value; no automatic tax-ID correction is claimed. The PANTAPOINT-DSR batch remains a manual correction, and clipped grand total remains an unconfirmed OCR candidate. Field-level calibrated confidence is not available from the current PaddleOCR interface; the UI exposes raw text-box/row confidence honestly and requires manual confirmation. These are deliberate safety boundaries, not silent data substitutions.
+
+PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
