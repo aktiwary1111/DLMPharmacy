@@ -9,6 +9,19 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# OCR discount is a monetary amount, never a percentage. Keep the review UI
+# field name aligned with the invoice API and retain legacy parser compatibility.
+for ui_path in (
+    ROOT / "frontend" / "Procurement" / "Procurement.js",
+    ROOT / "backend" / "src" / "main" / "resources" / "static" / "Procurement" / "Procurement.js",
+):
+    ui = ui_path.read_text(encoding="utf-8")
+    assert "['discountAmount','Discount Amount']" in ui, str(ui_path)
+    assert "values[key]=el.value;" in ui, str(ui_path)
+    assert "values[key==='discountValue'?'discountAmount':key]=el.value;" not in ui, str(ui_path)
+    assert "(item.discountAmount??item.discountValue??'')" in ui, str(ui_path)
+print("PASS: OCR discount amount maps explicitly to invoice discountAmount, not discountPct (both UI copies)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
 SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
 OCR_MODULE = importlib.util.module_from_spec(SPEC)
