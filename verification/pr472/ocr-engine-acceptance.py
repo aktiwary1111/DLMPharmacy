@@ -126,6 +126,27 @@ assert OCR_MODULE.normalize_invoice_date("31/02/2026") is None
 generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "confidence": 0.9}])
 assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
 assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] is None and generic_hsn[0]["discountValue"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
+# Additional supplier-layout regressions: alternate column order, explicit free quantity,
+# and punctuation/noise around Indian GST values. Values remain candidates for
+# manual review; the parser must not infer percentage discounts from amounts.
+supplier_layouts = [
+    ("1 10 10X10 TAB AMOXICILLIN 500MG BX9021 11/2028 30041010 85.00 42.50 0 6.00 510.00",
+     "AMOXICILLIN 500MG", 10.0, 42.5, 6.0, 510.0),
+    ("2 5 100ML COUGH SYRUP LOT77A 09/2027 30049099 120.00 70.00 2.00 5.00 350.00",
+     "COUGH SYRUP", 5.0, 70.0, 5.0, 350.0),
+    ("3 24 10*10 TABLET XYZ-PLUS TAB BATCH998 01/2029 30049099 55.00 31.25 0.00 12.00 750.00",
+     "XYZ-PLUS TAB", 24.0, 31.25, 12.0, 750.0),
+]
+for raw, expected_name, qty, rate, gst, amount in supplier_layouts:
+    candidates = OCR_MODULE.parse_invoice_rows([{"text": raw, "confidence": 0.92}])
+    assert candidates, raw
+    row = candidates[0]
+    assert expected_name in row["medicineName"], row
+    assert row["quantity"] == qty and row["purchaseRate"] == rate, row
+    assert row["gstRate"] == gst and row["amount"] == amount, row
+    assert row["needsReview"] is True and row["confidenceBasis"] == "ROW_MINIMUM_OCR_SCORE_WITH_CONSERVATIVE_FACTOR", row
+print("PASS: three additional supplier table variants preserve medicine, quantity, rate, GST and amount (15 assertions)")
+
 print("PASS: F-216/F-217/F-219/F-220 alternate layout extracts rate, discount, GST and HSN (4 assertions)")
 igst_row = OCR_MODULE.parse_invoice_rows([{"text": "1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 5.00 336.00", "confidence": 0.9}])
 assert len(igst_row) == 1 and igst_row[0]["igstRate"] == 5.0 and igst_row[0]["gstRate"] == 5.0, igst_row
