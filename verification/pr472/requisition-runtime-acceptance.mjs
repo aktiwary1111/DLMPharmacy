@@ -642,7 +642,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.locator('[data-proc-action="approve-order"][data-id="'+uiReturnPo.id+'"]').click();
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="APPROVED",uiReturnPo.id,{timeout:10000});
   const uiPoHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+uiReturnPo.id+"/history")).json();
-  check(uiPoHistory.some(e=>e.action==="RETURNED"&&e.reason==="Browser verified correction required")&&uiPoHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier corrected quote in browser")&&uiPoHistory.some(e=>e.action==="APPROVED"),"browser PO return, amendment, resubmission and approval persist in the audit history");
+  check(uiPoHistory.some(e=>e.action==="RETURNED"&&e.reason==="Browser verified correction required")&&uiPoHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier corrected quote in browser")&&uiPoHistory.some(e=>e.action==="APPROVED"),"browser PO return, amendment, resubmission and approval persist in the audit history; actual history="+JSON.stringify(uiPoHistory));
   await page.getByRole("button",{name:"Goods Receipt"}).click();
   await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:15000});
   const grnHeaders=await page.locator(".proc-table-wrap thead th").allTextContents();
