@@ -353,8 +353,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(photoInspection.status(),200,"active-branch inspection photo can be attached to its GRN line");
   const photoGrn=await photoInspection.json(),photoDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+photoAttachment.attachmentId);
   check(photoGrn.lines[0].photo_paths.map(Number).includes(Number(photoAttachment.attachmentId))&&photoDownload.status()===200&&Buffer.compare(await photoDownload.body(),pngBytes)===0,"inspection photo reference persists on the GRN line and image retrieves byte-for-byte");
-   const jpegDataUrl=await page.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const context=canvas.getContext("2d");context.fillStyle="#ff0000";context.fillRect(0,0,1,1);return canvas.toDataURL("image/jpeg");});
-   const jpegBytes=Buffer.from(jpegDataUrl.split(",")[1],"base64");
+   const pr472GeneratedJpegDataUrl=await page.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const context=canvas.getContext("2d");context.fillStyle="#ff0000";context.fillRect(0,0,1,1);return canvas.toDataURL("image/jpeg");});
+   const jpegBytes=Buffer.from(pr472GeneratedJpegDataUrl.split(",")[1],"base64");
   const jpegToken=await csrf(),jpegUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"inspection.jpg",mimeType:"image/jpeg",buffer:jpegBytes}},headers:{[jpegToken.headerName]:jpegToken.token}});
   assert.equal(jpegUpload.status(),200,"valid JPEG inspection photo upload succeeds");
   const jpegMeta=await jpegUpload.json(),jpegDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+jpegMeta.attachmentId);
@@ -1146,8 +1146,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const oversizedInvoiceFile=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"oversized.pdf",mimeType:"application/pdf",buffer:Buffer.alloc(10*1024*1024+1,65)}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
   check(oversizedInvoiceFile.status()===400,"F-211 invoice document above 10 MB is rejected");
   const pngSignature=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8//8/AwMDEwMDAwMDAwAkBgMB/DXemwAAAABJRU5ErkJggg==','base64');
-  const jpegDataUrl=await page.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=2;canvas.height=2;const context=canvas.getContext("2d");context.fillStyle="#336699";context.fillRect(0,0,2,2);return canvas.toDataURL("image/jpeg");});
-  const jpegSignature=Buffer.from(jpegDataUrl.split(",")[1],"base64");
+  const pr472GeneratedJpegDataUrl=await page.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=2;canvas.height=2;const context=canvas.getContext("2d");context.fillStyle="#336699";context.fillRect(0,0,2,2);return canvas.toDataURL("image/jpeg");});
+  const jpegSignature=Buffer.from(pr472GeneratedJpegDataUrl.split(",")[1],"base64");
   const malformedPng=Buffer.concat([pngSignature.subarray(0,8),Buffer.from("not-a-decodable-png")]);
   const malformedJpeg=Buffer.from([0xff,0xd8,0xff,0x00,0x01,0x02,0x03]);
   const rejectedMalformedPng=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"broken.png",mimeType:"image/png",buffer:malformedPng}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
