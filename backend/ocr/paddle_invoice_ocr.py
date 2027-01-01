@@ -8,8 +8,8 @@ def parse_supplier_drug_licences(text):
     """Extract every explicitly labelled supplier drug-licence identifier without guessing."""
     source = text or ''
     label_patterns = (
-        r'\b(?:drug\s*licen[cs]e(?:\s*(?:no|number))?|(?:gst\s*)?d\.?\s*l\.?\s*no)\s*[:#=-]?\s*',
-        r'\b(?:wholesale\s*licen[cs]e(?:\s*(?:no|number))?)\s*[:#=-]?\s*',
+        r'\b(?:drug\s*licen[cs]e(?:\s*(?:no|number))?|(?:gst\s*)?d\.?\s*l\.?\s*no)\s*[:#=.-]?\s*',
+        r'\b(?:wholesale\s*licen[cs]e(?:\s*(?:no|number))?)\s*[:#=.-]?\s*',
     )
     values = []
     value_pattern = r'([A-Z0-9][A-Z0-9/-]*(?:\s+[A-Z0-9][A-Z0-9/-]*){0,2})(?=\s+(?:wholesale|drug|gstin|invoice|date|phone|mobile|(?:gst\s*)?d\.?\s*l\.?\s*no)\b|$)'
