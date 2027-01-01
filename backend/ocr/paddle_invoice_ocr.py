@@ -80,6 +80,11 @@ def _resolve_gstin_ocr_confusions(raw_candidate):
             # O/Q are a known OCR ambiguity in GSTIN alphabetic positions.
             if character == 'O':
                 choices.add('Q')
+        elif index == 12:
+            if character in digit_confusions:
+                choices.add(digit_confusions[character])
+            if character in letter_confusions:
+                choices.add(letter_confusions[character])
         elif index == 13:
             choices = {'Z'} if character == 'Z' else set()
         options.append(choices)
