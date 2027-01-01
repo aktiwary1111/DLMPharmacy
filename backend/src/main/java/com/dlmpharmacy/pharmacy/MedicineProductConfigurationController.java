@@ -44,6 +44,20 @@ public class MedicineProductConfigurationController {
         BigDecimal maxRetail = nonNegativeOrNull(r.get("maxRetailPrice"), "maxRetailPrice");
         BigDecimal wholesale = nonNegativeOrNull(r.get("defaultWholesalePrice"), "defaultWholesalePrice");
         BigDecimal retail = nonNegativeOrNull(r.get("defaultRetailPrice"), "defaultRetailPrice");
+        boolean coldChainRequired = bool(r,"coldChainRequired");
+        BigDecimal coldMin = decimalOrNull(r.get("coldChainMinTempC"),"coldChainMinTempC");
+        BigDecimal coldMax = decimalOrNull(r.get("coldChainMaxTempC"),"coldChainMaxTempC");
+        BigDecimal excursionRaw = decimalOrNull(r.get("coldChainMaxExcursionMinutes"),"coldChainMaxExcursionMinutes");
+        Integer excursionMinutes = null;
+        if (excursionRaw != null) {
+            try { excursionMinutes = excursionRaw.intValueExact(); }
+            catch (ArithmeticException ex) { throw bad("coldChainMaxExcursionMinutes must be a whole number."); }
+            if (excursionMinutes < 0) throw bad("coldChainMaxExcursionMinutes cannot be negative.");
+        }
+        if (coldChainRequired && (coldMin == null || coldMax == null || excursionMinutes == null))
+            throw bad("Cold-chain medicines require minimum temperature, maximum temperature and maximum excursion minutes.");
+        if (coldChainRequired && coldMin.compareTo(coldMax) > 0)
+            throw bad("Cold-chain minimum temperature cannot exceed maximum temperature.");
         if (unitsPerStrip != null && stripsPerBox != null && unitsPerCarton != null
                 && unitsPerStrip.multiply(stripsPerBox).compareTo(unitsPerCarton) != 0)
             throw bad("Units per Carton must equal Units per Strip multiplied by Strips per Box when all three values are supplied.");
@@ -59,7 +73,8 @@ public class MedicineProductConfigurationController {
               patient_details_required=?, prescriber_details_required=?,
               batch_tracking_required=?, expiry_tracking_required=?, recall_control_required=?,
               quarantine_control_required=?, controlled_stock_register_required=?,
-              updated_at=CURRENT_TIMESTAMP
+              cold_chain_required=?, cold_chain_min_temp_c=?, cold_chain_max_temp_c=?,
+              cold_chain_max_excursion_minutes=?, updated_at=CURRENT_TIMESTAMP
             WHERE id=?
             """,
             unitsPerStrip,stripsPerBox,unitsPerCarton,bool(r,"looseTabletSale"),bool(r,"looseCapsuleSale"),
@@ -67,7 +82,9 @@ public class MedicineProductConfigurationController {
             bool(r,"restrictedSale"),bool(r,"pharmacistSupervisionRequired"),bool(r,"patientDetailsRequired"),
             bool(r,"prescriberDetailsRequired"),boolDefault(r,"batchTrackingRequired",true),
             boolDefault(r,"expiryTrackingRequired",true),bool(r,"recallControlRequired"),
-            bool(r,"quarantineControlRequired"),bool(r,"controlledStockRegisterRequired"),id);
+            bool(r,"quarantineControlRequired"),bool(r,"controlledStockRegisterRequired"),
+            coldChainRequired,coldChainRequired?coldMin:null,coldChainRequired?coldMax:null,
+            coldChainRequired?excursionMinutes:null,id);
         audit("MEDICINE_PRODUCT_CONFIGURATION",id,"UPDATED",principalName(principal));
         return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id);
     }
