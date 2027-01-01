@@ -256,7 +256,10 @@ def parse_invoice_rows(lines):
             month=int(month)
             expiry_date=f'{year:04d}-{month:02d}-{calendar.monthrange(year,month)[1]:02d}'
         product=' '.join(prefix[:description_end]).strip(' .:-')
-        if expiry_index is None and prefix:
+        if expiry_index is None and len(prefix)>1:
+            # A medicine name may itself end in a strength/variant digit
+            # (for example GEMSOLIN-D3). Only classify a trailing alphanumeric
+            # token as a batch when a separate product-name token precedes it.
             last=prefix[-1]
             if re.search(r'[A-Za-z]',last) and re.search(r'\d',last) and len(last)>=5:
                 batch=last
