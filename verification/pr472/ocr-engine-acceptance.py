@@ -82,6 +82,21 @@ assert row3["batchNumber"] is None and row3["expiryDate"] is None, row3
 assert row3["hsnCode"] == "30049099" and row3["quantity"] == 20.0, row3
 assert row3["mrp"] == 163.08 and row3["purchaseRate"] == 22.0, row3
 assert row3["amount"] == 440.0 and row3["gstRate"] == 5.0, row3
+
+# Noisy real-photo diagnostic regression: a clean-looking HSN token must not
+# be shifted into quantity when neighbouring OCR numeric columns are corrupt.
+noisy_supplier_row = OCR_MODULE.parse_invoice_rows([{
+    "text": '2o|10°1"1| LINEZO-ACTION TAB |AHZDFG007 | 7/28 | 30049099 374.99) 75.00| 4.76} 2.50} 2.50 1500.00}',
+    "confidence": 0.80,
+    "page": 1,
+}])
+assert noisy_supplier_row, "Noisy supplier medicine row should remain available for manual review"
+noisy = noisy_supplier_row[0]
+assert noisy["needsReview"] is True, noisy
+assert noisy["quantity"] is None, noisy
+assert noisy["purchaseRate"] is None, noisy
+assert noisy["amount"] is None, noisy
+print("PASS: noisy supplier OCR does not shift HSN/tax tokens into quantity, rate or amount (4 assertions)")
 print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
 
