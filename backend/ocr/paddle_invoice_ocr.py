@@ -498,7 +498,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
 
     for row in invoice_lines:
         raw_batch = str(row.get('batchNumber') or '').strip().upper()
-        if not raw_batch or not any(ch in raw_batch for ch in 'OIS'):
+        if not raw_batch or not any(ch in raw_batch for ch in 'OI'):
             continue
         page_index = int(row.get('sourcePage') or 1) - 1
         if page_index < 0 or page_index >= len(pages):
@@ -533,16 +533,19 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
                 try:
                     token = str(item[1][0]).strip().upper()
                     confidence = float(item[1][1])
-                    recognized.append((token, confidence))
+                    y_center = sum(float(point[1]) for point in item[0]) / len(item[0])
+                    recognized.append((token, confidence, y_center))
                 except Exception:
                     continue
         medicine_key = re.sub(r'[^A-Z0-9]', '', str(row.get('medicineName') or '').upper())
-        recognized_text = re.sub(r'[^A-Z0-9]', '', ' '.join(token for token, _ in recognized))
+        recognized_text = re.sub(r'[^A-Z0-9]', '', ' '.join(token for token, _, _ in recognized))
         if len(medicine_key) < 6 or medicine_key[:8] not in recognized_text:
             continue
+        target_y = crop.height / 2
         batch_candidates = {
-            token for token, confidence in recognized
-            if confidence >= 0.85
+            token for token, confidence, y_center in recognized
+            if abs(y_center - target_y) <= 18
+            and confidence >= 0.85
             and re.fullmatch(r'[A-Z0-9]{6,}', token)
             and re.search(r'[A-Z]', token)
             and re.search(r'[0-9]', token)
@@ -552,7 +555,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
         if len(batch_candidates) != 1:
             continue
         corrected = next(iter(batch_candidates))
-        confidence = max(score for token, score in recognized if token == corrected)
+        confidence = max(score for token, score, _ in recognized if token == corrected)
         row['batchNumberRawCandidate'] = raw_batch
         row['batchNumber'] = corrected
         row['batchNumberEnhancedCropConfidence'] = round(confidence, 4)
