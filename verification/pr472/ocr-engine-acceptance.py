@@ -104,6 +104,14 @@ print("PASS: noisy supplier OCR does not shift HSN/tax tokens into quantity, rat
 print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
 
+# F-210: supplier drug-licence identifiers are extracted only when labelled.
+licences = OCR_MODULE.parse_supplier_drug_licences(
+    "Drug Licence No: KA-BNG-12345  Wholesale Licence No: KA-WH-67890  GSTIN: 29ABCDE1234F1Z5"
+)
+assert licences == ["KA-BNG-12345", "KA-WH-67890"], licences
+assert OCR_MODULE.parse_supplier_drug_licences("GSTIN: 29ABCDE1234F1Z5 Phone: 9876543210") is None
+print("PASS: F-210 explicit supplier drug-licence extraction and fail-closed unlabeled handling (2 assertions)")
+
 # F-219: scheme extraction is conservative and requires explicit labels.
 scheme = OCR_MODULE.parse_scheme_metadata(
     "Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y"
