@@ -80,7 +80,7 @@ def parse_invoice_rows(lines):
             'medicineName':product,'pack':tokens[2],'batchNumber':batch,
             'expiryDate':expiry_date,'hsnCode':tokens[hsn_index],
             'quantity':float(tokens[1]),'freeQuantity':None,
-            'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':None,
+            'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':discount,
             'sgstRate':sgst,'cgstRate':cgst,'gstRate':round(sgst+cgst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
             'needsReview':True, **parse_scheme_metadata(' '.join(tokens))
@@ -117,7 +117,7 @@ def parse_invoice_rows(lines):
             except ValueError: pass
         tail=values[-7:]
         row={'medicineName':label,'batchNumber':None,'expiryDate':None,'quantity':None,'freeQuantity':None,
-             'purchaseRate':None,'mrp':None,'discountPct':None,'gstRate':None,'amount':None,
+             'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'hsnCode':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
              'needsReview':True,**parse_scheme_metadata(raw)}
         if dates:
@@ -145,7 +145,16 @@ def parse_invoice_rows(lines):
         # every following value into the wrong field. For generic rows with no
         # HSN token, retain the established numeric-tail mapping; all candidates
         # still require mandatory operator review.
+        hsn_index = next((i for i in range(2, len(tokens)-6)
+                          if re.fullmatch(r'\d{4,8}', tokens[i])
+                          and all(number_re.match(t.replace('₹','')) for t in tokens[i+1:i+7])), None)
         has_hsn_token = any(re.fullmatch(r'\d{4,8}', token) for token in tokens)
+        if hsn_index is not None:
+            row['hsnCode'] = tokens[hsn_index]
+            hsn_tail = [float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+7]]
+            row['mrp'], row['purchaseRate'], row['discountPct'], row['sgstRate'], row['cgstRate'], row['amount'] = hsn_tail
+            row['discountValue'] = row['discountPct']
+            row['gstRate'] = round(row['sgstRate'] + row['cgstRate'], 4)
         if not has_hsn_token:
             if len(tail)>=7:
                 row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','discountPct','gstRate','amount'],tail)))
@@ -198,13 +207,20 @@ def main(path):
     def first(pattern):
         m=re.search(pattern,joined,re.I|re.M)
         return m.group(1).strip() if m else None
+    scheme_metadata=parse_scheme_metadata(joined)
+    invoice_lines=parse_invoice_rows(lines)
+    for candidate in invoice_lines:
+        if not candidate.get('schemeCode') and scheme_metadata.get('schemeCode'):
+            candidate['schemeCode']=scheme_metadata['schemeCode']
+        if not candidate.get('schemeType') and scheme_metadata.get('schemeType'):
+            candidate['schemeType']=scheme_metadata['schemeType']
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': first(r'(?:invoice\s*date|date)\s*[:.-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})'),
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
-      'lines': parse_invoice_rows(lines),
-      **parse_scheme_metadata(joined),
+      'lines': invoice_lines,
+      **scheme_metadata,
       'textLines': lines,
       'reviewRequired': True
     }

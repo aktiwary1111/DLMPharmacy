@@ -60,7 +60,13 @@ public class PharmacyInvoiceOcrController {
       } else {
        String output=Files.exists(diagnosticFile)?Files.readString(diagnosticFile,StandardCharsets.UTF_8):"";
        int code=process.exitValue();
-       if(code==0) { int start=output.indexOf('{'); int end=output.lastIndexOf('}'); if(start>=0&&end>start) result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); else result.put("ocrStatus","NO_TEXT"); }
+        if(code==0) {
+         int start=output.indexOf('{'); int end=output.lastIndexOf('}');
+         if(start>=0&&end>start) {
+          try { result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); }
+          catch(Exception malformedOutput) { result.put("ocrStatus","ENGINE_ERROR"); result.put("ocrMessage","OCR engine returned malformed output. The uploaded invoice is retained for manual entry."); }
+         } else { result.put("ocrStatus","NO_TEXT"); result.put("ocrMessage","OCR completed without a readable invoice payload. The uploaded invoice is retained for manual entry."); }
+        }
        else {
         result.put("ocrStatus","ENGINE_ERROR");
         String diagnostic=output.trim();
