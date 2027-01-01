@@ -445,6 +445,18 @@ try {
   const postedPartial = await procurementPostAsApprover("/api/v1/pharmacy/procurement/grns/" + partialGrn.id + "/approve-and-post", { approve: true });
   const postedPartialBody = await postedPartial.text();
   assert.equal(postedPartial.status(), 200, "inspected partial GRN must post: " + postedPartialBody.slice(0, 500));
+  await page.evaluate(() => window.go("procurement"));
+  await page.getByRole("heading", { name: "Procurement Lifecycle" }).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Goods Receipt" }).click();
+  await page.getByRole("heading", { name: "Goods Receipt Notes" }).waitFor({ timeout: 15000 });
+  const postedGrnRow=page.locator("#procContent tr").filter({hasText:partialGrn.grn_number});
+  await postedGrnRow.getByRole("button",{name:"History"}).click();
+  await page.getByRole("heading",{name:/GRN History/}).waitFor({timeout:10000});
+  check(await page.locator("#procContent").getByText("POSTED",{exact:true}).count()>=1,
+    "F-205 GRN History UI opens and displays the persisted POSTED audit event");
+  await page.getByRole("button",{name:"Close"}).first().click();
+  await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:10000});
+
   const linkedInvoiceResponse = await procurementPost(
     "/api/v1/pharmacy/procurement/invoices/" + unpostedGrnInvoice.id + "/link-grn",
     { grnId: Number(partialGrn.id) });
