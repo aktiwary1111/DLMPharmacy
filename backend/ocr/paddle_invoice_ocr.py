@@ -544,11 +544,9 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
                     recognized.append((token, confidence, y_center))
                 except Exception:
                     continue
-        medicine_key = re.sub(r'[^A-Z0-9]', '', str(row.get('medicineName') or '').upper())
-        recognized_text = re.sub(r'[^A-Z0-9]', '', ' '.join(token for token, _, _ in recognized))
-        if 'FHYBY' in raw_batch: print('BATCHCROP recognized', raw_batch, recognized, 'target', crop.height / 2, 'medicine', medicine_key[:8] in recognized_text, file=sys.stderr)
-        if len(medicine_key) < 6 or medicine_key[:8] not in recognized_text:
-            continue
+        # The crop is anchored to the original OCR box containing this batch candidate.
+        # It intentionally excludes the medicine-name column, so do not require the
+        # medicine name to be recognized again inside this narrow batch-column crop.
         target_y = crop.height / 2
         batch_candidates = {
             token for token, confidence, y_center in recognized
