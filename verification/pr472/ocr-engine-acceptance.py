@@ -163,6 +163,20 @@ print("PASS: noisy supplier OCR does not shift HSN/tax tokens into quantity, rat
 print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
 
+# Fused quantity/pack tokens from the photographed supplier table must not be
+# discarded as serial numbers; retain their quantity and pack components.
+for raw, expected_name, expected_qty, expected_pack in [
+    ("202010 P40DSRCAP PDC26047PK 12/27 30049039 164.05 18.25 4.76 2.50 2.50 365.00", "P40DSRCAP", 20.0, "20*10"),
+    ("101010 GABAVILE 100 TAB DXL26004 2/28 30049099 131.41 25.00 4.76 2.50 2.50 250.00", "GABAVILE 100 TAB", 10.0, "10*10"),
+    ("201011 D3 GREAT 60K TAB LXZAE004 6/28 30049099 396.55 49.00 4.76 2.50 2.50 980.00", "D3 GREAT 60K TAB", 20.0, "10*1*1"),
+    ("12200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "CYPOLACTIN SYP", 12.0, "200ML"),
+]:
+    candidates = OCR_MODULE.parse_invoice_rows([{"text": raw, "confidence": 0.95}])
+    assert len(candidates) == 1, candidates
+    row = candidates[0]
+    assert row["medicineName"] == expected_name and row["quantity"] == expected_qty and row["pack"] == expected_pack, row
+print("PASS: fused photographed quantity/pack tokens are retained for P40 DSR, GABAVILE, D3 GREAT and CYPOLACTIN (12 assertions)")
+
 # F-210: supplier drug-licence identifiers are extracted only when labelled.
 licences = OCR_MODULE.parse_supplier_drug_licences(
     "Drug Licence No: KA-BNG-12345  Wholesale Licence No: KA-WH-67890  GSTIN: 29ABCDE1234F1Z5"
@@ -476,6 +490,10 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     ]
     normalized_names = ["".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) for x in photo_lines]
     photo_checks = {
+        "P40 DSR photographed quantity and pack": any("P40DSRCAP" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "20*10" for x in photo_lines),
+        "GABAVILE photographed quantity and pack": any("GABAVILE100TAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 10.0 and x.get("pack") == "10*10" for x in photo_lines),
+        "D3 GREAT photographed quantity and pack": any("D3GREAT60KTAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "10*1*1" for x in photo_lines),
+        "CYPOLACTIN photographed 200ML pack": any("CYPOLACTINSYP" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("pack") == "200ML" for x in photo_lines),
         "invoice number A001348": photo_extracted.get("supplierInvoiceNumber") == "A001348",
         "invoice date normalized": photo_extracted.get("invoiceDate") == "2026-11-13",
         "both original photographed pages processed": {x.get("page") for x in photo_text_lines} == {0, 1},
