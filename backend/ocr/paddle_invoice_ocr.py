@@ -509,8 +509,10 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
             and raw_batch in str(item.get('text') or '').upper()
         ]
         if not source_lines:
+            if 'FHYBY' in raw_batch: print('BATCHCROP no-source-line', raw_batch, page_index, file=sys.stderr)
             continue
         source_line = max(source_lines, key=lambda item: float(item.get('confidence') or 0))
+        if 'FHYBY' in raw_batch: print('BATCHCROP source', raw_batch, page_index, source_line, pages[page_index].size, file=sys.stderr)
         page_image = pages[page_index]
         center_y = int(round(float(source_line.get('y') or 0)))
         # PDF pages are rendered at 2x; use a 28px band to cover one source row.
@@ -539,6 +541,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
                     continue
         medicine_key = re.sub(r'[^A-Z0-9]', '', str(row.get('medicineName') or '').upper())
         recognized_text = re.sub(r'[^A-Z0-9]', '', ' '.join(token for token, _, _ in recognized))
+        if 'FHYBY' in raw_batch: print('BATCHCROP recognized', raw_batch, recognized, 'target', crop.height / 2, 'medicine', medicine_key[:8] in recognized_text, file=sys.stderr)
         if len(medicine_key) < 6 or medicine_key[:8] not in recognized_text:
             continue
         target_y = crop.height / 2
@@ -552,6 +555,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
             and token != raw_batch
         }
         batch_candidates = {token for token in batch_candidates if len(token) == len(raw_batch)}
+        if 'FHYBY' in raw_batch: print('BATCHCROP candidates', raw_batch, batch_candidates, file=sys.stderr)
         if len(batch_candidates) != 1:
             continue
         corrected = next(iter(batch_candidates))

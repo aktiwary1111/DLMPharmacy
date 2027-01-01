@@ -521,6 +521,9 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         [sys.executable, str(RUNNER), str(photo_pdf)],
         capture_output=True, text=True, timeout=600, env=env,
     )
+    for diagnostic_line in result.stderr.splitlines():
+        if "BATCHCROP" in diagnostic_line:
+            print(diagnostic_line)
     combined = (result.stdout or "") + "\\n" + (result.stderr or "")
     if result.returncode != 0:
         raise SystemExit("Original A001348 photographed-invoice PaddleOCR failed (exit " + str(result.returncode) + "):\\n" + combined[-8000:])
