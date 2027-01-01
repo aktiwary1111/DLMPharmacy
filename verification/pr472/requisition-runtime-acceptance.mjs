@@ -1006,6 +1006,37 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
 
 
    await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
+   // Exercise the real Supplier Invoice browser form against a deterministic OCR endpoint response.
+   const browserOcrInvoiceNumber="PR472-BROWSER-OCR-"+Date.now();
+   await page.locator("#procContent #procCreate").click();
+   await page.getByRole("heading",{name:"Capture Supplier Purchase Invoice"}).waitFor({timeout:10000});
+   await page.locator('#procContent select[name="supplierId"]').selectOption(String(supplierId));
+   await page.locator('#procContent input[name="invoiceFile"]').setInputFiles({name:"supplier-invoice-ocr-review.jpg",mimeType:"image/jpeg",buffer:Buffer.from([0xff,0xd8,0xff,0xd9])});
+   const browserOcrPayload={attachmentId:Number(invoiceDocument.attachmentId),fileName:"supplier-invoice-ocr-review.jpg",ocr:{engine:"PaddleOCR",extracted:{supplierInvoiceNumber:browserOcrInvoiceNumber,invoiceDate:"2026-12-30",supplierGstin:null,supplierGstinRawCandidate:"J0AOAPXZI5OPIZH",supplierGstinConfidence:0.7973,supplierGstinConfidenceBasis:"PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",interState:false,grandTotal:1,lines:[{medicineName:"Paracetamol 500mg",sourcePage:1,confidence:0.91,rawText:"Paracetamol 500mg BATCH FHYBYOOS QTY 1 RATE 1.00",batchNumber:"FHYBYOOS",expiryDate:"2028-12-31",quantity:1,freeQuantity:0,purchaseRate:1,mrp:1,discountPct:0,gstRate:0,hsnCode:"300490"}]}},ocrStatus:"COMPLETED"};
+   await page.route("**/api/v1/pharmacy/purchases/ocr-upload",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(browserOcrPayload)}));
+   await page.locator("#runInvoiceOcr").click();
+   await page.getByText(/Raw GSTIN OCR: J0AOAPXZI5OPIZH/).waitFor({timeout:10000});
+   check(await page.locator('input[name="supplierGstin"]').inputValue()==="", "browser OCR does not prefill malformed supplier GSTIN");
+   check((await page.locator("#supplierGstinOcrHint").innerText()).includes("not field-calibrated")&&(await page.locator("#supplierGstinOcrHint").innerText()).includes("No characters were guessed"),"browser OCR exposes raw malformed GSTIN and honest confidence basis with manual correction instruction");
+   const browserCandidate=page.locator(".proc-ocr-candidate").first();
+   check(await browserCandidate.locator("[data-candidate-medicine]").inputValue()==="","browser OCR candidate requires explicit Medicine Master selection");
+   await browserCandidate.locator("[data-candidate-medicine]").selectOption(String(medicineId));
+   await browserCandidate.locator('[data-candidate-field="batchNumber"]').fill("FHYBY005");
+   await browserCandidate.locator('[data-apply-ocr]').click();
+   check(await page.locator('#invoiceLines input[name="batchNumber"]').first().inputValue()==="FHYBY005","browser operator correction of photographed batch candidate transfers into the editable invoice line");
+   await page.locator('input[name="supplierGstin"]').fill("29ABCDE1234F1Z5");
+   const browserOcrSave=page.waitForResponse(response=>response.url().includes("/api/v1/pharmacy/procurement/invoices")&&response.request().method()==="POST");
+   await page.getByRole("button",{name:"Save Invoice"}).click();
+   const browserOcrSavedResponse=await browserOcrSave;
+   const browserOcrSavedText=await browserOcrSavedResponse.text();
+   assert.equal(browserOcrSavedResponse.status(),200,"Supplier Invoice browser form saves OCR review and operator corrections: "+browserOcrSavedText.slice(0,300));
+   const browserOcrSaved=JSON.parse(browserOcrSavedText),browserOcrSavedId=Number(browserOcrSaved.id);
+   check(browserOcrSaved.ocr_payload?.raw?.extracted?.supplierGstinRawCandidate==="J0AOAPXZI5OPIZH"&&browserOcrSaved.ocr_payload?.correctedHeader?.supplierGstin==="29ABCDE1234F1Z5","browser-saved invoice keeps malformed raw GSTIN distinct from manually corrected header");
+   check(browserOcrSaved.ocr_payload?.correctedLines?.[0]?.batchNumber==="FHYBY005"&&browserOcrSaved.lines?.[0]?.batch_number==="FHYBY005","browser-saved invoice persists the operator-corrected batch value in OCR review and invoice line");
+   await page.unroute("**/api/v1/pharmacy/purchases/ocr-upload");
+   const browserOcrCancel=await post("/api/v1/pharmacy/procurement/invoices/"+browserOcrSavedId+"/cancel",{reason:"Browser OCR correction acceptance cleanup"});
+   check(browserOcrCancel.status()===200,"browser OCR review fixture is cancelled after correction-persistence assertions");
+   await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
    const invoiceLinkRow=page.locator("#procContent tr").filter({has:page.getByText(invoiceNumber,{exact:true})});
    await invoiceLinkRow.getByRole("button",{name:"Link GRN"}).click();
    await page.getByRole("heading",{name:/Link Posted GRN to Supplier Invoice/}).waitFor({timeout:10000});
