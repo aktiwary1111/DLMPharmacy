@@ -110,15 +110,13 @@ def parse_invoice_rows(lines):
     strength_re=re.compile(r'^\d+(?:\.\d+)?(?:mg|mcg|µg|g|kg|ml|l|iu|units?|%)$',re.I)
 
     def parse_indian_hsn_row(tokens,item):
-        if len(tokens)<10 or not re.fullmatch(r'\d+[.)]?',tokens[0]):
+        if len(tokens)<8:
             return None
-        if not re.fullmatch(r'\d+(?:\.\d+)?',tokens[1]):
-            return None
-        # HSN is a 4–8 digit token followed by MRP, rate, discount,
-        # SGST, CGST and line amount. This supports blank batch/expiry cells.
+        # Find a complete HSN/tax tail before interpreting the row prefix.
+        # OCR frequently fuses quantity and pack into one token ("12200ML").
         hsn_index=None
         hsn_tail_count=0
-        for i in range(3,len(tokens)):
+        for i in range(1,len(tokens)):
             if not re.fullmatch(r'\d{4,8}',tokens[i]):
                 continue
             tail6=tokens[i+1:i+7]
@@ -129,23 +127,41 @@ def parse_invoice_rows(lines):
                 hsn_index=i; hsn_tail_count=5; break
         if hsn_index is None:
             return None
-        expiry_index=next((i for i in range(3,hsn_index) if expiry_re.match(tokens[i])),None)
+        prefix=tokens[:hsn_index]
+        if prefix and re.fullmatch(r'\d+[.)]?',prefix[0]):
+            prefix=prefix[1:]
+        quantity=None
+        pack=None
+        if prefix:
+            fused=re.fullmatch(r'(\d+)(\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
+            if fused:
+                quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
+            elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
+                quantity=float(prefix[0]); prefix=prefix[1:]
+                if prefix and re.search(r'[A-Za-z*]',prefix[0]) and not re.fullmatch(r'[A-Z0-9-]{5,}',prefix[0]):
+                    pack=prefix[0]; prefix=prefix[1:]
+        expiry_index=next((i for i,t in enumerate(prefix) if expiry_re.match(t)),None)
         batch=None
-        description_end=hsn_index
+        description_end=len(prefix)
         expiry_date=None
         if expiry_index is not None:
-            possible_batch=tokens[expiry_index-1].strip(',:;') if expiry_index>3 else ''
+            possible_batch=prefix[expiry_index-1].strip(',:;') if expiry_index>0 else ''
             if re.search(r'[A-Za-z]',possible_batch) and re.search(r'\d',possible_batch) and len(possible_batch)>=4:
                 batch=possible_batch
                 description_end=expiry_index-1
             else:
                 description_end=expiry_index
-            month,year=expiry_re.match(tokens[expiry_index]).groups()
+            month,year=expiry_re.match(prefix[expiry_index]).groups()
             year=int(year) if len(year)==4 else 2000+int(year)
             import calendar
             month=int(month)
             expiry_date=f'{year:04d}-{month:02d}-{calendar.monthrange(year,month)[1]:02d}'
-        product=' '.join(tokens[3:description_end]).strip(' .:-')
+        product=' '.join(prefix[:description_end]).strip(' .:-')
+        if expiry_index is None and prefix:
+            last=prefix[-1]
+            if re.search(r'[A-Za-z]',last) and re.search(r'\d',last) and len(last)>=5:
+                batch=last
+                product=' '.join(prefix[:-1]).strip(' .:-')
         if len(re.sub(r'[^A-Za-z]','',product))<3:
             return None
         hsn_values=[float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+1+hsn_tail_count]]
@@ -156,9 +172,9 @@ def parse_invoice_rows(lines):
             mrp,rate,discount,igst,amount=hsn_values
             sgst=cgst=0.0
         return {
-            'medicineName':product,'sourcePage':int(item.get('page',0))+1,'pack':tokens[2],'batchNumber':batch,
+            'medicineName':product,'sourcePage':int(item.get('page',0))+1,'pack':pack,'batchNumber':batch,
             'expiryDate':expiry_date,'hsnCode':tokens[hsn_index],
-            'quantity':float(tokens[1]),'freeQuantity':None,
+            'quantity':quantity,'freeQuantity':None,
             'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':None,
             'sgstRate':sgst,'cgstRate':cgst,'igstRate':igst,'gstRate':round(sgst+cgst+igst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
