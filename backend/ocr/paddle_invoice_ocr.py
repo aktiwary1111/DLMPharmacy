@@ -135,7 +135,7 @@ def parse_invoice_rows(lines):
             mrp,rate,discount,igst,amount=hsn_values
             sgst=cgst=0.0
         return {
-            'medicineName':product,'pack':tokens[2],'batchNumber':batch,
+            'medicineName':product,'sourcePage':int(item.get('page',0))+1,'pack':tokens[2],'batchNumber':batch,
             'expiryDate':expiry_date,'hsnCode':tokens[hsn_index],
             'quantity':float(tokens[1]),'freeQuantity':None,
             'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':None,
@@ -177,7 +177,7 @@ def parse_invoice_rows(lines):
             try: values.append(float(cleaned))
             except ValueError: pass
         tail=values[-7:]
-        row={'medicineName':label,'batchNumber':None,'expiryDate':None,'quantity':None,'freeQuantity':None,
+        row={'medicineName':label,'sourcePage':int(item.get('page',0))+1,'batchNumber':None,'expiryDate':None,'quantity':None,'freeQuantity':None,
              'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'igstRate':None,'hsnCode':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
              'needsReview':True,
