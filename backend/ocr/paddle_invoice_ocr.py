@@ -94,7 +94,7 @@ def parse_invoice_rows(lines):
         if y is None:
             grouped.append(dict(entry))
             continue
-        match=next((g for g in reversed(grouped) if g.get('y') is not None and g.get('page')==entry.get('page') and abs(g['y']-y)<=38),None)
+        match=next((g for g in reversed(grouped) if g.get('y') is not None and g.get('page')==entry.get('page') and abs(g['y']-y)<=9),None)
         if match:
             segments=match.setdefault('_segments',[(float(match.get('x',0)),(match.get('text') or '').strip())])
             segments.append((float(entry.get('x',0)),(entry.get('text') or '').strip()))
