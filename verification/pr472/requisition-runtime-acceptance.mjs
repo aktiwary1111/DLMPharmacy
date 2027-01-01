@@ -323,6 +323,15 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(webpDownload.status()===200&&Buffer.compare(await webpDownload.body(),webpBytes)===0,"WebP inspection photo retrieves byte-for-byte");
   const badWebpToken=await csrf(),badWebp=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"fake.webp",mimeType:"image/webp",buffer:Buffer.from("not webp")}},headers:{[badWebpToken.headerName]:badWebpToken.token}});
   check(badWebp.status()===400&&(await badWebp.text()).includes("content does not match"),"WebP extension and MIME cannot disguise non-WebP content");
+  const corruptPng=Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),Buffer.from("not a PNG image body")]);
+  const corruptPngToken=await csrf(),corruptPngUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"corrupt.png",mimeType:"image/png",buffer:corruptPng}},headers:{[corruptPngToken.headerName]:corruptPngToken.token}});
+  check(corruptPngUpload.status()===400&&(await corruptPngUpload.text()).includes("not a decodable image"),"signature-valid corrupt PNG is rejected by full image decoding");
+  const corruptJpeg=Buffer.concat([Buffer.from([0xff,0xd8,0xff]),Buffer.from("not a JPEG image body")]);
+  const corruptJpegToken=await csrf(),corruptJpegUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"corrupt.jpg",mimeType:"image/jpeg",buffer:corruptJpeg}},headers:{[corruptJpegToken.headerName]:corruptJpegToken.token}});
+  check(corruptJpegUpload.status()===400&&(await corruptJpegUpload.text()).includes("not a decodable image"),"signature-valid corrupt JPEG is rejected by full image decoding");
+  const corruptWebp=Buffer.concat([Buffer.from("RIFF"),Buffer.from([20,0,0,0]),Buffer.from("WEBPVP8 "),Buffer.from("not a WebP body")]);
+  const corruptWebpToken=await csrf(),corruptWebpUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"corrupt.webp",mimeType:"image/webp",buffer:corruptWebp}},headers:{[corruptWebpToken.headerName]:corruptWebpToken.token}});
+  check(corruptWebpUpload.status()===400&&(await corruptWebpUpload.text()).includes("not a decodable image"),"signature-valid corrupt WebP is rejected by full image decoding");
 
 
   const crossParentInvoiceLine=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:Number(foreignInvoiceLine.rows[0].id),receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
