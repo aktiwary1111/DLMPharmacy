@@ -754,3 +754,32 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
         for variant in variants
     ]
     print("DIAGNOSTIC: F-209 GSTIN crop comparison:", json.dumps(variant_results, ensure_ascii=False))
+
+    # One alternate recognition-model check: keep the same pixels and strict
+    # GSTIN parser, but request PaddleOCR's PP-OCRv4 English model explicitly.
+    # This remains diagnostic and cannot bypass format validation.
+    try:
+        import numpy as np
+        from paddleocr import PaddleOCR
+        v4_engine = PaddleOCR(use_angle_cls=False, lang="en", ocr_version="PP-OCRv4", show_log=False)
+        v4_results = []
+        for name, box in (
+            ("v4-full-header", (380, 280, 590, 312)),
+            ("v4-value-only", (430, 287, 565, 304)),
+        ):
+            with Image.open(photo) as source:
+                crop = source.crop(box).convert("RGB")
+                crop = ImageOps.autocontrast(crop.convert("L"), cutoff=0)
+                crop = crop.resize((crop.width * 10, crop.height * 10), Image.Resampling.LANCZOS)
+                output = v4_engine.ocr(np.asarray(crop.convert("RGB")), cls=False)
+            recognized = []
+            for page in output or []:
+                for item in page or []:
+                    try:
+                        recognized.append({"text": item[1][0], "confidence": round(float(item[1][1]), 4)})
+                    except (IndexError, TypeError, ValueError):
+                        continue
+            v4_results.append({"variant": name, "textLines": recognized})
+        print("DIAGNOSTIC: F-209 PP-OCRv4 GSTIN:", json.dumps(v4_results, ensure_ascii=False))
+    except Exception as error:
+        print("DIAGNOSTIC: F-209 PP-OCRv4 unavailable:", type(error).__name__ + ": " + str(error))
