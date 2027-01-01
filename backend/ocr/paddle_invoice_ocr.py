@@ -38,10 +38,59 @@ def parse_scheme_metadata(text):
         raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
 
+def _gstin_checksum_valid(value):
+    """Validate the GSTIN base-36 check character for a structurally valid 15-char value."""
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    if len(value) != 15 or not re.fullmatch(
+        r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$', value
+    ):
+        return False
+    total = 0
+    factor = 2
+    for character in reversed(value[:14]):
+        product = alphabet.index(character) * factor
+        total += product // 36 + product % 36
+        factor = 1 if factor == 2 else 2
+    expected = alphabet[(36 - total % 36) % 36]
+    return value[-1] == expected
+
+
+def _resolve_gstin_ocr_confusions(raw_candidate):
+    """Resolve only position-constrained OCR confusions when GSTIN checksum yields one result."""
+    raw = re.sub(r'[^A-Z0-9]', '', str(raw_candidate or '').upper())
+    if len(raw) != 15:
+        return None
+    digit_positions = {0, 1, 7, 8, 9, 10}
+    letter_positions = {2, 3, 4, 5, 6, 11}
+    digit_confusions = {
+        'O': '0', 'I': '1', 'L': '1', 'S': '5', 'B': '8',
+        'G': '6', 'Z': '2', 'T': '7'
+    }
+    letter_confusions = {
+        '0': 'O', '1': 'I', '5': 'S', '8': 'B', '6': 'G', '2': 'Z'
+    }
+    options = []
+    for index, character in enumerate(raw):
+        choices = {character}
+        if index in digit_positions and character in digit_confusions:
+            choices.add(digit_confusions[character])
+        elif index in letter_positions:
+            if character in letter_confusions:
+                choices.add(letter_confusions[character])
+            # O/Q are a known OCR ambiguity in GSTIN alphabetic positions.
+            if character == 'O':
+                choices.add('Q')
+        elif index == 13:
+            choices = {'Z'} if character == 'Z' else set()
+        options.append(choices)
+    candidates = {''.join(candidate) for candidate in __import__('itertools').product(*options)}
+    valid = sorted(candidate for candidate in candidates if _gstin_checksum_valid(candidate))
+    return valid[0] if len(valid) == 1 else None
+
+
 def extract_supplier_gstin_candidate(lines):
-    """Extract a GSTIN printed in one or several OCR boxes without correcting characters."""
+    """Extract GSTIN without guessing; checksum may resolve one unique positional OCR correction."""
     label_pattern = re.compile(r'\bGSTIN\s*[:#=-]?\s*([A-Z0-9]{0,15})', re.I)
-    strict = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$', re.I)
     ordered = sorted(
         (entry for entry in lines if isinstance(entry, dict)),
         key=lambda entry: (entry.get('page', 0), float(entry.get('y', 0) or 0), float(entry.get('x', 0) or 0))
@@ -60,8 +109,6 @@ def extract_supplier_gstin_candidate(lines):
         label_x = float(entry.get('x', 0) or 0)
         label_y = float(entry.get('y', 0) or 0)
         label_page = entry.get('page', 0)
-        # PaddleOCR often emits the GSTIN label and value as separate boxes.
-        # Join only same-page boxes on the same visual row and to the right.
         for other in ordered[index + 1:]:
             if len(''.join(part for _, part, _ in fragments)) >= 15:
                 break
@@ -91,14 +138,17 @@ def extract_supplier_gstin_candidate(lines):
         if len(assembled) == 15:
             scores = [score for _, _, score in fragments]
             candidates.append({'candidate': assembled, 'confidence': round(min(scores), 4)})
-    # Conflicting OCR readings remain unresolved; never select or repair one.
     unique = {item['candidate']: item for item in candidates}
     result = max(unique.values(), key=lambda item: item['confidence']) if len(unique) == 1 else None
-    candidate = result['candidate'] if result else None
+    raw_candidate = result['candidate'] if result else None
+    corrected = _resolve_gstin_ocr_confusions(raw_candidate) if raw_candidate else None
+    accepted = raw_candidate if raw_candidate and _gstin_checksum_valid(raw_candidate) else corrected
     return {
-        'supplierGstin': candidate if candidate and strict.fullmatch(candidate) else None,
-        'supplierGstinRawCandidate': candidate,
+        'supplierGstin': accepted,
+        'supplierGstinRawCandidate': raw_candidate,
         'supplierGstinConfidence': result['confidence'] if result else None,
+        'supplierGstinCorrectionApplied': bool(accepted and accepted != raw_candidate),
+        'supplierGstinCorrectionSource': 'GSTIN_POSITION_AND_CHECKSUM_VALIDATION' if accepted and accepted != raw_candidate else None,
         'supplierGstinNeedsManualReview': True,
         'supplierGstinConfidenceBasis': 'PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED'
     }
