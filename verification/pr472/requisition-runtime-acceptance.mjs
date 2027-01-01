@@ -1025,6 +1025,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    await browserCandidate.locator('[data-apply-ocr]').click();
    check(await page.locator('#invoiceLines input[name="batchNumber"]').first().inputValue()==="FHYBY005","browser operator correction of photographed batch candidate transfers into the editable invoice line");
    await page.locator('input[name="supplierGstin"]').fill("29ABCDE1234F1Z5");
+   const browserOcrValidity=await page.locator("#procForm").evaluate(form=>({valid:form.checkValidity(),invalid:[...form.querySelectorAll(":invalid")].map(el=>({name:el.name,value:el.value,required:el.required,type:el.type}))}));
+   assert.equal(browserOcrValidity.valid,true,"Supplier Invoice OCR review form is valid before save: "+JSON.stringify(browserOcrValidity));
    const browserOcrSave=page.waitForResponse(response=>response.url().includes("/api/v1/pharmacy/procurement/invoices")&&response.request().method()==="POST");
    await page.getByRole("button",{name:"Save Invoice"}).click();
    const browserOcrSavedResponse=await browserOcrSave;
