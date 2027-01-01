@@ -236,7 +236,7 @@ assert licences == ["KA-BNG-12345", "KA-WH-67890"], licences
 assert OCR_MODULE.parse_supplier_drug_licences("GSTIN: 29ABCDE1234F1Z5 Phone: 9876543210") is None
 print("PASS: F-210 explicit supplier drug-licence extraction and fail-closed unlabeled handling (2 assertions)")
 photo_licences = OCR_MODULE.parse_supplier_drug_licences(
-    "GSTD.L.No.235/235\\nDLNO.BR-PAT-182817/182818"
+    "\n".join(("GSTD.L.No.235/235", "DLNO.BR-PAT-182817/182818"))
 )
 assert set(photo_licences or []) == {"BR-PAT-182817/182818", "235/235"}, photo_licences
 print("PASS: F-210 both explicitly labelled drug-licence values from the photographed supplier document (1 assertion)")

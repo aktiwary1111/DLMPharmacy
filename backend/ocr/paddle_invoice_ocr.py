@@ -12,7 +12,7 @@ def parse_supplier_drug_licences(text):
         r'\b(?:wholesale\s*licen[cs]e(?:\s*(?:no|number))?)\s*[:#=-]?\s*',
     )
     values = []
-    value_pattern = r'([A-Z0-9][A-Z0-9/-]*(?:\s+[A-Z0-9][A-Z0-9/-]*){0,2})(?=\s+(?:wholesale|drug|gstin|invoice|date|phone|mobile)\b|$)'
+    value_pattern = r'([A-Z0-9][A-Z0-9/-]*(?:\s+[A-Z0-9][A-Z0-9/-]*){0,2})(?=\s+(?:wholesale|drug|gstin|invoice|date|phone|mobile|(?:gst\s*)?d\.?\s*l\.?\s*no)\b|$)'
     for pattern in label_patterns:
         for match in re.finditer(pattern + value_pattern, source, re.I):
             value = match.group(1).strip(' :-')
