@@ -815,42 +815,50 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
     with Image.open(page_two_photo) as page_two_source:
         page_two_width, page_two_height = page_two_source.size
     print("DIAGNOSTIC: F-209 page-two source dimensions:", page_two_width, page_two_height)
-    for crop_name, reference_box in (
-        ("page2-header-tight", (195, 242, 345, 266)),
-        ("page2-header-wide", (185, 238, 365, 270)),
-        ("page2-value-tight", (205, 247, 345, 266)),
-        ("page2-value-low", (205, 250, 345, 270)),
-    ):
-        scale_x, scale_y = page_two_width / 1280.0, page_two_height / 720.0
-        crop_box = tuple(round(value * (scale_x if index % 2 == 0 else scale_y))
-                         for index, value in enumerate(reference_box))
-        with Image.open(page_two_photo) as source:
-            crop = source.crop(crop_box).convert("L")
-            crop = ImageOps.autocontrast(crop, cutoff=0)
-            crop = crop.filter(ImageFilter.UnsharpMask(radius=1.5, percent=200, threshold=2))
-            crop = crop.resize((crop.width * 12, crop.height * 12), Image.Resampling.LANCZOS)
-            crop_path = Path(tmp) / (crop_name + "-gstin.png")
-            crop.save(crop_path)
+    page_two_crop_results = []
+    reference_box = (185, 235, 370, 275)
+    scale_x, scale_y = page_two_width / 1280.0, page_two_height / 720.0
+    crop_box = tuple(round(value * (scale_x if index % 2 == 0 else scale_y))
+                     for index, value in enumerate(reference_box))
+    with Image.open(page_two_photo) as source:
+        base_crop = source.crop(crop_box).convert("L")
+    preprocessors = []
+    auto = ImageOps.autocontrast(base_crop, cutoff=0)
+    preprocessors.append(("gray", auto))
+    preprocessors.append(("sharp", auto.filter(ImageFilter.UnsharpMask(radius=1.2, percent=250, threshold=1))))
+    for threshold in (100, 125, 150, 175, 200):
+        binary = auto.point(lambda value, threshold=threshold: 255 if value >= threshold else 0)
+        preprocessors.append(("threshold-" + str(threshold), binary))
+    for crop_name, crop in preprocessors:
+        crop = crop.resize((crop.width * 16, crop.height * 16), Image.Resampling.LANCZOS)
+        crop_path = Path(tmp) / ("page2-" + crop_name + ".png")
+        crop.save(crop_path)
         crop_result = subprocess.run(
             [sys.executable, str(RUNNER), str(crop_path)],
             capture_output=True, text=True, timeout=300, env=os.environ.copy()
         )
         crop_extracted = {}
+        crop_text = []
         if crop_result.returncode == 0:
             crop_start, crop_end = crop_result.stdout.find("{"), crop_result.stdout.rfind("}")
             if crop_start >= 0 and crop_end > crop_start:
                 crop_extracted = json.loads(crop_result.stdout[crop_start:crop_end + 1]).get("extracted") or {}
-        tess = subprocess.run(
-            ["tesseract", str(crop_path), "stdout", "--oem", "1", "--psm", "7",
-             "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
-            capture_output=True, text=True, timeout=60
-        )
+                crop_text = crop_extracted.get("textLines") or []
+        tesseract_results = []
+        for psm in (6, 7, 11, 13):
+            tess = subprocess.run(
+                ["tesseract", str(crop_path), "stdout", "--oem", "1", "--psm", str(psm),
+                 "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
+                capture_output=True, text=True, timeout=60
+            )
+            tesseract_results.append({"psm": psm, "text": (tess.stdout or "").strip()})
         page_two_crop_results.append({
             "variant": crop_name,
             "candidate": crop_extracted.get("supplierGstinRawCandidate"),
             "accepted": crop_extracted.get("supplierGstin"),
             "confidence": crop_extracted.get("supplierGstinConfidence"),
-            "tesseract": (tess.stdout or "").strip()
+            "textLines": crop_text,
+            "tesseract": tesseract_results
         })
     print("DIAGNOSTIC: F-209 actual page-two GSTIN crop comparison:", json.dumps(page_two_crop_results, ensure_ascii=False))
 
