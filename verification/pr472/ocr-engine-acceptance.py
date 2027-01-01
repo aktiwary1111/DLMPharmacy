@@ -52,16 +52,17 @@ assert len(set(match_results["ambiguous"])) == 1 and match_results["ambiguous"][
 assert match_results["duplicates"] == [100, 100], match_results
 assert match_results["none"] == 0, match_results
 assert "Suggestions only; no medicine is selected automatically" in ui_source and "tied.length>1" in ui_source, "UI must preserve human selection for ties"
-for raw, expected, valid in [("GSTINJ0AOAPXZI5OPIZH", "J0AOAPXZI5OPIZH", False), ("GSTIN10AQAPY7150P1ZH", "10AQAPY7150P1ZH", True)]:
-    result = OCR_MODULE.extract_supplier_gstin_candidate([{"text": raw, "confidence": 0.8}])
-    assert result["supplierGstinRawCandidate"] == expected and (result["supplierGstin"] == expected) is valid, result
-    assert result["supplierGstinNeedsManualReview"] is True and result["supplierGstinConfidenceBasis"] == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED", result
-print("PASS: GSTIN format validation preserves malformed raw OCR and only accepts structurally valid candidate (4 assertions)")
 print("PASS: Procurement.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
 SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
 OCR_MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(OCR_MODULE)
+
+for raw, expected, valid in [("GSTINJ0AOAPXZI5OPIZH", "J0AOAPXZI5OPIZH", False), ("GSTIN10AQAPY7150P1ZH", "10AQAPY7150P1ZH", True)]:
+    result = OCR_MODULE.extract_supplier_gstin_candidate([{"text": raw, "confidence": 0.8}])
+    assert result["supplierGstinRawCandidate"] == expected and (result["supplierGstin"] == expected) is valid, result
+    assert result["supplierGstinNeedsManualReview"] is True and result["supplierGstinConfidenceBasis"] == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED", result
+print("PASS: GSTIN format validation preserves malformed raw OCR and only accepts structurally valid candidate (4 assertions)")
 
 # The two original supplier photographs were independently OCR-read locally with
 # Tesseract. Keep this explicitly diagnostic baseline separate from PaddleOCR
