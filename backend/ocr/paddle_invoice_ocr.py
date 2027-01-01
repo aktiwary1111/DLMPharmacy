@@ -522,7 +522,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
             continue
         crop = page_image.crop((0, top, page_image.width, bottom)).convert('L')
         crop = ImageOps.autocontrast(crop, cutoff=1)
-        crop = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.LANCZOS)
+        crop = crop.resize((crop.width * 3, crop.height * 3), resample=1)
         crop = crop.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=3))
         crop = ImageEnhance.Contrast(crop).enhance(1.25)
         try:
