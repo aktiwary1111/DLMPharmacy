@@ -1159,3 +1159,16 @@ All nine workflows associated with `d2c3a9f1614c0c9bbf2c8a59888daff34fb1fafb` co
 These successful workflows verify the covered scenarios on this head. They do not close every individual Feature ID from F-156 through F-260. Exact photographed supplier-page OCR, multi-batch landed-cost allocation/reversal edge cases, complete scheme stacking/reimbursement, and formal cheque/bank reconciliation remain outside the verified closure claim.
 
 **Current branch head:** `d2c3a9f1614c0c9bbf2c8a59888daff34fb1fafb`. PR #19 remains open and unmerged. No production database operation or merge was performed.
+
+
+## 2027-01-01 — F-207–F-221 consolidated OCR/PDF validation batch
+
+- Added automated Java tests for the PDF upload validator: valid single-page PDF, header-only/truncated PDF, MIME mismatch, zero-page PDF, the 100-page boundary, and over-limit PDF rejection. These tests exercise the controller's actual PDFBox validation method.
+- Added three more supplier table-layout parser regressions covering different medicine descriptions, pack forms, HSN/tax tails and amount columns. All parsed candidates remain flagged for human review.
+- Corrected the confidence contract: PaddleOCR exposes text-box/row confidence in this pipeline, not independently calibrated per-field confidence. The API now labels confidence as row-minimum-derived and the UI requires manual confirmation instead of presenting fabricated field confidence.
+- Invoice submission now saves the reviewed OCR payload with corrected header values and medicine-master-selected line mappings. Runtime acceptance verifies the stored JSONB payload and a separate invoice GET.
+- CI run #897 on commit `da73e0963fafaf5b703c97286f13e2ab6fceed1d` passed both jobs: real PaddleOCR generated-invoice acceptance, Maven build/tests, isolated PostgreSQL setup, two Spring Boot instances and authenticated Chromium/persisted-data acceptance.
+- The PDF unit tests and expanded supplier-layout regressions were added after that run and require the next CI run before they can be counted as passed.
+- **Explicit remaining evidence limitation:** no actual redacted supplier photographs/scans are present in the repository fixtures. Generated invoice images and synthetic supplier text-layout cases cannot establish accuracy on photographed supplier pages. F-207–F-221 therefore remains open until those real-source fixtures are available and pass, along with the final post-change CI run.
+
+PR #19 remains open and unmerged. No production database changes or destructive reset were performed.
