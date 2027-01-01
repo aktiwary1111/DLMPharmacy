@@ -834,6 +834,12 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     const inspectedGrn=JSON.parse(inspectedText),saved=inspectedGrn.lines.find(x=>Number(x.id)===Number(line.id));
     check(saved.inspection_status==="ACCEPTED"&&+saved.accepted_quantity===accepted&&+saved.rejected_quantity===rejected&&+saved.damaged_quantity===damaged,"GRN line "+(index+1)+" inspection quantities reconcile exactly");
   }
+  const correctedFirstInspection=await put("/api/v1/pharmacy/procurement/grns/"+grnId+"/lines/"+grn.lines[0].id+"/inspection",{barcode:"GRN-BARCODE-1",batchNumber:"GRN-MULTI-BATCH-1",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25.5,acceptedQuantity:4,rejectedQuantity:2,damagedQuantity:1,wrongMedicine:false,notes:"Corrected inspection after recount"});
+  const correctedFirstBody=await correctedFirstInspection.text();assert.equal(correctedFirstInspection.status(),200,"F-204 pending inspection can be corrected before posting: "+correctedFirstBody.slice(0,300));
+  const correctedFirstGrn=JSON.parse(correctedFirstBody),correctedFirstLine=correctedFirstGrn.lines.find(x=>Number(x.id)===Number(grn.lines[0].id));
+  check(Number(correctedFirstLine.accepted_quantity)===4&&Number(correctedFirstLine.rejected_quantity)===2&&Number(correctedFirstLine.damaged_quantity)===1&&correctedFirstLine.notes==="Corrected inspection after recount","F-204 correction persists the latest exact reconciliation before posting");
+  const inspectionAudit=await pool.query("SELECT before_state,after_state,actor_id FROM pharmacy_procurement_audit WHERE entity_type='GRN' AND entity_id=$1 AND action='LINE_INSPECTED' ORDER BY id",[grnId]);
+  check(inspectionAudit.rowCount===3&&Number(inspectionAudit.rows[2].before_state.accepted_quantity)===5&&Number(inspectionAudit.rows[2].after_state.acceptedQuantity)===4&&inspectionAudit.rows[2].actor_id!==null,"F-204 repeated inspection preserves prior values, corrected values and acting user in append-only audit history");
   const selfApproveGrn=await post("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
   check(selfApproveGrn.status()===409,"GRN receiver cannot approve and post their own receipt");
   const approveGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+grnId+"/approve-and-post",{approve:true});
