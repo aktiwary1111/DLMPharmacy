@@ -296,7 +296,17 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const nonColdInvoice=await nonColdInvoiceResponse.json();
   const invalidNonColdHold=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:nonColdInvoice.id,coldChainStatus:"BREACHED",lines:[{supplierInvoiceLineId:nonColdInvoice.lines[0].id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"NON-COLD-HOLD",expiryDate:"2028-12-31",mrp:15}]});
   check(invalidNonColdHold.status()===400&&(await invalidNonColdHold.text()).includes("at least one cold-chain-controlled medicine"),"F-201 rejects an unresolved cold-chain hold on a GRN with no cold-chain-controlled medicine");
-  await pool.query("UPDATE pharmacy_medicines SET cold_chain_required=TRUE WHERE id=$1",[coldInvoiceLine.medicine_id]);
+  const invalidColdConfig=await page.request.put(base+"/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{data:{coldChainRequired:true,coldChainMinTempC:8,coldChainMaxTempC:2,coldChainMaxExcursionMinutes:15}});
+  check(invalidColdConfig.status()===400&&(await invalidColdConfig.text()).includes("minimum temperature cannot exceed maximum"),"F-201 rejects inverted cold-chain temperature thresholds");
+  const incompleteColdConfig=await page.request.put(base+"/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{data:{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8}});
+  check(incompleteColdConfig.status()===400&&(await incompleteColdConfig.text()).includes("maximum excursion minutes"),"F-201 requires all medicine-specific cold-chain limits before enabling cold-chain control");
+  const configuredCold=await page.request.put(base+"/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{data:{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8,coldChainMaxExcursionMinutes:15}});
+  assert.equal(configuredCold.status(),200,"F-201 medicine product configuration saves validated cold-chain thresholds");
+  const configuredColdBody=await configuredCold.json();
+  check(configuredColdBody.cold_chain_required===true&&Number(configuredColdBody.cold_chain_min_temp_c)===2&&Number(configuredColdBody.cold_chain_max_temp_c)===8&&Number(configuredColdBody.cold_chain_max_excursion_minutes)===15,"F-201 cold-chain thresholds persist on the medicine master");
+  const coldConfigDb=await pool.query("SELECT cold_chain_required,cold_chain_min_temp_c,cold_chain_max_temp_c,cold_chain_max_excursion_minutes FROM pharmacy_medicines WHERE id=$1",[coldInvoiceLine.medicine_id]);
+  check(coldConfigDb.rows[0].cold_chain_required===true&&Number(coldConfigDb.rows[0].cold_chain_min_temp_c)===2&&Number(coldConfigDb.rows[0].cold_chain_max_temp_c)===8&&Number(coldConfigDb.rows[0].cold_chain_max_excursion_minutes)===15,"F-201 cold-chain configuration persists in PostgreSQL");
+
   const invalidColdChain=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:coldInvoice.id,coldChainStatus:"UNVERIFIED_GUESS",lines:[{supplierInvoiceLineId:coldInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"INVALID-COLD-CHAIN",expiryDate:"2028-12-31",mrp:15}]});
   check(invalidColdChain.status()===400&&(await invalidColdChain.text()).includes("Cold-chain status"),"F-201 rejects unsupported cold-chain status values instead of persisting arbitrary text");
   for(const coldStatus of ["BREACHED","PENDING_VERIFICATION"]){
