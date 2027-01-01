@@ -1,5 +1,7 @@
 package com.dlmpharmacy.pharmacy;
 
+import com.dlmpharmacy.core.AuthorizationService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.sql.Date;
@@ -21,16 +23,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/pharmacy")
 public class MedicineProductConfigurationController {
     private final JdbcTemplate db;
+    private final AuthorizationService auth;
     private static final Set<String> PRICE_TYPES = Set.of(
         "PURCHASE","PTR","PTS","MRP","SELLING","MAX_RETAIL","WHOLESALE","RETAIL","DISCOUNT");
 
-    public MedicineProductConfigurationController(JdbcTemplate db) { this.db = db; }
+    public MedicineProductConfigurationController(JdbcTemplate db, AuthorizationService auth) { this.db = db; this.auth = auth; }
 
     @PutMapping("/medicines/{id}/product-configuration")
     @Transactional
-    public Map<String,Object> updateProductConfiguration(@PathVariable long id,
+    public Map<String,Object> updateProductConfiguration(HttpServletRequest req, @PathVariable long id,
             @RequestBody Map<String,Object> r, Principal principal) {
-        requireProduct(id);
+        auth.requireOperation(req, "MEDICINE_MASTER", "UPDATE");
+        long businessId = auth.businessId(req);
+        requireProductForBusiness(id, businessId);
         String taxMode = text(r.getOrDefault("priceTaxMode", "EXCLUSIVE")).toUpperCase();
         if (!Set.of("INCLUSIVE","EXCLUSIVE").contains(taxMode))
             throw bad("priceTaxMode must be INCLUSIVE or EXCLUSIVE.");
@@ -75,7 +80,7 @@ public class MedicineProductConfigurationController {
               quarantine_control_required=?, controlled_stock_register_required=?,
               cold_chain_required=?, cold_chain_min_temp_c=?, cold_chain_max_temp_c=?,
               cold_chain_max_excursion_minutes=?, updated_at=CURRENT_TIMESTAMP
-            WHERE id=?
+            WHERE id=? AND business_id=?
             """,
             unitsPerStrip,stripsPerBox,unitsPerCarton,bool(r,"looseTabletSale"),bool(r,"looseCapsuleSale"),
             bool(r,"allowFractionalConversion"),purchase,ptr,pts,mrp,maxRetail,wholesale,retail,taxMode,
@@ -84,9 +89,9 @@ public class MedicineProductConfigurationController {
             boolDefault(r,"expiryTrackingRequired",true),bool(r,"recallControlRequired"),
             bool(r,"quarantineControlRequired"),bool(r,"controlledStockRegisterRequired"),
             coldChainRequired,coldChainRequired?coldMin:null,coldChainRequired?coldMax:null,
-            coldChainRequired?excursionMinutes:null,id);
+            coldChainRequired?excursionMinutes:null,id,businessId);
         audit("MEDICINE_PRODUCT_CONFIGURATION",id,"UPDATED",principalName(principal));
-        return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id);
+        return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=? AND business_id=?",id,businessId);
     }
 
     @GetMapping("/medicines/{id}/packaging-conversions")
@@ -334,6 +339,12 @@ public class MedicineProductConfigurationController {
         return db.queryForMap("SELECT * FROM medicine_batch_compliance WHERE batch_id=?",batchId);
     }
 
+    private Map<String,Object> requireProductForBusiness(long id, long businessId) {
+        try { return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=? AND business_id=?",id,businessId); }
+        catch(org.springframework.dao.EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Medicine product not found in the current business.");
+        }
+    }
     private Map<String,Object> requireProduct(long id) {
         try { return db.queryForMap("SELECT * FROM pharmacy_medicines WHERE id=?",id); }
         catch(org.springframework.dao.EmptyResultDataAccessException ex) {
