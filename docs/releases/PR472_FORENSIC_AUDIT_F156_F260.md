@@ -1347,7 +1347,7 @@ This addendum does not expand F-207–F-221 or treat F-222 as part of it. PR #19
 
 ## Consolidated feature evidence — F-207–F-221 — 2027-01-02
 
-The canonical locked checklist defines the feature IDs as follows. This table replaces the earlier broad 15-item list as the feature-level closeout register; the earlier list mixed F-222 total validation and non-feature quality aspirations into the current range.
+The canonical locked checklist defines the feature IDs as follows. This table replaces the earlier broad 15-item list as the feature-level closeout register; the earlier list mixed F-222 total validation and non-feature quality aspirations into the current range. The F-214 status below reflects the subsequent all-20 catalogue matcher acceptance committed after the first matrix draft.
 
 | Feature | Locked requirement | Evidence at commit 7d644245 | Status |
 |---|---|---|---|
@@ -1358,7 +1358,7 @@ The canonical locked checklist defines the feature IDs as follows. This table re
 | F-211 | Invoice upload | Browser/runtime acceptance uploads the supplier document and persists the attachment reference with the invoice | PASS |
 | F-212 | PDF/JPEG/image upload | Validator tests valid PNG/JPEG/PDF, MIME/extension mismatch, undecodable payloads, truncated/zero-page PDFs and page-count boundaries; real and synthetic multi-page OCR paths pass | PASS |
 | F-213 | OCR extraction | Real PaddleOCR processes both original supplier photographs as one invoice, returns 20 candidates with page provenance and requires review | PASS WITH MANUAL REVIEW |
-| F-214 | Medicine matching | Procurement.js tests exact, OCR-near, ambiguous, duplicate and no-match outcomes; browser requires explicit Medicine Master selection. An all-20 real-catalogue matching exercise is not evidenced. | PARTIAL |
+| F-214 | Medicine matching | All 20 original-photo OCR candidates each have one unambiguous >=85% suggestion against the canonical A001348 medicine catalogue using the actual Procurement.js matcher; browser requires explicit Medicine Master selection. | PASS WITH OPERATOR SELECTION |
 | F-215 | Batch extraction | 19/20 photographed batch values match; PANTAPOINT-DSR raw candidate FHYBYOOS requires operator correction to FHYBY005. Chromium verifies corrected value persistence. | MANUAL REVIEW REQUIRED |
 | F-216 | Quantity extraction | All 20 photographed quantities and pack values match the visual baseline | PASS |
 | F-217 | Rate extraction | All 20 photographed MRP, purchase-rate and line-amount values now match the visual baseline | PASS |
@@ -1376,8 +1376,8 @@ The canonical locked checklist defines the feature IDs as follows. This table re
 
 ### Latest CI evidence
 
-On head 7d644245fa045e82e2c17b18b90b8ec96049f8a4:
-- PR472 Procurement Preview Runtime Acceptance run 53202627620 — completed successfully. Real PaddleOCR job 164753030808 passed the original-photo suite, including both licence values, all 20 MRP/rate/amount comparisons, all 20 quantity/pack/HSN/expiry comparisons, all 20 GST mappings, 19/20 batch values, visible grand total, page provenance and mandatory review. Isolated PostgreSQL/Chromium job 164753030680 passed.
+On head e12a2bb3a97cb03d9f97bc922ee22b95c3b10730:
+- PR472 Procurement Preview Runtime Acceptance run 53203690060 — completed successfully. Real PaddleOCR job 164756511088 passed the original-photo suite, including both licence values, all 20 MRP/rate/amount comparisons, all 20 quantity/pack/HSN/expiry comparisons, all 20 GST mappings, 19/20 batch values, visible grand total, page provenance, mandatory review and the F-214 all-20 catalogue matching assertion. Isolated PostgreSQL/Chromium job 164756510783 passed.
 - PR471 Runtime and Browser Acceptance run 53202627649 — success.
 - PR460 PostgreSQL/Browser/SMTP/HTTPS run 53202634430 — success.
 - PR459/PR460 Backend and Safety run 53202634417 — success.
@@ -1386,4 +1386,9 @@ On head 7d644245fa045e82e2c17b18b90b8ec96049f8a4:
 - PR471 Runtime and Browser Acceptance run 53202634472 — success.
 - Windows package build run 53202634420 — success.
 
-The feature group is not declared fully closed while F-209 automatic recognition, F-214 all-20 catalogue matching, and F-215 automatic recognition of the one ambiguous batch remain unproven. The manual-review and correction workflows are verified. PR #19 remains open and unmerged; no production database operation or destructive reset was performed.
+The feature group is not declared fully closed while automatic recognition of the ambiguous F-209 GSTIN and the one F-215 batch value remain unproven. The F-214 all-20 catalogue matching path is now verified, with operator selection still mandatory. The manual-review and correction workflows for the GSTIN and batch are verified. PR #19 remains open and unmerged; no production database operation or destructive reset was performed.
+
+
+## F-214 revalidation addendum — 2027-01-02
+
+The earlier matrix marked all-20 catalogue matching as not evidenced. This is superseded by a new acceptance assertion using the 20 canonical A001348 product names in the PR386 medicine-catalogue migration and the actual Procurement.js matching function. All 20 photographed PaddleOCR medicine candidates produced exactly one best catalogue suggestion at or above 85% similarity. The UI still requires the operator to select the exact Medicine Master item; no suggestion is automatically selected. PR472 run 53203690060 real PaddleOCR job 164756511088 passed this assertion. F-214 is therefore accepted for the tested A001348 catalogue set, with explicit human selection retained.
