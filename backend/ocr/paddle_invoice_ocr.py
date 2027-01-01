@@ -494,7 +494,7 @@ def parse_invoice_rows(lines):
 def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_lines):
     """Use a high-resolution row crop to refine confusable batch OCR; preserve the raw candidate."""
     import numpy as np
-    from PIL import ImageOps, ImageEnhance, ImageFilter
+    from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 
     for row in invoice_lines:
         raw_batch = str(row.get('batchNumber') or '').strip().upper()
