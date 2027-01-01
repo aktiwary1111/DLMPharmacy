@@ -998,3 +998,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
+} finally {
+  await browser.close();
+  await pool.end();
+}
