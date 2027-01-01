@@ -4,6 +4,12 @@ import com.dlmpharmacy.core.AuthorizationService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.awt.image.BufferedImage;
+import java.util.Iterator;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -46,7 +52,7 @@ public class PharmacyProcurementController {
   boolean extensionAllowed=kind.equals("SUPPLIER_DOCUMENT")?Set.of("pdf","png","jpg","jpeg").contains(ext):Set.of("png","jpg","jpeg","webp").contains(ext);
   boolean mimeMatchesExtension=("pdf".equals(ext)&&"application/pdf".equals(mime))||("png".equals(ext)&&"image/png".equals(mime))||(("jpg".equals(ext)||"jpeg".equals(ext))&&"image/jpeg".equals(mime))||("webp".equals(ext)&&"image/webp".equals(mime));
   if(!extensionAllowed||!mimeMatchesExtension)bad("File type does not match the permitted procurement attachment formats");
-  try{byte[] content=file.getBytes();if(!validAttachmentSignature(content,ext))bad("Procurement attachment content does not match its declared file type");Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Files.createDirectories(root);String stored=UUID.randomUUID().toString()+"."+ext;Path target=root.resolve(stored).normalize();if(!target.startsWith(root))bad("Invalid attachment path");try{Files.write(target,content);long id=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,kind,name,stored,mime,content.length,auth.userId(req));return Map.of("attachmentId",id,"fileName",name,"kind",kind,"size",content.length);}catch(IOException|RuntimeException ex){try{Files.deleteIfExists(target);}catch(IOException cleanup){ex.addSuppressed(cleanup);}throw ex;}}
+  try{byte[] content=file.getBytes();if(!validAttachmentSignature(content,ext))bad("Procurement attachment content does not match its declared file type");if("INSPECTION_PHOTO".equals(kind)&&!validDecodedInspectionPhoto(content,ext))bad("Inspection photo is not a decodable image or exceeds the supported dimensions");Path root=Paths.get(attachmentStorage).toAbsolutePath().normalize();Files.createDirectories(root);String stored=UUID.randomUUID().toString()+"."+ext;Path target=root.resolve(stored).normalize();if(!target.startsWith(root))bad("Invalid attachment path");try{Files.write(target,content);long id=db.queryForObject("INSERT INTO pharmacy_procurement_attachments(business_id,branch_id,kind,original_name,stored_name,mime_type,file_size,uploaded_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,br,kind,name,stored,mime,content.length,auth.userId(req));return Map.of("attachmentId",id,"fileName",name,"kind",kind,"size",content.length);}catch(IOException|RuntimeException ex){try{Files.deleteIfExists(target);}catch(IOException cleanup){ex.addSuppressed(cleanup);}throw ex;}}
   catch(IOException ex){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not securely store the procurement attachment",ex);}
  }
  @GetMapping("/attachments/{id}")
@@ -672,6 +678,20 @@ public class PharmacyProcurementController {
   h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_requisition_lines WHERE requisition_id=? ORDER BY id",id));return h;
  }
  private Map<String,Object> order(long id,long b,long br){Map<String,Object> h=db.queryForMap("SELECT * FROM pharmacy_purchase_orders WHERE id=? AND business_id=? AND branch_id=?",id,b,br);h.put("lines",db.queryForList("SELECT * FROM pharmacy_purchase_order_lines WHERE order_id=?",id));return h;}
+ private boolean validDecodedInspectionPhoto(byte[] content,String ext){
+  String expected="png".equals(ext)?"PNG":(("jpg".equals(ext)||"jpeg".equals(ext))?"JPEG":"webp".equals(ext)?"WEBP":"");
+  if(expected.isEmpty())return false;
+  try(ImageInputStream input=ImageIO.createImageInputStream(new ByteArrayInputStream(content))){
+   if(input==null)return false;Iterator<ImageReader> readers=ImageIO.getImageReaders(input);
+   while(readers.hasNext()){ImageReader reader=readers.next();try{
+    if(!expected.equalsIgnoreCase(reader.getFormatName()))continue;
+    reader.setInput(input,true,true);int width=reader.getWidth(0),height=reader.getHeight(0);
+    if(width<1||height<1||width>8192||height>8192||(long)width*height>20000000L)return false;
+    BufferedImage decoded=reader.read(0);return decoded!=null&&decoded.getWidth()==width&&decoded.getHeight()==height;
+   }catch(IOException|RuntimeException ex){return false;}finally{reader.dispose();}}
+   return false;
+  }catch(IOException|RuntimeException ex){return false;}
+ }
  private boolean validAttachmentSignature(byte[] content,String ext){
   if("pdf".equals(ext))return content.length>=5&&new String(content,0,5,java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-");
   if("png".equals(ext))return content.length>=8&&java.util.Arrays.equals(java.util.Arrays.copyOf(content,8),new byte[]{(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a});
