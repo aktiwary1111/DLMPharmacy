@@ -83,6 +83,7 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_DECLARED_TOTAL_RECONCILIATION.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_SUPPLIER_LICENSE_SNAPSHOT.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_LINE_FIXED_DISCOUNT_AMOUNT.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_LANDED_COST_ALLOCATION.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_NUMBER_SEQUENCE.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR321_PURCHASE_INVOICE_WORKFLOW.sql
