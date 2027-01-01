@@ -142,7 +142,7 @@ def parse_invoice_rows(lines):
                 quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
                 # Lost multiplication signs are common in scanned pack columns:
                 # 1015T -> 10*15T and 1010T -> 10*10T.
-                compact=re.fullmatch(r'(\\d{2})(\\d{2})(ML|GM|G|KG|TAB|T|CAP|C|PCS?)',pack,re.I)
+                compact=re.fullmatch(r'(\d{2})(\d{2})(ML|GM|G|KG|TAB|T|CAP|C|PCS?)',pack,re.I)
                 if compact:
                     pack=f'{compact.group(1)}*{compact.group(2)}{compact.group(3)}'
             elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
