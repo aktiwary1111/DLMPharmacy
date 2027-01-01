@@ -214,7 +214,7 @@ public class PharmacyProcurementController {
   db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? AND business_id=? FOR UPDATE",Long.class,supplier,b);
   Map<String,Object> supplierMaster=db.queryForMap("SELECT drug_license_number,licence_type,licence_valid_from,licence_valid_to FROM pharmacy_suppliers WHERE id=? AND business_id=?",supplier,b);
   String invoiceNo=required(body,"supplierInvoiceNumber");Date invoiceDate;
-  try{invoiceDate=date(body.get("invoiceDate"));}catch(IllegalArgumentException invalidDate){bad("Invoice date must be a valid calendar date in YYYY-MM-DD format");return Map.of();}
+  try{invoiceDate=date(body.get("invoiceDate"));}catch(RuntimeException invalidDate){bad("Invoice date must be a valid calendar date in YYYY-MM-DD format");return Map.of();}
   if(invoiceDate==null)bad("Invoice date is required");
   String supplierGstin=str(body,"supplierGstin").toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+","");
   if(!supplierGstin.isBlank()&&!supplierGstin.matches("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"))bad("Supplier GSTIN is not a valid 15-character GSTIN");
@@ -729,7 +729,7 @@ public class PharmacyProcurementController {
  private static BigDecimal positive(Map<String,Object> m,String k){BigDecimal v=dec(m,k);if(v.signum()<=0)bad(k+" must be greater than zero");return v;}
  private static String str(Map<String,Object> m,String k){return String.valueOf(m.getOrDefault(k,"")).trim();}
  private static String required(Map<String,Object> m,String k){String v=str(m,k);if(v.isBlank())bad(k+" is required");return v;}
- private static Date date(Object v){return v==null||String.valueOf(v).isBlank()?null:Date.valueOf(String.valueOf(v));}
+ private static Date date(Object v){return v==null||String.valueOf(v).isBlank()?null:Date.valueOf(java.time.LocalDate.parse(String.valueOf(v),java.time.format.DateTimeFormatter.ISO_LOCAL_DATE));}
  private static void bad(String m){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
  private static void conflict(String m){throw new ResponseStatusException(HttpStatus.CONFLICT,m);}
 }
