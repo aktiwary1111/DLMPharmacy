@@ -810,7 +810,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
     # The full two-page run locates the printed GSTIN on page 2. The earlier
     # crop experiment used page 1 coordinates, so repeat the field crop against
     # the actual page-2 photograph and compare independent recognizers.
-    page_two_photo = photo_dir / "IMG-20261205-WA0029.jpg"
+    page_two_photo = ROOT / "verification" / "pr472" / "fixtures" / "IMG-20261205-WA0029.jpg"
     page_two_crop_results = []
     for crop_name, crop_box in (
         ("page2-header", (175, 225, 350, 265)),
