@@ -123,7 +123,7 @@ assert OCR_MODULE.normalize_invoice_date("31/02/2026") is None
 
 generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "confidence": 0.9}])
 assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
-assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
+assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] is None and generic_hsn[0]["discountValue"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
 print("PASS: F-216/F-217/F-219/F-220 alternate layout extracts rate, discount, GST and HSN (4 assertions)")
 igst_row = OCR_MODULE.parse_invoice_rows([{"text": "1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 5.00 336.00", "confidence": 0.9}])
 assert len(igst_row) == 1 and igst_row[0]["igstRate"] == 5.0 and igst_row[0]["gstRate"] == 5.0, igst_row
