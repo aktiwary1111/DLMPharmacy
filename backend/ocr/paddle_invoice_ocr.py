@@ -138,7 +138,7 @@ def parse_invoice_rows(lines):
                 quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
             elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
                 quantity=float(prefix[0]); prefix=prefix[1:]
-                if prefix and re.fullmatch(r'\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?)',prefix[0],re.I):
+                if prefix and re.fullmatch(r'(?:\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?)|\d+(?:\*\d+)+[A-Z]?)',prefix[0],re.I):
                     pack=prefix[0]; prefix=prefix[1:]
         expiry_index=next((i for i,t in enumerate(prefix) if expiry_re.match(t)),None)
         batch=None
