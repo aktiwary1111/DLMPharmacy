@@ -55,7 +55,7 @@ assert row1["batchNumber"] == "KL26D1039" and row1["expiryDate"] == "2028-03-31"
 assert row1["hsnCode"] == "21069099" and row1["quantity"] == 12.0, row1
 assert row1["freeQuantity"] is None, row1
 assert row1["mrp"] == 123.0 and row1["purchaseRate"] == 28.0, row1
-assert row1["discountValue"] == 4.76 and row1["discountPct"] is None, row1
+assert row1["discountValue"] == 4.76 and row1["discountPct"] == 4.76, row1
 assert row1["sgstRate"] == 2.5 and row1["cgstRate"] == 2.5 and row1["gstRate"] == 5.0, row1
 assert row1["amount"] == 336.0 and row1["needsReview"] is True, row1
 
@@ -115,6 +115,16 @@ fixed_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Type: Fixed Discount")
 assert fixed_scheme["schemeType"] == "FIXED_DISCOUNT", fixed_scheme
 unknown_scheme = OCR_MODULE.parse_scheme_metadata("Discount: 5%")
 assert unknown_scheme == {"schemeCode": None, "schemeType": None}, unknown_scheme
+
+generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "confidence": 0.9}])
+assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
+assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
+print("PASS: alternate generic layout extracts HSN, rate, percentage discount and combined GST (4 assertions)")
+raw_candidates = OCR_MODULE.parse_invoice_rows([{"text": "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75", "confidence": 0.9}])
+header_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y")
+propagated = OCR_MODULE.apply_document_scheme_metadata(raw_candidates, header_scheme)
+assert propagated[0]["schemeCode"] == "DIST-FREE-10" and propagated[0]["schemeType"] == "BUY_X_GET_Y", propagated
+print("PASS: document-level scheme metadata reaches each review candidate (2 assertions)")
 print("PASS: explicit scheme code/type extraction and fail-closed unknown handling (5 assertions)")
 
 try:

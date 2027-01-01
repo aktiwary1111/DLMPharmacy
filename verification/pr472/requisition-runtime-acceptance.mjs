@@ -931,6 +931,14 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(excessHistory.some(x=>x.action==="POSTED"&&x.reason==="Supplier delivered an additional unit; accepted after authorized inspection"),"GRN audit trail retains the excess approval reason");
 
 
+  const badInvoiceDate=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-BAD-DATE-"+Date.now(),invoiceDate:"2026-02-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,purchaseRate:10,mrp:15,gstRate:0}]});
+  check(badInvoiceDate.status()===400,"F-208 malformed calendar invoice date returns a controlled validation error");
+  const badSupplierGstin=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-BAD-GSTIN-"+Date.now(),invoiceDate:"2026-12-30",supplierGstin:"29INVALID",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,purchaseRate:10,mrp:15,gstRate:0}]});
+  check(badSupplierGstin.status()===400,"F-209 malformed supplier GSTIN is rejected before invoice persistence");
+  const invoiceDocCsrf=await csrf();
+  const invoiceDocUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"invoice-source.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\\nPR472 invoice attachment fixture\\n%%EOF")}},headers:{[invoiceDocCsrf.headerName]:invoiceDocCsrf.token}});
+  assert.equal(invoiceDocUpload.status(),200,"F-211 supplier invoice PDF upload is accepted and stored");
+  const invoiceDocument=await invoiceDocUpload.json();
   const invoiceNumber="M5-INV-"+Date.now();
   const overValueSchemeInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber+"-OVER-SCHEME",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:0,lines:[{medicineId,quantity:1,purchaseRate:1,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:0}]});
   check(overValueSchemeInvoice.status()===400&&(await overValueSchemeInvoice.text()).includes("Scheme amount cannot exceed"),"invoice intake rejects a fixed supplier scheme amount greater than the discounted medicine line value");
@@ -938,12 +946,18 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const invoiceScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:invoiceSchemeCode,schemeName:"Invoice line fixed discount acceptance",schemeType:"FIXED_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
   assert.equal(invoiceScheme.status(),200,"invoice-specific fixed scheme is registered for the invoice medicine");
   const invoiceMismatch=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber+"-BAD",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:99.99,freightAmount:25,otherLandedCost:10,lines:[{medicineId:estimateMedicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:0,schemeCode:invoiceSchemeCode,schemeAmount:3,gstRate:5,hsnCode:"300490"}]});check(invoiceMismatch.status()===400,"supplier-declared invoice total mismatch is rejected before draft creation");
-   const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,supplierDeclaredGrandTotal:100.10,lines:[{medicineId:estimateMedicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:0,schemeCode:invoiceSchemeCode,schemeAmount:3,gstRate:5,hsnCode:"300490"}]});
+   const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,supplierDeclaredGrandTotal:100.10,invoiceAttachmentId:Number(invoiceDocument.attachmentId),lines:[{medicineId:estimateMedicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:0,schemeCode:invoiceSchemeCode,schemeAmount:3,gstRate:5,hsnCode:"300490"}]});
   const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,"supplier invoice draft saves: "+invoiceText.slice(0,300));const invoice=JSON.parse(invoiceText),invoiceId=Number(invoice.id);
   check(invoice.intake_status==="DRAFT"&&invoice.lines.length===1&&invoice.lines[0].hsn_code==="300490","invoice captures supplier details, HSN, medicine quantity, discount, scheme and GST line data");
+  check(invoice.supplier_drug_license_snapshot==="DL-PR472-001"&&invoice.supplier_licence_type_snapshot==="WHOLESALE"&&String(invoice.supplier_licence_valid_to_snapshot).startsWith("2028-12-31"),"F-210 invoice persists supplier drug-licence number, type and validity snapshot");
+  check(String(invoice.invoice_file_path)===String(invoiceDocument.attachmentId),"F-211 invoice persists the exact uploaded supplier document reference");
+  const linkedInvoiceDocument=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+invoiceDocument.attachmentId);
+  check(linkedInvoiceDocument.status()===200,"F-211 linked invoice attachment is downloadable within its branch");
   check(Number(invoice.grand_total)===100.10&&Number(invoice.supplier_declared_grand_total)===100.10&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"calculated payable reconciles to persisted supplier-declared total including fixed scheme, tax and landed costs");
   const duplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",lines:[{medicineId,quantity:1,purchaseRate:1}]});
   check(duplicateInvoice.status()===409,"duplicate supplier invoice number is rejected within the active branch");
+  const caseDuplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber.toLowerCase(),invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:1,lines:[{medicineId,quantity:1,purchaseRate:1}]});
+  check(caseDuplicateInvoice.status()===409,"F-207 case-insensitive duplicate invoice number returns conflict, not a database error");
   const reviewed=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/review",{ocrPayload:{reviewedManually:true,source:"M5 runtime acceptance"}});
   assert.equal(reviewed.status(),200,"invoice review saves");check((await reviewed.json()).intake_status==="REVIEW","invoice moves to review state with review metadata");
    const stockBeforeInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
@@ -1125,9 +1139,19 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const realOcrFallbackText=await realOcrFallback.text();assert.equal(realOcrFallback.status(),200,"real OCR endpoint retains uploaded document when local OCR engine is unavailable: "+realOcrFallbackText.slice(0,300));
   const realOcrFallbackBody=JSON.parse(realOcrFallbackText);
   check(Number(realOcrFallbackBody.attachmentId)>0&&["ENGINE_ERROR","NOT_INSTALLED"].includes(realOcrFallbackBody.ocrStatus),"F-213 real OCR endpoint reports a controlled engine-unavailable fallback instead of losing the invoice attachment");
+  const unsupportedInvoiceFile=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"invoice.txt",mimeType:"text/plain",buffer:Buffer.from("invoice")}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+  check(unsupportedInvoiceFile.status()===400,"F-212 unsupported invoice document format is rejected");
+  const oversizedInvoiceFile=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"oversized.pdf",mimeType:"application/pdf",buffer:Buffer.alloc(10*1024*1024+1,65)}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+  check(oversizedInvoiceFile.status()===400,"F-212 invoice document above 10 MB is rejected");
+  const pngSignature=Buffer.from([137,80,78,71,13,10,26,10,0]);
+  const jpegSignature=Buffer.from([255,216,255,217]);
+  for(const [label,name,mime,buffer] of [["PNG","supplier.png","image/png",pngSignature],["JPEG","supplier.jpg","image/jpeg",jpegSignature]]){
+    const acceptedImage=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name,mimeType:mime,buffer}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+    check(acceptedImage.status()===200,label+" invoice image passes F-212 type/signature validation and is retained for review");
+  }
   const storedOcrAttachment=await pool.query("SELECT business_id,branch_id,kind FROM pharmacy_procurement_attachments WHERE id=$1",[realOcrFallbackBody.attachmentId]);
   check(storedOcrAttachment.rowCount===1&&Number(storedOcrAttachment.rows[0].business_id)===Number(sd.businessId)&&Number(storedOcrAttachment.rows[0].branch_id)===Number(sd.branchId)&&storedOcrAttachment.rows[0].kind==="SUPPLIER_DOCUMENT","OCR fallback upload persists the source document under the authenticated business and branch");
-  await page.route("**/api/v1/pharmacy/purchases/ocr-upload",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({attachmentId:9876,fileName:"ocr-sample.pdf",ocr:{extracted:{supplierInvoiceNumber:"OCR-INV-001",invoiceDate:"30/12/2026",supplierGstin:"29ABCDE1234F1Z5",grandTotal:"125.50",lines:[{medicineName:"OCR Medicine Candidate",quantity:5,freeQuantity:1,purchaseRate:20,mrp:30,discountPct:2,gstRate:5,batchNumber:"OCRBATCH1",expiryDate:"2028-12-31",rawText:"OCR Medicine Candidate OCRBATCH1 5 1 20 30 2 5 125.50",confidence:0.91}]}}})}));
+  await page.route("**/api/v1/pharmacy/purchases/ocr-upload",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({attachmentId:9876,fileName:"ocr-sample.pdf",ocr:{extracted:{supplierInvoiceNumber:"OCR-INV-001",invoiceDate:"30/12/2026",supplierGstin:"29ABCDE1234F1Z5",grandTotal:"125.50",lines:[{medicineName:"OCR Medicine Candidate",quantity:5,freeQuantity:1,purchaseRate:20,mrp:30,discountPct:2,gstRate:5,hsnCode:"300490",schemeCode:"OCR-SCHEME-10",schemeType:"PERCENT_DISCOUNT",batchNumber:"OCRBATCH1",expiryDate:"2028-12-31",rawText:"OCR Medicine Candidate OCRBATCH1 5 1 20 30 2 5 125.50",confidence:0.91}]}}})}));
   await page.locator('input[name="invoiceFile"]').setInputFiles({name:"ocr-sample.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 OCR acceptance fixture")});
   await page.getByRole("button",{name:"Extract Invoice Fields (OCR)"}).click();
   await page.getByText("OCR completed.",{exact:false}).waitFor({timeout:10000});
@@ -1137,6 +1161,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await ocrCard.locator("[data-candidate-medicine]").selectOption(String(medicineId));
   await ocrCard.getByRole("button",{name:"Use reviewed candidate"}).click();
   check(await page.locator('#invoiceLines .proc-req-line').count()===1&&await page.locator('#invoiceLines select[name="medicineId"]').last().inputValue()===String(medicineId)&&await page.locator('#invoiceLines input[name="quantity"]').last().inputValue()==="5","OCR candidate is added only after explicit Medicine Master selection, replaces the unused blank line and preserves editable extracted quantities");
+  check(await page.locator('#invoiceLines input[name="discountPct"]').last().inputValue()==="2"&&await page.locator('#invoiceLines input[name="schemeCode"]').last().inputValue()==="OCR-SCHEME-10"&&await page.locator('#invoiceLines input[name="hsnCode"]').last().inputValue()==="300490","F-218/F-219/F-221 discount, scheme code and HSN survive OCR candidate review");
+  await page.locator('input[name="invoiceFile"]').setInputFiles({name:"replacement.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4 replacement")});
+  check((await page.locator("#invoiceOcrStatus").innerText()).includes("document changed"),"F-211 changing the selected file invalidates the prior OCR attachment reference");
   await page.unroute("**/api/v1/pharmacy/purchases/ocr-upload");
   await page.getByRole("button",{name:"Back"}).click();
   const pendingGrnInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber+"-PENDING-GRN-CANCEL",invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});

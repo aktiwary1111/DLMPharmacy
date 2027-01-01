@@ -20,6 +20,15 @@ def parse_scheme_metadata(text):
         raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
 
+def apply_document_scheme_metadata(rows, metadata):
+    """Attach only explicitly labelled invoice-level scheme data to review candidates."""
+    for candidate in rows:
+        if not candidate.get('schemeCode') and metadata.get('schemeCode'):
+            candidate['schemeCode']=metadata['schemeCode']
+        if not candidate.get('schemeType') and metadata.get('schemeType'):
+            candidate['schemeType']=metadata['schemeType']
+    return rows
+
 def parse_invoice_rows(lines):
     """Conservative invoice candidates; uncertain values remain blank for human review."""
     grouped=[]
@@ -208,12 +217,7 @@ def main(path):
         m=re.search(pattern,joined,re.I|re.M)
         return m.group(1).strip() if m else None
     scheme_metadata=parse_scheme_metadata(joined)
-    invoice_lines=parse_invoice_rows(lines)
-    for candidate in invoice_lines:
-        if not candidate.get('schemeCode') and scheme_metadata.get('schemeCode'):
-            candidate['schemeCode']=scheme_metadata['schemeCode']
-        if not candidate.get('schemeType') and scheme_metadata.get('schemeType'):
-            candidate['schemeType']=scheme_metadata['schemeType']
+    invoice_lines=apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata)
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': first(r'(?:invoice\s*date|date)\s*[:.-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})'),
