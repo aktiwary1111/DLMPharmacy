@@ -100,7 +100,9 @@ def parse_invoice_rows(lines):
         dates=[(i,t) for i,t in enumerate(tokens) if date_re.match(t)]
         if len(numeric)<3 or re.search(r'\b(sub.?total|grand total|round off|taxable|invoice value|cgst|sgst|igst|total amount)\b',raw,re.I):
             continue
-        batch_positions=[i for i,t in enumerate(tokens) if re.search(r'[A-Za-z]',t) and re.search(r'\d',t) and not date_re.match(t) and not strength_re.match(t) and len(t)>=4]
+        # Ignore the first token when looking for a batch identifier:
+        # supplier tables often merge pack/quantity text into that token.
+        batch_positions=[i for i,t in enumerate(tokens[1:],start=1) if re.search(r'[A-Za-z]',t) and re.search(r'\d',t) and not date_re.match(t) and not strength_re.match(t) and len(t)>=4]
         useful_numeric=[i for i,t in numeric if not (i==0 and t.rstrip('.)').isdigit())]
         boundaries=[i for i,_ in dates]+useful_numeric+batch_positions
         boundary=min(boundaries) if boundaries else len(tokens)
@@ -135,7 +137,7 @@ def parse_invoice_rows(lines):
                     row['expiryDate']=f'{year:04d}-{month:02d}-{day:02d}'
         for token in tokens[boundary:]:
             if re.search(r'[A-Za-z]',token) and re.search(r'\d',token) and not date_re.match(token) and not strength_re.match(token) and len(token)>=4:
-                row['batchNumber']=token.strip(',:;')
+                row['batchNumber']=token.strip(',:;|')
                 break
         # Do not positionally assign numeric values when an HSN-like token
         # is present in a generic-layout row. OCR can corrupt neighbouring
