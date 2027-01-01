@@ -22,6 +22,37 @@ for ui_path in (
     assert "values[key==='discountValue'?'discountAmount':key]=el.value;" not in ui, str(ui_path)
     assert "(item.discountAmount??item.discountValue??'')" in ui, str(ui_path)
 print("PASS: OCR discount amount maps explicitly to invoice discountAmount, not discountPct (both UI copies)")
+
+# Exercise the actual Procurement.js normalizer and matcher, not a copied Python
+# implementation. Exact, OCR-near, ambiguous, duplicate and no-match cases
+# must retain the explicit human-selection policy.
+ui_source = (ROOT / "frontend" / "Procurement" / "Procurement.js").read_text(encoding="utf-8")
+normalizer_start = ui_source.index("const normalizeMedicineName=")
+normalizer_end = ui_source.index(";", normalizer_start) + 1
+score_start = ui_source.index("const medicineMatchScore=", normalizer_end)
+opening = ui_source.index("{", score_start)
+depth = 0
+score_end = None
+for pos in range(opening, len(ui_source)):
+    if ui_source[pos] == "{": depth += 1
+    elif ui_source[pos] == "}":
+        depth -= 1
+        if depth == 0:
+            score_end = pos + 2
+            break
+if score_end is None: raise SystemExit("Could not isolate Procurement medicine matcher")
+matcher = ui_source[normalizer_start:normalizer_end] + ui_source[score_start:score_end]
+js_test = matcher + """\nconst exact=medicineMatchScore("SITASURE-M50",{medicine_name:"SITASURE-M50",sku:"SIT-M50"});\nconst near=medicineMatchScore("SITASURE-MS0",{medicine_name:"SITASURE-M50",sku:"SIT-M50"});\nconst ambiguous=[{medicine_name:"PANTAPOINT-40 TAB",sku:"P40"},{medicine_name:"PANTAPOINT-DSR CAP",sku:"PDSR"}].map(m=>medicineMatchScore("PANTAPOINT",m));\nconst duplicates=[{medicine_name:"SITASURE-M50",sku:"A"},{medicine_name:"SITASURE-M50",sku:"B"}].map(m=>medicineMatchScore("SITASURE-M50",m));\nconst none=medicineMatchScore("ZZZ-UNKNOWN",{medicine_name:"SITASURE-M50",sku:"SIT-M50"});\nconsole.log(JSON.stringify({exact,near,ambiguous,duplicates,none}));\n"""
+js_result = subprocess.run(["node", "-e", js_test], capture_output=True, text=True, timeout=30)
+if js_result.returncode != 0: raise SystemExit("Procurement medicine matcher JS test failed: " + js_result.stderr)
+match_results = json.loads(js_result.stdout.strip().splitlines()[-1])
+assert match_results["exact"] == 100, match_results
+assert match_results["near"] >= 90, match_results
+assert len(set(match_results["ambiguous"])) == 1 and match_results["ambiguous"][0] > 0, match_results
+assert match_results["duplicates"] == [100, 100], match_results
+assert match_results["none"] == 0, match_results
+assert "Suggestions only; no medicine is selected automatically" in ui_source and "tied.length>1" in ui_source, "UI must preserve human selection for ties"
+print("PASS: Procurement.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
 SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
 OCR_MODULE = importlib.util.module_from_spec(SPEC)
