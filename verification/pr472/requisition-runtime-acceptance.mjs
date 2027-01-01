@@ -248,6 +248,27 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(futureManufacture.status()===400&&(await futureManufacture.text()).includes("Manufacturing date cannot be in the future"),"F-191 accepted stock rejects a future manufacturing date");
   const validManufacture=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection",{barcode:"VALID-MFG",batchNumber:"VALID-MFG",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
   assert.equal(validManufacture.status(),200,"F-191 valid historical manufacturing date remains accepted");
+
+  // F-187–F-206 adversarial inspection boundaries: every rejected correction must
+  // leave the previously saved valid inspection unchanged.
+  const inspectionPath="/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection";
+  const inspectionPayload={barcode:"VALID-MFG",batchNumber:"VALID-MFG",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Valid baseline before adversarial inspection cases"};
+  const invalidInspectionCases=[
+    ["negative accepted quantity",{...inspectionPayload,acceptedQuantity:-1,rejectedQuantity:2},"Inspection quantities cannot be negative"],
+    ["unreconciled inspection quantities",{...inspectionPayload,acceptedQuantity:0,rejectedQuantity:0,damagedQuantity:0},"must exactly reconcile"],
+    ["wrong medicine with accepted stock",{...inspectionPayload,wrongMedicine:true},"Wrong medicine cannot be accepted"],
+    ["expired stock",{...inspectionPayload,expiryDate:"2020-01-01"},"future expiry date"],
+    ["expiry equal to manufacturing date",{...inspectionPayload,manufacturingDate:"2027-01-01",expiryDate:"2027-01-01"},"Expiry date must be after manufacturing date"],
+    ["blank batch number",{...inspectionPayload,batchNumber:"   "},"requires a batch number"],
+    ["zero MRP",{...inspectionPayload,mrp:0},"positive MRP"],
+    ["negative MRP",{...inspectionPayload,mrp:-0.01},"positive MRP"]
+  ];
+  for(const [label,payload,expected] of invalidInspectionCases){
+    const response=await put(inspectionPath,payload),body=await response.text();
+    check(response.status()===400&&body.includes(expected),"F-190–F-204 rejects "+label+" without accepting invalid stock: "+body.slice(0,180));
+  }
+  const unchangedInspection=await pool.query("SELECT barcode,batch_number,manufacturing_date,expiry_date,mrp,accepted_quantity,rejected_quantity,damaged_quantity FROM pharmacy_goods_receipt_lines WHERE id=$1",[directGrn.lines[0].id]);
+  check(unchangedInspection.rows[0].batch_number==="VALID-MFG"&&Number(unchangedInspection.rows[0].mrp)===15&&Number(unchangedInspection.rows[0].accepted_quantity)===1&&Number(unchangedInspection.rows[0].rejected_quantity)===0,"F-204 rejected inspection corrections leave the last valid persisted inspection unchanged");
   const reverseBatchNumber="GRN-REVERSAL-"+Date.now();
   const reverseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-REVERSAL-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:40,lines:[{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0},{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0}]});
   assert.equal(reverseInvoiceResponse.status(),200,"GRN reversal fixture invoice with two lines for one medicine created");
