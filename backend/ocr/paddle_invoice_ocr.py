@@ -491,6 +491,75 @@ def parse_invoice_rows(lines):
             seen.add(key); unique.append(row)
     return unique
 
+def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_lines):
+    """Use a high-resolution row crop to refine confusable batch OCR; preserve the raw candidate."""
+    import numpy as np
+    from PIL import ImageOps, ImageEnhance, ImageFilter
+
+    for row in invoice_lines:
+        raw_batch = str(row.get('batchNumber') or '').strip().upper()
+        if not raw_batch or not any(ch in raw_batch for ch in 'OIS'):
+            continue
+        page_index = int(row.get('sourcePage') or 1) - 1
+        if page_index < 0 or page_index >= len(pages):
+            continue
+        source_lines = [
+            item for item in lines
+            if int(item.get('page', -1)) == page_index
+            and raw_batch in str(item.get('text') or '').upper()
+        ]
+        if not source_lines:
+            continue
+        source_line = max(source_lines, key=lambda item: float(item.get('confidence') or 0))
+        page_image = pages[page_index]
+        center_y = int(round(float(source_line.get('y') or 0)))
+        top = max(0, center_y - 8)
+        bottom = min(page_image.height, center_y + 8)
+        if bottom - top < 8:
+            continue
+        crop = page_image.crop((0, top, page_image.width, bottom)).convert('L')
+        crop = ImageOps.autocontrast(crop, cutoff=1)
+        crop = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.LANCZOS)
+        crop = crop.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=3))
+        crop = ImageEnhance.Contrast(crop).enhance(1.25)
+        try:
+            result = ocr.ocr(np.asarray(crop.convert('RGB')), cls=True)
+        except Exception:
+            continue
+        recognized = []
+        for page in result or []:
+            for item in page or []:
+                try:
+                    token = str(item[1][0]).strip().upper()
+                    confidence = float(item[1][1])
+                    recognized.append((token, confidence))
+                except Exception:
+                    continue
+        medicine_key = re.sub(r'[^A-Z0-9]', '', str(row.get('medicineName') or '').upper())
+        recognized_text = re.sub(r'[^A-Z0-9]', '', ' '.join(token for token, _ in recognized))
+        if len(medicine_key) < 6 or medicine_key[:8] not in recognized_text:
+            continue
+        batch_candidates = {
+            token for token, confidence in recognized
+            if confidence >= 0.85
+            and re.fullmatch(r'[A-Z0-9]{6,}', token)
+            and re.search(r'[A-Z]', token)
+            and re.search(r'[0-9]', token)
+            and token != raw_batch
+        }
+        if len(batch_candidates) != 1:
+            continue
+        corrected = next(iter(batch_candidates))
+        confidence = max(score for token, score in recognized if token == corrected)
+        row['batchNumberRawCandidate'] = raw_batch
+        row['batchNumber'] = corrected
+        row['batchNumberEnhancedCropConfidence'] = round(confidence, 4)
+        row['batchNumberCorrectionSource'] = 'UPSCALED_CONTRAST_NORMALIZED_ROW_CROP'
+        row['batchNumberNeedsManualReview'] = True
+        row['needsReview'] = True
+    return invoice_lines
+
+
 def main(path):
     from paddleocr import PaddleOCR
     try:
@@ -531,6 +600,7 @@ def main(path):
         return m.group(1).strip() if m else None
     scheme_metadata=parse_scheme_metadata(joined)
     invoice_lines=resolve_document_discount_percentage(apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata),lines)
+    invoice_lines=refine_ambiguous_batch_candidates_with_row_crops(ocr,pages,lines,invoice_lines)
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
