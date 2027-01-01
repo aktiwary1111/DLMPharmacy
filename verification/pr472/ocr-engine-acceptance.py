@@ -669,13 +669,55 @@ def run_enhanced_crop(source_path, box, output_path, scale):
     return json.loads(result.stdout[start:end + 1]).get("extracted") or {}
 
 with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
-    photo_dir = ROOT / "verification" / "pr472" / "fixtures"
-    gstin_crop = run_enhanced_crop(
-        photo_dir / "IMG-20261205-WA0028.jpg", (380, 282, 610, 312),
-        Path(tmp) / "supplier-gstin-enhanced.png", 5
-    )
-    print("DIAGNOSTIC: enhanced GSTIN crop candidate:", json.dumps({
-        "supplierGstin": gstin_crop.get("supplierGstin"),
-        "supplierGstinRawCandidate": gstin_crop.get("supplierGstinRawCandidate"),
-        "textLines": gstin_crop.get("textLines")
-    }, ensure_ascii=False))
+    photo = photo_dir = ROOT / "verification" / "pr472" / "fixtures" / "IMG-20261205-WA0028.jpg"
+
+    # F-209-only experiment: the printed GSTIN is a short, low-height line.
+    # Compare tight/expanded crops and independent grayscale/threshold
+    # preprocessors. These are diagnostic candidates only: no variant can
+    # populate supplierGstin unless the existing strict format check passes.
+    def run_gstin_variant(name, box, scale, mode):
+        with Image.open(photo) as source:
+            crop = source.crop(box).convert("L")
+            crop = ImageOps.autocontrast(crop, cutoff=0)
+            if mode == "sharpen":
+                crop = crop.filter(ImageFilter.UnsharpMask(radius=1.5, percent=220, threshold=2))
+            elif mode == "threshold140":
+                crop = crop.point(lambda value: 255 if value >= 140 else 0)
+            elif mode == "threshold175":
+                crop = crop.point(lambda value: 255 if value >= 175 else 0)
+            elif mode == "threshold210":
+                crop = crop.point(lambda value: 255 if value >= 210 else 0)
+            crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.LANCZOS)
+            image_path = Path(tmp) / (name + ".png")
+            crop.save(image_path, format="PNG")
+        result = subprocess.run(
+            [sys.executable, str(RUNNER), str(image_path)],
+            capture_output=True, text=True, timeout=300, env=os.environ.copy()
+        )
+        if result.returncode != 0:
+            return {"variant": name, "error": (result.stderr or result.stdout)[-1000:]}
+        start, end = result.stdout.find("{"), result.stdout.rfind("}")
+        if start < 0 or end <= start:
+            return {"variant": name, "error": "OCR emitted no JSON"}
+        extracted = json.loads(result.stdout[start:end + 1]).get("extracted") or {}
+        return {
+            "variant": name,
+            "candidate": extracted.get("supplierGstinRawCandidate"),
+            "accepted": extracted.get("supplierGstin"),
+            "confidence": extracted.get("supplierGstinConfidence"),
+            "textLines": extracted.get("textLines")
+        }
+
+    variants = [
+        ("tight-gray-8x", (390, 286, 565, 305), 8, "gray"),
+        ("tight-sharp-8x", (390, 286, 565, 305), 8, "sharpen"),
+        ("tight-threshold140-8x", (390, 286, 565, 305), 8, "threshold140"),
+        ("tight-threshold175-8x", (390, 286, 565, 305), 8, "threshold175"),
+        ("tight-threshold210-8x", (390, 286, 565, 305), 8, "threshold210"),
+        ("expanded-sharp-6x", (380, 280, 590, 312), 6, "sharpen"),
+    ]
+    variant_results = [
+        run_gstin_variant(name, box, scale, mode)
+        for name, box, scale, mode in variants
+    ]
+    print("DIAGNOSTIC: F-209 GSTIN crop comparison:", json.dumps(variant_results, ensure_ascii=False))
