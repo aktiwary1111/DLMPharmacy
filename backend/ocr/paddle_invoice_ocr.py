@@ -127,7 +127,7 @@ def parse_invoice_rows(lines):
             anchored.append({'page':page,'y':ay,'x':min((x for x,_ in segments),default=0),
                              'text':raw,'confidence':min(float(e.get('confidence',1)) for e in nearby)})
         grouped=anchored
-    date_re=re.compile(r'^(?:(?:0?[1-9]|[12][0-9]|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2,4}|(?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2})
+    date_re=re.compile(r'^(?:(?:0?[1-9]|[12][0-9]|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2,4}|(?:0?[1-9]|1[0-2])[/-](?:20)?[0-9]{2})$')
     expiry_re=re.compile(r'^(0?[1-9]|1[0-2])[/-](\d{2}|\d{4})$')
     number_re=re.compile(r'^\(?-?[0-9,]+(?:\.[0-9]{1,4})?\)?%?$')
     strength_re=re.compile(r'^\d+(?:\.\d+)?(?:mg|mcg|µg|g|kg|ml|l|iu|units?|%)$',re.I)
