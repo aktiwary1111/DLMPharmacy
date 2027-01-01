@@ -235,6 +235,11 @@ licences = OCR_MODULE.parse_supplier_drug_licences(
 assert licences == ["KA-BNG-12345", "KA-WH-67890"], licences
 assert OCR_MODULE.parse_supplier_drug_licences("GSTIN: 29ABCDE1234F1Z5 Phone: 9876543210") is None
 print("PASS: F-210 explicit supplier drug-licence extraction and fail-closed unlabeled handling (2 assertions)")
+photo_licences = OCR_MODULE.parse_supplier_drug_licences(
+    "GSTD.L.No.235/235\\nDLNO.BR-PAT-182817/182818"
+)
+assert set(photo_licences or []) == {"BR-PAT-182817/182818", "235/235"}, photo_licences
+print("PASS: F-210 both explicitly labelled drug-licence values from the photographed supplier document (1 assertion)")
 
 # F-219: scheme extraction is conservative and requires explicit labels.
 scheme = OCR_MODULE.parse_scheme_metadata(
@@ -543,6 +548,19 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     photo_checks = {
         "supplier GSTIN malformed OCR is retained as raw candidate, not auto-corrected": photo_extracted.get("supplierGstin") is None and photo_extracted.get("supplierGstinRawCandidate") == "J0AOAPXZI5OPIZH" and photo_extracted.get("supplierGstinNeedsManualReview") is True,
         "supplier GSTIN confidence is the source text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.7973 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
+        "both photographed supplier drug-licence values are extracted without truncation": set(photo_extracted.get("supplierDrugLicences") or []) == {"BR-PAT-182817/182818", "235/235"},
+        "all 20 photographed MRP, purchase-rate and line-amount values match the visual baseline": len(photo_lines) == 20 and all(
+            (row.get("mrp"), row.get("purchaseRate"), row.get("amount")) == expected
+            for row, expected in zip(photo_lines, [
+                (123.00,28.00,336.00),(129.35,29.50,177.00),(164.05,18.25,365.00),
+                (148.00,29.34,586.80),(115.00,28.50,883.50),(271.40,75.00,1500.00),
+                (131.41,25.00,250.00),(57.75,18.14,907.00),(1218.50,51.00,1020.00),
+                (145.00,18.00,360.00),(117.19,20.00,800.00),(216.00,24.00,480.00),
+                (206.00,28.00,560.00),(222.00,34.50,414.00),(396.55,49.00,980.00),
+                (374.99,75.00,1500.00),(163.08,22.00,440.00),(252.13,32.00,320.00),
+                (428.00,53.00,1590.00),(107.81,12.50,250.00)
+            ])
+        ),
         "all 20 photographed quantity, pack, HSN and expiry fields match the visual baseline": all(
             (row.get("quantity"), str(row.get("pack") or "").replace(" ", ""), row.get("hsnCode"), row.get("expiryDate")) == expected
             for row, expected in zip(photo_lines, [
@@ -583,7 +601,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         "page-two candidates carry page 2 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 2) == 5,
         "all 20 photographed medicine names recognized": all(any("".join(ch for ch in expected.upper() if ch.isalnum()) in actual for actual in normalized_names) for expected in expected_products),
         "all candidates require human review": all(x.get("needsReview") is True for x in photo_lines),
-        "grand total 13720.00 retained only as an OCR candidate because the printed field is clipped": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"} and photo_extracted.get("reviewRequired") is True,
+        "printed page-two grand total is visibly 13720.00 and OCR extracts the same value": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"},
         "invoice remains review-required": photo_extracted.get("reviewRequired") is True,
     }
     for name, passed in photo_checks.items():

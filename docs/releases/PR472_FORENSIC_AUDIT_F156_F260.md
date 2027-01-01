@@ -1322,3 +1322,23 @@ Verified on branch head `8d8fb1c7785bdddb45295fdb0f8829eade093460`.
 - These results strengthen F-207–F-221 evidence but do not close the entire feature group or certify every supplier layout and production camera condition.
 
 PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-02 — corrected photographed-invoice baseline and complete line-value checks
+
+The original two JPEGs were visually re-inspected at the repository head. This corrects two prior evidence descriptions:
+
+- The seller drug-licence value **235/235** is visible on page 1; it is not described as clipped. The buyer licence **BR-PAT-182817/182818** is also visible.
+- The printed page-two **GRAND TOTAL 13720.00 is visible**. The earlier note that this total was clipped was incorrect. It is not an open OCR limitation. Invoice-total validation is F-222 and is outside the current F-207–F-221 feature group.
+
+The OCR acceptance now:
+- Extracts and asserts both explicitly labelled photographed drug-licence values (F-210), rather than testing only a synthetic licence string.
+- Compares MRP, purchase rate and line amount for **all 20 photographed medicine rows** against the visually reviewed source values (F-217 and supporting line-value extraction).
+- Asserts the printed page-two grand-total OCR candidate equals the visible 13720.00 value as supplemental F-222 evidence.
+- Retains the existing checks for 20/20 quantity, pack, HSN, expiry, GST-column mapping, 19/20 batch values, two-page provenance, discount interpretation and mandatory human review.
+
+The one OCR-confused batch remains `FHYBYOOS` in the raw candidate; the browser correction test verifies operator correction to `FHYBY005` is saved. The malformed GSTIN remains a raw candidate and is not auto-corrected; the browser correction test verifies a manually entered GSTIN remains distinct from raw OCR. Neither is represented as automatic OCR success.
+
+The PaddleOCR confidence remains a text-box/row score, not a calibrated per-field probability. No calibration claim is made. The existing alternate-layout test is a generated invoice; this does not establish broad robustness across multiple real suppliers, rotations, blur levels or camera conditions.
+
+This addendum does not expand F-207–F-221 or treat F-222 as part of it. PR #19 remains open and unmerged; no production database operation or destructive reset was performed.

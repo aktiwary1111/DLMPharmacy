@@ -5,16 +5,16 @@ from datetime import datetime
 from pathlib import Path
 
 def parse_supplier_drug_licences(text):
-    """Extract explicitly labelled supplier drug-licence identifiers without guessing."""
+    """Extract every explicitly labelled supplier drug-licence identifier without guessing."""
     source = text or ''
     label_patterns = (
-        r'\b(?:drug\s*licen[cs]e(?:\s*(?:no|number))?|dl\s*no)\s*[:#=-]?\s*',
+        r'\b(?:drug\s*licen[cs]e(?:\s*(?:no|number))?|(?:gst\s*)?d\.?\s*l\.?\s*no)\s*[:#=-]?\s*',
         r'\b(?:wholesale\s*licen[cs]e(?:\s*(?:no|number))?)\s*[:#=-]?\s*',
     )
     values = []
+    value_pattern = r'([A-Z0-9][A-Z0-9/-]*(?:\s+[A-Z0-9][A-Z0-9/-]*){0,2})(?=\s+(?:wholesale|drug|gstin|invoice|date|phone|mobile)\b|$)'
     for pattern in label_patterns:
-        match = re.search(pattern + r'([A-Z0-9][A-Z0-9/-]*(?:\s+[A-Z0-9][A-Z0-9/-]*){0,2})(?=\s+(?:wholesale|drug|gstin|invoice|date|phone|mobile)\b|$)', source, re.I)
-        if match:
+        for match in re.finditer(pattern + value_pattern, source, re.I):
             value = match.group(1).strip(' :-')
             if value and value not in values:
                 values.append(value)

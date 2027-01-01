@@ -8,24 +8,24 @@ Invoice number: A001348
 Invoice date: 13-11-2026
 Supplier GSTIN (as printed): 10AQAPY7150P1ZH
 Supplier drug licence (buyer): BR-PAT-182817/182818
-Supplier drug licence (seller, partially clipped on page 1): 235/235
+Supplier drug licence (seller): 235/235
 
 [PAGE 1 — 15 medicine rows]
-1 | Qty 12 | Pack 200ML | CYPOLACTIN SYP | Batch KL26D1039 | Exp 3/28 | HSN 21069099
-2 | Qty 6 | Pack 100ML | KOFCLEAR LS SYP | Batch KCLS26001S | Exp 12/27 | HSN 30042019
-3 | Qty 20 | Pack 20*10 | P 40 DSR CAP | Batch PDC26047PK | Exp 12/27 | HSN 30049039
-4 | Qty 20 | Pack 10*15T | CIPCAL HD12 | Batch AMQ02BPB | Exp 4/28 | HSN 30049021
-5 | Qty 31 | Pack 20*15T | ALKEMVIT CEE TAB 20*15 | Batch V261152003 | Exp 6/28 | HSN 30049099
-6 | Qty 20 | Pack 4*5ML | DR EXCEL D3 NANO SHOT | Batch AAB13AGB | Exp 9/27 | HSN 30049099
-7 | Qty 10 | Pack 10*10 | GABAVILE 100 TAB | Batch DXL26004 | Exp 2/28 | HSN 30049099
-8 | Qty 50 | Pack 10*10T | PREDNIKEM-4MG 1*10 | Batch blank | Exp blank | HSN 30049099
-9 | Qty 20 | Pack 10*15T | SITASURE-M50 | Batch 26S3GTB278 | Exp 7/28 | HSN 30049099
-10 | Qty 20 | Pack 20*10T | ARTIFLEX SP FORT TAB | Batch TGP-260263 | Exp 12/27 | HSN 30049069
-11 | Qty 40 | Pack 20*10T | ARTIFLEX-MR TAB | Batch TGP-261002 | Exp 3/28 | HSN 30049069
-12 | Qty 20 | Pack 10*10T | ETORIS-90 | Batch EFT-032505 | Exp 2/27 | HSN 300490 (printed truncated)
-13 | Qty 20 | Pack 10*10T | HEMOGLEN-XT TAB | Batch GF015009 | Exp 4/28 | HSN 30049099
-14 | Qty 12 | Pack 70*200 | MULTIVOTOL TOTAL 200ML | Batch KLN26G1147 | Exp 12/27 | HSN 30049069
-15 | Qty 20 | Pack 10*1*1 | D3 GREAT 60K TAB | Batch LXZAE004 | Exp 6/28 | HSN 30049099
+1 | Qty 12 | Pack 200ML | CYPOLACTIN SYP | Batch KL26D1039 | Exp 3/28 | HSN 21069099 | MRP 123.00 | Rate 28.00 | Amount 336.00
+2 | Qty 6 | Pack 100ML | KOFCLEAR LS SYP | Batch KCLS26001S | Exp 12/27 | HSN 30042019 | MRP 129.35 | Rate 29.50 | Amount 177.00
+3 | Qty 20 | Pack 20*10 | P 40 DSR CAP | Batch PDC26047PK | Exp 12/27 | HSN 30049039 | MRP 164.05 | Rate 18.25 | Amount 365.00
+4 | Qty 20 | Pack 10*15T | CIPCAL HD12 | Batch AMQ02BPB | Exp 4/28 | HSN 30049021 | MRP 148.00 | Rate 29.34 | Amount 586.80
+5 | Qty 31 | Pack 20*15T | ALKEMVIT CEE TAB 20*15 | Batch V261152003 | Exp 6/28 | HSN 30049099 | MRP 115.00 | Rate 28.50 | Amount 883.50
+6 | Qty 20 | Pack 4*5ML | DR EXCEL D3 NANO SHOT | Batch AAB13AGB | Exp 9/27 | HSN 30049099 | MRP 271.40 | Rate 75.00 | Amount 1500.00
+7 | Qty 10 | Pack 10*10 | GABAVILE 100 TAB | Batch DXL26004 | Exp 2/28 | HSN 30049099 | MRP 131.41 | Rate 25.00 | Amount 250.00
+8 | Qty 50 | Pack 10*10T | PREDNIKEM-4MG 1*10 | Batch blank | Exp blank | HSN 30049099 | MRP 57.75 | Rate 18.14 | Amount 907.00
+9 | Qty 20 | Pack 10*15T | SITASURE-M50 | Batch 26S3GTB278 | Exp 7/28 | HSN 30049099 | MRP 1218.50 | Rate 51.00 | Amount 1020.00
+10 | Qty 20 | Pack 20*10T | ARTIFLEX SP FORT TAB | Batch TGP-260263 | Exp 12/27 | HSN 30049069 | MRP 145.00 | Rate 18.00 | Amount 360.00
+11 | Qty 40 | Pack 20*10T | ARTIFLEX-MR TAB | Batch TGP-261002 | Exp 3/28 | HSN 30049069 | MRP 117.19 | Rate 20.00 | Amount 800.00
+12 | Qty 20 | Pack 10*10T | ETORIS-90 | Batch EFT-032505 | Exp 2/27 | HSN 300490 (printed truncated) | MRP 216.00 | Rate 24.00 | Amount 480.00
+13 | Qty 20 | Pack 10*10T | HEMOGLEN-XT TAB | Batch GF015009 | Exp 4/28 | HSN 30049099 | MRP 206.00 | Rate 28.00 | Amount 560.00
+14 | Qty 12 | Pack 70*200 | MULTIVOTOL TOTAL 200ML | Batch KLN26G1147 | Exp 12/27 | HSN 30049069 | MRP 222.00 | Rate 34.50 | Amount 414.00
+15 | Qty 20 | Pack 10*1*1 | D3 GREAT 60K TAB | Batch LXZAE004 | Exp 6/28 | HSN 30049099 | MRP 396.55 | Rate 49.00 | Amount 980.00
 
 [PAGE 2 — 5 medicine rows]
 16 | Qty 20 | Pack 10*1*1 | LINEZO-ACTION TAB | Batch AHZDFG007 | Exp 7/28 | HSN 30049099 | MRP 374.99 | Rate 75.00
@@ -36,4 +36,4 @@ Supplier drug licence (seller, partially clipped on page 1): 235/235
 
 [PAGE 2 — visible tax summary]
 GST 5% class total 13719.30 | discount 653.03 | SGST 326.67 | CGST 326.67 | total GST 653.34
-Printed grand total is partially clipped in the supplied photo; do not treat 13720.00 as visually confirmed from the total field.
+Printed page-two grand total is visibly shown as 13720.00 and matches the OCR candidate.
