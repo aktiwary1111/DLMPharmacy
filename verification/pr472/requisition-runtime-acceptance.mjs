@@ -298,9 +298,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(invalidNonColdHold.status()===400&&(await invalidNonColdHold.text()).includes("at least one cold-chain-controlled medicine"),"F-201 rejects an unresolved cold-chain hold on a GRN with no cold-chain-controlled medicine");
   const invalidColdConfig=await put("/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{coldChainRequired:true,coldChainMinTempC:8,coldChainMaxTempC:2,coldChainMaxExcursionMinutes:15});
   check(invalidColdConfig.status()===400&&(await invalidColdConfig.text()).includes("minimum temperature cannot exceed maximum"),"F-201 rejects inverted cold-chain temperature thresholds");
-  const incompleteColdConfig=await page.request.put(base+"/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{data:{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8});
+  const incompleteColdConfig=await put("/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8});
   check(incompleteColdConfig.status()===400&&(await incompleteColdConfig.text()).includes("maximum excursion minutes"),"F-201 requires all medicine-specific cold-chain limits before enabling cold-chain control");
-  const configuredCold=await page.request.put(base+"/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{data:{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8,coldChainMaxExcursionMinutes:15}});
+  const configuredCold=await put("/api/v1/pharmacy/medicines/"+coldInvoiceLine.medicine_id+"/product-configuration",{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8,coldChainMaxExcursionMinutes:15});
   assert.equal(configuredCold.status(),200,"F-201 medicine product configuration saves validated cold-chain thresholds");
   const configuredColdBody=await configuredCold.json();
   check(configuredColdBody.cold_chain_required===true&&Number(configuredColdBody.cold_chain_min_temp_c)===2&&Number(configuredColdBody.cold_chain_max_temp_c)===8&&Number(configuredColdBody.cold_chain_max_excursion_minutes)===15,"F-201 cold-chain thresholds persist on the medicine master");
