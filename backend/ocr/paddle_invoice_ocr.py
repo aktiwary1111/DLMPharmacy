@@ -124,6 +124,12 @@ def parse_invoice_rows(lines):
                      <= float(entry.get('x',0))
                      <= page_max_x.get(entry.get('page',0),0.0)*0.75]
     if hsn_anchors:
+        # Keep a compact trace for photographed invoice diagnostics. It makes
+        # row-association failures observable without changing extracted data.
+        if any((entry.get('text') or '').strip() == 'GEMSOLIN-D3MAX' for entry in ordered_lines):
+            for anchor in hsn_anchors:
+                if anchor.get('page') == 1 and 320 <= float(anchor.get('y',0)) <= 365:
+                    print('OCR_ROW_ANCHOR_DEBUG', json.dumps({'page':anchor.get('page'),'x':anchor.get('x'),'y':anchor.get('y'),'text':anchor.get('text')}), file=sys.stderr)
         # Associate cells with the nearest HSN row on the same page. A fixed
         # pixel radius drops valid cells when the photographed columns have
         # different baselines (notably product, batch and quantity columns).
