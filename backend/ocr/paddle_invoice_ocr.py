@@ -83,6 +83,52 @@ def apply_document_scheme_metadata(rows, metadata):
             candidate['schemeType']=metadata['schemeType']
     return rows
 
+def resolve_document_discount_percentage(rows, text_lines):
+    """Resolve a repeated 'Dis' column as percent only when invoice totals prove it."""
+    def summary_amount(page, label):
+        labels = [entry for entry in text_lines
+                  if entry.get('page') == page and (entry.get('text') or '').strip().upper() == label]
+        if not labels:
+            return None
+        header = min(labels, key=lambda entry: float(entry.get('y', 0)))
+        candidates = []
+        for entry in text_lines:
+            if entry.get('page') != page or entry is header:
+                continue
+            raw = (entry.get('text') or '').strip().replace(',', '')
+            if not re.fullmatch(r'\d+(?:\.\d{1,2})?', raw):
+                continue
+            dy = float(entry.get('y', 0)) - float(header.get('y', 0))
+            dx = abs(float(entry.get('x', 0)) - float(header.get('x', 0)))
+            if 0 < dy <= 35 and dx <= 25:
+                candidates.append((dy, float(raw)))
+        return min(candidates)[1] if candidates else None
+
+    page_one_total = summary_amount(0, 'TOTAL')
+    page_one_discount = summary_amount(0, 'DISC')
+    cumulative_total = summary_amount(1, 'TOTAL')
+    cumulative_discount = summary_amount(1, 'DISC')
+    if None in (page_one_total, page_one_discount, cumulative_total, cumulative_discount):
+        return rows
+    page_one_rows = [row for row in rows if row.get('sourcePage') == 1]
+    gross_page_one = sum(float(row.get('amount') or 0) for row in page_one_rows)
+    gross_all = sum(float(row.get('amount') or 0) for row in rows)
+    if abs(gross_page_one - page_one_total) > 0.05 or abs(gross_all - cumulative_total) > 0.05:
+        return rows
+    page_one_pct = round(page_one_discount / page_one_total * 100, 2) if page_one_total else None
+    cumulative_pct = round(cumulative_discount / cumulative_total * 100, 2) if cumulative_total else None
+    if page_one_pct is None or page_one_pct != cumulative_pct:
+        return rows
+    if not all(row.get('discountValue') is not None and
+               abs(float(row['discountValue']) - page_one_pct) <= 0.01 for row in rows):
+        return rows
+    for row in rows:
+        row['discountPct'] = page_one_pct
+        row['discountValue'] = None
+        row['discountBasis'] = 'PERCENT_CONFIRMED_BY_INVOICE_TOTALS'
+    return rows
+
+
 def parse_invoice_rows(lines):
     """Conservative invoice candidates; uncertain values remain blank for human review."""
     grouped=[]
@@ -208,7 +254,7 @@ def parse_invoice_rows(lines):
             if suffix_match:
                 digits,unit=suffix_match.groups()
                 if len(digits)>=3:
-                    qty_len=2 if digits.startswith(('10','12','20','31','40','50')) else 1
+                    qty_len=2 if digits.startswith(('10','12','20','30','31','40','50')) else 1
                     quantity=float(digits[:qty_len])
                     pack_digits=digits[qty_len:]
                     if len(pack_digits)==4:
@@ -219,8 +265,8 @@ def parse_invoice_rows(lines):
                         pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
                     elif len(pack_digits)==2 and unit.upper()=='ML':
                         pack=f'{pack_digits[0]}*{pack_digits[1]}ML'
-                    elif len(pack_digits)==2 and pack_digits[0] in '123456789':
-                        pack=f'{pack_digits[0]}*{pack_digits[1]}{unit.upper()}'
+                    elif len(pack_digits)==2 and unit.upper()=='ML':
+                        pack=f'{pack_digits[0]}*{pack_digits[1]}ML'
                     else:
                         pack=f'{pack_digits}{unit.upper()}'
                     prefix=prefix[1:]
@@ -457,7 +503,7 @@ def main(path):
         m=re.search(pattern,joined,re.I|re.M)
         return m.group(1).strip() if m else None
     scheme_metadata=parse_scheme_metadata(joined)
-    invoice_lines=apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata)
+    invoice_lines=resolve_document_discount_percentage(apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata),lines)
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
