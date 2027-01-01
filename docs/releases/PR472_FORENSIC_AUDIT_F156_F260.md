@@ -1172,3 +1172,12 @@ These successful workflows verify the covered scenarios on this head. They do no
 - **Explicit remaining evidence limitation:** no actual redacted supplier photographs/scans are present in the repository fixtures. Generated invoice images and synthetic supplier text-layout cases cannot establish accuracy on photographed supplier pages. F-207–F-221 therefore remains open until those real-source fixtures are available and pass, along with the final post-change CI run.
 
 PR #19 remains open and unmerged. No production database changes or destructive reset were performed.
+
+
+## 2027-01-01 — Atomic invoice/OCR review persistence hardening
+
+- Found a real workflow gap in the Procurement UI: invoice creation and OCR review metadata were two separate HTTP requests. If invoice creation succeeded but the review request failed, a saved draft could be left without its OCR corrections.
+- Changed invoice creation so an optional OCR review payload is persisted in the same database transaction as the invoice header and lines. The invoice is returned in REVIEW state when that payload is supplied; ordinary manual invoice creation remains DRAFT.
+- Changed the Procurement UI to submit the OCR payload with invoice creation and removed the follow-up review request. Kept the frontend and backend-served Procurement.js copies synchronized.
+- Updated isolated PostgreSQL/browser acceptance to create an invoice with OCR metadata in one request, assert REVIEW state, verify JSONB persistence, and retrieve the payload through a separate GET.
+- CI validation for this change is pending; do not count this correction as passed until the new run completes.
