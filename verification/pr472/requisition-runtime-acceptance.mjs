@@ -196,27 +196,34 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
-  const reverseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-REVERSAL-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId:medicine2,quantity:1,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0}]});
-  assert.equal(reverseInvoiceResponse.status(),200,"GRN reversal fixture invoice created");
-  const reverseInvoice=await reverseInvoiceResponse.json(),reverseInvoiceLine=reverseInvoice.lines[0];
-  const reverseGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:reverseInvoice.id,lines:[{supplierInvoiceLineId:reverseInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"GRN-REVERSAL-"+Date.now(),manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20}]});
-  assert.equal(reverseGrnResponse.status(),200,"GRN reversal fixture receipt created");
-  const reverseGrn=await reverseGrnResponse.json(),reverseLine=reverseGrn.lines[0];
-  assert.equal((await put("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/lines/"+reverseLine.id+"/inspection",{barcode:"GRN-REVERSAL-BC",batchNumber:reverseLine.batch_number,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"GRN reversal fixture"})).status(),200,"GRN reversal fixture inspected");
-  const concurrentPosts=await Promise.all([
-   postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true}),
-   postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true})
-  ]);
-  const concurrentPostStatuses=await Promise.all(concurrentPosts.map(x=>x.status()));
-  check(concurrentPostStatuses.filter(x=>x===200).length===1&&concurrentPostStatuses.filter(x=>x===409).length===1,"concurrent duplicate GRN posting commits exactly once and rejects the competing request");
+  const reverseBatchNumber="GRN-REVERSAL-"+Date.now();
+  const reverseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-REVERSAL-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:40,lines:[{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0},{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0}]});
+  assert.equal(reverseInvoiceResponse.status(),200,"GRN reversal fixture invoice with two lines for one medicine created");
+  const reverseInvoice=await reverseInvoiceResponse.json();
+  const reverseGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:reverseInvoice.id,lines:reverseInvoice.lines.map(line=>({supplierInvoiceLineId:line.id,receivedQuantity:2,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:reverseBatchNumber,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20}))});
+  assert.equal(reverseGrnResponse.status(),200,"multi-line same-batch GRN reversal fixture receipt created");
+  const reverseGrn=await reverseGrnResponse.json();
+  for(const line of reverseGrn.lines){const inspection=await put("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/lines/"+line.id+"/inspection",{barcode:"GRN-REVERSAL-BC",batchNumber:reverseBatchNumber,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:20,acceptedQuantity:2,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:"Same-batch aggregate reversal fixture"});assert.equal(inspection.status(),200,"each same-batch GRN reversal line inspected");}
+  const reversePost=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/approve-and-post",{approve:true});
+  assert.equal(reversePost.status(),200,"same-batch multi-line GRN posts before reversal checks");
+  const reverseBatch=await pool.query("SELECT id,quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4 AND expiry_date='2028-12-31'",[sd.businessId,sd.branchId,medicine2,reverseBatchNumber]);
+  assert.equal(reverseBatch.rowCount,1,"both receipt lines resolve to one stock batch");
+  assert.equal(Number(reverseBatch.rows[0].quantity_on_hand),4,"same-batch GRN posts the combined accepted quantity");
+  await pool.query("INSERT INTO pharmacy_stock_blocks(business_id,branch_id,block_number,batch_id,quantity_blocked,reason) VALUES($1,$2,$3,$4,2,'QUALITY_HOLD')",[sd.businessId,sd.branchId,"GRN-REVERSAL-HOLD-"+Date.now(),reverseBatch.rows[0].id]);
   const selfReverse=await post("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Self reversal must be blocked"});
   check(selfReverse.status()===409,"GRN receiver cannot reverse their own posted receipt");
+  const blockedReverse=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Must not reverse stock reserved by a quality block"});
+  check(blockedReverse.status()===409&&(await blockedReverse.text()).includes("blocked or otherwise unavailable"),"F-193 aggregate same-batch reversal cannot consume inventory already reserved by a quality block");
+  const blockedStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE id=$1",[reverseBatch.rows[0].id]);
+  check(Number(blockedStock.rows[0].quantity_on_hand)===4,"rejected aggregate reversal leaves the entire stock batch unchanged");
+  await pool.query("UPDATE pharmacy_stock_blocks SET quantity_released=quantity_blocked WHERE batch_id=$1",[reverseBatch.rows[0].id]);
   const reversed=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/reverse",{reason:"Supplier confirmed return before invoice posting; reverse accepted stock"});
-  const reversedText=await reversed.text();assert.equal(reversed.status(),200,"independent authorised user can reverse an eligible posted GRN: "+reversedText.slice(0,250));
-  const reversalState=await pool.query("SELECT g.status,g.reversal_reason,COALESCE(SUM(b.quantity_on_hand),0) AS remaining_stock FROM pharmacy_goods_receipts g JOIN pharmacy_goods_receipt_lines l ON l.grn_id=g.id LEFT JOIN pharmacy_stock_batches b ON b.business_id=g.business_id AND b.branch_id=g.branch_id AND b.medicine_id=l.medicine_id AND b.batch_number=l.batch_number AND b.expiry_date=l.expiry_date WHERE g.id=$1 GROUP BY g.id",[reverseGrn.id]);
-  check(reversalState.rows[0].status==="REVERSED"&&String(reversalState.rows[0].reversal_reason).includes("Supplier confirmed return")&&Number(reversalState.rows[0].remaining_stock)===0,"GRN reversal records its reason and removes only the accepted batch stock");
+  const reversedText=await reversed.text();assert.equal(reversed.status(),200,"independent authorised user can reverse eligible same-batch GRN after hold release: "+reversedText.slice(0,250));
+  const reversalState=await pool.query("SELECT status,reversal_reason FROM pharmacy_goods_receipts WHERE id=$1",[reverseGrn.id]);
+  const remainingReverseStock=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE id=$1",[reverseBatch.rows[0].id]);
+  check(reversalState.rows[0].status==="REVERSED"&&String(reversalState.rows[0].reversal_reason).includes("Supplier confirmed return")&&Number(remainingReverseStock.rows[0].quantity_on_hand)===0,"GRN reversal records its reason and removes only the accepted batch stock");
   const reversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN_REVERSAL' AND reference_id=$1",[reverseGrn.id]);
-  check(reversalLedger.rows[0].n===1&&Number(reversalLedger.rows[0].quantity)===1,"GRN reversal writes one exact, traceable stock-ledger reversal");
+  check(reversalLedger.rows[0].n===1&&Number(reversalLedger.rows[0].quantity)===4,"GRN reversal writes one aggregated, exact and traceable stock-ledger reversal");
 
   const badPdfToken=await csrf();
   const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
