@@ -675,10 +675,12 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
     # Compare tight/expanded crops and independent grayscale/threshold
     # preprocessors. These are diagnostic candidates only: no variant can
     # populate supplierGstin unless the existing strict format check passes.
-    def run_gstin_variant(name, box, scale, mode):
+    def run_gstin_variant(name, box, scale, mode, angle=0):
         with Image.open(photo) as source:
             crop = source.crop(box).convert("L")
             crop = ImageOps.autocontrast(crop, cutoff=0)
+            if angle:
+                crop = crop.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
             if mode == "sharpen":
                 crop = crop.filter(ImageFilter.UnsharpMask(radius=1.5, percent=220, threshold=2))
             elif mode == "threshold140":
@@ -701,7 +703,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
             return {"variant": name, "error": "OCR emitted no JSON"}
         extracted = json.loads(result.stdout[start:end + 1]).get("extracted") or {}
         tesseract_results = []
-        for psm in (7, 8, 13):
+        for psm in ((7, 8, 13) if name.startswith("value-") else ()):
             tess = subprocess.run(
                 ["tesseract", str(image_path), "stdout", "--oem", "1", "--psm", str(psm)],
                 capture_output=True, text=True, timeout=60
@@ -712,17 +714,18 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
                 "text": (tess.stdout or "").strip(),
                 "error": (tess.stderr or "")[-300:]
             })
-        tess_whitelist = subprocess.run(
-            ["tesseract", str(image_path), "stdout", "--oem", "1", "--psm", "7",
-             "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
-            capture_output=True, text=True, timeout=60
-        )
-        tesseract_results.append({
-            "psm": "7-alphanumeric-whitelist",
-            "returncode": tess_whitelist.returncode,
-            "text": (tess_whitelist.stdout or "").strip(),
-            "error": (tess_whitelist.stderr or "")[-300:]
-        })
+        if name.startswith("value-"):
+            tess_whitelist = subprocess.run(
+                ["tesseract", str(image_path), "stdout", "--oem", "1", "--psm", "7",
+                 "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
+                capture_output=True, text=True, timeout=60
+            )
+            tesseract_results.append({
+                "psm": "7-alphanumeric-whitelist",
+                "returncode": tess_whitelist.returncode,
+                "text": (tess_whitelist.stdout or "").strip(),
+                "error": (tess_whitelist.stderr or "")[-300:]
+            })
         return {
             "variant": name,
             "candidate": extracted.get("supplierGstinRawCandidate"),
@@ -739,9 +742,15 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
         ("tight-threshold175-8x", (390, 286, 565, 305), 8, "threshold175"),
         ("tight-threshold210-8x", (390, 286, 565, 305), 8, "threshold210"),
         ("expanded-sharp-6x", (380, 280, 590, 312), 6, "sharpen"),
+        ("value-gray-10x", (430, 287, 565, 304), 10, "gray"),
+        ("value-sharp-10x", (430, 287, 565, 304), 10, "sharpen"),
+        ("value-sharp-minus1-10x", (430, 287, 565, 304), 10, "sharpen", -1),
+        ("value-sharp-plus1-10x", (430, 287, 565, 304), 10, "sharpen", 1),
+        ("value-gray-minus2-10x", (430, 287, 565, 304), 10, "gray", -2),
+        ("value-gray-plus2-10x", (430, 287, 565, 304), 10, "gray", 2),
     ]
     variant_results = [
-        run_gstin_variant(name, box, scale, mode)
-        for name, box, scale, mode in variants
+        run_gstin_variant(*variant)
+        for variant in variants
     ]
     print("DIAGNOSTIC: F-209 GSTIN crop comparison:", json.dumps(variant_results, ensure_ascii=False))
