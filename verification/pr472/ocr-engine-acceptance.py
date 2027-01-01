@@ -803,5 +803,45 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
                         continue
             v4_results.append({"variant": name, "textLines": recognized})
         print("DIAGNOSTIC: F-209 PP-OCRv4 GSTIN:", json.dumps(v4_results, ensure_ascii=False))
+
+    # The full two-page run locates the printed GSTIN on page 2. The earlier
+    # crop experiment used page 1 coordinates, so repeat the field crop against
+    # the actual page-2 photograph and compare independent recognizers.
+    page_two_photo = photo_dir / "IMG-20261205-WA0029.jpg"
+    page_two_crop_results = []
+    for crop_name, crop_box in (
+        ("page2-header", (175, 225, 350, 265)),
+        ("page2-value", (215, 235, 350, 258)),
+    ):
+        with Image.open(page_two_photo) as source:
+            crop = source.crop(crop_box).convert("L")
+            crop = ImageOps.autocontrast(crop, cutoff=0)
+            crop = crop.filter(ImageFilter.UnsharpMask(radius=1.5, percent=200, threshold=2))
+            crop = crop.resize((crop.width * 8, crop.height * 8), Image.Resampling.LANCZOS)
+            crop_path = Path(tmp) / (crop_name + "-gstin.png")
+            crop.save(crop_path)
+        crop_result = subprocess.run(
+            [sys.executable, str(RUNNER), str(crop_path)],
+            capture_output=True, text=True, timeout=300, env=os.environ.copy()
+        )
+        crop_extracted = {}
+        if crop_result.returncode == 0:
+            crop_start, crop_end = crop_result.stdout.find("{"), crop_result.stdout.rfind("}")
+            if crop_start >= 0 and crop_end > crop_start:
+                crop_extracted = json.loads(crop_result.stdout[crop_start:crop_end + 1]).get("extracted") or {}
+        tess = subprocess.run(
+            ["tesseract", str(crop_path), "stdout", "--oem", "1", "--psm", "7",
+             "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
+            capture_output=True, text=True, timeout=60
+        )
+        page_two_crop_results.append({
+            "variant": crop_name,
+            "candidate": crop_extracted.get("supplierGstinRawCandidate"),
+            "accepted": crop_extracted.get("supplierGstin"),
+            "confidence": crop_extracted.get("supplierGstinConfidence"),
+            "tesseract": (tess.stdout or "").strip()
+        })
+    print("DIAGNOSTIC: F-209 actual page-two GSTIN crop comparison:", json.dumps(page_two_crop_results, ensure_ascii=False))
+
     except Exception as error:
         print("DIAGNOSTIC: F-209 PP-OCRv4 unavailable:", type(error).__name__ + ": " + str(error))
