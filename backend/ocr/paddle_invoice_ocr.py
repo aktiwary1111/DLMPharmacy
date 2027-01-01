@@ -197,7 +197,7 @@ def parse_invoice_rows(lines):
         if hsn_index is None:
             return None
         prefix=tokens[:hsn_index]
-        if prefix and re.fullmatch(r'\d+[.)]?',prefix[0]):
+        if prefix and re.fullmatch(r'\d{1,3}[.)]?',prefix[0]):
             prefix=prefix[1:]
         quantity=None
         pack=None
@@ -213,6 +213,8 @@ def parse_invoice_rows(lines):
                     pack_digits=digits[qty_len:]
                     if len(pack_digits)==4:
                         pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
+                    elif len(pack_digits)==3 and unit.upper()=='ML':
+                        pack=f'{pack_digits}{unit.upper()}'
                     elif len(pack_digits)==3 and pack_digits.startswith('20'):
                         pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
                     elif len(pack_digits)==2 and unit.upper()=='ML':
@@ -245,7 +247,7 @@ def parse_invoice_rows(lines):
         expiry_date=None
         if expiry_index is not None:
             possible_batch=prefix[expiry_index-1].strip(',:;') if expiry_index>0 else ''
-            if re.search(r'[A-Za-z]',possible_batch) and re.search(r'\d',possible_batch) and len(possible_batch)>=4:
+            if (re.search(r'[A-Za-z]',possible_batch) and re.search(r'\d',possible_batch) and len(possible_batch)>=4) or (possible_batch.isalpha() and len(possible_batch)>=7 and any('-' in token for token in prefix[:expiry_index-1])):
                 batch=possible_batch
                 description_end=expiry_index-1
             else:
