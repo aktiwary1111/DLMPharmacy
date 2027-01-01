@@ -115,7 +115,7 @@ def parse_invoice_rows(lines):
             'medicineName':product,'pack':tokens[2],'batchNumber':batch,
             'expiryDate':expiry_date,'hsnCode':tokens[hsn_index],
             'quantity':float(tokens[1]),'freeQuantity':None,
-            'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':discount,
+            'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':round(discount/(float(tokens[1])*rate)*100,4) if float(tokens[1])*rate>0 else None,
             'sgstRate':sgst,'cgstRate':cgst,'igstRate':igst,'gstRate':round(sgst+cgst+igst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
             'needsReview':True, **parse_scheme_metadata(' '.join(tokens))
@@ -195,6 +195,8 @@ def parse_invoice_rows(lines):
                 row['mrp'],row['purchaseRate'],row['discountPct'],row['igstRate'],row['amount']=hsn_tail
                 row['sgstRate']=row['cgstRate']=0.0
             row['discountValue']=row['discountPct']
+            gross_for_discount=(row['quantity'] or 0)*(row['purchaseRate'] or 0)
+            row['discountPct']=round(row['discountValue']/gross_for_discount*100,4) if gross_for_discount>0 else None
             row['gstRate']=round(row['sgstRate']+row['cgstRate']+row['igstRate'],4)
         if not has_hsn_token:
             if len(tail)>=7:
