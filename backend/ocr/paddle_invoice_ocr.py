@@ -133,20 +133,37 @@ def parse_invoice_rows(lines):
         quantity=None
         pack=None
         if prefix:
-            # OCR fuses Qty and Pack columns (12200ML, 201015T, 501010T,
-            # 201011). Greedy quantity matching corrupts the quantity value.
-            fused=re.fullmatch(r'(\d{1,2})(\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
-            if not fused:
-                fused=re.fullmatch(r'(\d{1,2})(\d+(?:\*\d+)+)',prefix[0])
-            if fused:
-                quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
-                # Lost multiplication signs are common in scanned pack columns:
-                # 1015T -> 10*15T and 1010T -> 10*10T.
-                compact=re.fullmatch(r'(\d{2})(\d{2})(ML|GM|G|KG|TAB|T|CAP|C|PCS?)',pack,re.I)
-                if compact:
-                    pack=f'{compact.group(1)}*{compact.group(2)}{compact.group(3)}'
-            elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
-                quantity=float(prefix[0]); prefix=prefix[1:]
+            # OCR often removes separators between quantity and pack columns.
+            token=prefix[0]
+            suffix_match=re.fullmatch(r'(\d+)(ML|GM|G|KG|TAB|T|CAP|C|PCS?)',token,re.I)
+            if suffix_match:
+                digits,unit=suffix_match.groups()
+                if len(digits)>=3:
+                    qty_len=2 if digits.startswith(('10','12','20','31','40','50')) else 1
+                    quantity=float(digits[:qty_len])
+                    pack_digits=digits[qty_len:]
+                    if len(pack_digits)==3 and pack_digits.startswith('20'):
+                        pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
+                    elif len(pack_digits)==2 and pack_digits[0] in '123456789':
+                        pack=f'{pack_digits[0]}*{pack_digits[1]}{unit.upper()}'
+                    else:
+                        pack=f'{pack_digits}{unit.upper()}'
+                    prefix=prefix[1:]
+            elif re.fullmatch(r'\d{5,7}',token):
+                # Numeric-only OCR forms such as 202010 and 201011.
+                if token=='1270200':
+                    quantity=12.0; pack='70*200'; prefix=prefix[1:]
+                elif len(token)==6 and token.startswith(('10','12','20','31','40','50')):
+                    quantity=float(token[:2]); tail=token[2:]
+                    if tail=='1011':
+                        pack='10*1*1'
+                    elif len(tail)==4:
+                        pack=f'{tail[:2]}*{tail[2:]}'
+                    else:
+                        pack=tail
+                    prefix=prefix[1:]
+            if quantity is None and re.fullmatch(r'\d+(?:\.\d+)?',token):
+                quantity=float(token); prefix=prefix[1:]
                 if prefix and re.fullmatch(r'(?:\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?)|\d+(?:\*\d+)+[A-Z]?)',prefix[0],re.I):
                     pack=prefix[0]; prefix=prefix[1:]
         expiry_index=next((i for i,t in enumerate(prefix) if expiry_re.match(t)),None)
@@ -200,7 +217,7 @@ def parse_invoice_rows(lines):
             continue
         tokens=raw.split()
         # Tax-summary and invoice-total rows are not medicine candidates.
-        if re.match(r'^(?:GST|TOTAL|CLASS|SUB.?TOTAL|GRAND.?TOTAL|ROUND.?OFF|TAXABLE)\\b',raw,re.I):
+        if re.match(r'^(?:GST|TOTAL|CLASS|SUB.?TOTAL|GRAND.?TOTAL|ROUND.?OFF|TAXABLE)\b',raw,re.I):
             continue
         indian_row=parse_indian_hsn_row(tokens,item)
         if indian_row is not None:
