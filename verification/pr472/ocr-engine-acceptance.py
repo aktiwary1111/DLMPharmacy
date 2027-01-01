@@ -467,6 +467,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         {key: row.get(key) for key in ("sourcePage","medicineName","pack","quantity","freeQuantity","batchNumber","expiryDate","hsnCode","mrp","purchaseRate","discountValue","discountPct","sgstRate","cgstRate","igstRate","gstRate","amount","confidenceLevel","needsReview")}
         for row in photo_lines
     ], ensure_ascii=False, sort_keys=True))
+    print("A001348 photographed OCR raw text lines:", json.dumps(photo_text_lines, ensure_ascii=False, sort_keys=True))
     expected_products = [
         "CYPOLACTIN", "KOFCLEAR", "P 40 DSR", "CIPCAL", "ALKEMVIT",
         "DR EXCEL", "GABAVILE", "PREDNIKEM", "SITASURE", "ARTIFLEX SP",
