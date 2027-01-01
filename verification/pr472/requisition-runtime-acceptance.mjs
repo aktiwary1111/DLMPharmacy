@@ -228,15 +228,12 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const rejectedDirectGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:2,excessQuantity:0,mrp:15}]});
   const rejectedDirectGrnText=await rejectedDirectGrnResponse.text();assert.equal(rejectedDirectGrnResponse.status(),200,"F-188 direct-invoice pending reservation created: "+rejectedDirectGrnText.slice(0,250));
   const rejectedDirectGrn=JSON.parse(rejectedDirectGrnText);
+  const rejectDirectGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
+  assert.equal(rejectDirectGrn.status(),200,"F-188 independent approver can reject a pending direct-invoice GRN");
   const rejectedDirectHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/history")).json();
   const rejectedDirectEvent=rejectedDirectHistory.find(event=>event.action==="REJECTED");
   const parseGrnAuditState=value=>{const raw=value?.value??value;if(typeof raw==="string"){try{return JSON.parse(raw)}catch{return null}}return raw};
-  const rejectedDirectAuditRows=await pool.query("SELECT action,reason,before_state->>'status' AS before_status,after_state->>'status' AS after_status,actor_id FROM pharmacy_procurement_audit WHERE entity_type='GRN' AND entity_id=$1 ORDER BY id",[rejectedDirectGrn.id]);
-  console.log("F-205 rejection history payload: "+JSON.stringify(rejectedDirectHistory)+" DB audit rows: "+JSON.stringify(rejectedDirectAuditRows.rows));
   check(rejectedDirectEvent?.reason==="Supplier delivered incorrect goods; reject and release reservation"&&rejectedDirectEvent.actor_name&&parseGrnAuditState(rejectedDirectEvent.before_state)?.status==="PENDING_INSPECTION"&&parseGrnAuditState(rejectedDirectEvent.after_state)?.status==="REJECTED","F-205 rejection history records independent approver, reason and actual pending-to-rejected state transition");
-  const rejectDirectGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
-  const rejectDirectGrnBody=await rejectDirectGrn.text();console.log("F-205 rejection response: "+rejectDirectGrnBody);
-  assert.equal(rejectDirectGrn.status(),200,"F-188 independent approver can reject a pending direct-invoice GRN");
   const replacementDirectGrn=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:5,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
   const replacementDirectGrnText=await replacementDirectGrn.text();
   check(replacementDirectGrn.status()===200,"F-188 rejected direct-invoice GRN releases all five reserved units for a replacement receipt: "+replacementDirectGrnText.slice(0,250));
