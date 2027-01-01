@@ -1295,3 +1295,30 @@ Verified on commit `8bc7f841c0e321dc8d687fa2f420c53855f820e4`.
 - This verifies the review-payload persistence path for operator corrections. It does not claim that the raw OCR model itself recognized the corrected GSTIN or batch value; those remain manual-review values.
 
 PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-02 — Supplier Invoice OCR browser correction path
+
+Verified on branch head `8d8fb1c7785bdddb45295fdb0f8829eade093460`.
+
+### Browser defects found and corrected
+- The OCR candidate exposed a separate discount-amount field, but the editable invoice line did not. Applying a candidate could throw before the row was appended. The invoice line now includes an editable Discount Amount input, and the frontend and packaged static JavaScript copies are byte-for-byte synchronized.
+- The Purchase Order selector was labelled optional but remained HTML-required. It is now optional in the Supplier Invoice form.
+- Invoice Type and Tax Type selects had no initial values, so the browser blocked submission even when OCR populated the other required fields. The form now defaults to TAX_INVOICE and intra-state tax mode; the operator can change them.
+- ISO-formatted OCR invoice dates were not parsed because the date regular expression was over-escaped. The parser now accepts ISO dates and the existing day/month/year format.
+
+### Verified browser evidence
+- PR472 Procurement Preview Runtime Acceptance run **#53199939404** completed successfully. The isolated PostgreSQL/Chromium job **164744613231** and real PaddleOCR job **164744613005** both passed.
+- The browser acceptance now opens the actual Supplier Invoice form, supplies a deterministic OCR response through the OCR endpoint boundary, and verifies that a malformed GSTIN is not prefilled, its raw candidate and confidence basis are shown, and Medicine Master selection is mandatory.
+- It then manually corrects the photographed batch candidate to `FHYBY005`, enters the separately reviewed GSTIN, saves through the browser form, and verifies the raw malformed GSTIN and corrected GSTIN remain separate in persisted OCR review data. It also verifies the corrected batch is persisted both in the review payload and invoice line. The temporary review invoice is cancelled after the assertions.
+- This browser test proves the operator-review and persistence path with a deterministic OCR response. It is not a claim that PaddleOCR itself automatically recognized the corrected batch or GSTIN.
+- The separate real-photo PaddleOCR job passed the original two-page supplier-photo checks, including 20 medicine candidates, page provenance, quantity/pack/HSN/expiry checks, GST-column mapping, 19 of 20 batch values, and the known manual-review cases. The one OCR-confused batch and malformed GSTIN remain manual corrections.
+- PR460 PostgreSQL/Browser/SMTP/HTTPS run **#53199944787** also completed successfully. On this head, PR459/PR460 Backend and Safety, PR464 Windows Startup, PR468 Medicine Catalogue, PR471 Business and Branch Foundation, PR471 Runtime/Browser, Windows package build and PR472 Runtime/Browser all completed successfully.
+
+### Remaining boundaries
+- The original supplier GSTIN and the one confused batch value are still manual-review corrections, not automatic OCR successes.
+- The photographed invoice's printed grand total remains an OCR candidate requiring operator verification because the source field is clipped.
+- Text-box/row confidence is not field-calibrated confidence.
+- These results strengthen F-207–F-221 evidence but do not close the entire feature group or certify every supplier layout and production camera condition.
+
+PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
