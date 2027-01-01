@@ -854,6 +854,32 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="APPROVED",uiReturnPo.id,{timeout:10000});
   const uiPoHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+uiReturnPo.id+"/history")).json();
   check(uiPoHistory.some(e=>e.action==="RETURNED"&&e.reason==="Browser verified correction required")&&uiPoHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier corrected quote in browser")&&uiPoHistory.some(e=>e.action==="APPROVED"),"browser PO return, amendment, resubmission and approval persist in the audit history; actual history="+JSON.stringify(uiPoHistory));
+  // Exercise the actual Purchase Order form with a two-line approved requisition.
+  const multiPoReqResponse=await post("/api/v1/pharmacy/procurement/requisitions",{requiredByDate:"2027-02-15",notes:"Two-line PO browser acceptance",lines:[
+    {medicineId,preferredSupplierId:supplierId,requestedQuantity:3,demandAdjustment:0,notes:"PO browser line one"},
+    {medicineId:medicine2,preferredSupplierId:supplierId,requestedQuantity:4,demandAdjustment:0,notes:"PO browser line two"}
+  ]});
+  const multiPoReqText=await multiPoReqResponse.text();assert.equal(multiPoReqResponse.status(),200,"two-line requisition fixture created for PO browser workflow: "+multiPoReqText.slice(0,250));
+  const multiPoReq=JSON.parse(multiPoReqText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+multiPoReq.id+"/submit",{})).status(),200,"two-line requisition submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+multiPoReq.id+"/approve",{decision:"APPROVE"})).status(),200,"two-line requisition approved");
+  await page.getByRole("button",{name:"Purchase Orders"}).click();
+  await page.getByRole("heading",{name:"Purchase Orders"}).waitFor({timeout:15000});
+  await page.locator("#procForm select[name=requisitionId]").selectOption(String(multiPoReq.id));
+  await page.waitForFunction(()=>document.querySelectorAll("#poLines .proc-req-line").length===2,{timeout:10000});
+  const poEditorLines=page.locator("#poLines .proc-req-line");
+  check(await poEditorLines.count()===2,"Purchase Order UI expands both approved requisition medicines into separate editable PO lines");
+  await poEditorLines.nth(0).locator("[name=ptr]").fill("10");
+  await poEditorLines.nth(0).locator("[name=pts]").fill("9");
+  await poEditorLines.nth(1).locator("[name=ptr]").fill("12");
+  await poEditorLines.nth(1).locator("[name=pts]").fill("11");
+  const multiPoSave=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/orders")&&r.request().method()==="POST");
+  await page.getByRole("button",{name:"Save Draft"}).click();
+  const multiPoSaveResponse=await multiPoSave,multiPoSaveText=await multiPoSaveResponse.text();
+  assert.equal(multiPoSaveResponse.status(),200,"two-line Purchase Order saves through the actual UI: "+multiPoSaveText.slice(0,300));
+  const multiPo=JSON.parse(multiPoSaveText);
+  check(multiPo.lines.length===2&&multiPo.lines.some(l=>Number(l.medicine_id)===medicineId&&Number(l.ordered_quantity)===3)&&multiPo.lines.some(l=>Number(l.medicine_id)===medicine2&&Number(l.ordered_quantity)===4),"Purchase Order UI persists both medicine identities and their independent requested quantities");
+  check(Number(multiPo.expected_total)>0,"two-line Purchase Order calculates and persists a non-zero expected total");
   await page.getByRole("button",{name:"Goods Receipt"}).click();
   await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:15000});
   const grnHeaders=await page.locator(".proc-table-wrap thead th").allTextContents();
