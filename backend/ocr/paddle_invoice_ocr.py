@@ -38,13 +38,32 @@ def parse_scheme_metadata(text):
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
 
 def extract_supplier_gstin_candidate(lines):
-    """Return a GSTIN only when OCR text already satisfies the GSTIN shape.
+    """Keep malformed GSTIN OCR as a raw candidate; never guess tax-ID characters."""
+    pattern = re.compile(r'GSTIN\s*[:#=-]?\s*([A-Z0-9]{15})', re.I)
+    strict = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$', re.I)
+    for entry in lines:
+        match = pattern.search(str(entry.get('text') or ''))
+        if not match:
+            continue
+        candidate = match.group(1).upper()
+        return {
+            'supplierGstin': candidate if strict.fullmatch(candidate) else None,
+            'supplierGstinRawCandidate': candidate,
+            'supplierGstinConfidence': round(float(entry.get('confidence', 0)), 4),
+            'supplierGstinNeedsManualReview': True,
+            'supplierGstinConfidenceBasis': 'PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED'
+        }
+    return {
+        'supplierGstin': None,
+        'supplierGstinRawCandidate': None,
+        'supplierGstinConfidence': None,
+        'supplierGstinNeedsManualReview': True,
+        'supplierGstinConfidenceBasis': 'PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED'
+    }
 
-    Preserve a nearby malformed OCR token and its text-box confidence for
-    operator correction; never guess character substitutions in tax identity.
-    """
-    pattern = re.compile(r'GSTIN\\s*[:#=-]?\\s*([A-Z0-9]{15})', re.I)
-    strict = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]    """Normalize Indian DD/MM/YYYY and ISO invoice dates to strict ISO YYYY-MM-DD."""
+
+def normalize_invoice_date(value):
+    """Normalize Indian DD/MM/YYYY and ISO invoice dates to strict ISO YYYY-MM-DD."""
     if not value:
         return None
     value = str(value).strip()
@@ -54,6 +73,7 @@ def extract_supplier_gstin_candidate(lines):
         except ValueError:
             continue
     return None
+
 
 def extract_declared_grand_total(text):
     """Extract only an explicitly payable/final total; never guess from generic totals."""
