@@ -53,15 +53,15 @@ Status meanings: **Verified** = the implemented path has source and runtime evid
 
 1. **Physical barcode scanner certification (F-189):** keyboard-wedge-compatible input, trimming and Enter focus behaviour are tested. Actual scanner models, HID/serial configuration and device-level scan reliability cannot be certified without the target hardware.
 2. **Cold-chain hardware integration (F-201):** software enforces product-specific configured temperature and excursion-duration limits and persists the measured excursion duration. Physical temperature logger integration and validation/approval of each medicine's policy values remain.
-3. **GRN audit UI visual acceptance (F-205):** the History action is exposed and calls the branch-scoped history API. A dedicated browser interaction assertion for opening and reading the GRN history panel remains.
+3. **GRN audit UI visual acceptance (F-205):** the PR471 Chromium acceptance now opens History from the posted GRN register row and asserts that the persisted POSTED audit event is visible.
 4. **Post-posting correction/reversal:** authorised GRN reversal now exists. It reverses available accepted stock, restores PO balances, blocks if stock is unavailable or invoice allocations remain active, and records the audit reason. Field-level amendments after posting remain intentionally disallowed; correction is by reversal and a replacement GRN.
 5. **Idempotency/concurrency:** concurrent duplicate posting is covered by a two-request runtime race. High-volume concurrent GRN-number generation stress testing remains.
 6. **Free-quantity inspection semantics (F-195):** free quantity is reconciled to the linked supplier invoice and posted with accepted paid quantity. Confirm whether free units need a separate inspection acceptance field or whether same-line inspection is the approved policy.
 
 ## Runtime evidence references
 
-- PR472 Procurement Preview Runtime Acceptance: [run #53044227301](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53044227301) — completed successfully; isolated PostgreSQL, migrations, Maven, two Spring Boot instances, authenticated Chromium and persisted-data acceptance.
-- PR471 Runtime and Browser Acceptance: [run #53044232724](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53044232724) — completed successfully; includes wrong-medicine and fully-rejected GRN cases plus the inherited procurement acceptance suite.
+- PR472 Procurement Preview Runtime Acceptance: [run #53096080446](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53096080446) — completed successfully on commit `41eb3e3d350e2a4085ae99982660aec43bde2f1d`; includes structured cold-chain excursion evidence and invalid-hold coverage.
+- PR471 Runtime and Browser Acceptance: [run #53096080423](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53096080423) — completed successfully on the same commit; this run predates the latest dedicated GRN History UI assertion, which is pending its own CI rerun.
 - Primary runtime source: `verification/pr472/requisition-runtime-acceptance.mjs`.
 - Additional GRN wrong-medicine/fully-rejected source: `verification/pr471/runtime-acceptance.mjs`.
 
