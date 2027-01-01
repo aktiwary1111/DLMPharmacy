@@ -464,6 +464,25 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const bonusPoAfter=await pool.query("SELECT received_quantity,free_quantity FROM pharmacy_purchase_order_lines WHERE id=$1",[bonusPoLine.id]);
  check(bonusStock.rowCount===1&&Number(bonusStock.rows[0].quantity_on_hand)===12&&Number(bonusLedger.rows[0].quantity)===12,"F-195/F-238 split GRNs post ten accepted paid plus two free units exactly once to stock and ledger");
  check(Number(bonusPoAfter.rows[0].received_quantity)===10&&Number(bonusPoAfter.rows[0].free_quantity)===2,"F-195 split free receipts preserve the paid received quantity and the original two-unit free entitlement");
+ const wrongPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-WRONG-MED-"+Date.now(),supplierId,termsConditions:"Wrong medicine rejection acceptance",lines:[{medicineId:medicine2,quantity:1,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+ const wrongPoText=await wrongPoResponse.text();assert.equal(wrongPoResponse.status(),200,"F-199 wrong-medicine PO fixture is created: "+wrongPoText.slice(0,200));
+ const wrongPo=JSON.parse(wrongPoText),wrongPoLine=wrongPo.lines[0];
+ assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+wrongPo.id+"/submit",{})).status(),200,"F-199 wrong-medicine PO submitted");
+ assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+wrongPo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-199 wrong-medicine PO approved");
+ const wrongBatch="WRONG-MED-"+Date.now();
+ const wrongGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",supplierId,orderId:wrongPo.id,coldChainStatus:"MAINTAINED",lines:[{orderLineId:wrongPoLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,wrongMedicine:true,batchNumber:wrongBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25}]});
+ const wrongGrnText=await wrongGrnResponse.text();assert.equal(wrongGrnResponse.status(),200,"F-199 wrong-medicine GRN is created for inspection: "+wrongGrnText.slice(0,200));
+ const wrongGrn=JSON.parse(wrongGrnText),wrongGrnLine=wrongGrn.lines[0];
+ const wrongInspection=await put("/api/v1/pharmacy/procurement/grns/"+wrongGrn.id+"/lines/"+wrongGrnLine.id+"/inspection",{barcode:"WRONG-MED-BC",batchNumber:wrongBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:25,acceptedQuantity:0,rejectedQuantity:1,damagedQuantity:0,wrongMedicine:true,notes:"Supplier delivered a different medicine"});
+ const wrongInspectionText=await wrongInspection.text();assert.equal(wrongInspection.status(),200,"F-199 wrong medicine is recorded as fully rejected: "+wrongInspectionText.slice(0,200));
+ const wrongInspected=JSON.parse(wrongInspectionText).lines.find(x=>Number(x.id)===Number(wrongGrnLine.id));
+ check(Number(wrongInspected.accepted_quantity)===0&&Number(wrongInspected.rejected_quantity)===1&&wrongInspected.wrong_medicine===true,"F-199 wrong-medicine inspection persists zero accepted and one rejected unit");
+ const wrongPost=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+wrongGrn.id+"/approve-and-post",{approve:true});
+ assert.equal(wrongPost.status(),200,"F-199 fully rejected wrong-medicine GRN can be closed without posting stock");
+ const wrongStock=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4",[sd.businessId,sd.branchId,medicine2,wrongBatch]);
+ const wrongLedger=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[wrongGrn.id]);
+ check(Number(wrongStock.rows[0].n)===0&&Number(wrongStock.rows[0].qty)===0&&Number(wrongLedger.rows[0].n)===0,"F-199 rejected wrong medicine creates no stock batch or stock ledger entry");
+
  const estimateMedicine=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'Isolated Requisition Estimate Medicine',5,0) RETURNING id",[sd.businessId,"REQ-EST-"+Date.now()]);
  const estimateMedicineId=Number(estimateMedicine.rows[0].id);
  const liveBatch=await pool.query("INSERT INTO pharmacy_stock_batches(business_id,branch_id,medicine_id,batch_number,expiry_date,quantity_on_hand) VALUES($1,$2,$3,$4,CURRENT_DATE+INTERVAL '180 days',2) RETURNING id",[sd.businessId,sd.branchId,estimateMedicineId,"REQ-LIVE-"+estimateMedicineId]);
