@@ -866,6 +866,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal((await post("/api/v1/pharmacy/procurement/requisitions/"+multiPoReq.id+"/approve",{decision:"APPROVE"})).status(),200,"two-line requisition approved");
   await page.getByRole("button",{name:"Purchase Orders"}).click();
   await page.getByRole("heading",{name:"Purchase Orders"}).waitFor({timeout:15000});
+  await page.locator("#procCreate").click();
+  await page.getByRole("heading",{name:"New Purchase Order"}).waitFor({timeout:10000});
   await page.locator("#procForm select[name=requisitionId]").selectOption(String(multiPoReq.id));
   await page.waitForFunction(()=>document.querySelectorAll("#poLines .proc-req-line").length===2,{timeout:10000});
   const poEditorLines=page.locator("#poLines .proc-req-line");
