@@ -40,7 +40,7 @@ def parse_scheme_metadata(text):
 
 def extract_supplier_gstin_candidate(lines):
     """Extract a GSTIN printed in one or several OCR boxes without correcting characters."""
-    label_pattern = re.compile(r'\bGSTIN\b\s*[:#=-]?\s*([A-Z0-9]{0,15})', re.I)
+    label_pattern = re.compile(r'\bGSTIN\s*[:#=-]?\s*([A-Z0-9]{0,15})', re.I)
     strict = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$', re.I)
     ordered = sorted(
         (entry for entry in lines if isinstance(entry, dict)),
