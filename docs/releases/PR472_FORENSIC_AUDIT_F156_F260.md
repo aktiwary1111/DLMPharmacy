@@ -1128,3 +1128,34 @@ This section supersedes older gap lists where later addenda document a correctio
 - PR #19: open and unmerged.
 - No production database operation, destructive reset, or merge was performed.
 
+
+
+## 2027-01-01 — F-207–F-230 invoice intake and direct-GRN lifecycle hardening
+
+### OCR upload validation
+- `PharmacyInvoiceOcrController` now validates the uploaded file's actual signature and MIME type against its PDF, PNG or JPEG extension before persisting it.
+- The local OCR subprocess now has a 180-second execution limit. Timeout is reported as a controlled OCR status while retaining the source invoice attachment for manual entry.
+- Runtime acceptance rejects a text payload disguised as a PDF. The isolated PostgreSQL/browser workflow passed this assertion on commit `ef143f3348fce680d449f6de256683f01828d962`.
+- This closes the specific file-signature validation gap. It does not establish OCR accuracy against the two photographed supplier pages; the current CI OCR job still exercises generated invoice fixtures and parser regressions.
+
+### Direct-invoice GRN source integrity
+- Draft invoice cancellation is now blocked while a linked direct-invoice GRN remains in a pending state. The operator must reject/resolve the pending receipt first.
+- GRN approval/posting independently verifies that its direct-invoice source remains in DRAFT or REVIEW state. A stale pending GRN cannot post stock after its source invoice has been cancelled or otherwise leaves editable review.
+- Rejection remains available even when a source invoice is no longer editable, so the pending GRN can be safely resolved.
+- Runtime acceptance covers cancellation blocked while GRN inspection is pending, successful invoice cancellation after GRN rejection, and a defensive stale-source posting attempt that must leave stock and stock ledger unchanged.
+- The first test run exposed only a Playwright strict-mode selector ambiguity after multiple cancelled invoices were present. The assertion was scoped to the target invoice row; the corrected runtime suite passed with **318 assertions** on commit `d2c3a9f1614c0c9bbf2c8a59888daff34fb1fafb`.
+
+### CI evidence on the corrected head
+All nine workflows associated with `d2c3a9f1614c0c9bbf2c8a59888daff34fb1fafb` completed successfully:
+- PR472 Procurement Preview Runtime Acceptance — run `53128161593`
+- PR471 Runtime and Browser Acceptance — runs `53128161581` and `53128166727`
+- PR471 Business and Branch Foundation — run `53128166558`
+- PR459/PR460 Backend and Safety CI — run `53128166525`
+- PR468 Medicine Family, Variants and Substitutes — run `53128166500`
+- Windows package build — run `53128166496`
+- PR464 Windows Startup Script Validation — run `53128166481`
+- PR460 PostgreSQL/Browser/SMTP/HTTPS — run `53128166487`
+
+These successful workflows verify the covered scenarios on this head. They do not close every individual Feature ID from F-156 through F-260. Exact photographed supplier-page OCR, multi-batch landed-cost allocation/reversal edge cases, complete scheme stacking/reimbursement, and formal cheque/bank reconciliation remain outside the verified closure claim.
+
+**Current branch head:** `d2c3a9f1614c0c9bbf2c8a59888daff34fb1fafb`. PR #19 remains open and unmerged. No production database operation or merge was performed.
