@@ -63,6 +63,8 @@ def extract_supplier_gstin_candidate(lines):
         # PaddleOCR often emits the GSTIN label and value as separate boxes.
         # Join only same-page boxes on the same visual row and to the right.
         for other in ordered[index + 1:]:
+            if len(''.join(part for _, part, _ in fragments)) >= 15:
+                break
             if other.get('page', 0) != label_page:
                 if other.get('page', 0) > label_page:
                     break
