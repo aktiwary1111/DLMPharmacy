@@ -1143,11 +1143,11 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(unsupportedInvoiceFile.status()===400,"F-211 unsupported invoice document format is rejected");
   const oversizedInvoiceFile=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"oversized.pdf",mimeType:"application/pdf",buffer:Buffer.alloc(10*1024*1024+1,65)}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
   check(oversizedInvoiceFile.status()===400,"F-211 invoice document above 10 MB is rejected");
-  const pngSignature=Buffer.from([137,80,78,71,13,10,26,10,0]);
-  const jpegSignature=Buffer.from([255,216,255,217]);
+  const pngSignature=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8//8/AwMDEwMDAwMDAwAkBgMB/DXemwAAAABJRU5ErkJggg==','base64');
+  const jpegSignature=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0NERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD6pooooA//2Q==','base64');
   for(const [label,name,mime,buffer] of [["PNG","supplier.png","image/png",pngSignature],["JPEG","supplier.jpg","image/jpeg",jpegSignature]]){
     const acceptedImage=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name,mimeType:mime,buffer}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
-    check(acceptedImage.status()===200,label+" invoice image passes F-212 type/signature validation and is retained for review");
+    check(acceptedImage.status()===200,label+" invoice image passes F-211 type/signature validation and is retained for review");
   }
   const storedOcrAttachment=await pool.query("SELECT business_id,branch_id,kind FROM pharmacy_procurement_attachments WHERE id=$1",[realOcrFallbackBody.attachmentId]);
   check(storedOcrAttachment.rowCount===1&&Number(storedOcrAttachment.rows[0].business_id)===Number(sd.businessId)&&Number(storedOcrAttachment.rows[0].branch_id)===Number(sd.branchId)&&storedOcrAttachment.rows[0].kind==="SUPPLIER_DOCUMENT","OCR fallback upload persists the source document under the authenticated business and branch");
