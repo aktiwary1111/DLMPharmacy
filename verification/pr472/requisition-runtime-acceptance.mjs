@@ -196,6 +196,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
   check(directGrn.source_type==="DIRECT_INVOICE"&&Number(directGrn.supplier_invoice_id)===Number(directInvoice.id)&&Number(directGrn.lines[0].supplier_invoice_line_id)===Number(directInvoiceLine.id),"direct GRN persists invoice header and exact invoice-line lineage");
+  const futureManufacture=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection",{barcode:"FUTURE-MFG",batchNumber:"FUTURE-MFG",manufacturingDate:"2028-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
+  check(futureManufacture.status()===400&&(await futureManufacture.text()).includes("Manufacturing date cannot be in the future"),"F-191 accepted stock rejects a future manufacturing date");
+  const validManufacture=await put("/api/v1/pharmacy/procurement/grns/"+directGrn.id+"/lines/"+directGrn.lines[0].id+"/inspection",{barcode:"VALID-MFG",batchNumber:"VALID-MFG",manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
+  assert.equal(validManufacture.status(),200,"F-191 valid historical manufacturing date remains accepted");
   const reverseBatchNumber="GRN-REVERSAL-"+Date.now();
   const reverseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-REVERSAL-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:40,lines:[{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0},{medicineId:medicine2,quantity:2,freeQuantity:0,purchaseRate:10,mrp:20,discountPct:0,schemeAmount:0,gstRate:0}]});
   assert.equal(reverseInvoiceResponse.status(),200,"GRN reversal fixture invoice with two lines for one medicine created");
