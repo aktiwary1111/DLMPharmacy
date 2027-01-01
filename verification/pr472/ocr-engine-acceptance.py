@@ -424,3 +424,66 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-alternate-layout-") as tmp:
         print("Alternate-layout OCR lines:", json.dumps(alternate_extracted.get("textLines", []), ensure_ascii=False))
         raise SystemExit("Alternate supplier layout acceptance failed: " + ", ".join(k for k,v in alternate_checks.items() if not v))
     print("PASS: separate supplier invoice layout acceptance (" + str(len(alternate_checks)) + " assertions)")
+
+# Actual photographed supplier invoice A001348: these are the two original
+# repository images, not generated fixtures or a Tesseract transcription.
+# Keep page order explicit and validate PaddleOCR output against visible rows.
+with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
+    photo_dir = ROOT / "verification" / "pr472" / "fixtures"
+    photo_paths = [
+        photo_dir / "IMG-20261205-WA0028.jpg",  # visibly Page No. 1
+        photo_dir / "IMG-20261205-WA0029.jpg",  # visibly Page No. 2
+    ]
+    missing = [str(p) for p in photo_paths if not p.is_file()]
+    if missing:
+        raise SystemExit("Original A001348 photo fixtures missing: " + ", ".join(missing))
+    from PIL import Image
+    photo_pdf = Path(tmp) / "supplier-A001348-original-two-page.pdf"
+    with Image.open(photo_paths[0]) as first_page:
+        first = first_page.convert("RGB")
+        with Image.open(photo_paths[1]) as second_page:
+            second = second_page.convert("RGB")
+            first.save(photo_pdf, "PDF", resolution=150, save_all=True, append_images=[second])
+    env = os.environ.copy()
+    env.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+    result = subprocess.run(
+        [sys.executable, str(RUNNER), str(photo_pdf)],
+        capture_output=True, text=True, timeout=600, env=env,
+    )
+    combined = (result.stdout or "") + "\\n" + (result.stderr or "")
+    if result.returncode != 0:
+        raise SystemExit("Original A001348 photographed-invoice PaddleOCR failed (exit " + str(result.returncode) + "):\\n" + combined[-8000:])
+    start, end = result.stdout.find("{"), result.stdout.rfind("}")
+    if start < 0 or end <= start:
+        raise SystemExit("Original A001348 photo PaddleOCR emitted no JSON:\\n" + combined[-8000:])
+    photo_payload = json.loads(result.stdout[start:end + 1])
+    photo_extracted = photo_payload.get("extracted") or {}
+    photo_lines = photo_extracted.get("lines") or []
+    photo_text_lines = photo_extracted.get("textLines") or []
+    expected_products = [
+        "CYPOLACTIN", "KOFCLEAR", "P 40 DSR", "CIPCAL", "ALKEMVIT",
+        "DR EXCEL", "GABAVILE", "PREDNIKEM", "SITASURE", "ARTIFLEX SP",
+        "ARTIFLEX-MR", "ETORIS", "HEMOGLEN", "MULTIVOTOL", "D3 GREAT",
+        "LINEZO-ACTION", "PANTAPOINT-40", "PANTAPOINT-DSR", "GEMSOLIN-D3", "P40 MG",
+    ]
+    normalized_names = [" ".join(str(x.get("medicineName") or "").upper().split()) for x in photo_lines]
+    photo_checks = {
+        "invoice number A001348": photo_extracted.get("supplierInvoiceNumber") == "A001348",
+        "invoice date normalized": photo_extracted.get("invoiceDate") == "2026-11-13",
+        "both original photographed pages processed": {x.get("page") for x in photo_text_lines} == {0, 1},
+        "20 medicine candidates extracted": len(photo_lines) == 20,
+        "page-one candidates carry page 1 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 1) == 15,
+        "page-two candidates carry page 2 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 2) == 5,
+        "all 20 photographed medicine names recognized": all(any(expected in actual for actual in normalized_names) for expected in expected_products),
+        "all candidates require human review": all(x.get("needsReview") is True for x in photo_lines),
+        "grand total 13720.00 extracted from explicit label": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"},
+        "invoice remains review-required": photo_extracted.get("reviewRequired") is True,
+    }
+    for name, passed in photo_checks.items():
+        print(("PASS: " if passed else "FAIL: ") + "A001348 original-photo PaddleOCR " + name)
+    if not all(photo_checks.values()):
+        print("A001348 OCR header:", json.dumps({k:v for k,v in photo_extracted.items() if k not in {"textLines","lines"}}, ensure_ascii=False))
+        print("A001348 OCR candidates:", json.dumps(photo_lines, ensure_ascii=False))
+        print("A001348 OCR text:", json.dumps(photo_text_lines, ensure_ascii=False))
+        raise SystemExit("Original photographed A001348 acceptance failed: " + ", ".join(k for k,v in photo_checks.items() if not v))
+    print("PASS: A001348 original photographed two-page PaddleOCR acceptance (" + str(len(photo_checks)) + " assertions).")
