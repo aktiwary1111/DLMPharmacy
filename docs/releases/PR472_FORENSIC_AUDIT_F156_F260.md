@@ -1209,3 +1209,14 @@ Verified on branch head `a428fbb68ffdb90b17e974b071a04dc82709e76c`.
 - PR471 Runtime and Browser Acceptance run #1240 (`53151672782`) also completed successfully.
 - This closes the specific two-line PO UI save test gap. It does not establish full closure of F-156–F-260. The remaining closure work in the baseline still requires separate evidence and per-feature reconciliation. Generated-invoice PaddleOCR acceptance is not a substitute for testing the approved photographed supplier invoice pages.
 - PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
+
+## Revalidation addendum — 2027-01-01 — payment maker-checker and scheme fail-closed evidence
+
+This addendum supersedes the earlier source-level findings that described payment self-approval and invalid-scheme fallback as still present at an older inspected head.
+
+- Current `PharmacyProcurementController.approvePayment` locks the pending voucher and rejects approval when the authenticated approver is the voucher's `created_by` actor. The response is a conflict; the voucher remains pending.
+- Runtime acceptance now exercises this path twice using a voucher created by the normal test operator. It asserts HTTP 409 for creator self-approval and verifies the persisted voucher remains `PENDING_APPROVAL` with no approver recorded.
+- PR472 Procurement Preview Runtime Acceptance run #917 (`53152128785`) passed both jobs on commit `d4fb57dcaa61c7898fe98f9b41d8d68b6d8ccb60`. The browser/runtime log contains both explicit maker-checker PASS assertions.
+- The current scheme resolver's `eligibleScheme` rejects a supplied scheme code when it is inactive, outside its validity dates, scoped to another medicine, or not uniquely eligible for the supplier and medicine. The current runtime suite explicitly tests expired and wrong-medicine scheme codes. This supersedes the earlier compatibility-fallback concern for explicit scheme codes at this head.
+- These corrections close those two specific P1 items. They do not implement cheque clearance/bounce, bank statement matching, formal supplier statement reconciliation, scheme stacking/manufacturer claim settlement, tax-inclusive/recoverable GST policy, or real photographed supplier-page OCR accuracy. Those remain separate scope items, not silently treated as closed.
+- PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
