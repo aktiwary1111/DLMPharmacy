@@ -373,6 +373,24 @@ def parse_invoice_rows(lines):
             elif len(tail)>=3:
                 row['quantity'],row['purchaseRate'],row['amount']=tail[0],tail[-2],tail[-1]
         candidates.append(row)
+    # Final row-local recovery: build a compact row directly around each
+    # HSN-column detection. This avoids losing a line when one OCR cell was
+    # assigned to an adjacent anchor during page-wide nearest-neighbour grouping.
+    for anchor in hsn_anchors:
+        row_cells=[
+            entry for entry in ordered_lines
+            if entry.get('page',0)==anchor.get('page',0)
+            and entry.get('y') is not None
+            and abs(float(entry['y'])-float(anchor['y']))<=6.0
+        ]
+        row_cells.sort(key=lambda entry:float(entry.get('x',0)))
+        raw=' '.join((entry.get('text') or '').strip() for entry in row_cells if (entry.get('text') or '').strip())
+        recovered=parse_indian_hsn_row(raw.split(),{'page':anchor.get('page',0),'confidence':min(float(entry.get('confidence',1)) for entry in row_cells)})
+        if recovered is not None:
+            key=(recovered.get('sourcePage'),re.sub(r'[^a-z0-9]','',recovered.get('medicineName','').lower()))
+            if key not in existing:
+                candidates.append(recovered)
+                existing.add(key)
     # Recover medicine rows that were present in the original OCR proximity
     # groups but not represented by an HSN-anchored row. De-duplicate by page
     # and normalized medicine name, and retain mandatory operator review.
