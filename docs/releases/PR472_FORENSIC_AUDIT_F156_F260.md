@@ -1283,3 +1283,15 @@ Verified on commit `38c557cd6d5c3c1ae40878bcc3d997859ce16a63`.
 **Still open:** the supplier GSTIN requires manual correction from the raw OCR candidate to the visually reviewed source value; no automatic tax-ID correction is claimed. The PANTAPOINT-DSR batch remains a manual correction, and clipped grand total remains an unconfirmed OCR candidate. Field-level calibrated confidence is not available from the current PaddleOCR interface; the UI exposes raw text-box/row confidence honestly and requires manual confirmation. These are deliberate safety boundaries, not silent data substitutions.
 
 PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-02 — operator correction persistence for photographed invoice identity fields
+
+Verified on commit `8bc7f841c0e321dc8d687fa2f420c53855f820e4`.
+
+- The isolated PostgreSQL/Chromium acceptance now creates a reviewed OCR invoice payload containing the raw malformed supplier GSTIN candidate `J0AOAPXZI5OPIZH`, its non-field-calibrated text-box confidence, and a separately operator-corrected GSTIN value. It asserts both values are persisted separately in the atomic invoice-create response.
+- The same test submits the operator-corrected PANTAPOINT-DSR batch value `FHYBY005` and verifies that corrected value is returned and persisted in the OCR review payload, rather than retaining the raw OCR candidate `FHYBYOOS`.
+- Both assertions passed in PR472 Procurement Preview Runtime Acceptance run **#53196437463**: real PaddleOCR job `164733448769` and isolated PostgreSQL/runtime/browser job `164733448555` completed successfully. All other workflows triggered on the same head also completed successfully.
+- This verifies the review-payload persistence path for operator corrections. It does not claim that the raw OCR model itself recognized the corrected GSTIN or batch value; those remain manual-review values.
+
+PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
