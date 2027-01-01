@@ -39,25 +39,64 @@ def parse_scheme_metadata(text):
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
 
 def extract_supplier_gstin_candidate(lines):
-    """Keep malformed GSTIN OCR as a raw candidate; never guess tax-ID characters."""
-    pattern = re.compile(r'GSTIN\s*[:#=-]?\s*([A-Z0-9]{15})', re.I)
+    """Extract a GSTIN printed in one or several OCR boxes without correcting characters."""
+    label_pattern = re.compile(r'\bGSTIN\b\s*[:#=-]?\s*([A-Z0-9]{0,15})', re.I)
     strict = re.compile(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$', re.I)
-    for entry in lines:
-        match = pattern.search(str(entry.get('text') or ''))
+    ordered = sorted(
+        (entry for entry in lines if isinstance(entry, dict)),
+        key=lambda entry: (entry.get('page', 0), float(entry.get('y', 0) or 0), float(entry.get('x', 0) or 0))
+    )
+    candidates = []
+    for index, entry in enumerate(ordered):
+        text = str(entry.get('text') or '').strip()
+        match = label_pattern.search(text)
         if not match:
             continue
-        candidate = match.group(1).upper()
-        return {
-            'supplierGstin': candidate if strict.fullmatch(candidate) else None,
-            'supplierGstinRawCandidate': candidate,
-            'supplierGstinConfidence': round(float(entry.get('confidence', 0)), 4),
-            'supplierGstinNeedsManualReview': True,
-            'supplierGstinConfidenceBasis': 'PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED'
-        }
+        fragments = []
+        inline = re.sub(r'[^A-Z0-9]', '', match.group(1).upper())
+        if inline:
+            fragments.append((float(entry.get('x', 0) or 0), inline,
+                              float(entry.get('confidence', 0) or 0)))
+        label_x = float(entry.get('x', 0) or 0)
+        label_y = float(entry.get('y', 0) or 0)
+        label_page = entry.get('page', 0)
+        # PaddleOCR often emits the GSTIN label and value as separate boxes.
+        # Join only same-page boxes on the same visual row and to the right.
+        for other in ordered[index + 1:]:
+            if other.get('page', 0) != label_page:
+                if other.get('page', 0) > label_page:
+                    break
+                continue
+            other_text = str(other.get('text') or '').strip()
+            if not other_text or re.search(r'\bGSTIN\b', other_text, re.I):
+                continue
+            other_y = float(other.get('y', 0) or 0)
+            other_x = float(other.get('x', 0) or 0)
+            if abs(other_y - label_y) > 18:
+                if other_y > label_y + 18:
+                    break
+                continue
+            if other_x <= label_x:
+                continue
+            token = re.sub(r'[^A-Z0-9]', '', other_text.upper())
+            if not token:
+                continue
+            fragments.append((other_x, token, float(other.get('confidence', 0) or 0)))
+            assembled = ''.join(part for _, part, _ in sorted(fragments))
+            if len(assembled) >= 15:
+                break
+        assembled = ''.join(part for _, part, _ in sorted(fragments))
+        if len(assembled) == 15:
+            scores = [score for _, _, score in fragments]
+            candidates.append({'candidate': assembled, 'confidence': round(min(scores), 4)})
+    # Conflicting OCR readings remain unresolved; never select or repair one.
+    unique = {item['candidate']: item for item in candidates}
+    result = max(unique.values(), key=lambda item: item['confidence']) if len(unique) == 1 else None
+    candidate = result['candidate'] if result else None
     return {
-        'supplierGstin': None,
-        'supplierGstinRawCandidate': None,
-        'supplierGstinConfidence': None,
+        'supplierGstin': candidate if candidate and strict.fullmatch(candidate) else None,
+        'supplierGstinRawCandidate': candidate,
+        'supplierGstinConfidence': result['confidence'] if result else None,
         'supplierGstinNeedsManualReview': True,
         'supplierGstinConfidenceBasis': 'PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED'
     }
