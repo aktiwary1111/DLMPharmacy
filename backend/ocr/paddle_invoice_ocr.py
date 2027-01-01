@@ -135,9 +135,9 @@ def parse_invoice_rows(lines):
         if prefix:
             # OCR fuses Qty and Pack columns (12200ML, 201015T, 501010T,
             # 201011). Greedy quantity matching corrupts the quantity value.
-            fused=re.fullmatch(r'(\\d{1,3}?)(\\d+(?:\\*\\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
+            fused=re.fullmatch(r'(\d{1,3}?)(\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
             if not fused:
-                fused=re.fullmatch(r'(\\d{1,3}?)(\\d+(?:\\*\\d+)+)',prefix[0])
+                fused=re.fullmatch(r'(\d{1,3}?)(\d+(?:\*\d+)+)',prefix[0])
             if fused:
                 quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
             elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
