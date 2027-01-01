@@ -59,6 +59,8 @@ assert row1["discountValue"] == 4.76, row1
 assert row1["discountPct"] is None, row1
 assert row1["sgstRate"] == 2.5 and row1["cgstRate"] == 2.5 and row1["gstRate"] == 5.0, row1
 assert row1["amount"] == 336.0 and row1["needsReview"] is True, row1
+assert set(["medicineName","batchNumber","expiryDate","hsnCode","quantity","purchaseRate","mrp","discountValue","tax","amount"]).issubset(row1["fieldConfidence"]), row1
+assert 0 < row1["fieldConfidence"]["medicineName"] <= 0.65 and row1["fieldConfidence"]["batchNumber"] > 0, row1
 
 supplier_page2 = OCR_MODULE.parse_invoice_rows([{
     "text": "16 20 10*1*1 LINEZO-ACTION TAB AHZDFG007 7/28 30049099 374.99 75.00 4.76 2.50 2.50 1500.00",
@@ -98,6 +100,7 @@ assert noisy["needsReview"] is True, noisy
 assert noisy["quantity"] is None, noisy
 assert noisy["purchaseRate"] is None, noisy
 assert noisy["amount"] is None, noisy
+assert noisy["fieldConfidence"]["quantity"] == 0.0 and noisy["fieldConfidence"]["amount"] == 0.0, noisy
 print("PASS: noisy supplier OCR does not shift HSN/tax tokens into quantity, rate or amount (4 assertions)")
 print("PASS: actual supplier sample layout regression covers a row with blank batch and expiry (7 assertions)")
 print("PASS: real supplier table-layout parser regression, page 1 and page 2 (22 assertions)")
@@ -202,6 +205,8 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
         checks["GST rate"] = candidate.get("gstRate") == 5.0
         checks["line amount"] = candidate.get("amount") == 15.75
         checks["human review flag"] = candidate.get("needsReview") is True
+        checks["field-level confidence is present"] = isinstance(candidate.get("fieldConfidence"), dict) and candidate["fieldConfidence"].get("medicineName",0)>0
+        checks["uncertain OCR fields carry zero confidence"] = candidate["fieldConfidence"].get("batchNumber",0)==0 or candidate.get("batchNumber") is not None
     failed = [name for name, passed in checks.items() if not passed]
     for name, passed in checks.items():
         print(("PASS: " if passed else "FAIL: ") + "real PaddleOCR " + name)
