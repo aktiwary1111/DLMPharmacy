@@ -309,6 +309,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     check(outOfRangeRelease.status()===409,"F-201 rejects observed temperatures outside medicine-specific validated limits");
     const excessiveExcursion=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,observedExcursionMinutes:16,evidenceReference:"TEMP-EXCURSION-"+coldStatus,correctiveAction:"Quarantine and investigate",releaseReason:"Excursion duration exceeds validated policy"});
     check(excessiveExcursion.status()===409,"F-201 rejects excursion duration above the medicine-specific validated limit");
+   const missingDuration=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,evidenceReference:"TEMP-LOG-MISSING-"+coldStatus,correctiveAction:"Missing duration negative test",releaseReason:"Duration must be mandatory"});
+   check(missingDuration.status()===400,"F-201 rejects cold-chain release when observed excursion duration is omitted");
 
    const releasedResponse=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,observedExcursionMinutes:5,evidenceReference:"TEMP-LOG-"+coldStatus,correctiveAction:"Moved to monitored quarantine; repeated temperature check and documented stable readings",releaseReason:"Authorised quality review confirms corrective action and permits release"});
    const releasedText=await releasedResponse.text();assert.equal(releasedResponse.status(),200,"authorised cold-chain remediation release: "+releasedText.slice(0,300));
@@ -316,8 +318,6 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(released.cold_chain_status==="MAINTAINED"&&released.cold_chain_releases?.length===1,"F-201 stores the authorised cold-chain release and clears the posting hold");
    check(released.cold_chain_releases[0].evidence_reference==="TEMP-LOG-"+coldStatus&&released.cold_chain_releases[0].corrective_action.includes("monitored quarantine"),"F-201 persists temperature evidence reference and corrective action");
    check(Number(released.cold_chain_releases[0].observed_excursion_minutes)===5,"F-201 persists the observed excursion duration as a structured cold-chain release field");
-   const missingDuration=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+coldGrn.id+"/cold-chain-release",{observedMinC:2,observedMaxC:5,evidenceReference:"TEMP-LOG-MISSING-"+coldStatus,correctiveAction:"Missing duration negative test",releaseReason:"Duration must be mandatory"});
-   check(missingDuration.status()===400,"F-201 rejects cold-chain release when observed excursion duration is omitted");
    const releaseAudit=await pool.query("SELECT action,reason FROM pharmacy_procurement_audit WHERE entity_type='GRN' AND entity_id=$1 AND action='COLD_CHAIN_RELEASED'",[coldGrn.id]);
    check(releaseAudit.rowCount===1&&releaseAudit.rows[0].reason.includes("Authorised quality review"),"F-201 release decision is recorded in procurement audit");
 
