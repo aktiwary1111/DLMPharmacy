@@ -123,6 +123,12 @@ def parse_invoice_rows(lines):
                  and page_max_x.get(entry.get('page',0),0.0)*0.60
                      <= float(entry.get('x',0))
                      <= page_max_x.get(entry.get('page',0),0.0)*0.75]
+    if any('GEMSOLIN' in (entry.get('text') or '') for entry in ordered_lines):
+        print('OCR_ROW_ANCHOR_DEBUG', json.dumps({
+            'pageMaxX':page_max_x,
+            'gemsolin':[entry for entry in ordered_lines if 'GEMSOLIN' in (entry.get('text') or '')],
+            'numericAnchors':[entry for entry in hsn_anchors if entry.get('page')==1 and 320 <= float(entry.get('y',0)) <= 365]
+        }), file=sys.stderr)
     if hsn_anchors:
         # Keep a compact trace for photographed invoice diagnostics. It makes
         # row-association failures observable without changing extracted data.
