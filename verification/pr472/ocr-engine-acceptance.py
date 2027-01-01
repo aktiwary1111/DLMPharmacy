@@ -299,7 +299,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-alternate-layout-") as tmp:
     alternate_extracted = alternate_payload.get("extracted") or {}
     alternate_checks = {
         "different supplier invoice number": alternate_extracted.get("supplierInvoiceNumber") == "CITY-INV-88",
-        "different invoice date": alternate_extracted.get("invoiceDate") == "30/12/2026",
+        "F-207 alternate invoice date normalized to ISO": alternate_extracted.get("invoiceDate") == "2026-12-30",
         "review flag retained": alternate_extracted.get("reviewRequired") is True,
     }
     for name, passed in alternate_checks.items():
