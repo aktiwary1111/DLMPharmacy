@@ -513,8 +513,9 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
         source_line = max(source_lines, key=lambda item: float(item.get('confidence') or 0))
         page_image = pages[page_index]
         center_y = int(round(float(source_line.get('y') or 0)))
-        top = max(0, center_y - 14)
-        bottom = min(page_image.height, center_y + 14)
+        # PDF pages are rendered at 2x; use a 28px band to cover one source row.
+        top = max(0, center_y - 28)
+        bottom = min(page_image.height, center_y + 28)
         if bottom - top < 8:
             continue
         crop = page_image.crop((0, top, page_image.width, bottom)).convert('L')
