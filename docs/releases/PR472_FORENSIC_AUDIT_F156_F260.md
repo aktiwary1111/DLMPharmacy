@@ -701,16 +701,16 @@ Status labels describe evidence on the audited head, not product-owner acceptanc
 | F-207 | Supplier invoice number | Verified | Invoice number stored and duplicate detection tested. |
 | F-208 | Invoice date | Verified | Invoice date persisted; OCR date extraction tested on generated fixture. |
 | F-209 | Supplier GSTIN | Verified | GSTIN snapshot persisted; OCR GSTIN extraction tested on generated fixture. |
-| F-210 | Supplier drug licence information | Source + runtime | Invoice detail joins supplier drug-licence number from supplier master; OCR/licence validation and historical snapshot behaviour are not proven. |
+| F-210 | Supplier drug licence information | Verified for invoice snapshot | PR472 run #53154505968 asserts invoice persistence of supplier drug-licence number, licence type and validity snapshot, plus exact uploaded document reference and branch-scoped download. OCR extraction of licence details from invoice images is not claimed. |
 | F-211 | Invoice upload | Source + runtime | Attachment upload and controlled OCR-engine fallback preserve document under business/branch. |
-| F-212 | PDF/JPEG/image upload | Partial | PDF/image paths exist; representative PDF, JPEG, multi-page, malformed and size-limit matrix is not proven. |
+| F-212 | PDF/JPEG/image upload | Verified for structural validation matrix; real supplier-document OCR remains partial | PR472 run #53154505968 passed nine `PharmacyInvoiceOcrControllerPdfValidationTest` cases covering valid PNG/JPEG, extension/MIME mismatches, undecodable signature payloads, valid PDF, truncated/header-only PDF, MIME mismatch, zero-page PDF and the 100/101-page boundary. Multi-page synthetic PDF OCR also passed six assertions. This does not prove extraction accuracy on the actual photographed supplier invoice. |
 | F-213 | OCR extraction | Partial | Run #585 passed 15 actual PaddleOCR assertions on one generated PNG. Header and selected line fields parse; real supplier-issued layout accuracy is not established. |
 | F-214 | Medicine matching | Partial | OCR candidate requires explicit Medicine Master selection; fuzzy/ambiguous/duplicate catalogue matching matrix not tested. |
 | F-215 | Batch extraction | Partial | Generated fixture batch extraction passed; real supplier batch formats not tested. |
 | F-216 | Quantity extraction | Partial | Generated fixture quantity extraction passed; decimal/locale/column variation not tested. |
 | F-217 | Rate extraction | Verified on generated fixture | Actual PaddleOCR generated fixture parsed purchase rate 1.50; real supplier layout and numeric-column variation remain unverified. |
 | F-218 | Discount extraction | Partial / fail-safe | PaddleOCR merged the printed zero discount into the MRP token; parser returned null rather than inventing zero. This is an observed extraction limitation, retained as a human-review gap. |
-| F-219 | Scheme extraction | Partial — explicit-label parser verified | `parse_scheme_metadata` extracts explicitly labelled Scheme/Offer Code and Scheme/Offer Type (including Buy X Get Y, percentage and fixed discount); unknown discount-only text fails closed. The OCR acceptance script asserts these cases and document-level propagation. Run #921 passed this generated/parser acceptance. Actual photographed-invoice scheme extraction and unlabelled/free-quantity interpretation remain unverified; human review remains mandatory. |
+| F-219 | Scheme extraction | Partial — explicit-label parser verified | `parse_scheme_metadata` extracts explicitly labelled Scheme/Offer Code and Scheme/Offer Type (including Buy X Get Y, percentage and fixed discount); unknown discount-only text fails closed. The OCR acceptance script asserts these cases and document-level propagation. PR472 run #53154505968 passed these assertions. Actual photographed-invoice scheme extraction and unlabelled/free-quantity interpretation remain unverified; human review remains mandatory. |
 | F-220 | GST extraction | Verified on generated fixture | Actual PaddleOCR parsed GST rate 5% and header GSTIN; real supplier layouts and CGST/SGST/IGST column extraction remain unverified. |
 | F-221 | HSN extraction | Partial — parser implemented | The Indian distributor-layout parser now extracts 4–8 digit HSN tokens and the page-1/page-2 deterministic regressions assert HSN values. Actual PaddleOCR extraction from the uploaded photographs remains unverified until the image fixtures are run through the OCR engine. |
 | F-222 | Invoice total validation | Verified | Supplier-declared total is separately stored and compared with calculated total using ₹0.02 tolerance; mismatch rejected. |
@@ -1235,3 +1235,17 @@ This addendum supersedes the earlier blanket statement that posted invoice rever
 This closes the specific tested payment/invoice reversal round trip. It does not prove cheque clearance/bounce, bank statement matching, formal supplier statement reconciliation, due-date-based ageing, manufacturer scheme claim settlement, full scheme stacking policy, or the complete photographed supplier-invoice OCR acceptance. Those remain open or blocked as previously recorded.
 
 PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-01 — invoice image validation and OCR evidence correction
+
+Verified on branch commit `98527a522f2e0098c50866fa329593c6a70fbbcc`.
+
+- Added three Java test groups to `PharmacyInvoiceOcrControllerPdfValidationTest`: valid PNG/JPEG acceptance (including the .jpeg extension), extension/MIME mismatch rejection, and signature-matching but undecodable image rejection. The same class retains PDF structure, truncation, MIME, zero-page and 100/101-page boundary tests.
+- PR472 Procurement Preview Runtime Acceptance run #53154505968 completed successfully. Maven reports **9 tests, 0 failures, 0 errors** for the invoice file validator class; the isolated PostgreSQL/runtime/Chromium job passed.
+- The same run's real PaddleOCR job passed supplier-layout parser regressions, explicit scheme code/type and fail-closed unknown handling, generated-image OCR (17 assertions), synthetic two-page PDF OCR (6 assertions), and alternate supplier-layout OCR (3 assertions).
+- Runtime acceptance also verified invoice drug-licence number/type/validity snapshot persistence and branch-scoped attachment download.
+- These tests strengthen F-210, F-212 and F-219 evidence. They do not close the real photographed-invoice gap: generated images and synthetic PDFs are not the two original supplier invoice photographs. The branch still contains no such photograph fixtures, and actual-photo OCR accuracy across all 20 rows remains unverified. F-213–F-221 therefore remain partially accepted where specifically evidenced, not fully closed.
+- PR471 Runtime and Browser Acceptance run #53154506030 also completed successfully.
+
+PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
