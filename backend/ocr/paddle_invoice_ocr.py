@@ -106,8 +106,18 @@ def parse_invoice_rows(lines):
             grouped.append(candidate)
     # Reconstruct OCR table rows using HSN detections as vertical anchors. PaddleOCR
     # can report different baselines for cells in the same photographed row.
+    page_max_x={}
+    for entry in ordered_lines:
+        if entry.get('x') is not None:
+            page=entry.get('page',0)
+            page_max_x[page]=max(page_max_x.get(page,0.0),float(entry.get('x',0)))
+    # A six-digit fused quantity/pack token can look like an HSN code.
+    # Restrict HSN anchors to the right-hand tax-code column, using the
+    # page's own coordinate scale (the two photographed pages differ in size).
     hsn_anchors=[entry for entry in ordered_lines
-                 if entry.get('y') is not None and re.fullmatch(r'\d{4,8}',(entry.get('text') or '').strip())]
+                 if entry.get('y') is not None
+                 and re.fullmatch(r'\d{4,8}',(entry.get('text') or '').strip())
+                 and float(entry.get('x',0)) >= page_max_x.get(entry.get('page',0),0.0)*0.55]
     if hsn_anchors:
         # Associate cells with the nearest HSN row on the same page. A fixed
         # pixel radius drops valid cells when the photographed columns have
