@@ -218,7 +218,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(directRaceReservations.rows[0].grn_count===1&&Number(directRaceReservations.rows[0].received)===4,"F-188 direct-invoice concurrency race leaves one four-unit reservation and no over-receipt");
 
   // F-188: a rejected pending direct-invoice GRN must release its source-line reservation.
-  const releaseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"INV-RELEASE-"+Date.now(),invoiceDate:new Date().toISOString().slice(0,10),lines:[{medicineId,quantity:5,freeQuantity:0,purchaseRate:10,gstRate:0}]});
+  const releaseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"INV-RELEASE-"+Date.now(),invoiceDate:new Date().toISOString().slice(0,10),supplierDeclaredGrandTotal:50,lines:[{medicineId,quantity:5,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
   const releaseInvoiceText=await releaseInvoiceResponse.text();assert.equal(releaseInvoiceResponse.status(),200,"F-188 direct-invoice reservation-release fixture created: "+releaseInvoiceText.slice(0,250));
   const releaseInvoice=JSON.parse(releaseInvoiceText),releaseInvoiceLine=releaseInvoice.lines[0];
   const rejectedDirectGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:2,excessQuantity:0,mrp:15}]});
