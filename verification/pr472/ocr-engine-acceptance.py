@@ -200,6 +200,7 @@ total_checks = {
     "invoice value rejected without payable label": OCR_MODULE.extract_declared_grand_total("Invoice Value: 13720.00") is None,
     "conflicting final totals rejected": OCR_MODULE.extract_declared_grand_total("Grand Total: 100.00\\nNet Amount: 99.00") is None,
     "same repeated final total accepted": OCR_MODULE.extract_declared_grand_total("Grand Total: 100.00\\nGrand Total: 100.00") == "100.00",
+    "grand-total label without following payable amount rejected": OCR_MODULE.extract_declared_grand_total("653.03 326.67 326.67 653.34 GRAND TOTAL") is None,
 }
 for name, passed in total_checks.items():
     print(("PASS: " if passed else "FAIL: ") + "declared-total safety " + name)
