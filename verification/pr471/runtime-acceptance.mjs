@@ -548,8 +548,10 @@ try {
   assert.equal(docUpload.status(), 200, "secure supplier document upload must succeed: " + docBody.slice(0, 300));
   const documentAttachmentId = Number(JSON.parse(docBody).attachmentId);
   const photoCsrf = await procurementCsrf();
+  const photoDataUrl = await page.evaluate(() => { const canvas = document.createElement("canvas"); canvas.width = 1; canvas.height = 1; const context = canvas.getContext("2d"); context.fillStyle = "#ff0000"; context.fillRect(0, 0, 1, 1); return canvas.toDataURL("image/jpeg"); });
+  const photoBytes = Buffer.from(photoDataUrl.split(",")[1], "base64");
   const photoUpload = await page.request.post(base + "/api/v1/pharmacy/procurement/attachments", {
-    multipart: { kind: "INSPECTION_PHOTO", file: { name: "receipt-photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from([255,216,255,217]) } },
+    multipart: { kind: "INSPECTION_PHOTO", file: { name: "receipt-photo.jpg", mimeType: "image/jpeg", buffer: photoBytes } },
     headers: { [photoCsrf.headerName]: photoCsrf.token }
   });
   const photoBody = await photoUpload.text();
