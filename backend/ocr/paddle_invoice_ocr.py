@@ -65,9 +65,15 @@ def extract_declared_grand_total(text):
     return matches[0] if len(normalized) == 1 and matches else None
 
 def detect_inter_state_invoice(text):
-    """Identify an explicit IGST tax heading without inferring from amounts."""
-    return bool(re.search(r'\bIGST\b', text or '', re.I))
-
+    """Identify an IGST tax field, not incidental mentions elsewhere in invoice text."""
+    source = text or ''
+    # Require an IGST label adjacent to a rate or monetary value. A bare
+    # occurrence in notes or unrelated text is not sufficient evidence.
+    return bool(re.search(
+        r'\bIGST\b\s*[:=-]?\s*(?:[0-9]+(?:\.[0-9]{1,2})?\s*%|₹?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?)'
+        r'|(?:[0-9]+(?:\.[0-9]{1,2})?\s*%|₹?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*\bIGST\b',
+        source, re.I
+    ))
 def apply_document_scheme_metadata(rows, metadata):
     """Attach only explicitly labelled invoice-level scheme data to review candidates."""
     for candidate in rows:
