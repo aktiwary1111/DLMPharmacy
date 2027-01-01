@@ -20,9 +20,9 @@ SPEC.loader.exec_module(OCR_MODULE)
 photo_baseline = ROOT / "verification" / "pr472" / "fixtures" / "supplier-A001348-two-page-photo-tesseract-baseline.txt"
 photo_text = photo_baseline.read_text(encoding="utf-8")
 photo_expected = [
-    "CYPOLACTIN SYP", "KOFCLEARLS SYP", "P40DSRCAP", "CIPCAL HD12",
-    "ALKEMVIT CEE TAB", "DREXCEL D3 NANO SHOT", "GABAVILE 100 TAB",
-    "PREDNIKEM-4MG", "SITASURE-MSO", "ARTIFLEX SP FORT TAB",
+    "CYPOLACTIN SYP", "KOFCLEAR LS SYP", "P 40 DSR CAP", "CIPCAL HD12",
+    "ALKEMVIT CEE TAB 20*15", "DR EXCEL D3 NANO SHOT", "GABAVILE 100 TAB",
+    "PREDNIKEM-4MG", "SITASURE-M50", "ARTIFLEX SP FORT TAB",
     "ARTIFLEX-MR TAB", "ETORIS-90", "HEMOGLEN-XT TAB",
     "MULTIVOTOL TOTAL 200ML", "D3 GREAT 60K TAB", "LINEZO-ACTION TAB",
     "PANTAPOINT-40 TAB", "PANTAPOINT-DSR CAP", "GEMSOLIN-D3 MAX", "P40 MG",
@@ -39,6 +39,24 @@ for name, passed in photo_checks.items():
 if not all(photo_checks.values()):
     raise SystemExit("Two-page supplier photo baseline failed: " + ", ".join(k for k,v in photo_checks.items() if not v))
 print("PASS: original two-page supplier photo Tesseract diagnostic baseline: 23 assertions (not PaddleOCR evidence).")
+
+# Additional visual-review checks on the photographed invoice rows. These assert
+# the diagnostic transcription only; they deliberately do not count as PaddleOCR
+# recognition accuracy or supplier-field acceptance.
+photo_row_checks = {
+    "all 20 numbered medicine rows retained": sum(1 for line in photo_text.splitlines() if line.startswith(tuple(str(i) + " |" for i in range(1, 21)))) == 20,
+    "page-one first quantity retained": "1 | Qty 12 | Pack 200ML | CYPOLACTIN SYP" in photo_text,
+    "page-one last medicine retained": "15 | Qty 20 | Pack 10*1*1 | D3 GREAT 60K TAB" in photo_text,
+    "page-two first medicine and rate retained": "16 | Qty 20 | Pack 10*1*1 | LINEZO-ACTION TAB" in photo_text and "MRP 374.99 | Rate 75.00" in photo_text,
+    "blank batch and expiry remain blank rather than invented": "17 | Qty 20 | Pack 20*15T | PANTAPOINT-40 TAB | Batch blank | Exp blank" in photo_text,
+    "truncated printed HSN remains explicitly marked": "HSN 300490 (printed truncated)" in photo_text and "HSN 3004 (printed truncated)" in photo_text,
+    "tax summary values retained": "SGST 326.67 | CGST 326.67 | total GST 653.34" in photo_text,
+}
+for name, passed in photo_row_checks.items():
+    print(("PASS: " if passed else "FAIL: ") + "photo diagnostic " + name)
+if not all(photo_row_checks.values()):
+    raise SystemExit("Photo diagnostic row checks failed: " + ", ".join(k for k,v in photo_row_checks.items() if not v))
+print("PASS: visually reviewed two-page photo diagnostic baseline: " + str(len(photo_row_checks)) + " assertions (not PaddleOCR evidence).")
 
 # Deterministic parser regression: the batch token is the first token after
 # the medicine description and must not be skipped by the parser boundary.
