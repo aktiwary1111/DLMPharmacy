@@ -49,6 +49,21 @@ def normalize_invoice_date(value):
             continue
     return None
 
+def extract_declared_grand_total(text):
+    """Extract only an explicitly payable/final total; never guess from generic totals."""
+    labels = (
+        r'grand\s*total',
+        r'net\s*amount\s*payable',
+        r'total\s*payable',
+        r'amount\s*payable',
+        r'balance\s*due',
+        r'net\s*amount',
+    )
+    pattern = r'(?:' + '|'.join(labels) + r')\s*[:₹ ]*([0-9,]+(?:\.[0-9]{1,2})?)'
+    matches = re.findall(pattern, text or '', re.I)
+    normalized = {value.replace(',', '') for value in matches}
+    return matches[0] if len(normalized) == 1 and matches else None
+
 def detect_inter_state_invoice(text):
     """Identify an explicit IGST tax heading without inferring from amounts."""
     return bool(re.search(r'\bIGST\b', text or '', re.I))
@@ -286,7 +301,7 @@ def main(path):
       'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'supplierDrugLicences': parse_supplier_drug_licences(joined),
-      'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
+      'grandTotal': extract_declared_grand_total(joined),
       'lines': invoice_lines,
       'interState': detect_inter_state_invoice(joined),
       **scheme_metadata,
