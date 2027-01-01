@@ -279,6 +279,23 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const reversalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/history")).json(),reversedEvent=reversalHistory.find(event=>event.action==="REVERSED");
   check(parseGrnAuditState(reversedEvent?.before_state)?.status==="POSTED"&&parseGrnAuditState(reversedEvent?.after_state)?.status==="REVERSED"&&reversedEvent.reason==="Supplier confirmed return before invoice posting; reverse accepted stock"&&reversedEvent.actor_name,"F-205 reversal history records posted-to-reversed state, actor and mandatory reason");
 
+  const duplicatePostInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-GRN-DUP-POST-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
+  const duplicatePostInvoiceText=await duplicatePostInvoiceResponse.text();assert.equal(duplicatePostInvoiceResponse.status(),200,"F-206 concurrent duplicate-post invoice fixture created: "+duplicatePostInvoiceText.slice(0,250));
+  const duplicatePostInvoice=JSON.parse(duplicatePostInvoiceText),duplicatePostLine=duplicatePostInvoice.lines[0],duplicatePostBatch="GRN-DUP-POST-"+Date.now();
+  const duplicatePostGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:duplicatePostInvoice.id,lines:[{supplierInvoiceLineId:duplicatePostLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:duplicatePostBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15}]});
+  const duplicatePostGrnText=await duplicatePostGrnResponse.text();assert.equal(duplicatePostGrnResponse.status(),200,"F-206 concurrent duplicate-post GRN created: "+duplicatePostGrnText.slice(0,250));
+  const duplicatePostGrn=JSON.parse(duplicatePostGrnText),duplicatePostInspection=await put("/api/v1/pharmacy/procurement/grns/"+duplicatePostGrn.id+"/lines/"+duplicatePostGrn.lines[0].id+"/inspection",{barcode:"DUP-POST-BC",batchNumber:duplicatePostBatch,manufacturingDate:"2026-01-01",expiryDate:"2028-12-31",mrp:15,acceptedQuantity:1,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false});
+  assert.equal(duplicatePostInspection.status(),200,"F-206 concurrent duplicate-post GRN line is fully inspected");
+  const duplicatePostResults=await Promise.all([
+    postAsApprover("/api/v1/pharmacy/procurement/grns/"+duplicatePostGrn.id+"/approve-and-post",{approve:true}),
+    postAsApprover("/api/v1/pharmacy/procurement/grns/"+duplicatePostGrn.id+"/approve-and-post",{approve:true})
+  ]);
+  const duplicatePostBodies=await Promise.all(duplicatePostResults.map(response=>response.text()));
+  check(duplicatePostResults.filter(response=>response.status()===200).length===1&&duplicatePostResults.filter(response=>response.status()===409).length===1,"F-206 concurrent duplicate GRN posting serializes to exactly one successful post and one conflict: "+JSON.stringify(duplicatePostResults.map((response,index)=>({status:response.status(),body:duplicatePostBodies[index].slice(0,180)}))));
+  const duplicatePostLedger=await pool.query("SELECT COUNT(*)::int AS rows,COALESCE(SUM(quantity_in),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN' AND reference_id=$1",[duplicatePostGrn.id]);
+  const duplicatePostBatchState=await pool.query("SELECT quantity_on_hand FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number=$4 AND expiry_date='2028-12-31'",[sd.businessId,sd.branchId,medicineId,duplicatePostBatch]);
+  const duplicatePostHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+duplicatePostGrn.id+"/history")).json();
+  check(duplicatePostLedger.rows[0].rows===1&&Number(duplicatePostLedger.rows[0].quantity)===1&&duplicatePostBatchState.rowCount===1&&Number(duplicatePostBatchState.rows[0].quantity_on_hand)===1&&duplicatePostHistory.filter(event=>event.action==="POSTED").length===1,"F-206 concurrent duplicate posting creates exactly one stock-ledger row, one stock unit and one POSTED audit event");
   const badPdfToken=await csrf();
   const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
   check(badPdf.status()===400&&(await badPdf.text()).includes("content does not match"),"procurement upload rejects a renamed text file with a PDF extension and MIME type");
