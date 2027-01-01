@@ -1198,3 +1198,14 @@ The atomic invoice/OCR persistence correction is now verified on branch head
 This evidence does not close all of F-207–F-221 or the 105-ID F-156–F-260 scope. In particular, the two approved redacted photographed supplier-invoice page files are not currently available as repository fixtures in the inspected branch, so actual-photo PaddleOCR accuracy remains unverified. The multi-line GRN workflow already has browser/runtime coverage in the existing acceptance script; it must not be reported as wholly absent. Other remaining items continue to be those in the reconciled closure baseline above, subject to checking the current source and exact test evidence before changing status.
 
 Current PR state at this addendum: PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
+
+## Revalidation addendum — 2027-01-01 — two-line PO UI acceptance
+
+Verified on branch head `a428fbb68ffdb90b17e974b071a04dc82709e76c`.
+
+- PR472 Procurement Preview Runtime Acceptance run #915 (`53151672788`) completed successfully. Both isolated PostgreSQL/runtime-browser and PaddleOCR generated-invoice jobs passed.
+- The browser workflow now creates and approves a two-medicine requisition, opens the actual Purchase Order form, selects the requisition and supplier, supplies the required expected-delivery date, edits both line PTR/PTS values, and saves the PO through the UI.
+- Earlier browser runs timed out waiting for the PO POST because the form's required Expected Delivery date input was empty. This was browser HTML form validation; no request was issued. The test now populates that required field. Run #915 verifies the resulting UI save and the persisted two-line PO response.
+- PR471 Runtime and Browser Acceptance run #1240 (`53151672782`) also completed successfully.
+- This closes the specific two-line PO UI save test gap. It does not establish full closure of F-156–F-260. The remaining closure work in the baseline still requires separate evidence and per-feature reconciliation. Generated-invoice PaddleOCR acceptance is not a substitute for testing the approved photographed supplier invoice pages.
+- PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
