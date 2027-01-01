@@ -700,12 +700,36 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
         if start < 0 or end <= start:
             return {"variant": name, "error": "OCR emitted no JSON"}
         extracted = json.loads(result.stdout[start:end + 1]).get("extracted") or {}
+        tesseract_results = []
+        for psm in (7, 8, 13):
+            tess = subprocess.run(
+                ["tesseract", str(image_path), "stdout", "--oem", "1", "--psm", str(psm)],
+                capture_output=True, text=True, timeout=60
+            )
+            tesseract_results.append({
+                "psm": psm,
+                "returncode": tess.returncode,
+                "text": (tess.stdout or "").strip(),
+                "error": (tess.stderr or "")[-300:]
+            })
+        tess_whitelist = subprocess.run(
+            ["tesseract", str(image_path), "stdout", "--oem", "1", "--psm", "7",
+             "-c", "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
+            capture_output=True, text=True, timeout=60
+        )
+        tesseract_results.append({
+            "psm": "7-alphanumeric-whitelist",
+            "returncode": tess_whitelist.returncode,
+            "text": (tess_whitelist.stdout or "").strip(),
+            "error": (tess_whitelist.stderr or "")[-300:]
+        })
         return {
             "variant": name,
             "candidate": extracted.get("supplierGstinRawCandidate"),
             "accepted": extracted.get("supplierGstin"),
             "confidence": extracted.get("supplierGstinConfidence"),
-            "textLines": extracted.get("textLines")
+            "textLines": extracted.get("textLines"),
+            "tesseract": tesseract_results
         }
 
     variants = [
