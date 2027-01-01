@@ -142,8 +142,12 @@ def parse_invoice_rows(lines):
                     qty_len=2 if digits.startswith(('10','12','20','31','40','50')) else 1
                     quantity=float(digits[:qty_len])
                     pack_digits=digits[qty_len:]
-                    if len(pack_digits)==3 and pack_digits.startswith('20'):
+                    if len(pack_digits)==4:
                         pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
+                    elif len(pack_digits)==3 and pack_digits.startswith('20'):
+                        pack=f'{pack_digits[:2]}*{pack_digits[2:]}{unit.upper()}'
+                    elif len(pack_digits)==2 and unit.upper()=='ML':
+                        pack=f'{pack_digits[0]}*{pack_digits[1]}ML'
                     elif len(pack_digits)==2 and pack_digits[0] in '123456789':
                         pack=f'{pack_digits[0]}*{pack_digits[1]}{unit.upper()}'
                     else:
@@ -217,7 +221,7 @@ def parse_invoice_rows(lines):
             continue
         tokens=raw.split()
         # Tax-summary and invoice-total rows are not medicine candidates.
-        if re.match(r'^(?:GST|TOTAL|CLASS|SUB.?TOTAL|GRAND.?TOTAL|ROUND.?OFF|TAXABLE)\b',raw,re.I):
+        if re.match(r'^(?:GST|TOTAL|CLASS|SUB.?TOTAL|GRAND.?TOTAL|ROUND.?OFF|TAXABLE)',raw,re.I):
             continue
         indian_row=parse_indian_hsn_row(tokens,item)
         if indian_row is not None:
