@@ -52,6 +52,11 @@ assert len(set(match_results["ambiguous"])) == 1 and match_results["ambiguous"][
 assert match_results["duplicates"] == [100, 100], match_results
 assert match_results["none"] == 0, match_results
 assert "Suggestions only; no medicine is selected automatically" in ui_source and "tied.length>1" in ui_source, "UI must preserve human selection for ties"
+for raw, expected, valid in [("GSTINJ0AOAPXZI5OPIZH", "J0AOAPXZI5OPIZH", False), ("GSTIN10AQAPY7150P1ZH", "10AQAPY7150P1ZH", True)]:
+    result = OCR_MODULE.extract_supplier_gstin_candidate([{"text": raw, "confidence": 0.8}])
+    assert result["supplierGstinRawCandidate"] == expected and (result["supplierGstin"] == expected) is valid, result
+    assert result["supplierGstinNeedsManualReview"] is True and result["supplierGstinConfidenceBasis"] == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED", result
+print("PASS: GSTIN format validation preserves malformed raw OCR and only accepts structurally valid candidate (4 assertions)")
 print("PASS: Procurement.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
 SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
@@ -533,6 +538,8 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     ]
     normalized_names = ["".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) for x in photo_lines]
     photo_checks = {
+        "supplier GSTIN malformed OCR is retained as raw candidate, not auto-corrected": photo_extracted.get("supplierGstin") is None and photo_extracted.get("supplierGstinRawCandidate") == "J0AOAPXZI5OPIZH" and photo_extracted.get("supplierGstinNeedsManualReview") is True,
+        "supplier GSTIN confidence is the source text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.7973 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
         "all 20 photographed quantity, pack, HSN and expiry fields match the visual baseline": all(
             (row.get("quantity"), str(row.get("pack") or "").replace(" ", ""), row.get("hsnCode"), row.get("expiryDate")) == expected
             for row, expected in zip(photo_lines, [
