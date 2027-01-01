@@ -120,6 +120,11 @@ generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 
 assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
 assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
 print("PASS: alternate generic layout extracts HSN, rate, percentage discount and combined GST (4 assertions)")
+igst_row = OCR_MODULE.parse_invoice_rows([{"text": "1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 5.00 336.00", "confidence": 0.9}])
+assert len(igst_row) == 1 and igst_row[0]["igstRate"] == 5.0 and igst_row[0]["gstRate"] == 5.0, igst_row
+assert igst_row[0]["sgstRate"] == 0.0 and igst_row[0]["cgstRate"] == 0.0, igst_row
+assert OCR_MODULE.detect_inter_state_invoice("Tax details: IGST 5%") is True and OCR_MODULE.detect_inter_state_invoice("CGST 2.5% SGST 2.5%") is False
+print("PASS: F-220 IGST-only supplier invoice rows and invoice tax mode are extracted (3 assertions)")
 raw_candidates = OCR_MODULE.parse_invoice_rows([{"text": "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75", "confidence": 0.9}])
 header_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y")
 propagated = OCR_MODULE.apply_document_scheme_metadata(raw_candidates, header_scheme)

@@ -20,6 +20,10 @@ def parse_scheme_metadata(text):
         raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
 
+def detect_inter_state_invoice(text):
+    """Identify an explicit IGST tax heading without inferring from amounts."""
+    return bool(re.search(r'\bIGST\b', text or '', re.I))
+
 def apply_document_scheme_metadata(rows, metadata):
     """Attach only explicitly labelled invoice-level scheme data to review candidates."""
     for candidate in rows:
@@ -56,11 +60,16 @@ def parse_invoice_rows(lines):
         # HSN is a 4–8 digit token followed by MRP, rate, discount,
         # SGST, CGST and line amount. This supports blank batch/expiry cells.
         hsn_index=None
-        for i in range(3,len(tokens)-6):
-            if re.fullmatch(r'\d{4,8}',tokens[i]):
-                tail=tokens[i+1:i+7]
-                if len(tail)==6 and all(number_re.match(t.replace('₹','')) for t in tail):
-                    hsn_index=i
+        hsn_tail_count=0
+        for i in range(3,len(tokens)):
+            if not re.fullmatch(r'\d{4,8}',tokens[i]):
+                continue
+            tail6=tokens[i+1:i+7]
+            tail5=tokens[i+1:i+6]
+            if len(tail6)==6 and all(number_re.match(t.replace('₹','')) for t in tail6):
+                hsn_index=i; hsn_tail_count=6; break
+            if len(tail5)==5 and all(number_re.match(t.replace('₹','')) for t in tail5):
+                hsn_index=i; hsn_tail_count=5; break
         if hsn_index is None:
             return None
         expiry_index=next((i for i in range(3,hsn_index) if expiry_re.match(tokens[i])),None)
@@ -82,15 +91,19 @@ def parse_invoice_rows(lines):
         product=' '.join(tokens[3:description_end]).strip(' .:-')
         if len(re.sub(r'[^A-Za-z]','',product))<3:
             return None
-        mrp,rate,discount,sgst,cgst,amount=[
-            float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+7]
-        ]
+        hsn_values=[float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+1+hsn_tail_count]]
+        if hsn_tail_count==6:
+            mrp,rate,discount,sgst,cgst,amount=hsn_values
+            igst=0.0
+        else:
+            mrp,rate,discount,igst,amount=hsn_values
+            sgst=cgst=0.0
         return {
             'medicineName':product,'pack':tokens[2],'batchNumber':batch,
             'expiryDate':expiry_date,'hsnCode':tokens[hsn_index],
             'quantity':float(tokens[1]),'freeQuantity':None,
             'purchaseRate':rate,'mrp':mrp,'discountValue':discount,'discountPct':discount,
-            'sgstRate':sgst,'cgstRate':cgst,'gstRate':round(sgst+cgst,4),'amount':amount,
+            'sgstRate':sgst,'cgstRate':cgst,'igstRate':igst,'gstRate':round(sgst+cgst+igst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
             'needsReview':True, **parse_scheme_metadata(' '.join(tokens))
         }
@@ -126,7 +139,7 @@ def parse_invoice_rows(lines):
             except ValueError: pass
         tail=values[-7:]
         row={'medicineName':label,'batchNumber':None,'expiryDate':None,'quantity':None,'freeQuantity':None,
-             'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'hsnCode':None,'amount':None,
+             'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'igstRate':None,'hsnCode':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
              'needsReview':True,**parse_scheme_metadata(raw)}
         if dates:
@@ -154,16 +167,22 @@ def parse_invoice_rows(lines):
         # every following value into the wrong field. For generic rows with no
         # HSN token, retain the established numeric-tail mapping; all candidates
         # still require mandatory operator review.
-        hsn_index = next((i for i in range(2, len(tokens)-6)
-                          if re.fullmatch(r'\d{4,8}', tokens[i])
-                          and all(number_re.match(t.replace('₹','')) for t in tokens[i+1:i+7])), None)
+        hsn_match = next(((i,6) for i in range(2,len(tokens)) if re.fullmatch(r'\d{4,8}',tokens[i]) and len(tokens[i+1:i+7])==6 and all(number_re.match(t.replace('₹','')) for t in tokens[i+1:i+7])),None)
+        if hsn_match is None:
+            hsn_match = next(((i,5) for i in range(2,len(tokens)) if re.fullmatch(r'\d{4,8}',tokens[i]) and len(tokens[i+1:i+6])==5 and all(number_re.match(t.replace('₹','')) for t in tokens[i+1:i+6])),None)
+        hsn_index,hsn_tail_count=hsn_match if hsn_match else (None,0)
         has_hsn_token = any(re.fullmatch(r'\d{4,8}', token) for token in tokens)
         if hsn_index is not None:
             row['hsnCode'] = tokens[hsn_index]
-            hsn_tail = [float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+7]]
-            row['mrp'], row['purchaseRate'], row['discountPct'], row['sgstRate'], row['cgstRate'], row['amount'] = hsn_tail
-            row['discountValue'] = row['discountPct']
-            row['gstRate'] = round(row['sgstRate'] + row['cgstRate'], 4)
+            hsn_tail = [float(t.replace(',','').replace('₹','').replace('%','')) for t in tokens[hsn_index+1:hsn_index+1+hsn_tail_count]]
+            if hsn_tail_count==6:
+                row['mrp'],row['purchaseRate'],row['discountPct'],row['sgstRate'],row['cgstRate'],row['amount']=hsn_tail
+                row['igstRate']=0.0
+            else:
+                row['mrp'],row['purchaseRate'],row['discountPct'],row['igstRate'],row['amount']=hsn_tail
+                row['sgstRate']=row['cgstRate']=0.0
+            row['discountValue']=row['discountPct']
+            row['gstRate']=round(row['sgstRate']+row['cgstRate']+row['igstRate'],4)
         if not has_hsn_token:
             if len(tail)>=7:
                 row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','discountPct','gstRate','amount'],tail)))
@@ -224,6 +243,7 @@ def main(path):
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
       'lines': invoice_lines,
+      'interState': detect_inter_state_invoice(joined),
       **scheme_metadata,
       'textLines': lines,
       'reviewRequired': True
