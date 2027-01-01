@@ -516,11 +516,16 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
         page_image = pages[page_index]
         center_y = int(round(float(source_line.get('y') or 0)))
         # PDF pages are rendered at 2x; use a 28px band to cover one source row.
-        top = max(0, center_y - 28)
-        bottom = min(page_image.height, center_y + 28)
-        if bottom - top < 8:
+        # Isolate the batch column for this row. A full-width crop causes
+        # PaddleOCR to merge adjacent quantity/product/expiry tokens.
+        center_x = int(round(float(source_line.get('x') or 0)))
+        left = max(0, center_x - 75)
+        right = min(page_image.width, center_x + 75)
+        top = max(0, center_y - 9)
+        bottom = min(page_image.height, center_y + 9)
+        if right - left < 30 or bottom - top < 8:
             continue
-        crop = page_image.crop((0, top, page_image.width, bottom)).convert('L')
+        crop = page_image.crop((left, top, right, bottom)).convert('L')
         crop = ImageOps.autocontrast(crop, cutoff=1)
         crop = crop.resize((crop.width * 3, crop.height * 3), resample=1)
         crop = crop.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=3))
