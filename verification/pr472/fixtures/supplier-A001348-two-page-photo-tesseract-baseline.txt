@@ -1,34 +1,39 @@
-# Two-page supplier invoice photo OCR baseline (diagnostic only)
-# Source: the two original user-supplied photographs for invoice A001348.
-# Engine: Tesseract 5, page segmentation mode 6, local diagnostic.
-# This is NOT PaddleOCR output and is NOT a substitute for PaddleOCR image acceptance.
-# Supplier header/contact details intentionally omitted. OCR spellings are preserved.
+# Two-page supplier invoice photo review baseline (diagnostic only)
+# Source: original user-supplied photographs for invoice A001348, visually checked against both pages.
+# Engine used for initial machine text: Tesseract 5, page segmentation mode 6.
+# NOT PaddleOCR output; this file is not a substitute for PaddleOCR image acceptance.
+# Preserve printed spellings and incomplete/blank cells; do not infer missing values.
 
-[PAGE 1]
-1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099
-2 6 100ML KOFCLEARLS SYP KCLS26001S 12/27 30042019
-3 20 20*10 P40DSRCAP PDC26047PK 12/27 30049039
-4 20 10*1ST CIPCAL HD12 AMQO2BPB 4/28 30049021
-5 31 20*15T ALKEMVIT CEE TAB V261152003 6/28 30049099
-6 20 4*5ML DREXCEL D3 NANO SHOT AABI3AGB 9/27 30049090
-7 10 10*10 GABAVILE 100 TAB DXL26004 2/28 30049099
-8 50 10*10T PREDNIKEM-4MG 1*10 30049099
-9 20 10*1ST SITASURE-MSO 26S3GTB278 7/28 30049099
-10 20 20*10T ARTIFLEX SP FORT TAB TGP-260263 12/27 30049069
-11 40 20*10T ARTIFLEX-MR TAB TGP-261002 3/28 30049069
-12 20 10*10T ETORIS-90 EFT-032505 2/27 300490
-13 20 10*10T HEMOGLEN-XT TAB GF015009 4/28 30049099
-14 12 70*200 MULTIVOTOL TOTAL 200ML KLN26G1147 12/27 30049069
-15 20 10*1*1 D3 GREAT 60K TAB LXZAE004 6/28 30049099
-
-[PAGE 2]
-16 20 10*1*1 LINEZO-ACTION TAB AHZDFG007 7/28 30049099 374.99 75.00
-17 20 20*1ST PANTAPOINT-40 TAB 30049099 163.08 22.00
-18 10 10*1SC PANTAPOINT-DSR CAP FHYBY005 9/28 30049099 252.13 32.00
-19 30 10*10T GEMSOLIN-D3 MAX 300490 428.00 53.00
-20 2 10 TAB P40 MG PFT25005PK 6/27 3004 107.81 12.50
-
-[INVOICE HEADER/TOTAL CROSS-CHECK]
 Invoice number: A001348
 Invoice date: 13-11-2026
-Printed grand total: 13720.00
+Supplier GSTIN (as printed): 10AQAPY7150P1ZH
+Supplier drug licence (buyer): BR-PAT-182817/182818
+Supplier drug licence (seller, partially clipped on page 1): 235/235
+
+[PAGE 1 — 15 medicine rows]
+1 | Qty 12 | Pack 200ML | CYPOLACTIN SYP | Batch KL26D1039 | Exp 3/28 | HSN 21069099
+2 | Qty 6 | Pack 100ML | KOFCLEAR LS SYP | Batch KCLS26001S | Exp 12/27 | HSN 30042019
+3 | Qty 20 | Pack 20*10 | P 40 DSR CAP | Batch PDC26047PK | Exp 12/27 | HSN 30049039
+4 | Qty 20 | Pack 10*15T | CIPCAL HD12 | Batch AMQ02BPB | Exp 4/28 | HSN 30049021
+5 | Qty 31 | Pack 20*15T | ALKEMVIT CEE TAB 20*15 | Batch V261152003 | Exp 6/28 | HSN 30049099
+6 | Qty 20 | Pack 4*5ML | DR EXCEL D3 NANO SHOT | Batch AAB13AGB | Exp 9/27 | HSN 30049099
+7 | Qty 10 | Pack 10*10 | GABAVILE 100 TAB | Batch DXL26004 | Exp 2/28 | HSN 30049099
+8 | Qty 50 | Pack 10*10T | PREDNIKEM-4MG 1*10 | Batch blank | Exp blank | HSN 30049099
+9 | Qty 20 | Pack 10*15T | SITASURE-M50 | Batch 26S3GTB278 | Exp 7/28 | HSN 30049099
+10 | Qty 20 | Pack 20*10T | ARTIFLEX SP FORT TAB | Batch TGP-260263 | Exp 12/27 | HSN 30049069
+11 | Qty 40 | Pack 20*10T | ARTIFLEX-MR TAB | Batch TGP-261002 | Exp 3/28 | HSN 30049069
+12 | Qty 20 | Pack 10*10T | ETORIS-90 | Batch EFT-032505 | Exp 2/27 | HSN 300490 (printed truncated)
+13 | Qty 20 | Pack 10*10T | HEMOGLEN-XT TAB | Batch GF015009 | Exp 4/28 | HSN 30049099
+14 | Qty 12 | Pack 70*200 | MULTIVOTOL TOTAL 200ML | Batch KLN26G1147 | Exp 12/27 | HSN 30049069
+15 | Qty 20 | Pack 10*1*1 | D3 GREAT 60K TAB | Batch LXZAE004 | Exp 6/28 | HSN 30049099
+
+[PAGE 2 — 5 medicine rows]
+16 | Qty 20 | Pack 10*1*1 | LINEZO-ACTION TAB | Batch AHZDFG007 | Exp 7/28 | HSN 30049099 | MRP 374.99 | Rate 75.00
+17 | Qty 20 | Pack 20*15T | PANTAPOINT-40 TAB | Batch blank | Exp blank | HSN 30049099 | MRP 163.08 | Rate 22.00
+18 | Qty 10 | Pack 10*15C | PANTAPOINT-DSR CAP | Batch FHYBY005 | Exp 9/28 | HSN 30049099 | MRP 252.13 | Rate 32.00
+19 | Qty 30 | Pack 10*10T | GEMSOLIN-D3 MAX | Batch blank | Exp blank | HSN 300490 (printed truncated) | MRP 428.00 | Rate 53.00
+20 | Qty 20 | Pack 10 TAB | P40 MG | Batch PFT25005PK | Exp 6/27 | HSN 3004 (printed truncated) | MRP 107.81 | Rate 12.50
+
+[PAGE 2 — visible tax summary]
+GST 5% class total 13719.30 | discount 653.03 | SGST 326.67 | CGST 326.67 | total GST 653.34
+Printed grand total is partially clipped in the supplied photo; do not treat 13720.00 as visually confirmed from the total field.
