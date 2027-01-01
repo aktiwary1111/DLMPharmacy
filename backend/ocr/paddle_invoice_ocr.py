@@ -663,6 +663,38 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
     return invoice_lines
 
 
+def extract_supplier_gstin_from_page_crops(ocr, pages):
+    """Run a dedicated high-resolution OCR pass over the GSTIN header on each invoice page."""
+    import numpy as np
+    from PIL import Image, ImageOps, ImageFilter
+    crop_lines = []
+    for page_number, page_image in enumerate(pages):
+        width, height = page_image.size
+        sx, sy = width / 1280.0, height / 720.0
+        reference_box = (185, 235, 370, 275)
+        box = tuple(round(value * (sx if index % 2 == 0 else sy))
+                    for index, value in enumerate(reference_box))
+        crop = page_image.crop(box).convert('L')
+        crop = ImageOps.autocontrast(crop, cutoff=0)
+        crop = crop.resize((crop.width * 16, crop.height * 16), Image.Resampling.LANCZOS)
+        result = ocr.ocr(np.asarray(crop.convert('RGB')), cls=False)
+        for page in result or []:
+            for item in page or []:
+                try:
+                    text = item[1][0]
+                    confidence = float(item[1][1])
+                    y_center = sum(float(point[1]) for point in item[0]) / len(item[0])
+                    x_center = sum(float(point[0]) for point in item[0]) / len(item[0])
+                    crop_lines.append({
+                        'text': text, 'confidence': round(confidence, 4),
+                        'x': round(x_center, 2), 'y': round(y_center, 2),
+                        'page': page_number
+                    })
+                except (IndexError, TypeError, ValueError):
+                    continue
+    return extract_supplier_gstin_candidate(crop_lines), crop_lines
+
+
 def main(path):
     from paddleocr import PaddleOCR
     try:
@@ -704,10 +736,15 @@ def main(path):
     scheme_metadata=parse_scheme_metadata(joined)
     invoice_lines=resolve_document_discount_percentage(apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata),lines)
     invoice_lines=refine_ambiguous_batch_candidates_with_row_crops(ocr,pages,lines,invoice_lines)
+    # A dedicated enlarged header crop is more legible than the full-page pass.
+    # Prefer it only when format + GSTIN checksum produce one unique candidate.
+    crop_gstin, crop_gstin_lines = extract_supplier_gstin_from_page_crops(ocr, pages)
+    full_page_gstin = extract_supplier_gstin_candidate(lines)
+    gstin_result = crop_gstin if crop_gstin.get('supplierGstin') else full_page_gstin
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
-      **extract_supplier_gstin_candidate(lines),
+      **gstin_result,\n      'supplierGstinCropTextLines': crop_gstin_lines,
       'supplierDrugLicences': parse_supplier_drug_licences(joined),
       'grandTotal': extract_declared_grand_total(joined),
       'lines': invoice_lines,
