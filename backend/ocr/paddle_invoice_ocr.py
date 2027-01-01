@@ -109,16 +109,35 @@ def parse_invoice_rows(lines):
     hsn_anchors=[entry for entry in ordered_lines
                  if entry.get('y') is not None and re.fullmatch(r'\d{4,8}',(entry.get('text') or '').strip())]
     if hsn_anchors:
+        # Associate cells with the nearest HSN row on the same page. A fixed
+        # pixel radius drops valid cells when the photographed columns have
+        # different baselines (notably product, batch and quantity columns).
+        # Bound the table vertically so invoice/header/footer text cannot be
+        # pulled into the first or last medicine row.
+        anchors_by_page={}
+        for anchor in hsn_anchors:
+            anchors_by_page.setdefault(anchor.get('page',0),[]).append(anchor)
+        for page_anchors in anchors_by_page.values():
+            page_anchors.sort(key=lambda anchor:float(anchor['y']))
         buckets={id(anchor):[] for anchor in hsn_anchors}
+        header_tokens={'sn.','sn','qty.','qty','pack','product','batch','exp.','exp','hsn','mrp','rate','dis','sgstcgstamount'}
         for entry in ordered_lines:
             if entry.get('y') is None:
                 continue
-            candidates=[anchor for anchor in hsn_anchors
-                        if anchor.get('page',0)==entry.get('page',0)
-                        and abs(float(anchor['y'])-float(entry['y']))<=16.0]
-            if candidates:
-                nearest=min(candidates,key=lambda anchor:abs(float(anchor['y'])-float(entry['y'])))
-                buckets[id(nearest)].append(entry)
+            page=entry.get('page',0)
+            page_anchors=anchors_by_page.get(page,[])
+            if not page_anchors:
+                continue
+            y=float(entry['y'])
+            first_y=float(page_anchors[0]['y'])
+            last_y=float(page_anchors[-1]['y'])
+            if y < first_y-8.0 or y > last_y+8.0:
+                continue
+            token=(entry.get('text') or '').strip().lower()
+            if token in header_tokens:
+                continue
+            nearest=min(page_anchors,key=lambda anchor:abs(float(anchor['y'])-y))
+            buckets[id(nearest)].append(entry)
         anchored=[]
         for anchor in hsn_anchors:
             cells=buckets[id(anchor)]
