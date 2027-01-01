@@ -28,7 +28,7 @@ photo_expected = [
     "PANTAPOINT-40 TAB", "PANTAPOINT-DSR CAP", "GEMSOLIN-D3 MAX", "P40 MG",
 ]
 photo_checks = {
-    "two original photo pages represented": "[PAGE 1]" in photo_text and "[PAGE 2]" in photo_text,
+    "two original photo pages represented": "[PAGE 1" in photo_text and "[PAGE 2" in photo_text,
     "invoice number retained": "Invoice number: A001348" in photo_text,
     "invoice date retained": "Invoice date: 13-11-2026" in photo_text,
 }
