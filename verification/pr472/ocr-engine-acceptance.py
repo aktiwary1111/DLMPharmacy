@@ -813,14 +813,16 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
     page_two_photo = ROOT / "verification" / "pr472" / "fixtures" / "IMG-20261205-WA0029.jpg"
     page_two_crop_results = []
     for crop_name, crop_box in (
-        ("page2-header", (175, 225, 350, 265)),
-        ("page2-value", (215, 235, 350, 258)),
+        ("page2-header-tight", (195, 242, 345, 266)),
+        ("page2-header-wide", (185, 238, 365, 270)),
+        ("page2-value-tight", (205, 247, 345, 266)),
+        ("page2-value-low", (205, 250, 345, 270)),
     ):
         with Image.open(page_two_photo) as source:
             crop = source.crop(crop_box).convert("L")
             crop = ImageOps.autocontrast(crop, cutoff=0)
             crop = crop.filter(ImageFilter.UnsharpMask(radius=1.5, percent=200, threshold=2))
-            crop = crop.resize((crop.width * 8, crop.height * 8), Image.Resampling.LANCZOS)
+            crop = crop.resize((crop.width * 12, crop.height * 12), Image.Resampling.LANCZOS)
             crop_path = Path(tmp) / (crop_name + "-gstin.png")
             crop.save(crop_path)
         crop_result = subprocess.run(
