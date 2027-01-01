@@ -445,7 +445,11 @@ def main(path):
       'interState': detect_inter_state_invoice(joined),
       **scheme_metadata,
       'textLines': lines,
-      'reviewRequired': True
+      'reviewRequired': True,
+      **({'debugPageOneRows': [
+          {'page': item.get('page'), 'y': item.get('y'), 'text': item.get('text')}
+          for item in parse_invoice_rows(lines)
+      ]} if os.environ.get('DLM_OCR_DEBUG_ROWS') == '1' else {})
     }
     print(json.dumps({'extracted':extracted},ensure_ascii=False))
 
