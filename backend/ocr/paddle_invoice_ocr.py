@@ -115,7 +115,7 @@ def parse_invoice_rows(lines):
                 continue
             candidates=[anchor for anchor in hsn_anchors
                         if anchor.get('page',0)==entry.get('page',0)
-                        and abs(float(anchor['y'])-float(entry['y']))<=8.0]
+                        and abs(float(anchor['y'])-float(entry['y']))<=16.0]
             if candidates:
                 nearest=min(candidates,key=lambda anchor:abs(float(anchor['y'])-float(entry['y'])))
                 buckets[id(nearest)].append(entry)
