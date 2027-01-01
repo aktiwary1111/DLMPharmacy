@@ -137,12 +137,20 @@ def parse_invoice_rows(lines):
             if re.search(r'[A-Za-z]',token) and re.search(r'\d',token) and not date_re.match(token) and not strength_re.match(token) and len(token)>=4:
                 row['batchNumber']=token.strip(',:;')
                 break
-        # Do not positionally assign numeric values in the generic fallback.
-        # OCR often corrupts punctuation in HSN, quantity and tax columns; a
-        # readable HSN can otherwise be mistaken for quantity and shift every
-        # following value into the wrong field. Leave uncertain numeric fields
-        # blank for mandatory operator review. The strict Indian HSN parser
-        # above remains responsible for layouts with a validated column order.
+        # Do not positionally assign numeric values when an HSN-like token
+        # is present in a generic-layout row. OCR can corrupt neighbouring
+        # punctuation so a readable HSN is mistaken for quantity and shifts
+        # every following value into the wrong field. For generic rows with no
+        # HSN token, retain the established numeric-tail mapping; all candidates
+        # still require mandatory operator review.
+        has_hsn_token = any(re.fullmatch(r'\d{4,8}', token) for token in tokens)
+        if not has_hsn_token:
+            if len(tail)>=7:
+                row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','discountPct','gstRate','amount'],tail)))
+            elif len(tail)==6:
+                row.update(dict(zip(['quantity','freeQuantity','purchaseRate','mrp','gstRate','amount'],tail)))
+            elif len(tail)>=3:
+                row['quantity'],row['purchaseRate'],row['amount']=tail[0],tail[-2],tail[-1]
         candidates.append(row)
     unique=[]; seen=set()
     for row in candidates:
