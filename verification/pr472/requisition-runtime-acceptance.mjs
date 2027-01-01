@@ -487,6 +487,38 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const approvalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+reissuedPo.id+"/history")).json();
   check(approvalHistory.some(e=>e.action==="APPROVED"&&e.actor_name===username),"F-181/F-186 PO approval history records the approving actor and timestamp");
   check(approvalHistory.some(e=>e.action==="APPROVED"&&auditState(e.before_state)?.status==="PENDING_APPROVAL"&&auditState(e.after_state)?.status==="APPROVED"&&auditState(e.after_state)?.approved_by),"F-181/F-186 approval audit stores actual before/after PO state and approver identity");
+
+  // F-188: reserve source-line quantities across repeated partial receipts and
+  // serialize concurrent GRN creation against the same PO line.
+  const partialPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-PR472-PARTIAL-"+Date.now(),supplierId,termsConditions:"F188 repeated partial receipt fixture",lines:[{medicineId:medicine2,quantity:5,ptr:10,pts:9,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+  const partialPoText=await partialPoResponse.text();assert.equal(partialPoResponse.status(),200,"F-188 repeated partial PO fixture created: "+partialPoText.slice(0,250));
+  const partialPo=JSON.parse(partialPoText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+partialPo.id+"/submit",{})).status(),200,"F-188 repeated partial PO submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+partialPo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-188 repeated partial PO approved");
+  const partialLine=partialPo.lines[0];
+  const partialOne=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:partialPo.id,supplierId,lines:[{orderLineId:partialLine.id,receivedQuantity:2,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:3,excessQuantity:0,mrp:15}]});
+  const partialOneText=await partialOne.text();assert.equal(partialOne.status(),200,"F-188 first partial receipt reserves two of five PO units: "+partialOneText.slice(0,250));
+  const partialTwo=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:partialPo.id,supplierId,lines:[{orderLineId:partialLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+  const partialTwoText=await partialTwo.text();assert.equal(partialTwo.status(),200,"F-188 second partial receipt can reserve exactly the remaining three units: "+partialTwoText.slice(0,250));
+  const partialOverrun=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:partialPo.id,supplierId,lines:[{orderLineId:partialLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+  check(partialOverrun.status()===400,"F-188 third partial receipt cannot exceed the PO line after two pending partial GRNs reserve all five units");
+  const partialReservations=await pool.query("SELECT COUNT(*)::int AS grn_count,COALESCE(SUM(l.received_quantity),0) AS received FROM pharmacy_goods_receipt_lines l JOIN pharmacy_goods_receipts h ON h.id=l.grn_id WHERE h.order_id=$1 AND h.status='PENDING_INSPECTION' AND l.order_line_id=$2",[partialPo.id,partialLine.id]);
+  check(partialReservations.rows[0].grn_count===2&&Number(partialReservations.rows[0].received)===5,"F-188 both pending partial GRNs remain reserved against the exact PO line without an over-receipt row");
+  const racePoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-PR472-RACE-"+Date.now(),supplierId,termsConditions:"F188 concurrent receipt fixture",lines:[{medicineId:medicine2,quantity:5,ptr:10,pts:9,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+  const racePoText=await racePoResponse.text();assert.equal(racePoResponse.status(),200,"F-188 concurrent receipt PO fixture created: "+racePoText.slice(0,250));
+  const racePo=JSON.parse(racePoText);
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+racePo.id+"/submit",{})).status(),200,"F-188 concurrent receipt PO submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+racePo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-188 concurrent receipt PO approved");
+  const raceLine=racePo.lines[0];
+  const raceResults=await Promise.all([
+    post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:racePo.id,supplierId,lines:[{orderLineId:raceLine.id,receivedQuantity:4,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:1,excessQuantity:0,mrp:15}]}),
+    post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:racePo.id,supplierId,lines:[{orderLineId:raceLine.id,receivedQuantity:4,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:1,excessQuantity:0,mrp:15}]})
+  ]);
+  const raceBodies=await Promise.all(raceResults.map(r=>r.text()));
+  check(raceResults.filter(r=>r.status()===200).length===1&&raceResults.filter(r=>r.status()===400).length===1,"F-188 concurrent four-unit receipts against a five-unit PO line serialize to one success and one over-receipt conflict: "+JSON.stringify(raceResults.map((r,i)=>({status:r.status(),body:raceBodies[i].slice(0,180)}))));
+  const raceReservations=await pool.query("SELECT COUNT(*)::int AS grn_count,COALESCE(SUM(l.received_quantity),0) AS received FROM pharmacy_goods_receipt_lines l JOIN pharmacy_goods_receipts h ON h.id=l.grn_id WHERE h.order_id=$1 AND h.status='PENDING_INSPECTION' AND l.order_line_id=$2",[racePo.id,raceLine.id]);
+  check(raceReservations.rows[0].grn_count===1&&Number(raceReservations.rows[0].received)===4,"F-188 concurrent receipt race leaves exactly one four-unit reservation and no oversubscribed GRN");
+
   const returnPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-RETURN-"+Date.now(),supplierId,termsConditions:"PO return workflow fixture",lines:[{medicineId,quantity:3,ptr:12,pts:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}]});
   const returnPoText=await returnPoResponse.text();assert.equal(returnPoResponse.status(),200,"PO return workflow fixture created: "+returnPoText.slice(0,250));
   const returnPo=JSON.parse(returnPoText);
