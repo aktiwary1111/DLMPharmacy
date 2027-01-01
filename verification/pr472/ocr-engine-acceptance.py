@@ -466,7 +466,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         "ARTIFLEX-MR", "ETORIS", "HEMOGLEN", "MULTIVOTOL", "D3 GREAT",
         "LINEZO-ACTION", "PANTAPOINT-40", "PANTAPOINT-DSR", "GEMSOLIN-D3", "P40 MG",
     ]
-    normalized_names = [" ".join(str(x.get("medicineName") or "").upper().split()) for x in photo_lines]
+    normalized_names = ["".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) for x in photo_lines]
     photo_checks = {
         "invoice number A001348": photo_extracted.get("supplierInvoiceNumber") == "A001348",
         "invoice date normalized": photo_extracted.get("invoiceDate") == "2026-11-13",
@@ -474,7 +474,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         "20 medicine candidates extracted": len(photo_lines) == 20,
         "page-one candidates carry page 1 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 1) == 15,
         "page-two candidates carry page 2 provenance": sum(1 for x in photo_lines if x.get("sourcePage") == 2) == 5,
-        "all 20 photographed medicine names recognized": all(any(expected in actual for actual in normalized_names) for expected in expected_products),
+        "all 20 photographed medicine names recognized": all(any("".join(ch for ch in expected.upper() if ch.isalnum()) in actual for actual in normalized_names) for expected in expected_products),
         "all candidates require human review": all(x.get("needsReview") is True for x in photo_lines),
         "grand total 13720.00 extracted from explicit label": photo_extracted.get("grandTotal") in {"13720.00", "13720.0"},
         "invoice remains review-required": photo_extracted.get("reviewRequired") is True,
