@@ -513,8 +513,8 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
         source_line = max(source_lines, key=lambda item: float(item.get('confidence') or 0))
         page_image = pages[page_index]
         center_y = int(round(float(source_line.get('y') or 0)))
-        top = max(0, center_y - 8)
-        bottom = min(page_image.height, center_y + 8)
+        top = max(0, center_y - 14)
+        bottom = min(page_image.height, center_y + 14)
         if bottom - top < 8:
             continue
         crop = page_image.crop((0, top, page_image.width, bottom)).convert('L')
@@ -547,6 +547,7 @@ def refine_ambiguous_batch_candidates_with_row_crops(ocr, pages, lines, invoice_
             and re.search(r'[0-9]', token)
             and token != raw_batch
         }
+        batch_candidates = {token for token in batch_candidates if len(token) == len(raw_batch)}
         if len(batch_candidates) != 1:
             continue
         corrected = next(iter(batch_candidates))
