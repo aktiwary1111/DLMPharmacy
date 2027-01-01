@@ -230,6 +230,9 @@ public class PharmacyProcurementController {
   for(Map<String,Object> l:lines){BigDecimal taxable=(BigDecimal)l.get("taxable"),tax=(BigDecimal)l.get("tax"),gst=(BigDecimal)l.get("gstRate");BigDecimal cgst=Boolean.TRUE.equals(body.get("interState"))?BigDecimal.ZERO:tax.divide(new BigDecimal("2"),2,java.math.RoundingMode.HALF_UP),sgst=cgst,igst=Boolean.TRUE.equals(body.get("interState"))?tax:BigDecimal.ZERO;
    db.update("INSERT INTO pharmacy_purchase_lines(purchase_id,medicine_id,batch_number,expiry_date,quantity,free_quantity,purchase_rate,mrp,discount_pct,discount_amount,gst_rate,line_total,hsn_code,scheme_amount,taxable_value,cgst_amount,sgst_amount,igst_amount,amount,scheme_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",id,l.get("medicineId"),l.get("batchNumber"),l.get("expiryDate"),l.get("quantity"),l.get("freeQuantity"),l.get("purchaseRate"),l.get("mrp"),l.get("discountPct"),l.get("discountAmount"),gst,l.get("amount"),l.get("hsnCode"),l.get("schemeAmount"),taxable,cgst,sgst,igst,l.get("amount"),l.get("schemeCode"));
   }
+  if(body.containsKey("ocrPayload")){
+   db.update("UPDATE pharmacy_purchase_invoices SET ocr_payload=?::jsonb,ocr_reviewed_at=CURRENT_TIMESTAMP,intake_status='REVIEW' WHERE id=? AND business_id=? AND branch_id=?",json(body.get("ocrPayload")),id,b,br);
+  }
   audit(b,br,"PURCHASE_INVOICE",id,"CREATED",actor,null,body,null);return purchaseInvoice(id,b,br);
  }
  @GetMapping("/invoices/{id}") public Map<String,Object> getPurchaseInvoice(HttpServletRequest req,@PathVariable long id){auth.requirePage(req,PAGE);return purchaseInvoice(id,auth.businessId(req),auth.activeBranch(req));}
