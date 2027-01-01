@@ -237,6 +237,10 @@ igst_row = OCR_MODULE.parse_invoice_rows([{"text": "1 12 200ML CYPOLACTIN SYP KL
 assert len(igst_row) == 1 and igst_row[0]["igstRate"] == 5.0 and igst_row[0]["gstRate"] == 5.0, igst_row
 assert igst_row[0]["sgstRate"] == 0.0 and igst_row[0]["cgstRate"] == 0.0, igst_row
 assert OCR_MODULE.detect_inter_state_invoice("Tax details: IGST 5%") is True and OCR_MODULE.detect_inter_state_invoice("CGST 2.5% SGST 2.5%") is False
+assert OCR_MODULE.detect_inter_state_invoice("IGST: 326.67") is True
+assert OCR_MODULE.detect_inter_state_invoice("IGST") is False
+assert OCR_MODULE.detect_inter_state_invoice("Notes: IGST mentioned in supplier terms") is False
+assert OCR_MODULE.detect_inter_state_invoice("CGST 2.5% SGST 2.5% IGSTIN reference") is False
 print("PASS: F-219 IGST-only supplier invoice rows and invoice tax mode are extracted (3 assertions)")
 raw_candidates = OCR_MODULE.parse_invoice_rows([{"text": "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75", "confidence": 0.9}])
 header_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y")
