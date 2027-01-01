@@ -373,6 +373,7 @@ def parse_invoice_rows(lines):
             elif len(tail)>=3:
                 row['quantity'],row['purchaseRate'],row['amount']=tail[0],tail[-2],tail[-1]
         candidates.append(row)
+    existing={(row.get('sourcePage'),re.sub(r'[^a-z0-9]','',row.get('medicineName','').lower())) for row in candidates}
     # Final row-local recovery: build a compact row directly around each
     # HSN-column detection. This avoids losing a line when one OCR cell was
     # assigned to an adjacent anchor during page-wide nearest-neighbour grouping.
@@ -394,7 +395,6 @@ def parse_invoice_rows(lines):
     # Recover medicine rows that were present in the original OCR proximity
     # groups but not represented by an HSN-anchored row. De-duplicate by page
     # and normalized medicine name, and retain mandatory operator review.
-    existing={(row.get('sourcePage'),re.sub(r'[^a-z0-9]','',row.get('medicineName','').lower())) for row in candidates}
     for item in fallback_grouped:
         raw=(item.get('text') or '').strip()
         if not raw:
