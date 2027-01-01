@@ -638,3 +638,46 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         print("A001348 OCR text:", json.dumps(photo_text_lines, ensure_ascii=False))
         raise SystemExit("Original photographed A001348 acceptance failed: " + ", ".join(k for k,v in photo_checks.items() if not v))
     print("PASS: A001348 original photographed two-page PaddleOCR acceptance (" + str(len(photo_checks)) + " assertions).")
+
+
+# Diagnostic only: attempt a higher-resolution, contrast-normalized second OCR
+# pass on the two ambiguous source regions. Never replace the primary candidate
+# unless a later acceptance explicitly proves a stable, unambiguous result.
+from PIL import ImageOps, ImageEnhance, ImageFilter
+def run_enhanced_crop(source_path, box, output_path, scale):
+    with Image.open(source_path) as source:
+        crop = source.crop(box).convert("L")
+        crop = ImageOps.autocontrast(crop, cutoff=1)
+        crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.LANCZOS)
+        crop = crop.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=3))
+        crop = ImageEnhance.Contrast(crop).enhance(1.25)
+        crop.save(output_path, format="PNG")
+    result = subprocess.run([sys.executable, str(RUNNER), str(output_path)], capture_output=True, text=True, timeout=300, env=os.environ.copy())
+    if result.returncode != 0:
+        print("DIAGNOSTIC: enhanced crop OCR failed:", (result.stderr or result.stdout)[-1200:])
+        return {}
+    start, end = result.stdout.find("{"), result.stdout.rfind("}")
+    if start < 0 or end <= start:
+        print("DIAGNOSTIC: enhanced crop OCR emitted no JSON")
+        return {}
+    return json.loads(result.stdout[start:end + 1]).get("extracted") or {}
+
+with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
+    photo_dir = ROOT / "verification" / "pr472" / "fixtures"
+    gstin_crop = run_enhanced_crop(
+        photo_dir / "IMG-20261205-WA0028.jpg", (380, 282, 610, 312),
+        Path(tmp) / "supplier-gstin-enhanced.png", 5
+    )
+    print("DIAGNOSTIC: enhanced GSTIN crop candidate:", json.dumps({
+        "supplierGstin": gstin_crop.get("supplierGstin"),
+        "supplierGstinRawCandidate": gstin_crop.get("supplierGstinRawCandidate"),
+        "textLines": gstin_crop.get("textLines")
+    }, ensure_ascii=False))
+    batch_crop = run_enhanced_crop(
+        photo_dir / "IMG-20261205-WA0029.jpg", (300, 329, 1190, 356),
+        Path(tmp) / "pantapoint-dsr-row-enhanced.png", 3
+    )
+    print("DIAGNOSTIC: enhanced PANTAPOINT-DSR row OCR:", json.dumps({
+        "lines": batch_crop.get("lines"),
+        "textLines": batch_crop.get("textLines")
+    }, ensure_ascii=False))
