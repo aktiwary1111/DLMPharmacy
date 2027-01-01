@@ -804,6 +804,9 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
             v4_results.append({"variant": name, "textLines": recognized})
         print("DIAGNOSTIC: F-209 PP-OCRv4 GSTIN:", json.dumps(v4_results, ensure_ascii=False))
 
+    except Exception as error:
+        print("DIAGNOSTIC: F-209 PP-OCRv4 unavailable:", type(error).__name__ + ": " + str(error))
+
     # The full two-page run locates the printed GSTIN on page 2. The earlier
     # crop experiment used page 1 coordinates, so repeat the field crop against
     # the actual page-2 photograph and compare independent recognizers.
@@ -843,5 +846,3 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
         })
     print("DIAGNOSTIC: F-209 actual page-two GSTIN crop comparison:", json.dumps(page_two_crop_results, ensure_ascii=False))
 
-    except Exception as error:
-        print("DIAGNOSTIC: F-209 PP-OCRv4 unavailable:", type(error).__name__ + ": " + str(error))
