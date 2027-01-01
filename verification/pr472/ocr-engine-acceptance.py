@@ -551,12 +551,18 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     # canonical 20-product A001348 catalogue rows from the PR386 migration.
     # Use the real Procurement.js matcher; suggestions remain non-selecting.
     catalogue_sql = (ROOT / "backend" / "src" / "main" / "resources" / "db" / "migrations" / "PR386_INVOICE_MEDICINE_MASTER_CATALOGUE.sql").read_text(encoding="utf-8")
-    catalogue_block = catalogue_sql.split(") AS (VALUES", 1)[1].split("\\n)\\nINSERT INTO pharmacy_medicines", 1)[0]
-    catalogue_names = [m.group(1) for line in catalogue_block.splitlines() if (m := re.match(r"\\s*\\('([^']+)'", line))]
+    catalogue_block = catalogue_sql.split(") AS (VALUES", 1)[1].split("\n)\nINSERT INTO pharmacy_medicines", 1)[0]
+    catalogue_names = [m.group(1) for line in catalogue_block.splitlines() if (m := re.match(r"\s*\('([^']+)'", line))]
     if len(catalogue_names) != 20:
         raise SystemExit("F-214 expected 20 canonical A001348 catalogue products, found " + str(len(catalogue_names)))
     candidate_names = [str(row.get("medicineName") or "") for row in photo_lines]
-    all_photo_matches_js = matcher + "\\nconst candidates=" + json.dumps(candidate_names) + ";\\nconst catalogue=" + json.dumps(catalogue_names) + ";\\nconst result=candidates.map(name=>{const scores=catalogue.map(medicine_name=>({medicine_name,score:medicineMatchScore(name,{medicine_name,sku:\\"\\"})}));const max=Math.max(...scores.map(x=>x.score));const best=scores.filter(x=>x.score===max);return {name,max,ties:best.length,match:best[0]?.medicine_name};});\\nconsole.log(JSON.stringify(result));"
+    all_photo_matches_js = (
+        matcher
+        + "\nconst candidates=" + json.dumps(candidate_names)
+        + ";\nconst catalogue=" + json.dumps(catalogue_names)
+        + ";\nconst result=candidates.map(name=>{const scores=catalogue.map(medicine_name=>({medicine_name,score:medicineMatchScore(name,{medicine_name,sku:''})}));const max=Math.max(...scores.map(x=>x.score));const best=scores.filter(x=>x.score===max);return {name,max,ties:best.length,match:best[0]?.medicine_name};});"
+        + "\nconsole.log(JSON.stringify(result));"
+    )
     all_photo_matches = subprocess.run(["node", "-e", all_photo_matches_js], capture_output=True, text=True, timeout=30)
     if all_photo_matches.returncode != 0:
         raise SystemExit("F-214 all-photo catalogue matcher failed: " + all_photo_matches.stderr)
