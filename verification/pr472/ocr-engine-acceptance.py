@@ -93,7 +93,7 @@ wrong_row_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
 assert wrong_row_gstin["supplierGstinRawCandidate"] is None, wrong_row_gstin
 conflicting_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
     {"text": "GSTIN 10AQAPY7150P1ZH", "confidence": 0.95, "x": 100, "y": 40, "page": 0},
-    {"text": "GSTIN 29ABCDE1234F1Z5", "confidence": 0.99, "x": 100, "y": 90, "page": 0},
+    {"text": "GSTIN 29ABCDE1234F1ZW", "confidence": 0.99, "x": 100, "y": 90, "page": 0},
 ])
 assert conflicting_gstin["supplierGstinRawCandidate"] is None, conflicting_gstin
 print("PASS: GSTIN split-box assembly, row isolation and conflicting-reading rejection (5 assertions)")
@@ -263,10 +263,10 @@ print("PASS: GEMSOLIN 30-unit quantity and P40 10 TAB pack parsing (6 assertions
 
 # F-210: supplier drug-licence identifiers are extracted only when labelled.
 licences = OCR_MODULE.parse_supplier_drug_licences(
-    "Drug Licence No: KA-BNG-12345  Wholesale Licence No: KA-WH-67890  GSTIN: 29ABCDE1234F1Z5"
+    "Drug Licence No: KA-BNG-12345  Wholesale Licence No: KA-WH-67890  GSTIN: 29ABCDE1234F1ZW"
 )
 assert licences == ["KA-BNG-12345", "KA-WH-67890"], licences
-assert OCR_MODULE.parse_supplier_drug_licences("GSTIN: 29ABCDE1234F1Z5 Phone: 9876543210") is None
+assert OCR_MODULE.parse_supplier_drug_licences("GSTIN: 29ABCDE1234F1ZW Phone: 9876543210") is None
 print("PASS: F-210 explicit supplier drug-licence extraction and fail-closed unlabeled handling (2 assertions)")
 photo_licences = OCR_MODULE.parse_supplier_drug_licences(
     "\n".join(("GSTD.L.No.235/235", "DLNO.BR-PAT-182817/182818"))
@@ -370,7 +370,7 @@ lines = [
     "TAX INVOICE",
     "Invoice No: TEST-INV-2026-001",
     "Invoice Date: 31/12/2026",
-    "GSTIN: 29ABCDE1234F1Z5",
+    "GSTIN: 29ABCDE1234F1ZW",
     "Medicine                 Batch       Expiry    Qty  Free  Rate    MRP   Disc GST Amount",
     "Paracetamol 500mg         BATCH123    12/2028   10   2     1.50   20.00 0    5   15.75",
     "Grand Total: 15.75",
@@ -400,7 +400,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
     checks = {
         "invoice number": extracted.get("supplierInvoiceNumber") == "TEST-INV-2026-001",
         "F-207 invoice date is normalized to ISO": extracted.get("invoiceDate") == "2026-12-31",
-        "GSTIN": extracted.get("supplierGstin") == "29ABCDE1234F1Z5",
+        "GSTIN": extracted.get("supplierGstin") == "29ABCDE1234F1ZW",
         "grand total": extracted.get("grandTotal") == "15.75",
     }
     candidates = extracted.get("lines") or []
@@ -438,7 +438,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-multipage-") as tmp:
     page1_lines = [
         "SAMPLE MEDICAL DISTRIBUTORS", "TAX INVOICE",
         "Invoice No: MULTI-2026-007", "Invoice Date: 31/12/2026",
-        "GSTIN: 29ABCDE1234F1Z5",
+        "GSTIN: 29ABCDE1234F1ZW",
         "Medicine Batch Expiry Qty Free Rate MRP Disc GST Amount",
         "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75",
     ]
