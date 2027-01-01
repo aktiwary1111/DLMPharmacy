@@ -4,6 +4,22 @@ import json, re, sys
 from datetime import datetime
 from pathlib import Path
 
+def parse_supplier_drug_licences(text):
+    """Extract explicitly labelled supplier drug-licence identifiers without guessing."""
+    source = text or ''
+    patterns = (
+        r'\\b(?:drug\\s*licen[cs]e(?:\\s*(?:no|number))?|dl\\s*no)\\s*[:#=-]?\\s*([A-Z0-9][A-Z0-9/ -]{2,39})',
+        r'\\b(?:wholesale\\s*licen[cs]e(?:\\s*(?:no|number))?)\\s*[:#=-]?\\s*([A-Z0-9][A-Z0-9/ -]{2,39})',
+    )
+    values = []
+    for pattern in patterns:
+        match = re.search(pattern, source, re.I)
+        if match:
+            value = re.split(r'\\s{2,}|\\b(?:gstin|invoice|date|phone|mobile)\\b', match.group(1), maxsplit=1, flags=re.I)[0].strip(' :-')
+            if value and value not in values:
+                values.append(value)
+    return values or None
+
 def parse_scheme_metadata(text):
     """Extract only explicitly labelled supplier scheme codes/types; never infer from discount amounts."""
     code_match = re.search(
