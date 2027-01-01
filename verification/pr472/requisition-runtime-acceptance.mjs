@@ -82,6 +82,10 @@ try{
  const foreignMedicine=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name) VALUES($1,$2,'Foreign Business Medicine') RETURNING id",[foreignBusiness.rows[0].id,"FOREIGN-"+Date.now()]);
  const foreignMedicineInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-FOREIGN-MED-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:10,lines:[{medicineId:Number(foreignMedicine.rows[0].id),quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,gstRate:0}]});
  check(foreignMedicineInvoice.status()===400&&(await foreignMedicineInvoice.text()).includes("active medicine from this business"),"supplier invoice rejects a medicine ID owned by another business before creating invoice rows");
+ const foreignColdConfig=await put("/api/v1/pharmacy/medicines/"+Number(foreignMedicine.rows[0].id)+"/product-configuration",{coldChainRequired:true,coldChainMinTempC:2,coldChainMaxTempC:8,coldChainMaxExcursionMinutes:15});
+ check(foreignColdConfig.status()===404,"F-201 product configuration cannot update a medicine owned by another business");
+ const foreignColdConfigDb=await pool.query("SELECT cold_chain_required,cold_chain_min_temp_c,cold_chain_max_temp_c,cold_chain_max_excursion_minutes FROM pharmacy_medicines WHERE id=$1",[foreignMedicine.rows[0].id]);
+ check(foreignColdConfigDb.rows[0].cold_chain_required!==true,"F-201 cross-business configuration attempt leaves the foreign medicine unchanged");
  const siblingBranch=await pool.query("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,'PR472 Sibling Branch','9876543214','sibling@pr472.invalid') RETURNING id",[sd.businessId,"PR472-SIBLING-"+Date.now()]);
 
  // F-259: supplier ledger is supplier-wide; invoice outstanding is active-branch scoped.
