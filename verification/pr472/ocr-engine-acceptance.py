@@ -177,6 +177,18 @@ for raw, expected_name, expected_qty, expected_pack in [
     assert row["medicineName"] == expected_name and row["quantity"] == expected_qty and row["pack"] == expected_pack, row
 print("PASS: fused photographed quantity/pack tokens are retained for P40 DSR, GABAVILE, D3 GREAT and CYPOLACTIN (12 assertions)")
 
+# A 10 TAB pack must not be split into the false 1*0TAB representation, and
+# a leading 30 quantity must not be parsed as quantity 3.
+for raw, expected_name, expected_qty, expected_pack in [
+    ("301010T GEMSOLIN-D3MAX 300490 428.00 53.00 4.76 2.50 2.50 1590.00", "GEMSOLIN-D3MAX", 30.0, "10*10T"),
+    ("2010TAB P40MG PFT25005PK 6/27 3004 107.81 12.50 4.76 2.50 2.50 250.00", "P40MG", 20.0, "10TAB"),
+]:
+    candidates = OCR_MODULE.parse_invoice_rows([{"text": raw, "confidence": 0.95}])
+    assert len(candidates) == 1, candidates
+    row = candidates[0]
+    assert row["medicineName"] == expected_name and row["quantity"] == expected_qty and row["pack"] == expected_pack, row
+print("PASS: GEMSOLIN 30-unit quantity and P40 10 TAB pack parsing (6 assertions)")
+
 # F-210: supplier drug-licence identifiers are extracted only when labelled.
 licences = OCR_MODULE.parse_supplier_drug_licences(
     "Drug Licence No: KA-BNG-12345  Wholesale Licence No: KA-WH-67890  GSTIN: 29ABCDE1234F1Z5"
@@ -494,6 +506,9 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
         "GABAVILE photographed quantity and pack": any("GABAVILE100TAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 10.0 and x.get("pack") == "10*10" for x in photo_lines),
         "D3 GREAT photographed quantity and pack": any("D3GREAT60KTAB" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "10*1*1" for x in photo_lines),
         "CYPOLACTIN photographed 200ML pack": any("CYPOLACTINSYP" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("pack") == "200ML" for x in photo_lines),
+        "GEMSOLIN photographed quantity and pack": any("GEMSOLIND3MAX" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 30.0 and x.get("pack") == "10*10T" for x in photo_lines),
+        "P40 MG photographed 10 TAB pack": any("P40MG" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "10TAB" for x in photo_lines),
+        "printed discount reconciles as 4.76 percent, not a 4.76 currency amount": all(x.get("discountPct") == 4.76 and x.get("discountValue") is None and x.get("discountBasis") == "PERCENT_CONFIRMED_BY_INVOICE_TOTALS" for x in photo_lines),
         "invoice number A001348": photo_extracted.get("supplierInvoiceNumber") == "A001348",
         "invoice date normalized": photo_extracted.get("invoiceDate") == "2026-11-13",
         "both original photographed pages processed": {x.get("page") for x in photo_text_lines} == {0, 1},
