@@ -852,6 +852,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="PENDING_APPROVAL",uiReturnPo.id,{timeout:10000});
   await page.locator('[data-proc-action="approve-order"][data-id="'+uiReturnPo.id+'"]').click();
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="APPROVED",uiReturnPo.id,{timeout:10000});
+  await page.waitForFunction(async id=>{const r=await fetch("/api/v1/pharmacy/procurement/orders/"+id+"/history");const events=await r.json();return events.some(e=>e.action==="APPROVED");},uiReturnPo.id,{timeout:10000});
   const uiPoHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/orders/"+uiReturnPo.id+"/history")).json();
   check(uiPoHistory.some(e=>e.action==="RETURNED"&&e.reason==="Browser verified correction required")&&uiPoHistory.some(e=>e.action==="AMENDED"&&e.reason==="Supplier corrected quote in browser")&&uiPoHistory.some(e=>e.action==="APPROVED"),"browser PO return, amendment, resubmission and approval persist in the audit history; actual history="+JSON.stringify(uiPoHistory));
   // Exercise the actual Purchase Order form with a two-line approved requisition.
