@@ -870,6 +870,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByRole("heading",{name:"New Purchase Order"}).waitFor({timeout:10000});
   await page.locator("#procForm select[name=requisitionId]").selectOption(String(multiPoReq.id));
   await page.waitForFunction(()=>document.querySelectorAll("#poLines .proc-req-line").length===2,{timeout:10000});
+  await page.locator("#procForm select[name=supplierId]").selectOption(String(supplierId));
   const poEditorLines=page.locator("#poLines .proc-req-line");
   check(await poEditorLines.count()===2,"Purchase Order UI expands both approved requisition medicines into separate editable PO lines");
   await poEditorLines.nth(0).locator("[name=ptr]").fill("10");
