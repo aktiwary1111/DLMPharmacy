@@ -152,6 +152,11 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const tamperedVoucherResponse=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"TAMP-"+(label==="foreign-business"?"FB":"SB")+"-"+Date.now(),paymentMode:"CASH",amount:1,allocations:[]});
   assert.equal(tamperedVoucherResponse.status(),200,label+" allocation tamper voucher is created without allocations");
   const tamperedVoucher=await tamperedVoucherResponse.json();
+  const creatorSelfApproval=await post("/api/v1/pharmacy/procurement/payments/"+tamperedVoucher.id+"/approve-and-post",{approve:true});
+  const creatorSelfApprovalText=await creatorSelfApproval.text();
+  check(creatorSelfApproval.status()===409&&creatorSelfApprovalText.includes("creator cannot approve their own voucher"),"supplier payment maker-checker blocks the voucher creator from approving their own pending voucher");
+  const selfApprovalState=await pool.query("SELECT status,approved_by FROM pharmacy_supplier_payment_vouchers WHERE id=$1",[tamperedVoucher.id]);
+  check(selfApprovalState.rows[0].status==="PENDING_APPROVAL"&&selfApprovalState.rows[0].approved_by===null,"rejected payment self-approval leaves the voucher pending with no approver recorded");
   await pool.query("INSERT INTO pharmacy_supplier_payment_invoice_allocations(voucher_id,purchase_invoice_id,amount) VALUES($1,$2,1)",[tamperedVoucher.id,invoiceRef]);
   const tamperedApproval=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+tamperedVoucher.id+"/approve-and-post",{approve:true});
   const tamperedBody=await tamperedApproval.text();
