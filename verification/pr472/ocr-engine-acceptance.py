@@ -812,12 +812,18 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
     # the actual page-2 photograph and compare independent recognizers.
     page_two_photo = ROOT / "verification" / "pr472" / "fixtures" / "IMG-20261205-WA0029.jpg"
     page_two_crop_results = []
-    for crop_name, crop_box in (
+    with Image.open(page_two_photo) as page_two_source:
+        page_two_width, page_two_height = page_two_source.size
+    print("DIAGNOSTIC: F-209 page-two source dimensions:", page_two_width, page_two_height)
+    for crop_name, reference_box in (
         ("page2-header-tight", (195, 242, 345, 266)),
         ("page2-header-wide", (185, 238, 365, 270)),
         ("page2-value-tight", (205, 247, 345, 266)),
         ("page2-value-low", (205, 250, 345, 270)),
     ):
+        scale_x, scale_y = page_two_width / 1280.0, page_two_height / 720.0
+        crop_box = tuple(round(value * (scale_x if index % 2 == 0 else scale_y))
+                         for index, value in enumerate(reference_box))
         with Image.open(page_two_photo) as source:
             crop = source.crop(crop_box).convert("L")
             crop = ImageOps.autocontrast(crop, cutoff=0)
