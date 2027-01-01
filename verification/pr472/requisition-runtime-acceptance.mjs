@@ -228,6 +228,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const rejectedDirectGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:2,excessQuantity:0,mrp:15}]});
   const rejectedDirectGrnText=await rejectedDirectGrnResponse.text();assert.equal(rejectedDirectGrnResponse.status(),200,"F-188 direct-invoice pending reservation created: "+rejectedDirectGrnText.slice(0,250));
   const rejectedDirectGrn=JSON.parse(rejectedDirectGrnText);
+  const rejectedDirectHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/history")).json();
+  const rejectedDirectEvent=rejectedDirectHistory.find(event=>event.action==="REJECTED");
+  const parseGrnAuditState=value=>{const raw=value?.value??value;if(typeof raw==="string"){try{return JSON.parse(raw)}catch{return null}}return raw};
+  check(rejectedDirectEvent?.reason==="Supplier delivered incorrect goods; reject and release reservation"&&rejectedDirectEvent.actor_name&&parseGrnAuditState(rejectedDirectEvent.before_state)?.status==="PENDING_INSPECTION"&&parseGrnAuditState(rejectedDirectEvent.after_state)?.status==="REJECTED","F-205 rejection history records independent approver, reason and actual pending-to-rejected state transition");
   const rejectDirectGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
   assert.equal(rejectDirectGrn.status(),200,"F-188 independent approver can reject a pending direct-invoice GRN");
   const replacementDirectGrn=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:5,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
@@ -272,6 +276,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(reversalState.rows[0].status==="REVERSED"&&String(reversalState.rows[0].reversal_reason).includes("Supplier confirmed return")&&Number(remainingReverseStock.rows[0].quantity_on_hand)===0,"GRN reversal records its reason and removes only the accepted batch stock");
   const reversalLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(quantity_out),0) AS quantity FROM pharmacy_stock_ledger WHERE reference_type='GRN_REVERSAL' AND reference_id=$1",[reverseGrn.id]);
   check(reversalLedger.rows[0].n===1&&Number(reversalLedger.rows[0].quantity)===4,"GRN reversal writes one aggregated, exact and traceable stock-ledger reversal");
+  const reversalHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+reverseGrn.id+"/history")).json(),reversedEvent=reversalHistory.find(event=>event.action==="REVERSED");
+  check(parseGrnAuditState(reversedEvent?.before_state)?.status==="POSTED"&&parseGrnAuditState(reversedEvent?.after_state)?.status==="REVERSED"&&reversedEvent.reason==="Supplier confirmed return before invoice posting; reverse accepted stock"&&reversedEvent.actor_name,"F-205 reversal history records posted-to-reversed state, actor and mandatory reason");
 
   const badPdfToken=await csrf();
   const badPdf=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"fake.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF")}},headers:{[badPdfToken.headerName]:badPdfToken.token}});
@@ -869,6 +875,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(poLines.rowCount===2&&poLines.rows.every(x=>Number(x.outstanding_quantity)===1),"PO outstanding quantities are independently reduced by each line's received/rejected/damaged reconciliation");
   const grnHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+grnId+"/history")).json();
   check(grnHistory.some(x=>x.action==="CREATED")&&grnHistory.filter(x=>x.action==="LINE_INSPECTED").length===5&&grnHistory.some(x=>x.action==="POSTED"),"GRN audit history records creation, both initial line inspections, the corrected inspection, photo attachment, UI save and posting");
+  const postedAuditEvent=grnHistory.find(event=>event.action==="POSTED");
+  check(parseGrnAuditState(postedAuditEvent?.before_state)?.status==="PENDING_INSPECTION"&&parseGrnAuditState(postedAuditEvent?.after_state)?.status==="POSTED"&&postedAuditEvent.actor_name,"F-205 posting history records the actual pending-to-posted state transition and approving actor");
   const excessGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:reissuedPo.id,supplierId,lines:[{orderLineId:poLines.rows[0].id,receivedQuantity:2,shortQuantity:0,excessQuantity:1,batchNumber:"GRN-EXCESS-BATCH",expiryDate:"2028-12-31",mrp:25.5}]});
   const excessGrn=await excessGrnResponse.json();assert.equal(excessGrnResponse.status(),200,"F-198 excess quantity can be recorded against an order line when it exactly reconciles above outstanding quantity");
   check(Number(excessGrn.lines[0].excess_quantity)===1,"GRN persists the exact excess quantity independently from the ordered balance");
