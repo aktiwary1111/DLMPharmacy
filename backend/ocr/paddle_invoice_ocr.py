@@ -119,7 +119,7 @@ def parse_invoice_rows(lines):
             'sgstRate':sgst,'cgstRate':cgst,'igstRate':igst,'gstRate':round(sgst+cgst+igst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
             'needsReview':True,
-            'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.45 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
+            'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.55 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
             'confidenceBasis': 'ROW_MINIMUM_OCR_SCORE_WITH_CONSERVATIVE_FACTOR',
             **parse_scheme_metadata(' '.join(tokens))
         }
@@ -158,7 +158,7 @@ def parse_invoice_rows(lines):
              'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'igstRate':None,'hsnCode':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
              'needsReview':True,
-             'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.45 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
+             'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.55 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
              'confidenceBasis': 'ROW_MINIMUM_OCR_SCORE_WITH_CONSERVATIVE_FACTOR',
              **parse_scheme_metadata(raw)}
         if dates:
