@@ -1359,7 +1359,7 @@ The canonical locked checklist defines the feature IDs as follows. This table re
 | F-212 | PDF/JPEG/image upload | Validator tests valid PNG/JPEG/PDF, MIME/extension mismatch, undecodable payloads, truncated/zero-page PDFs and page-count boundaries; real and synthetic multi-page OCR paths pass | PASS |
 | F-213 | OCR extraction | Real PaddleOCR processes both original supplier photographs as one invoice, returns 20 candidates with page provenance and requires review | PASS WITH MANUAL REVIEW |
 | F-214 | Medicine matching | All 20 original-photo OCR candidates each have one unambiguous >=85% suggestion against the canonical A001348 medicine catalogue using the actual Procurement.js matcher; browser requires explicit Medicine Master selection. | PASS WITH OPERATOR SELECTION |
-| F-215 | Batch extraction | 19/20 photographed batch values match; PANTAPOINT-DSR raw candidate FHYBYOOS requires operator correction to FHYBY005. Chromium verifies corrected value persistence. | MANUAL REVIEW REQUIRED |
+| F-215 | Batch extraction | Enhanced high-resolution batch-column row crop now extracts FHYBY005 for PANTAPOINT-DSR; all 20 photographed batch fields (including source blanks) match the visual baseline. Original full-page candidate FHYBYOOS is retained separately with crop provenance/confidence, and operator review remains required. Chromium verifies corrected value persistence. | PASS WITH HUMAN REVIEW |
 | F-216 | Quantity extraction | All 20 photographed quantities and pack values match the visual baseline | PASS |
 | F-217 | Rate extraction | All 20 photographed MRP, purchase-rate and line-amount values now match the visual baseline | PASS |
 | F-218 | Discount extraction | All 20 photographed rows retain 4.76 as percentage only after invoice-total reconciliation; ambiguous zero/MRP cases remain un-inferred | PASS |
@@ -1372,7 +1372,7 @@ The canonical locked checklist defines the feature IDs as follows. This table re
 - F-222 invoice total validation is outside F-207–F-221. The page-two total is visible in the original photograph as ₹13,720.00 and the OCR candidate matches it. The earlier statement that the total was clipped was incorrect.
 - Field-level calibrated OCR confidence is not a separate requirement in F-207–F-221. Current PaddleOCR text-box/row scores are explicitly labelled as uncalibrated; no field-probability claim is made.
 - Broad real-world supplier-photo robustness (many suppliers, camera devices, rotation, blur, glare and skew levels) is not established by one real supplier invoice plus generated alternate-layout tests. This is an evidence boundary, not a newly introduced Feature ID.
-- The malformed GSTIN and one confused batch are not silently substituted. The tested product behaviour is human review and operator correction. If automatic recognition of those two ambiguous source values is demanded as an additional acceptance criterion, that remains open and must not be described as already achieved.
+- The malformed GSTIN is not silently substituted; the tested product behaviour is human review and operator correction. The one confused batch is now refined from an isolated high-resolution batch-column crop: the corrected candidate FHYBY005 is extracted, the original FHYBYOOS is retained, and human review remains required.
 
 ### Latest CI evidence
 
@@ -1392,3 +1392,16 @@ The feature group is not declared fully closed while automatic recognition of th
 ## F-214 revalidation addendum — 2027-01-02
 
 The earlier matrix marked all-20 catalogue matching as not evidenced. This is superseded by a new acceptance assertion using the 20 canonical A001348 product names in the PR386 medicine-catalogue migration and the actual Procurement.js matching function. All 20 photographed PaddleOCR medicine candidates produced exactly one best catalogue suggestion at or above 85% similarity. The UI still requires the operator to select the exact Medicine Master item; no suggestion is automatically selected. PR472 run 53203690060 real PaddleOCR job 164756511088 passed this assertion. F-214 is therefore accepted for the tested A001348 catalogue set, with explicit human selection retained.
+
+
+## F-215 enhanced row-crop revalidation — 2027-01-02
+
+The enhanced batch refinement was integrated into the real PaddleOCR pipeline. It uses the original OCR batch box to anchor a narrow, upscaled, contrast-normalized crop of the batch column; this avoids merging medicine, expiry or adjacent-row tokens. On the photographed PANTAPOINT-DSR line the crop pass recognized **FHYBY005** at 0.9720 while preserving the original full-page OCR candidate **FHYBYOOS** as `batchNumberRawCandidate`, with crop confidence and correction-source metadata. The candidate remains review-required; this is not an assertion that a machine should silently post the value.
+
+The latest PR472 Procurement Preview Runtime Acceptance run **53209215841** completed successfully:
+- Real PaddleOCR job **164773911720** passed the all-20 batch comparison, all-20 MRP/rate/amount comparison, all-20 quantity/pack/HSN/expiry comparison, all-20 GST mapping, both supplier licence values, F-214 all-20 medicine-catalogue matching, invoice header, page provenance and review-required assertions.
+- Isolated PostgreSQL/Chromium job **164773911310** passed, including malformed GSTIN not prefilled, raw GSTIN review hint, mandatory medicine selection, operator-corrected batch persistence, supplier invoice / GRN matching and cancellation workflow.
+
+Other workflows on this head also completed successfully: PR471 runtime run 53209215921; PR471 runtime run 53209220845; PR460 PostgreSQL/Browser/SMTP/HTTPS run 53209220895; Windows package run 53209220817; PR468 run 53209220788; PR471 business/branch run 53209220794; PR464 startup run 53209220856; PR459/PR460 backend safety run 53209220862.
+
+F-209 remains the one confirmed feature-level open item: the photographed GSTIN OCR is malformed and is deliberately held for manual correction. F-214 and F-215 now have all-20 photographed-source acceptance evidence. Field-calibrated confidence and broad multi-supplier photo robustness remain evidence limitations, not extra feature IDs.
