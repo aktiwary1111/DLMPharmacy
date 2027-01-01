@@ -877,7 +877,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await poEditorLines.nth(1).locator("[name=ptr]").fill("12");
   await poEditorLines.nth(1).locator("[name=pts]").fill("11");
   const multiPoSave=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/orders")&&r.request().method()==="POST");
-  await page.getByRole("button",{name:"Save Draft"}).click();
+  await page.locator("#procForm button[type=submit]").click();
   const multiPoSaveResponse=await multiPoSave,multiPoSaveText=await multiPoSaveResponse.text();
   assert.equal(multiPoSaveResponse.status(),200,"two-line Purchase Order saves through the actual UI: "+multiPoSaveText.slice(0,300));
   const multiPo=JSON.parse(multiPoSaveText);
