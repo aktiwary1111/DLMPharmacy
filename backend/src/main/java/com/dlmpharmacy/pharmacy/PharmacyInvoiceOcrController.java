@@ -30,6 +30,12 @@ public class PharmacyInvoiceOcrController {
   String ext=name.contains(".")?name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";
   if(!Set.of("pdf","png","jpg","jpeg").contains(ext)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Supported invoice formats: PDF, PNG and JPG.");
   if(file.getSize()>10L*1024*1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invoice file must be 10 MB or smaller.");
+  try {
+   if(!validInvoiceContent(file.getBytes(),ext,file.getContentType()))
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invoice file content does not match its declared PDF/image type.");
+  } catch(IOException ex) {
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Could not validate the uploaded invoice file.",ex);
+  }
   Path storedFile=null;
   try {
    Path dir=Paths.get(storage).toAbsolutePath().normalize(); Files.createDirectories(dir);
@@ -42,15 +48,27 @@ public class PharmacyInvoiceOcrController {
    if(Files.exists(runner)) {
     try {
      String python=resolvePython();
-     Process process=new ProcessBuilder(python,runner.toString(),target.toString()).redirectErrorStream(true).start();
-     String output=new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8); int code=process.waitFor();
-     if(code==0) { int start=output.indexOf('{'); int end=output.lastIndexOf('}'); if(start>=0&&end>start) result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); else result.put("ocrStatus","NO_TEXT"); }
-     else {
-      result.put("ocrStatus","ENGINE_ERROR");
-      String diagnostic=output==null?"":output.trim();
-      if(diagnostic.length()>1800) diagnostic=diagnostic.substring(diagnostic.length()-1800);
-      result.put("ocrMessage",diagnostic.isBlank()?"PaddleOCR exited with code "+code+". Run backend\\ocr\\setup-ocr.ps1 and retry.":diagnostic);
-     }
+     Path diagnosticFile=dirForDiagnostics(target);
+     try {
+      Process process=new ProcessBuilder(python,runner.toString(),target.toString()).redirectErrorStream(true).redirectOutput(diagnosticFile.toFile()).start();
+      boolean finished=process.waitFor(180,java.util.concurrent.TimeUnit.SECONDS);
+      if(!finished) {
+       process.destroy();
+       if(!process.waitFor(5,java.util.concurrent.TimeUnit.SECONDS))process.destroyForcibly();
+       result.put("ocrStatus","TIMEOUT");
+       result.put("ocrMessage","Local invoice OCR exceeded the 180-second processing limit. The uploaded invoice is retained for manual entry.");
+      } else {
+       String output=Files.exists(diagnosticFile)?Files.readString(diagnosticFile,StandardCharsets.UTF_8):"";
+       int code=process.exitValue();
+       if(code==0) { int start=output.indexOf('{'); int end=output.lastIndexOf('}'); if(start>=0&&end>start) result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); else result.put("ocrStatus","NO_TEXT"); }
+       else {
+        result.put("ocrStatus","ENGINE_ERROR");
+        String diagnostic=output.trim();
+        if(diagnostic.length()>1800) diagnostic=diagnostic.substring(diagnostic.length()-1800);
+        result.put("ocrMessage",diagnostic.isBlank()?"PaddleOCR exited with code "+code+". Run backend\\ocr\\setup-ocr.ps1 and retry.":diagnostic);
+       }
+      }
+     } finally { Files.deleteIfExists(diagnosticFile); }
     } catch(Exception engineFailure) {
      result.put("ocrStatus","ENGINE_ERROR");
      String diagnostic=Objects.requireNonNullElse(engineFailure.getMessage(),"Local OCR engine could not start.");
@@ -59,6 +77,17 @@ public class PharmacyInvoiceOcrController {
    } else {result.put("ocrStatus","NOT_INSTALLED");result.put("ocrMessage","OCR runner not found at "+runner+". Start the application with backend as the working directory.");}
    return result;
   } catch(Exception ex){if(storedFile!=null)try{Files.deleteIfExists(storedFile);}catch(IOException cleanup){ex.addSuppressed(cleanup);}throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Could not store or process the invoice file locally.",ex);}
+ }
+ private static Path dirForDiagnostics(Path invoiceFile) {
+  return invoiceFile.resolveSibling(UUID.randomUUID()+".ocr.log");
+ }
+ private boolean validInvoiceContent(byte[] bytes,String ext,String contentType) {
+  if(bytes==null||bytes.length<5)return false;
+  String mime=Objects.requireNonNullElse(contentType,"").toLowerCase(Locale.ROOT);
+  if("pdf".equals(ext))return "application/pdf".equals(mime)&&new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-");
+  if("png".equals(ext))return "image/png".equals(mime)&&bytes.length>=8&&Arrays.equals(Arrays.copyOf(bytes,8),new byte[]{(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a});
+  if("jpg".equals(ext)||"jpeg".equals(ext))return "image/jpeg".equals(mime)&&bytes.length>=3&&(bytes[0]&0xff)==0xff&&(bytes[1]&0xff)==0xd8&&(bytes[2]&0xff)==0xff;
+  return false;
  }
  private Path resolveRunner() {
   Path fromBackend=Paths.get("ocr","paddle_invoice_ocr.py").toAbsolutePath().normalize();
