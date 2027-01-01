@@ -70,3 +70,35 @@ Status meanings: **Verified** = the implemented path has source and runtime evid
 ## Closure rule
 
 Do not mark F-187–F-206 fully accepted merely because the above workflows are green. Close each remaining gap with source changes where required, a focused negative/positive runtime assertion, browser evidence where the requirement is UI-facing, and a final run on the exact commit. PR #19 remains open and unmerged; no production database operation or merge is authorised by this matrix.
+
+
+## Adversarial inspection regression addendum — 2027-01-01
+
+**Runtime commit:** `467c567ef45f3d1ba6e069802f3652d2b9ffcf33`  
+**PR472 Procurement Preview Runtime Acceptance:** [run #840](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53125127997) — both isolated PostgreSQL/runtime-browser and real PaddleOCR jobs completed successfully.  
+**PR471 Runtime and Browser Acceptance:** [run #1093](https://github.com/aktiwary1111/DLMPharmacy/actions/runs/53125127804) — completed successfully.  
+**Focused requisition regression:** 313 assertions passed as part of the same runtime script.
+
+### New adversarial inspection cases added
+
+The runtime acceptance suite now submits invalid inspection corrections against an already valid inspected line and verifies each is rejected without overwriting the previously persisted valid inspection:
+
+- Negative accepted quantity.
+- Accepted + rejected + damaged quantities that do not reconcile exactly to received quantity.
+- Wrong-medicine flag combined with positive accepted quantity.
+- Expired stock.
+- Same-day manufacturing and expiry date (rejected by the future-expiry policy).
+- Blank/whitespace-only batch number.
+- Zero MRP.
+- Negative MRP.
+- Database assertion that the previously saved valid batch, MRP and accepted/rejected quantities remain unchanged after all rejected corrections.
+
+All nine assertions passed in PR472 Runtime Acceptance #840. The existing runtime also passed the concurrent GRN duplicate-posting test, same-batch aggregate reversal/quality-block test, cold-chain release boundary tests, attachment cleanup tests, photo preservation test and wrong-medicine no-stock test.
+
+### Date-policy clarification
+
+The current validation requires expiry to be after today and manufacturing date not to be in the future. Under those two rules, a same-day manufacturing/expiry pair is necessarily invalid; the separate “expiry must be after manufacturing date” error branch cannot be reached for a future expiry with a non-future manufacturing date. The runtime confirms rejection, but does not claim to exercise that specific error branch independently.
+
+### Still not claimed as tested
+
+Leap-day/date parsing across all supported client time zones, physical USB/Bluetooth scanner model certification, automatic temperature-logger integration, high-volume GRN-number generation stress and every possible attachment authorization combination remain separate test boundaries. They are not silently marked passed by this addendum.
