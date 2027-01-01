@@ -67,6 +67,16 @@ for raw, expected, valid in [("GSTINJ0AOAPXZI5OPIZH", "J0AOAPXZI5OPIZH", False),
     assert result["supplierGstinNeedsManualReview"] is True and result["supplierGstinConfidenceBasis"] == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED", result
 print("PASS: GSTIN format validation preserves malformed raw OCR and only accepts structurally valid candidate (4 assertions)")
 
+checksum_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
+    {"text": "GSTIN IOAOAPYTISOPIZH", "confidence": 0.8732, "x": 100, "y": 40, "page": 1}
+])
+assert checksum_gstin["supplierGstinRawCandidate"] == "IOAOAPYTISOPIZH", checksum_gstin
+assert checksum_gstin["supplierGstin"] == "10AQAPY7150P1ZH", checksum_gstin
+assert checksum_gstin["supplierGstinCorrectionApplied"] is True, checksum_gstin
+assert checksum_gstin["supplierGstinCorrectionSource"] == "GSTIN_POSITION_AND_CHECKSUM_VALIDATION", checksum_gstin
+assert checksum_gstin["supplierGstinNeedsManualReview"] is True, checksum_gstin
+print("PASS: GSTIN unique OCR-confusion correction is constrained by GSTIN positions and checksum (5 assertions)")
+
 # Regression: GSTIN label/value may be emitted as separate PaddleOCR boxes.
 split_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
     {"text": "GSTIN", "confidence": 0.99, "x": 100, "y": 40, "page": 0},
@@ -597,8 +607,8 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     print("PASS: F-214 all 20 photographed OCR medicine candidates have one unambiguous >=85% suggestion in the canonical A001348 medicine catalogue (20 assertions; operator selection remains mandatory)")
 
     photo_checks = {
-        "supplier GSTIN malformed OCR is retained as raw candidate, not auto-corrected": photo_extracted.get("supplierGstin") is None and photo_extracted.get("supplierGstinRawCandidate") == "J0AOAPXZI5OPIZH" and photo_extracted.get("supplierGstinNeedsManualReview") is True,
-        "supplier GSTIN confidence is the source text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.7973 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
+        "supplier GSTIN matches the photographed source after unique position-and-checksum correction": photo_extracted.get("supplierGstin") == "10AQAPY7150P1ZH" and photo_extracted.get("supplierGstinRawCandidate") == "IOAOAPYTISOPIZH" and photo_extracted.get("supplierGstinCorrectionApplied") is True and photo_extracted.get("supplierGstinCorrectionSource") == "GSTIN_POSITION_AND_CHECKSUM_VALIDATION" and photo_extracted.get("supplierGstinNeedsManualReview") is True,
+        "supplier GSTIN confidence is the dedicated crop text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.8732 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
         "both photographed supplier drug-licence values are extracted without truncation": set(photo_extracted.get("supplierDrugLicences") or []) == {"BR-PAT-182817/182818", "235/235"},
         "all 20 photographed MRP, purchase-rate and line-amount values match the visual baseline": len(photo_lines) == 20 and all(
             (row.get("mrp"), row.get("purchaseRate"), row.get("amount")) == expected
