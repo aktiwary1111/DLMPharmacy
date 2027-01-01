@@ -1181,3 +1181,20 @@ PR #19 remains open and unmerged. No production database changes or destructive 
 - Changed the Procurement UI to submit the OCR payload with invoice creation and removed the follow-up review request. Kept the frontend and backend-served Procurement.js copies synchronized.
 - Updated isolated PostgreSQL/browser acceptance to create an invoice with OCR metadata in one request, assert REVIEW state, verify JSONB persistence, and retrieve the payload through a separate GET.
 - CI validation for this change is pending; do not count this correction as passed until the new run completes.
+
+## Revalidation addendum — 2027-01-01 — atomic OCR response and current CI
+
+The atomic invoice/OCR persistence correction is now verified on branch head
+`efb085f8a58ceaf73eb17c8f3c818658924678a3`.
+
+- The first attempt (`6b2635da`, PR472 run #907) failed at Maven compilation because the implementation referenced PostgreSQL's `PGobject` class without a compile-time driver dependency. This was a real compile failure; it was not treated as passed.
+- The correction avoids a direct driver-class dependency: the invoice query projects JSONB as text, then Jackson deserializes it into a structured response value.
+- PR472 Procurement Preview Runtime Acceptance run #908 (`53148889971`) completed successfully on the corrected head. Both jobs passed:
+  - isolated PostgreSQL schema/migrations, browser module syntax, Maven build/tests, two Spring Boot instances, authenticated Chromium, cross-instance session and persisted-data acceptance;
+  - PaddleOCR generated-invoice acceptance.
+- The runtime test verifies OCR corrections are returned as structured JSON from invoice creation and persisted/retrieved through the invoice GET path. This closes the specific JSONB response-shape defect exposed by run #907.
+- The related PR471 Runtime and Browser Acceptance run #1226 (`53148889964`) also completed successfully.
+
+This evidence does not close all of F-207–F-221 or the 105-ID F-156–F-260 scope. In particular, the two approved redacted photographed supplier-invoice page files are not currently available as repository fixtures in the inspected branch, so actual-photo PaddleOCR accuracy remains unverified. The multi-line GRN workflow already has browser/runtime coverage in the existing acceptance script; it must not be reported as wholly absent. Other remaining items continue to be those in the reconciled closure baseline above, subject to checking the current source and exact test evidence before changing status.
+
+Current PR state at this addendum: PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
