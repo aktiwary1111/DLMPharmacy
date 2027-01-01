@@ -603,13 +603,16 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
             ])
         ) and len(photo_lines) == 20,
         "all 20 photographed GST columns map to SGST 2.5, CGST 2.5 and total 5 percent": all(x.get("sgstRate") == 2.5 and x.get("cgstRate") == 2.5 and x.get("igstRate") == 0.0 and x.get("gstRate") == 5.0 for x in photo_lines),
-        "19 photographed batch values match; the one OCR-confused batch remains visible for human correction": all(
-            row.get("batchNumber") == expected for index, (row, expected) in enumerate(zip(photo_lines, [
+        "all 20 photographed batch values match after enhanced row-crop OCR; original ambiguous candidate is retained for review": all(
+            row.get("batchNumber") == expected for row, expected in zip(photo_lines, [
                 "KL26D1039","KCLS26001S","PDC26047PK","AMQ02BPB","V261152003","AAB13AGB","DXL26004",None,
                 "26S3GTB278","TGP-260263","TGP-261002","EFT-032505","GF015009","KLN26G1147","LXZAE004",
-                "AHZDFG007",None,None,None,"PFT25005PK"
-            ])) if index != 17
-        ) and photo_lines[17].get("batchNumber") == "FHYBYOOS" and photo_lines[17].get("needsReview") is True,
+                "AHZDFG007",None,"FHYBY005",None,"PFT25005PK"
+            ])
+        ) and photo_lines[17].get("batchNumberRawCandidate") == "FHYBYOOS"
+          and photo_lines[17].get("batchNumberCorrectionSource") == "UPSCALED_CONTRAST_NORMALIZED_ROW_CROP"
+          and photo_lines[17].get("batchNumberEnhancedCropConfidence", 0) >= 0.85
+          and photo_lines[17].get("needsReview") is True,
         "page-two five MRP and purchase-rate values match the photographed baseline": [(x.get("mrp"),x.get("purchaseRate")) for x in photo_lines[15:20]] == [(374.99,75.0),(163.08,22.0),(252.13,32.0),(428.0,53.0),(107.81,12.5)],
         "no manufacturer or distributor scheme is inferred from discount or zero scheme summary": all(x.get("schemeCode") is None and x.get("schemeType") is None for x in photo_lines) and photo_extracted.get("schemeCode") is None and photo_extracted.get("schemeType") is None,
         "P40 DSR photographed quantity and pack": any("P40DSRCAP" in "".join(ch for ch in str(x.get("medicineName") or "").upper() if ch.isalnum()) and x.get("quantity") == 20.0 and x.get("pack") == "20*10" for x in photo_lines),
@@ -672,12 +675,4 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-enhanced-crops-") as tmp:
         "supplierGstin": gstin_crop.get("supplierGstin"),
         "supplierGstinRawCandidate": gstin_crop.get("supplierGstinRawCandidate"),
         "textLines": gstin_crop.get("textLines")
-    }, ensure_ascii=False))
-    batch_crop = run_enhanced_crop(
-        photo_dir / "IMG-20261205-WA0029.jpg", (300, 329, 1190, 356),
-        Path(tmp) / "pantapoint-dsr-row-enhanced.png", 3
-    )
-    print("DIAGNOSTIC: enhanced PANTAPOINT-DSR row OCR:", json.dumps({
-        "lines": batch_crop.get("lines"),
-        "textLines": batch_crop.get("textLines")
     }, ensure_ascii=False))
