@@ -460,6 +460,13 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
     photo_extracted = photo_payload.get("extracted") or {}
     photo_lines = photo_extracted.get("lines") or []
     photo_text_lines = photo_extracted.get("textLines") or []
+    # Emit a compact, machine-readable field audit for every real photographed row.
+    # This is diagnostic evidence, not an assertion of correctness; the next
+    # acceptance step compares populated fields with the visually reviewed source.
+    print("A001348 photographed-row field audit:", json.dumps([
+        {key: row.get(key) for key in ("sourcePage","medicineName","pack","quantity","freeQuantity","batchNumber","expiryDate","hsnCode","mrp","purchaseRate","discountValue","discountPct","sgstRate","cgstRate","igstRate","gstRate","amount","confidenceLevel","needsReview")}
+        for row in photo_lines
+    ], ensure_ascii=False, sort_keys=True))
     expected_products = [
         "CYPOLACTIN", "KOFCLEAR", "P 40 DSR", "CIPCAL", "ALKEMVIT",
         "DR EXCEL", "GABAVILE", "PREDNIKEM", "SITASURE", "ARTIFLEX SP",
