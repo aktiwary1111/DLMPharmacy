@@ -1220,3 +1220,18 @@ This addendum supersedes the earlier source-level findings that described paymen
 - The current scheme resolver's `eligibleScheme` rejects a supplied scheme code when it is inactive, outside its validity dates, scoped to another medicine, or not uniquely eligible for the supplier and medicine. The current runtime suite explicitly tests expired and wrong-medicine scheme codes. This supersedes the earlier compatibility-fallback concern for explicit scheme codes at this head.
 - These corrections close those two specific P1 items. They do not implement cheque clearance/bounce, bank statement matching, formal supplier statement reconciliation, scheme stacking/manufacturer claim settlement, tax-inclusive/recoverable GST policy, or real photographed supplier-page OCR accuracy. Those remain separate scope items, not silently treated as closed.
 - PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
+
+## Revalidation addendum — 2027-01-01 — supplier payment and posted-invoice reversal round trip
+
+This addendum supersedes the earlier blanket statement that posted invoice reversal was not implemented. The endpoint existed; the missing evidence was a complete end-to-end round-trip assertion.
+
+- The runtime suite creates a bank payment voucher allocated to a posted supplier invoice, confirms the creator cannot self-approve, confirms an independent authorised user can post it, and verifies exactly one supplier-ledger credit is recorded.
+- The test then reverses the posted payment with a mandatory reason and verifies the voucher reaches REVERSED and exactly one compensating supplier-ledger debit is recorded.
+- With the payment allocation no longer active, the test invokes the dedicated posted-invoice reversal endpoint. It verifies the invoice is cancelled, the exact five accepted units are removed from the correct medicine's batch stock, one compensating supplier-ledger entry is written, and a second invoice reversal attempt returns conflict.
+- The first attempt at this test queried stock for the requisition fixture medicine rather than the invoice medicine. The CI log exposed that test-fixture identity mismatch. The test now queries the invoice's actual medicine ID; no application code change was required for this correction.
+- PR472 Procurement Preview Runtime Acceptance run #921 (`53153174560`) completed successfully on commit `6f2786aedbff56efafc33643bad4e1608c89e9ab`. The runtime log contains PASS evidence for payment creation, independent approval, ledger posting, payment reversal, invoice reversal stock delta (5 units), supplier-ledger reversal and duplicate-reversal protection.
+- PR471 Runtime and Browser Acceptance run #1252 (`53153174531`) also completed successfully.
+
+This closes the specific tested payment/invoice reversal round trip. It does not prove cheque clearance/bounce, bank statement matching, formal supplier statement reconciliation, due-date-based ageing, manufacturer scheme claim settlement, full scheme stacking policy, or the complete photographed supplier-invoice OCR acceptance. Those remain open or blocked as previously recorded.
+
+PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
