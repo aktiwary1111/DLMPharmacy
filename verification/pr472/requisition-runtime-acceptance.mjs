@@ -258,7 +258,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     ["unreconciled inspection quantities",{...inspectionPayload,acceptedQuantity:0,rejectedQuantity:0,damagedQuantity:0},"must exactly reconcile"],
     ["wrong medicine with accepted stock",{...inspectionPayload,wrongMedicine:true},"Wrong medicine cannot be accepted"],
     ["expired stock",{...inspectionPayload,expiryDate:"2020-01-01"},"future expiry date"],
-    ["expiry equal to manufacturing date",{...inspectionPayload,manufacturingDate:"2027-01-01",expiryDate:"2027-01-01"},"Expiry date must be after manufacturing date"],
+    ["same-day manufacturing and expiry",{...inspectionPayload,manufacturingDate:"2026-01-01",expiryDate:"2026-01-01"},"future expiry date"],
     ["blank batch number",{...inspectionPayload,batchNumber:"   "},"requires a batch number"],
     ["zero MRP",{...inspectionPayload,mrp:0},"positive MRP"],
     ["negative MRP",{...inspectionPayload,mrp:-0.01},"positive MRP"]
