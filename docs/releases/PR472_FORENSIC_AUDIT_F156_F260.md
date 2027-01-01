@@ -1249,3 +1249,21 @@ Verified on branch commit `98527a522f2e0098c50866fa329593c6a70fbbcc`.
 - PR471 Runtime and Browser Acceptance run #53154506030 also completed successfully.
 
 PR #19 remains open and unmerged. No production database operation, destructive reset, or merge was performed.
+
+
+## Revalidation addendum — 2027-01-02 — original photographed A001348 PaddleOCR field acceptance
+
+This addendum supersedes the earlier statements that the original two-page supplier photographs were absent from the repository or had not been exercised by the real OCR engine. The two original image fixtures are now in `verification/pr472/fixtures/` and are processed together as one two-page invoice by the installed PaddleOCR runner.
+
+- PR472 Procurement Preview Runtime Acceptance run **#53190095204** completed successfully on commit `7152cf47a01578e9657235a6f7acef613f05b847`. Both jobs passed: real PaddleOCR invoice acceptance and isolated PostgreSQL/runtime/browser acceptance. PR471 Runtime and Browser Acceptance run `53190095158` also completed successfully.
+- The real photographed-page acceptance checks invoice number/date, two-page provenance, 20 medicine candidates, all 20 photographed medicine names, mandatory review, and the original two-page source fixture.
+- A field-level baseline check now verifies all 20 rows' quantity, pack, HSN and expiry values; all 20 SGST/CGST/total-GST mappings; the five page-two MRP and purchase-rate values; and 19 of the 20 batch values against the visually reviewed transcription. The parser preserves the remaining OCR-confused batch token `FHYBYOOS` for PANTAPOINT-DSR; the reviewed baseline reads `FHYBY005`. This remains an explicit human correction, not an automatically substituted value.
+- Corrected parser defects found from the actual photographs: fused quantity/pack tokens were discarded as row serials; a 200ML pack was rendered as 20*0ML; a quantity of 30 was parsed as 3; and a 10 TAB pack was split as 1*0TAB. The photographed acceptance now asserts the corrected P40 DSR, GABAVILE, D3 GREAT, CYPOLACTIN, GEMSOLIN and P40 MG fields.
+- The repeated `Dis` value of 4.76 is now classified as a percentage only when the page-one and cumulative invoice totals independently reconcile to 4.76%. For A001348 this resolves to `discountPct=4.76`, not a ₹4.76 line discount. If the printed summary totals do not reconcile, the parser retains the ambiguous candidate instead of applying this interpretation.
+- HSN values printed incompletely on ETORIS-90, GEMSOLIN-D3 MAX and P40 MG remain exactly as printed (`300490`, `300490`, and `3004`); the parser does not invent missing digits. GST row columns are mapped as SGST 2.5%, CGST 2.5%, total 5%, IGST 0% for all 20 photographed rows.
+- The Procurement.js catalogue matcher now includes conservative edit-distance scoring for OCR character substitutions. The real JavaScript helper is exercised for exact, near-match, ambiguous, duplicate and no-match cases. The UI continues to require an operator to choose the exact Medicine Master record; no suggestion is automatically selected.
+- No manufacturer/distributor scheme code or scheme type is inferred from the 4.76 discount or zero-valued scheme summary. The photographed document does not provide an explicit scheme identifier/type to extract.
+
+**Still open / evidence boundary:** the PANTAPOINT-DSR batch needs operator correction from `FHYBYOOS` to the visually reviewed `FHYBY005`; OCR name variants such as SITASURE-M50 and ARTIFLEX SP FORT remain suggestions requiring explicit Medicine Master selection. The extracted ₹13,720.00 grand-total value remains an OCR candidate because the printed grand-total field is partially clipped in the source review; it is not claimed as visually confirmed. Supplier GSTIN recognition from the photographed page also remains unaccepted where PaddleOCR's raw text differs from the visually reviewed GSTIN. This is meaningful real-photo acceptance, but it does **not** close every F-207–F-221 edge case or establish full production accuracy across other suppliers, camera qualities, rotations or layouts.
+
+PR #19 remains open and unmerged. No production DB operation, destructive reset, or merge was performed.
