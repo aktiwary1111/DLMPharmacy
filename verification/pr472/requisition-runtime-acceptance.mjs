@@ -354,7 +354,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const photoGrn=await photoInspection.json(),photoDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+photoAttachment.attachmentId);
   check(photoGrn.lines[0].photo_paths.map(Number).includes(Number(photoAttachment.attachmentId))&&photoDownload.status()===200&&Buffer.compare(await photoDownload.body(),pngBytes)===0,"inspection photo reference persists on the GRN line and image retrieves byte-for-byte");
    const pr472GeneratedJpegDataUrl=await page.evaluate(()=>{const canvas=document.createElement("canvas");canvas.width=1;canvas.height=1;const context=canvas.getContext("2d");context.fillStyle="#ff0000";context.fillRect(0,0,1,1);return canvas.toDataURL("image/jpeg");});
-   const jpegBytes=Buffer.from(pr472OcrJpegDataUrl.split(",")[1],"base64");
+   const jpegBytes=Buffer.from(pr472GeneratedJpegDataUrl.split(",")[1],"base64");
   const jpegToken=await csrf(),jpegUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"INSPECTION_PHOTO",file:{name:"inspection.jpg",mimeType:"image/jpeg",buffer:jpegBytes}},headers:{[jpegToken.headerName]:jpegToken.token}});
   assert.equal(jpegUpload.status(),200,"valid JPEG inspection photo upload succeeds");
   const jpegMeta=await jpegUpload.json(),jpegDownload=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+jpegMeta.attachmentId);
