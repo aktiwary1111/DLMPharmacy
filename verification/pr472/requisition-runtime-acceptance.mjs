@@ -1147,6 +1147,12 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(oversizedInvoiceFile.status()===400,"F-211 invoice document above 10 MB is rejected");
   const pngSignature=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8//8/AwMDEwMDAwMDAwAkBgMB/DXemwAAAABJRU5ErkJggg==','base64');
   const jpegSignature=Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0NERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD6pooooA//2Q==','base64');
+  const malformedPng=Buffer.concat([pngSignature.subarray(0,8),Buffer.from("not-a-decodable-png")]);
+  const malformedJpeg=Buffer.from([0xff,0xd8,0xff,0x00,0x01,0x02,0x03]);
+  const rejectedMalformedPng=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"broken.png",mimeType:"image/png",buffer:malformedPng}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+  check(rejectedMalformedPng.status()===400,"F-211 OCR upload rejects a PNG with a valid signature but invalid image data");
+  const rejectedMalformedJpeg=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"broken.jpg",mimeType:"image/jpeg",buffer:malformedJpeg}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+  check(rejectedMalformedJpeg.status()===400,"F-211 OCR upload rejects a JPEG with a valid signature but invalid image data");
   for(const [label,name,mime,buffer] of [["PNG","supplier.png","image/png",pngSignature],["JPEG","supplier.jpg","image/jpeg",jpegSignature]]){
     const acceptedImage=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name,mimeType:mime,buffer}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
     check(acceptedImage.status()===200,label+" invoice image passes F-211 type/signature validation and is retained for review");
