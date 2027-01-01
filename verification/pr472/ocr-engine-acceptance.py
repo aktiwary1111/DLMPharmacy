@@ -56,7 +56,7 @@ assert row1["hsnCode"] == "21069099" and row1["quantity"] == 12.0, row1
 assert row1["freeQuantity"] is None, row1
 assert row1["mrp"] == 123.0 and row1["purchaseRate"] == 28.0, row1
 assert row1["discountValue"] == 4.76, row1
-assert row1["discountPct"] == round(4.76 / (12 * 28) * 100, 4), row1
+assert row1["discountPct"] is None, row1
 assert row1["sgstRate"] == 2.5 and row1["cgstRate"] == 2.5 and row1["gstRate"] == 5.0, row1
 assert row1["amount"] == 336.0 and row1["needsReview"] is True, row1
 
@@ -70,7 +70,7 @@ assert row2["medicineName"] == "LINEZO-ACTION TAB", row2
 assert row2["batchNumber"] == "AHZDFG007" and row2["expiryDate"] == "2028-07-31", row2
 assert row2["hsnCode"] == "30049099" and row2["quantity"] == 20.0, row2
 assert row2["mrp"] == 374.99 and row2["purchaseRate"] == 75.0, row2
-assert row2["discountValue"] == 4.76 and row2["discountPct"] == round(4.76 / (20 * 75) * 100, 4), row2
+assert row2["discountValue"] == 4.76 and row2["discountPct"] is None, row2
 assert row2["amount"] == 1500.0 and row2["gstRate"] == 5.0, row2
 
 supplier_blank_batch = OCR_MODULE.parse_invoice_rows([{
