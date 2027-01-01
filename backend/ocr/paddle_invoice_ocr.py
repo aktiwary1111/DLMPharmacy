@@ -119,19 +119,9 @@ def parse_invoice_rows(lines):
             'sgstRate':sgst,'cgstRate':cgst,'igstRate':igst,'gstRate':round(sgst+cgst+igst,4),'amount':amount,
             'rawText':' '.join(tokens),'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
             'needsReview':True,
-            'fieldConfidence': {
-                'medicineName': round(float(item.get('confidence',0))*0.65,3),
-                'pack': round(float(item.get('confidence',0))*0.65,3),
-                'batchNumber': round(float(item.get('confidence',0))*0.65,3) if batch else 0.0,
-                'expiryDate': round(float(item.get('confidence',0))*0.65,3) if expiry_date else 0.0,
-                'hsnCode': round(float(item.get('confidence',0))*0.65,3),
-                'quantity': round(float(item.get('confidence',0))*0.65,3),
-                'purchaseRate': round(float(item.get('confidence',0))*0.65,3),
-                'mrp': round(float(item.get('confidence',0))*0.65,3),
-                'discountValue': round(float(item.get('confidence',0))*0.65,3),
-                'tax': round(float(item.get('confidence',0))*0.65,3),
-                'amount': round(float(item.get('confidence',0))*0.65,3)
-            }, **parse_scheme_metadata(' '.join(tokens))
+            'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.45 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
+            'confidenceBasis': 'ROW_MINIMUM_OCR_SCORE_WITH_CONSERVATIVE_FACTOR',
+            **parse_scheme_metadata(' '.join(tokens))
         }
 
     candidates=[]
@@ -168,13 +158,9 @@ def parse_invoice_rows(lines):
              'purchaseRate':None,'mrp':None,'discountPct':None,'discountValue':None,'gstRate':None,'sgstRate':None,'cgstRate':None,'igstRate':None,'hsnCode':None,'amount':None,
              'rawText':raw,'confidence':round(min(float(item.get('confidence',0))*0.65,0.65),3),
              'needsReview':True,
-             'fieldConfidence': {key: 0.0 for key in ['medicineName','batchNumber','expiryDate','quantity','freeQuantity','purchaseRate','mrp','discountPct','discountValue','gstRate','hsnCode','amount']},
+             'confidenceLevel': 'LOW' if float(item.get('confidence',0))*0.65 < 0.45 else ('MEDIUM' if float(item.get('confidence',0))*0.65 < 0.65 else 'HIGH'),
+             'confidenceBasis': 'ROW_MINIMUM_OCR_SCORE_WITH_CONSERVATIVE_FACTOR',
              **parse_scheme_metadata(raw)}
-        source_confidence=round(min(float(item.get('confidence',0))*0.65,0.65),3)
-        row['fieldConfidence']['medicineName']=source_confidence
-        for field in ['batchNumber','expiryDate','quantity','freeQuantity','purchaseRate','mrp','discountPct','discountValue','gstRate','hsnCode','amount']:
-            if row.get(field) is not None:
-                row['fieldConfidence'][field]=source_confidence
         if dates:
             dt=dates[-1][1]
             m_exp=re.match(r'^(\d{1,2})[/-](\d{2,4})$',dt)
