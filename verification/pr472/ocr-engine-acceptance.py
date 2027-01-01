@@ -115,22 +115,25 @@ fixed_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Type: Fixed Discount")
 assert fixed_scheme["schemeType"] == "FIXED_DISCOUNT", fixed_scheme
 unknown_scheme = OCR_MODULE.parse_scheme_metadata("Discount: 5%")
 assert unknown_scheme == {"schemeCode": None, "schemeType": None}, unknown_scheme
+assert OCR_MODULE.normalize_invoice_date("31/12/2026") == "2026-12-31"
+assert OCR_MODULE.normalize_invoice_date("2026-12-31") == "2026-12-31"
+assert OCR_MODULE.normalize_invoice_date("31/02/2026") is None
 
 generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "confidence": 0.9}])
 assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
 assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
-print("PASS: alternate generic layout extracts HSN, rate, percentage discount and combined GST (4 assertions)")
+print("PASS: F-216/F-217/F-219/F-220 alternate layout extracts rate, discount, GST and HSN (4 assertions)")
 igst_row = OCR_MODULE.parse_invoice_rows([{"text": "1 12 200ML CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 5.00 336.00", "confidence": 0.9}])
 assert len(igst_row) == 1 and igst_row[0]["igstRate"] == 5.0 and igst_row[0]["gstRate"] == 5.0, igst_row
 assert igst_row[0]["sgstRate"] == 0.0 and igst_row[0]["cgstRate"] == 0.0, igst_row
 assert OCR_MODULE.detect_inter_state_invoice("Tax details: IGST 5%") is True and OCR_MODULE.detect_inter_state_invoice("CGST 2.5% SGST 2.5%") is False
-print("PASS: F-220 IGST-only supplier invoice rows and invoice tax mode are extracted (3 assertions)")
+print("PASS: F-219 IGST-only supplier invoice rows and invoice tax mode are extracted (3 assertions)")
 raw_candidates = OCR_MODULE.parse_invoice_rows([{"text": "Paracetamol 500mg BATCH123 12/2028 10 2 1.50 20.00 0 5 15.75", "confidence": 0.9}])
 header_scheme = OCR_MODULE.parse_scheme_metadata("Scheme Code: DIST-FREE-10; Scheme Type: Buy X Get Y")
 propagated = OCR_MODULE.apply_document_scheme_metadata(raw_candidates, header_scheme)
 assert propagated[0]["schemeCode"] == "DIST-FREE-10" and propagated[0]["schemeType"] == "BUY_X_GET_Y", propagated
-print("PASS: document-level scheme metadata reaches each review candidate (2 assertions)")
-print("PASS: explicit scheme code/type extraction and fail-closed unknown handling (5 assertions)")
+print("PASS: F-218 document-level scheme metadata reaches each review candidate (2 assertions)")
+print("PASS: F-218 explicit scheme code/type extraction and fail-closed unknown handling (5 assertions)")
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -179,7 +182,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
     extracted = payload.get("extracted") or {}
     checks = {
         "invoice number": extracted.get("supplierInvoiceNumber") == "TEST-INV-2026-001",
-        "invoice date": extracted.get("invoiceDate") == "31/12/2026",
+        "F-207 invoice date is normalized to ISO": extracted.get("invoiceDate") == "2026-12-31",
         "GSTIN": extracted.get("supplierGstin") == "29ABCDE1234F1Z5",
         "grand total": extracted.get("grandTotal") == "15.75",
     }
@@ -204,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-acceptance-") as tmp:
         print("OCR text lines:", json.dumps(extracted.get("textLines", []), ensure_ascii=False))
         print("OCR candidates:", json.dumps(candidates, ensure_ascii=False))
         raise SystemExit("Real OCR acceptance failed: " + ", ".join(failed))
-    print("Real PaddleOCR generated-invoice acceptance passed: " + str(len(checks)) + " assertions.")
+    print("PASS: F-212 real PaddleOCR generated-invoice acceptance passed: " + str(len(checks)) + " assertions.")
 
 # Multi-page invoice acceptance: two pages are one PDF/one invoice. The first
 # page carries the header and first medicine; the second carries more medicine

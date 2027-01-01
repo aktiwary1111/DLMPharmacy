@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline PaddleOCR invoice text extraction. Outputs JSON only; human review is mandatory."""
 import json, re, sys
+from datetime import datetime
 from pathlib import Path
 
 def parse_scheme_metadata(text):
@@ -19,6 +20,18 @@ def parse_scheme_metadata(text):
     if raw_type and raw_type.startswith('PERCENTAGE_'):
         raw_type = raw_type.replace('PERCENTAGE_', 'PERCENT_', 1)
     return {'schemeCode': code_match.group(1) if code_match else None, 'schemeType': raw_type}
+
+def normalize_invoice_date(value):
+    """Normalize Indian DD/MM/YYYY and ISO invoice dates to strict ISO YYYY-MM-DD."""
+    if not value:
+        return None
+    value = str(value).strip()
+    for date_format in ("%Y-%m-%d", "%Y/%m/%d", "%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y", "%d-%m-%y"):
+        try:
+            return datetime.strptime(value, date_format).date().isoformat()
+        except ValueError:
+            continue
+    return None
 
 def detect_inter_state_invoice(text):
     """Identify an explicit IGST tax heading without inferring from amounts."""
@@ -239,7 +252,7 @@ def main(path):
     invoice_lines=apply_document_scheme_metadata(parse_invoice_rows(lines),scheme_metadata)
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
-      'invoiceDate': first(r'(?:invoice\s*date|date)\s*[:.-]?\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})'),
+      'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
       'supplierGstin': first(r'\b([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9])\b'),
       'grandTotal': first(r'(?:grand\s*total|net\s*amount|invoice\s*value|total\s*amount)\s*[:₹ ]*([0-9,]+(?:\.\d{1,2})?)'),
       'lines': invoice_lines,

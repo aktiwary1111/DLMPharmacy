@@ -937,7 +937,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(badSupplierGstin.status()===400,"F-208 malformed supplier GSTIN is rejected before invoice persistence");
   const invoiceDocCsrf=await csrf();
   const invoiceDocUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"invoice-source.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\\nPR472 invoice attachment fixture\\n%%EOF")}},headers:{[invoiceDocCsrf.headerName]:invoiceDocCsrf.token}});
-  assert.equal(invoiceDocUpload.status(),200,"F-211 supplier invoice PDF upload is accepted and stored");
+  assert.equal(invoiceDocUpload.status(),200,"F-210 supplier invoice PDF upload is accepted and stored");
   const invoiceDocument=await invoiceDocUpload.json();
   const invoiceNumber="M5-INV-"+Date.now();
   const overValueSchemeInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber+"-OVER-SCHEME",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:0,lines:[{medicineId,quantity:1,purchaseRate:1,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:0}]});
