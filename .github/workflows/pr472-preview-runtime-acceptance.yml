@@ -203,6 +203,10 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/ocr/requirements.txt
+      - name: Install Tesseract diagnostic engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
       - name: Install pinned local OCR engine and image/PDF dependencies
         run: |
           python -m pip install --upgrade pip
