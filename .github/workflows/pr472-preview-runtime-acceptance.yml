@@ -190,6 +190,7 @@ jobs:
           tail -n 400 /tmp/pr472-app1.log || true
           tail -n 400 /tmp/pr472-app2.log || true
 
+  # F-209 diagnostic variants run in the original-photo OCR acceptance job below.
   real-paddleocr-invoice-acceptance:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
