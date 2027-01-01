@@ -1119,6 +1119,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.waitForFunction(()=>document.querySelector('#procContent input[name="invoiceFile"]')||document.querySelector("#procContent .proc-error"),{timeout:15000}).catch(()=>{});
   if(!(await page.locator('#procContent input[name="invoiceFile"]').count())) throw new Error("Supplier invoice form did not render after Capture Supplier Invoice: "+(await page.locator("#procContent").innerText()).slice(0,1600));
   const ocrCsrf=await csrf();
+  const invalidOcrContent=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"not-a-real-invoice.pdf",mimeType:"application/pdf",buffer:Buffer.from("this is not a PDF document")}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
+  check(invalidOcrContent.status()===400&&(await invalidOcrContent.text()).includes("content does not match"),"F-211/F-212 OCR upload rejects a file whose bytes do not match its PDF extension and MIME type");
   const realOcrFallback=await page.request.post(base+"/api/v1/pharmacy/purchases/ocr-upload",{multipart:{file:{name:"ocr-engine-fallback.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\\nDLM OCR fallback acceptance fixture\\n%%EOF")}},headers:{[ocrCsrf.headerName]:ocrCsrf.token}});
   const realOcrFallbackText=await realOcrFallback.text();assert.equal(realOcrFallback.status(),200,"real OCR endpoint retains uploaded document when local OCR engine is unavailable: "+realOcrFallbackText.slice(0,300));
   const realOcrFallbackBody=JSON.parse(realOcrFallbackText);
