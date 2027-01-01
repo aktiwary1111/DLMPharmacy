@@ -2,6 +2,8 @@ package com.dlmpharmacy.pharmacy;
 
 import com.dlmpharmacy.core.AuthorizationService;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import javax.imageio.ImageIO;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -91,9 +93,19 @@ public class PharmacyInvoiceOcrController {
   if(bytes==null||bytes.length<5)return false;
   String mime=Objects.requireNonNullElse(contentType,"").toLowerCase(Locale.ROOT);
   if("pdf".equals(ext))return "application/pdf".equals(mime)&&new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-");
-  if("png".equals(ext))return "image/png".equals(mime)&&bytes.length>=8&&Arrays.equals(Arrays.copyOf(bytes,8),new byte[]{(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a});
-  if("jpg".equals(ext)||"jpeg".equals(ext))return "image/jpeg".equals(mime)&&bytes.length>=3&&(bytes[0]&0xff)==0xff&&(bytes[1]&0xff)==0xd8&&(bytes[2]&0xff)==0xff;
+  if("png".equals(ext)) {
+   if(!"image/png".equals(mime)||bytes.length<8||!Arrays.equals(Arrays.copyOf(bytes,8),new byte[]{(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a}))return false;
+   return decodesImage(bytes);
+  }
+  if("jpg".equals(ext)||"jpeg".equals(ext)) {
+   if(!"image/jpeg".equals(mime)||bytes.length<3||(bytes[0]&0xff)!=0xff||(bytes[1]&0xff)!=0xd8||(bytes[2]&0xff)!=0xff)return false;
+   return decodesImage(bytes);
+  }
   return false;
+ }
+ private boolean decodesImage(byte[] bytes) {
+  try { return ImageIO.read(new ByteArrayInputStream(bytes)) != null; }
+  catch(IOException | RuntimeException invalidImage) { return false; }
  }
  private Path resolveRunner() {
   Path fromBackend=Paths.get("ocr","paddle_invoice_ocr.py").toAbsolutePath().normalize();
