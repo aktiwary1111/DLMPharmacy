@@ -1342,3 +1342,48 @@ The one OCR-confused batch remains `FHYBYOOS` in the raw candidate; the browser 
 The PaddleOCR confidence remains a text-box/row score, not a calibrated per-field probability. No calibration claim is made. The existing alternate-layout test is a generated invoice; this does not establish broad robustness across multiple real suppliers, rotations, blur levels or camera conditions.
 
 This addendum does not expand F-207–F-221 or treat F-222 as part of it. PR #19 remains open and unmerged; no production database operation or destructive reset was performed.
+
+
+
+## Consolidated feature evidence — F-207–F-221 — 2027-01-02
+
+The canonical locked checklist defines the feature IDs as follows. This table replaces the earlier broad 15-item list as the feature-level closeout register; the earlier list mixed F-222 total validation and non-feature quality aspirations into the current range.
+
+| Feature | Locked requirement | Evidence at commit 7d644245 | Status |
+|---|---|---|---|
+| F-207 | Supplier invoice number | Original two-page supplier photographs: A001348 extracted and asserted | PASS |
+| F-208 | Invoice date | Original photo date normalized to 2026-11-13 and asserted | PASS |
+| F-209 | Supplier GSTIN | Original photo raw OCR candidate retained; malformed candidate is not prefilled. Chromium verifies operator-entered GSTIN is saved separately from raw OCR. Automatic OCR recognition of the ambiguous photographed GSTIN is not achieved. | MANUAL REVIEW REQUIRED |
+| F-210 | Supplier drug licence information | Original-photo PaddleOCR extracts both BR-PAT-182817/182818 and 235/235. The parser now extracts multiple labelled identifiers and keeps adjacent phone text out of the licence value. | PASS |
+| F-211 | Invoice upload | Browser/runtime acceptance uploads the supplier document and persists the attachment reference with the invoice | PASS |
+| F-212 | PDF/JPEG/image upload | Validator tests valid PNG/JPEG/PDF, MIME/extension mismatch, undecodable payloads, truncated/zero-page PDFs and page-count boundaries; real and synthetic multi-page OCR paths pass | PASS |
+| F-213 | OCR extraction | Real PaddleOCR processes both original supplier photographs as one invoice, returns 20 candidates with page provenance and requires review | PASS WITH MANUAL REVIEW |
+| F-214 | Medicine matching | Procurement.js tests exact, OCR-near, ambiguous, duplicate and no-match outcomes; browser requires explicit Medicine Master selection. An all-20 real-catalogue matching exercise is not evidenced. | PARTIAL |
+| F-215 | Batch extraction | 19/20 photographed batch values match; PANTAPOINT-DSR raw candidate FHYBYOOS requires operator correction to FHYBY005. Chromium verifies corrected value persistence. | MANUAL REVIEW REQUIRED |
+| F-216 | Quantity extraction | All 20 photographed quantities and pack values match the visual baseline | PASS |
+| F-217 | Rate extraction | All 20 photographed MRP, purchase-rate and line-amount values now match the visual baseline | PASS |
+| F-218 | Discount extraction | All 20 photographed rows retain 4.76 as percentage only after invoice-total reconciliation; ambiguous zero/MRP cases remain un-inferred | PASS |
+| F-219 | Scheme extraction | Explicit code/type extraction and fail-closed tests pass. The photographed invoice has no explicit scheme code/type, so none is inferred from its discount/summary. | PASS — NO SCHEME PRESENT IN SOURCE |
+| F-220 | GST extraction | All 20 photographed rows map SGST 2.5%, CGST 2.5%, IGST 0% and total GST 5% | PASS |
+| F-221 | HSN extraction | All 20 photographed HSN values match the visual baseline, including incomplete printed values retained as printed without invented digits | PASS |
+
+### Fixed scope boundaries (not additional feature IDs)
+
+- F-222 invoice total validation is outside F-207–F-221. The page-two total is visible in the original photograph as ₹13,720.00 and the OCR candidate matches it. The earlier statement that the total was clipped was incorrect.
+- Field-level calibrated OCR confidence is not a separate requirement in F-207–F-221. Current PaddleOCR text-box/row scores are explicitly labelled as uncalibrated; no field-probability claim is made.
+- Broad real-world supplier-photo robustness (many suppliers, camera devices, rotation, blur, glare and skew levels) is not established by one real supplier invoice plus generated alternate-layout tests. This is an evidence boundary, not a newly introduced Feature ID.
+- The malformed GSTIN and one confused batch are not silently substituted. The tested product behaviour is human review and operator correction. If automatic recognition of those two ambiguous source values is demanded as an additional acceptance criterion, that remains open and must not be described as already achieved.
+
+### Latest CI evidence
+
+On head 7d644245fa045e82e2c17b18b90b8ec96049f8a4:
+- PR472 Procurement Preview Runtime Acceptance run 53202627620 — completed successfully. Real PaddleOCR job 164753030808 passed the original-photo suite, including both licence values, all 20 MRP/rate/amount comparisons, all 20 quantity/pack/HSN/expiry comparisons, all 20 GST mappings, 19/20 batch values, visible grand total, page provenance and mandatory review. Isolated PostgreSQL/Chromium job 164753030680 passed.
+- PR471 Runtime and Browser Acceptance run 53202627649 — success.
+- PR460 PostgreSQL/Browser/SMTP/HTTPS run 53202634430 — success.
+- PR459/PR460 Backend and Safety run 53202634417 — success.
+- PR464 Windows Startup run 53202634513 — success.
+- PR468 Medicine Catalogue run 53202634432 — success.
+- PR471 Runtime and Browser Acceptance run 53202634472 — success.
+- Windows package build run 53202634420 — success.
+
+The feature group is not declared fully closed while F-209 automatic recognition, F-214 all-20 catalogue matching, and F-215 automatic recognition of the one ambiguous batch remain unproven. The manual-review and correction workflows are verified. PR #19 remains open and unmerged; no production database operation or destructive reset was performed.
