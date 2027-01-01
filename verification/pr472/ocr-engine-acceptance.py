@@ -14,6 +14,32 @@ SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
 OCR_MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(OCR_MODULE)
 
+# The two original supplier photographs were independently OCR-read locally with
+# Tesseract. Keep this explicitly diagnostic baseline separate from PaddleOCR
+# acceptance; it locks the 20 visible product rows and two-page numbering.
+photo_baseline = ROOT / "verification" / "pr472" / "fixtures" / "supplier-A001348-two-page-photo-tesseract-baseline.txt"
+photo_text = photo_baseline.read_text(encoding="utf-8")
+photo_expected = [
+    "CYPOLACTIN SYP", "KOFCLEARLS SYP", "P40DSRCAP", "CIPCAL HD12",
+    "ALKEMVIT CEE TAB", "DREXCEL D3 NANO SHOT", "GABAVILE 100 TAB",
+    "PREDNIKEM-4MG", "SITASURE-MSO", "ARTIFLEX SP FORT TAB",
+    "ARTIFLEX-MR TAB", "ETORIS-90", "HEMOGLEN-XT TAB",
+    "MULTIVOTOL TOTAL 200ML", "D3 GREAT 60K TAB", "LINEZO-ACTION TAB",
+    "PANTAPOINT-40 TAB", "PANTAPOINT-DSR CAP", "GEMSOLIN-D3 MAX", "P40 MG",
+]
+photo_checks = {
+    "two original photo pages represented": "[PAGE 1]" in photo_text and "[PAGE 2]" in photo_text,
+    "invoice number retained": "Invoice number: A001348" in photo_text,
+    "invoice date retained": "Invoice date: 13-11-2026" in photo_text,
+}
+for medicine in photo_expected:
+    photo_checks["photo baseline medicine: " + medicine] = medicine in photo_text
+for name, passed in photo_checks.items():
+    print(("PASS: " if passed else "FAIL: ") + name)
+if not all(photo_checks.values()):
+    raise SystemExit("Two-page supplier photo baseline failed: " + ", ".join(k for k,v in photo_checks.items() if not v))
+print("PASS: original two-page supplier photo Tesseract diagnostic baseline: 23 assertions (not PaddleOCR evidence).")
+
 # Deterministic parser regression: the batch token is the first token after
 # the medicine description and must not be skipped by the parser boundary.
 fixture_row = {
