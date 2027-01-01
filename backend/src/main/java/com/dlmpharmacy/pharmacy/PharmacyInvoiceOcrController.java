@@ -14,6 +14,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 
 /** Offline invoice-file intake. OCR is delegated to the local PaddleOCR Python runner. */
 @RestController
@@ -92,7 +94,12 @@ public class PharmacyInvoiceOcrController {
  private boolean validInvoiceContent(byte[] bytes,String ext,String contentType) {
   if(bytes==null||bytes.length<5)return false;
   String mime=Objects.requireNonNullElse(contentType,"").toLowerCase(Locale.ROOT);
-  if("pdf".equals(ext))return "application/pdf".equals(mime)&&new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-");
+  if("pdf".equals(ext)) {
+   if(!"application/pdf".equals(mime)||!new String(bytes,0,5,StandardCharsets.US_ASCII).equals("%PDF-"))return false;
+   try(PDDocument document=Loader.loadPDF(bytes)) {
+    return !document.isEncrypted() && document.getNumberOfPages()>0 && document.getNumberOfPages()<=100;
+   } catch(IOException | RuntimeException malformedPdf) { return false; }
+  }
   if("png".equals(ext)) {
    if(!"image/png".equals(mime)||bytes.length<8||!Arrays.equals(Arrays.copyOf(bytes,8),new byte[]{(byte)0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a}))return false;
    return decodesImage(bytes);
