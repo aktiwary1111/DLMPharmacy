@@ -30,11 +30,12 @@ assert parsed[0]["quantity"] == 10.0 and parsed[0]["freeQuantity"] == 2.0, parse
 # PaddleOCR often emits each invoice column as a separate text box. The row
 # assembler must combine boxes sharing a visual baseline before parsing.
 split_row = [
-    {"text": "Paracetamol 500mg", "confidence": 0.99, "y": 500.0, "page": 0},
-    {"text": "BATCH123", "confidence": 0.99, "y": 501.0, "page": 0},
-    {"text": "12/2028", "confidence": 0.99, "y": 499.0, "page": 0},
-    {"text": "10 2", "confidence": 0.99, "y": 502.0, "page": 0},
-    {"text": "1.50 20.00 0 5 15.75", "confidence": 0.99, "y": 500.0, "page": 0},
+    # Deliberately reverse horizontal detection order and vary baselines slightly.
+    {"text": "1.50 20.00 0 5 15.75", "confidence": 0.99, "x": 900.0, "y": 500.0, "page": 0},
+    {"text": "10 2", "confidence": 0.99, "x": 700.0, "y": 502.0, "page": 0},
+    {"text": "12/2028", "confidence": 0.99, "x": 600.0, "y": 499.0, "page": 0},
+    {"text": "BATCH123", "confidence": 0.99, "x": 450.0, "y": 501.0, "page": 0},
+    {"text": "Paracetamol 500mg", "confidence": 0.99, "x": 100.0, "y": 500.0, "page": 0},
 ]
 split_parsed = OCR_MODULE.parse_invoice_rows(split_row)
 assert split_parsed, "Split OCR columns were not assembled into a medicine candidate"
