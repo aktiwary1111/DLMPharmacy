@@ -217,6 +217,21 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const directRaceReservations=await pool.query("SELECT COUNT(*)::int AS grn_count,COALESCE(SUM(l.received_quantity),0) AS received FROM pharmacy_goods_receipt_lines l JOIN pharmacy_goods_receipts h ON h.id=l.grn_id WHERE h.supplier_invoice_id=$1 AND h.status='PENDING_INSPECTION' AND l.supplier_invoice_line_id=$2",[directRaceInvoice.id,directRaceLine.id]);
   check(directRaceReservations.rows[0].grn_count===1&&Number(directRaceReservations.rows[0].received)===4,"F-188 direct-invoice concurrency race leaves one four-unit reservation and no over-receipt");
 
+  // F-188: a rejected pending direct-invoice GRN must release its source-line reservation.
+  const releaseInvoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"INV-RELEASE-"+Date.now(),invoiceDate:new Date().toISOString().slice(0,10),lines:[{medicineId,quantity:5,freeQuantity:0,purchaseRate:10,gstRate:0}]});
+  const releaseInvoiceText=await releaseInvoiceResponse.text();assert.equal(releaseInvoiceResponse.status(),200,"F-188 direct-invoice reservation-release fixture created: "+releaseInvoiceText.slice(0,250));
+  const releaseInvoice=JSON.parse(releaseInvoiceText),releaseInvoiceLine=releaseInvoice.lines[0];
+  const rejectedDirectGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:2,excessQuantity:0,mrp:15}]});
+  const rejectedDirectGrnText=await rejectedDirectGrnResponse.text();assert.equal(rejectedDirectGrnResponse.status(),200,"F-188 direct-invoice pending reservation created: "+rejectedDirectGrnText.slice(0,250));
+  const rejectedDirectGrn=JSON.parse(rejectedDirectGrnText);
+  const rejectDirectGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
+  assert.equal(rejectDirectGrn.status(),200,"F-188 independent approver can reject a pending direct-invoice GRN");
+  const replacementDirectGrn=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:releaseInvoice.id,lines:[{supplierInvoiceLineId:releaseInvoiceLine.id,receivedQuantity:5,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+  const replacementDirectGrnText=await replacementDirectGrn.text();
+  check(replacementDirectGrn.status()===200,"F-188 rejected direct-invoice GRN releases all five reserved units for a replacement receipt: "+replacementDirectGrnText.slice(0,250));
+  const directReleaseState=await pool.query("SELECT status FROM pharmacy_goods_receipts WHERE id=$1",[rejectedDirectGrn.id]);
+  check(directReleaseState.rows[0]?.status==="REJECTED","F-188 rejected direct-invoice GRN is terminal and no longer reserves invoice-line quantity");
+
   const directGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"DIRECT_INVOICE",supplierId,supplierInvoiceId:directInvoice.id,lines:[{supplierInvoiceLineId:directInvoiceLine.id,receivedQuantity:1,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,batchNumber:"DIRECT-GRN-"+Date.now(),expiryDate:"2028-12-31",mrp:15}]});
   assert.equal(directGrnResponse.status(),200,"direct supplier-invoice GRN links to its draft invoice line");
   const directGrn=await directGrnResponse.json();
@@ -543,6 +558,23 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(raceResults.filter(r=>r.status()===200).length===1&&raceResults.filter(r=>r.status()===400).length===1,"F-188 concurrent four-unit receipts against a five-unit PO line serialize to one success and one over-receipt conflict: "+JSON.stringify(raceResults.map((r,i)=>({status:r.status(),body:raceBodies[i].slice(0,180)}))));
   const raceReservations=await pool.query("SELECT COUNT(*)::int AS grn_count,COALESCE(SUM(l.received_quantity),0) AS received FROM pharmacy_goods_receipt_lines l JOIN pharmacy_goods_receipts h ON h.id=l.grn_id WHERE h.order_id=$1 AND h.status='PENDING_INSPECTION' AND l.order_line_id=$2",[racePo.id,raceLine.id]);
   check(raceReservations.rows[0].grn_count===1&&Number(raceReservations.rows[0].received)===4,"F-188 concurrent receipt race leaves exactly one four-unit reservation and no oversubscribed GRN");
+
+  // F-188: rejecting a pending PO-backed GRN must release the PO-line reservation.
+  const releasePoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-RELEASE-"+Date.now(),supplierId,termsConditions:"F188 rejected receipt reservation-release fixture",lines:[{medicineId,quantity:5,ptr:10,pts:9,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+  const releasePoText=await releasePoResponse.text();assert.equal(releasePoResponse.status(),200,"F-188 PO reservation-release fixture created: "+releasePoText.slice(0,250));
+  const releasePo=JSON.parse(releasePoText),releasePoLine=releasePo.lines[0];
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+releasePo.id+"/submit",{})).status(),200,"F-188 reservation-release PO submitted");
+  assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+releasePo.id+"/approve",{decision:"APPROVE"})).status(),200,"F-188 reservation-release PO approved");
+  const rejectedPoGrnResponse=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:releasePo.id,supplierId,lines:[{orderLineId:releasePoLine.id,receivedQuantity:3,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:2,excessQuantity:0,mrp:15}]});
+  const rejectedPoGrnText=await rejectedPoGrnResponse.text();assert.equal(rejectedPoGrnResponse.status(),200,"F-188 pending PO GRN reservation created: "+rejectedPoGrnText.slice(0,250));
+  const rejectedPoGrn=JSON.parse(rejectedPoGrnText);
+  const rejectPoGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedPoGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
+  assert.equal(rejectPoGrn.status(),200,"F-188 independent approver can reject a pending PO-backed GRN");
+  const replacementPoGrn=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",orderId:releasePo.id,supplierId,lines:[{orderLineId:releasePoLine.id,receivedQuantity:5,freeQuantity:0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:0,excessQuantity:0,mrp:15}]});
+  const replacementPoGrnText=await replacementPoGrn.text();
+  check(replacementPoGrn.status()===200,"F-188 rejected PO-backed GRN releases all five reserved units for a replacement receipt: "+replacementPoGrnText.slice(0,250));
+  const poReleaseState=await pool.query("SELECT status FROM pharmacy_goods_receipts WHERE id=$1",[rejectedPoGrn.id]);
+  check(poReleaseState.rows[0]?.status==="REJECTED","F-188 rejected PO-backed GRN is terminal and no longer reserves PO-line quantity");
 
   const returnPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-RETURN-"+Date.now(),supplierId,termsConditions:"PO return workflow fixture",lines:[{medicineId,quantity:3,ptr:12,pts:10,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:5}]});
   const returnPoText=await returnPoResponse.text();assert.equal(returnPoResponse.status(),200,"PO return workflow fixture created: "+returnPoText.slice(0,250));
