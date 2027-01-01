@@ -231,7 +231,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const rejectedDirectHistory=await(await page.request.get(base+"/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/history")).json();
   const rejectedDirectEvent=rejectedDirectHistory.find(event=>event.action==="REJECTED");
   const parseGrnAuditState=value=>{const raw=value?.value??value;if(typeof raw==="string"){try{return JSON.parse(raw)}catch{return null}}return raw};
-  console.log("F-205 rejection audit event: "+JSON.stringify(rejectedDirectEvent));
+  console.log("F-205 rejection history payload: "+JSON.stringify(rejectedDirectHistory));
   check(rejectedDirectEvent?.reason==="Supplier delivered incorrect goods; reject and release reservation"&&rejectedDirectEvent.actor_name&&parseGrnAuditState(rejectedDirectEvent.before_state)?.status==="PENDING_INSPECTION"&&parseGrnAuditState(rejectedDirectEvent.after_state)?.status==="REJECTED","F-205 rejection history records independent approver, reason and actual pending-to-rejected state transition");
   const rejectDirectGrn=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+rejectedDirectGrn.id+"/approve-and-post",{approve:false,reason:"Supplier delivered incorrect goods; reject and release reservation"});
   assert.equal(rejectDirectGrn.status(),200,"F-188 independent approver can reject a pending direct-invoice GRN");
