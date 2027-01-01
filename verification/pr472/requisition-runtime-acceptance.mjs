@@ -1019,7 +1019,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
    check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
    const postedCancel=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/cancel",{reason:"Attempted cancellation after posting"});
-   check(postedCancel.status()===409&&(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId)).json()).intake_status==="POSTED","F-230 posted invoice cancellation is rejected until stock and finance reversal workflow is available; posted payable remains unchanged");
+   check(postedCancel.status()===409&&(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId)).json()).intake_status==="POSTED","F-230 posted invoice cannot use the draft cancellation endpoint; the dedicated stock-and-finance reversal endpoint is required");
   const landedCostResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/landed-cost");
   assert.equal(landedCostResponse.status(),200,"posted invoice exposes persisted landed-cost allocation");
   const landedCost=await landedCostResponse.json();
@@ -1036,7 +1036,34 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
 
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+
   check(Number(stockAfterInvoice.rows[0].qty)===Number(stockBeforeInvoice.rows[0].qty),"invoice posting does not create or change inventory stock");
+  const paymentVoucherResponse=await post("/api/v1/pharmacy/procurement/payments",{supplierId,voucherNumber:"PR472-PAYMENT-ROUNDTRIP-"+Date.now(),paymentDate:"2027-01-01",paymentMode:"BANK",amount:5,referenceNumber:"PR472-UTR-"+Date.now(),allocations:[{invoiceId,amount:5}]});
+  const paymentVoucherText=await paymentVoucherResponse.text();assert.equal(paymentVoucherResponse.status(),200,"F-245–F-260 supplier payment voucher with posted-invoice allocation is created: "+paymentVoucherText.slice(0,250));
+  const paymentVoucher=JSON.parse(paymentVoucherText);
+  const paymentSelfApproval=await post("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/approve-and-post",{approve:true});
+  check(paymentSelfApproval.status()===409,"supplier payment creator cannot self-approve the valid allocated payment voucher");
+  const paymentApproval=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/approve-and-post",{approve:true});
+  const paymentApprovalText=await paymentApproval.text();assert.equal(paymentApproval.status(),200,"independent authorised approver posts supplier payment: "+paymentApprovalText.slice(0,250));
+  check(JSON.parse(paymentApprovalText).status==="POSTED","supplier payment transitions to POSTED after independent approval");
+  const paymentLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_VOUCHER' AND reference_id=$1",[paymentVoucher.id]);
+  check(paymentLedger.rows[0].n===1&&Number(paymentLedger.rows[0].credit)===5,"posted payment creates exactly one supplier-ledger credit for the voucher amount");
+  const paymentReverse=await post("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/reverse",{reason:"PR472 payment round-trip reversal acceptance"});
+  const paymentReverseText=await paymentReverse.text();assert.equal(paymentReverse.status(),200,"posted supplier payment can be reversed with a mandatory reason: "+paymentReverseText.slice(0,250));
+  check(JSON.parse(paymentReverseText).status==="REVERSED","supplier payment reversal changes the voucher status to REVERSED");
+  const paymentReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(debit),0) AS debit FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_REVERSAL' AND reference_id=$1",[paymentVoucher.id]);
+  check(paymentReverseLedger.rows[0].n===1&&Number(paymentReverseLedger.rows[0].debit)===5,"payment reversal creates exactly one compensating supplier-ledger debit");
+  const invoiceStockBeforeReverse=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+  const invoiceReverse=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"PR472 posted invoice stock and payable reversal acceptance"});
+  const invoiceReverseText=await invoiceReverse.text();assert.equal(invoiceReverse.status(),200,"F-230 posted supplier invoice reverses only after its payment allocation has been reversed: "+invoiceReverseText.slice(0,300));
+  check(JSON.parse(invoiceReverseText).intake_status==="CANCELLED","posted supplier invoice reaches CANCELLED through the dedicated audited reversal workflow");
+  const invoiceStockAfterReverse=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
+  check(Number(invoiceStockBeforeReverse.rows[0].qty)-Number(invoiceStockAfterReverse.rows[0].qty)===5,"posted invoice reversal removes exactly the five allocated accepted units from batch stock");
+  const invoiceReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PURCHASE_INVOICE_REVERSAL' AND reference_id=$1",[invoiceId]);
+  check(invoiceReverseLedger.rows[0].n===1&&Number(invoiceReverseLedger.rows[0].credit)>0,"posted invoice reversal creates exactly one compensating supplier-ledger entry");
+  const invoiceReverseAgain=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"Duplicate invoice reversal must fail"});
+  check(invoiceReverseAgain.status()===409,"posted invoice reversal is not repeatable after the invoice is cancelled");
+
 } finally {
   await browser.close();
   await pool.end();
