@@ -190,6 +190,23 @@ assert OCR_MODULE.normalize_invoice_date("31/12/2026") == "2026-12-31"
 assert OCR_MODULE.normalize_invoice_date("2026-12-31") == "2026-12-31"
 assert OCR_MODULE.normalize_invoice_date("31/02/2026") is None
 
+# F-207 financial safety: only explicit payable/final-total labels may populate
+# supplierDeclaredGrandTotal. Generic totals and conflicting final labels fail closed.
+total_checks = {
+    "explicit grand total": OCR_MODULE.extract_declared_grand_total("Grand Total: 1,500.00") == "1,500.00",
+    "explicit net amount payable": OCR_MODULE.extract_declared_grand_total("Net Amount Payable: 240.00") == "240.00",
+    "explicit net amount compatibility": OCR_MODULE.extract_declared_grand_total("Net Amount: 24.00") == "24.00",
+    "generic total amount rejected": OCR_MODULE.extract_declared_grand_total("Total Amount: 13719.30") is None,
+    "invoice value rejected without payable label": OCR_MODULE.extract_declared_grand_total("Invoice Value: 13720.00") is None,
+    "conflicting final totals rejected": OCR_MODULE.extract_declared_grand_total("Grand Total: 100.00\\nNet Amount: 99.00") is None,
+    "same repeated final total accepted": OCR_MODULE.extract_declared_grand_total("Grand Total: 100.00\\nGrand Total: 100.00") == "100.00",
+}
+for name, passed in total_checks.items():
+    print(("PASS: " if passed else "FAIL: ") + "declared-total safety " + name)
+if not all(total_checks.values()):
+    raise SystemExit("Declared invoice total safety failed: " + ", ".join(k for k,v in total_checks.items() if not v))
+print("PASS: declared invoice total extraction fails closed on ambiguous labels/conflicts (" + str(len(total_checks)) + " assertions)")
+
 generic_hsn = OCR_MODULE.parse_invoice_rows([{"text": "CYPOLACTIN SYP KL26D1039 3/28 21069099 123.00 28.00 4.76 2.50 2.50 336.00", "confidence": 0.9}])
 assert len(generic_hsn) == 1 and generic_hsn[0]["hsnCode"] == "21069099", generic_hsn
 assert generic_hsn[0]["purchaseRate"] == 28.0 and generic_hsn[0]["discountPct"] is None and generic_hsn[0]["discountValue"] == 4.76 and generic_hsn[0]["gstRate"] == 5.0, generic_hsn
