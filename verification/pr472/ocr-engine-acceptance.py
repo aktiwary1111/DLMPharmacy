@@ -67,6 +67,28 @@ for raw, expected, valid in [("GSTINJ0AOAPXZI5OPIZH", "J0AOAPXZI5OPIZH", False),
     assert result["supplierGstinNeedsManualReview"] is True and result["supplierGstinConfidenceBasis"] == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED", result
 print("PASS: GSTIN format validation preserves malformed raw OCR and only accepts structurally valid candidate (4 assertions)")
 
+# Regression: GSTIN label/value may be emitted as separate PaddleOCR boxes.
+split_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
+    {"text": "GSTIN", "confidence": 0.99, "x": 100, "y": 40, "page": 0},
+    {"text": "10AQAPY", "confidence": 0.96, "x": 180, "y": 41, "page": 0},
+    {"text": "7150P1ZH", "confidence": 0.95, "x": 260, "y": 40, "page": 0},
+])
+assert split_gstin["supplierGstinRawCandidate"] == "10AQAPY7150P1ZH", split_gstin
+assert split_gstin["supplierGstin"] == "10AQAPY7150P1ZH", split_gstin
+assert split_gstin["supplierGstinConfidence"] == 0.95, split_gstin
+wrong_row_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
+    {"text": "GSTIN", "confidence": 0.99, "x": 100, "y": 40, "page": 0},
+    {"text": "10AQAPY7150P1ZH", "confidence": 0.95, "x": 180, "y": 65, "page": 0},
+])
+assert wrong_row_gstin["supplierGstinRawCandidate"] is None, wrong_row_gstin
+conflicting_gstin = OCR_MODULE.extract_supplier_gstin_candidate([
+    {"text": "GSTIN 10AQAPY7150P1ZH", "confidence": 0.95, "x": 100, "y": 40, "page": 0},
+    {"text": "GSTIN 29ABCDE1234F1Z5", "confidence": 0.99, "x": 100, "y": 90, "page": 0},
+])
+assert conflicting_gstin["supplierGstinRawCandidate"] is None, conflicting_gstin
+print("PASS: GSTIN split-box assembly, row isolation and conflicting-reading rejection (5 assertions)")
+
+
 # The two original supplier photographs were independently OCR-read locally with
 # Tesseract. Keep this explicitly diagnostic baseline separate from PaddleOCR
 # acceptance; it locks the 20 visible product rows and two-page numbering.
