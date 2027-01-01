@@ -135,11 +135,16 @@ def parse_invoice_rows(lines):
         if prefix:
             # OCR fuses Qty and Pack columns (12200ML, 201015T, 501010T,
             # 201011). Greedy quantity matching corrupts the quantity value.
-            fused=re.fullmatch(r'(\d{1,3}?)(\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
+            fused=re.fullmatch(r'(\d{1,2})(\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?))',prefix[0],re.I)
             if not fused:
-                fused=re.fullmatch(r'(\d{1,3}?)(\d+(?:\*\d+)+)',prefix[0])
+                fused=re.fullmatch(r'(\d{1,2})(\d+(?:\*\d+)+)',prefix[0])
             if fused:
                 quantity=float(fused.group(1)); pack=fused.group(2).upper(); prefix=prefix[1:]
+                # Lost multiplication signs are common in scanned pack columns:
+                # 1015T -> 10*15T and 1010T -> 10*10T.
+                compact=re.fullmatch(r'(\\d{2})(\\d{2})(ML|GM|G|KG|TAB|T|CAP|C|PCS?)',pack,re.I)
+                if compact:
+                    pack=f'{compact.group(1)}*{compact.group(2)}{compact.group(3)}'
             elif re.fullmatch(r'\d+(?:\.\d+)?',prefix[0]):
                 quantity=float(prefix[0]); prefix=prefix[1:]
                 if prefix and re.fullmatch(r'(?:\d+(?:\*\d+)*(?:ML|GM|G|KG|TAB|T|CAP|C|PCS?)|\d+(?:\*\d+)+[A-Z]?)',prefix[0],re.I):
