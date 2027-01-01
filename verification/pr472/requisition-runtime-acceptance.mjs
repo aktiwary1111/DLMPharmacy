@@ -1167,7 +1167,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await cancellableRow.getByRole("button",{name:"Cancel"}).click();
   await page.getByLabel("Enter cancellation reason").fill("Duplicate supplier draft entered in error");
   await page.getByRole("button",{name:"Confirm"}).click();
-  await page.getByText("CANCELLED",{exact:true}).waitFor({timeout:10000});
+  await cancellableRow.getByText("CANCELLED",{exact:true}).waitFor({timeout:10000});
   const cancelledInvoice=await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+cancellableInvoice.id)).json();
   check(cancelledInvoice.intake_status==="CANCELLED"&&cancelledInvoice.cancellation_reason==="Duplicate supplier draft entered in error","F-230 draft invoice cancellation requires a reason, is exposed in the existing UI and persists the authorized cancellation audit reason");
   await page.screenshot({path:"artifacts/pr472-supplier-invoice-f207-f229.png",fullPage:false});
