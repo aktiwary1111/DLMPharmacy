@@ -70,6 +70,7 @@ assert parsed[0]["medicineName"] == "Paracetamol 500mg", parsed[0]
 assert parsed[0]["batchNumber"] == "BATCH123", parsed[0]
 assert parsed[0]["expiryDate"] == "2028-12-31", parsed[0]
 assert parsed[0]["quantity"] == 10.0 and parsed[0]["freeQuantity"] == 2.0, parsed[0]
+assert parsed[0]["sourcePage"] == 1, parsed[0]
 
 # PaddleOCR often emits each invoice column as a separate text box. The row
 # assembler must combine boxes sharing a visual baseline before parsing.
@@ -333,8 +334,8 @@ with tempfile.TemporaryDirectory(prefix="dlm-ocr-multipage-") as tmp:
     multi_checks = {
         "single invoice number across both pages": extracted.get("supplierInvoiceNumber") == "MULTI-2026-007",
         "both PDF pages were OCR processed": page_ids == {0, 1},
-        "page-one medicine retained": any("paracetamol" in (x.get("medicineName") or "").lower() for x in extracted.get("lines", [])),
-        "page-two medicine retained": any("amoxicillin" in (x.get("medicineName") or "").lower() for x in extracted.get("lines", [])),
+        "page-one medicine retained with source-page provenance": any("paracetamol" in (x.get("medicineName") or "").lower() and x.get("sourcePage") == 1 for x in extracted.get("lines", [])),
+        "page-two medicine retained with source-page provenance": any("amoxicillin" in (x.get("medicineName") or "").lower() and x.get("sourcePage") == 2 for x in extracted.get("lines", [])),
         "one invoice payload returned": isinstance(payload.get("extracted"), dict) and len(payload) == 1,
         "human review remains mandatory": extracted.get("reviewRequired") is True,
     }
