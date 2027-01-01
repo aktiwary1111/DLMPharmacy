@@ -744,7 +744,8 @@ def main(path):
     extracted={
       'supplierInvoiceNumber': first(r'(?:invoice\s*(?:no|number|#)|bill\s*(?:no|number|#))\s*[:.-]?\s*([A-Z0-9/-]+)'),
       'invoiceDate': normalize_invoice_date(first(r'(?:invoice\s*date|bill\s*date|date)\s*[:.-]?\s*(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})')),
-      **gstin_result,\n      'supplierGstinCropTextLines': crop_gstin_lines,
+      **gstin_result,
+      'supplierGstinCropTextLines': crop_gstin_lines,
       'supplierDrugLicences': parse_supplier_drug_licences(joined),
       'grandTotal': extract_declared_grand_total(joined),
       'lines': invoice_lines,
