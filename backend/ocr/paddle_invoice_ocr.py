@@ -106,6 +106,10 @@ def parse_invoice_rows(lines):
             grouped.append(candidate)
     # Reconstruct OCR table rows using HSN detections as vertical anchors. PaddleOCR
     # can report different baselines for cells in the same photographed row.
+    # Preserve the original proximity-grouped rows as a recovery path. HSN
+    # anchors can occasionally fail to bind one photographed row when a column
+    # cell has a displaced baseline; the independent row grouping can recover it.
+    fallback_grouped=list(grouped)
     page_max_x={}
     for entry in ordered_lines:
         if entry.get('x') is not None:
@@ -123,12 +127,6 @@ def parse_invoice_rows(lines):
                  and page_max_x.get(entry.get('page',0),0.0)*0.60
                      <= float(entry.get('x',0))
                      <= page_max_x.get(entry.get('page',0),0.0)*0.75]
-    if any('GEMSOLIN' in (entry.get('text') or '') for entry in ordered_lines):
-        print('OCR_ROW_ANCHOR_DEBUG', json.dumps({
-            'pageMaxX':page_max_x,
-            'gemsolin':[entry for entry in ordered_lines if 'GEMSOLIN' in (entry.get('text') or '')],
-            'numericAnchors':[entry for entry in hsn_anchors if entry.get('page')==1 and 320 <= float(entry.get('y',0)) <= 365]
-        }), file=sys.stderr)
     if hsn_anchors:
         # Keep a compact trace for photographed invoice diagnostics. It makes
         # row-association failures observable without changing extracted data.
@@ -375,9 +373,24 @@ def parse_invoice_rows(lines):
             elif len(tail)>=3:
                 row['quantity'],row['purchaseRate'],row['amount']=tail[0],tail[-2],tail[-1]
         candidates.append(row)
+    # Recover medicine rows that were present in the original OCR proximity
+    # groups but not represented by an HSN-anchored row. De-duplicate by page
+    # and normalized medicine name, and retain mandatory operator review.
+    existing={(row.get('sourcePage'),re.sub(r'[^a-z0-9]','',row.get('medicineName','').lower())) for row in candidates}
+    for item in fallback_grouped:
+        raw=(item.get('text') or '').strip()
+        if not raw:
+            continue
+        recovered=parse_indian_hsn_row(raw.split(),item)
+        if recovered is None:
+            continue
+        key=(recovered.get('sourcePage'),re.sub(r'[^a-z0-9]','',recovered.get('medicineName','').lower()))
+        if key not in existing:
+            candidates.append(recovered)
+            existing.add(key)
     unique=[]; seen=set()
     for row in candidates:
-        key=(row['medicineName'].lower(),row['rawText'].lower())
+        key=(row['sourcePage'],re.sub(r'[^a-z0-9]','',row['medicineName'].lower()))
         if key not in seen:
             seen.add(key); unique.append(row)
     return unique
