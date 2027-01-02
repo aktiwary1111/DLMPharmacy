@@ -1336,11 +1336,15 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const b15MedicineRow=await pool.query("SELECT medicine_name FROM pharmacy_medicines WHERE id=$1",[estimateMedicineId]);
   await page.getByRole("button",{name:"Schemes",exact:true}).click();
   await page.getByRole("heading",{name:"Bulk Purchase & Schemes"}).waitFor({timeout:10000});
+  // Lists now show 10 rows per page, like the Customer List, so older records are found with the column filter.
+  const filterList=async(key,value)=>{await page.locator('#procContent [data-filter="'+key+'"]').click();await page.locator("#procFilterValue").fill(value);await page.locator(".proc-filter-apply").click();};
+  await filterList("scheme_code",allMedicineSchemeCode);
   const b15SchemeRow=page.locator("#procContent tr").filter({hasText:allMedicineSchemeCode});
   const b15SupplierCell=(await b15SchemeRow.locator("td").nth(3).innerText()).trim();
   check(b15SupplierRow.rowCount===1&&await b15SchemeRow.count()===1&&b15SupplierCell===b15SupplierRow.rows[0].supplier_name&&b15SupplierCell!==String(supplierId),"B15_real_scheme_screen_displays_supplier_name_not_supplier_id");
   await page.getByRole("button",{name:"Supplier Invoices",exact:true}).click();
   await page.getByRole("heading",{name:"Supplier Invoices"}).waitFor({timeout:10000});
+  await filterList("supplier_invoice_number",invoiceNumber);
   const b15InvoiceRow=page.locator("#procContent tr").filter({hasText:invoiceNumber});
   await b15InvoiceRow.getByRole("button",{name:"Cost Detail"}).click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
