@@ -30,6 +30,15 @@ try{
  const due=async s=>ok(await maker.get(API+"/suppliers/"+s.id+"/outstanding"),"outstanding");
  const ledgerCount=async p=>num((await one("SELECT COUNT(*) AS v FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_VOUCHER' AND reference_id=$1",[p.id])).v);
 
+ // ---------- P1: employee sign-in, which a live install refused before a business was known
+ {
+  const u=await one("INSERT INTO app_users(business_id,username,email,password_hash,first_name,last_name,active,account_status,password_change_required) SELECT business_id,$1,$2,password_hash,'Sign','In',TRUE,'ACTIVE',FALSE FROM app_users WHERE id=$3 RETURNING id",["f245staff"+run,"staff"+run+"@pr472.invalid",me.id]),code="EMP-F245-"+run,mobile="7"+String(run).slice(-9);
+  await pool.query("INSERT INTO user_branch_access(user_id,branch_id,is_default,can_operate,can_view) VALUES($1,$2,TRUE,TRUE,TRUE)",[u.id,branch]);
+  await pool.query("INSERT INTO pharmacy_staff(full_name,employee_id,mobile,is_salesperson,business_id,branch_id,login_user_id) VALUES('Sign In',$1,$2,TRUE,$3,$4,$5)",[code,mobile,business,branch,u.id]);
+  const signIn=async(username,type)=>{const c=await browser.newContext(),t=await(await c.request.get(base+"/api/v1/auth/csrf")).json(),r=await c.request.post(base+"/api/v1/auth/login",{data:{username,password,loginIdentifierType:type},headers:{[t.headerName]:t.token}});await c.close();return r.status();};
+  check("P1",await signIn(code,"EMPLOYEE_ID")===200,"an employee can sign in with the employee ID on a live install");check("P1",await signIn(mobile,"MOBILE")===200,"an employee can sign in with the mobile number on a live install");
+  await pool.query("UPDATE app_users SET active=FALSE WHERE id=$1",[u.id]);
+ }
  // ---------- V1 to V3
  {
   let s=await supplier(),i=await invoice(s,1000);await paid(s,1000,[[i,1000]]);let d=await due(s);check("V1",same(d.branchOutstanding,0)&&same(d.supplierWideLedgerBalance,0),"1000 paid in full leaves 0 due",d.branchOutstanding);
@@ -132,8 +141,8 @@ try{
   const t=await supplier();await invoice(t,10,await daysAgo(31));await invoice(t,20,await daysAgo(30));d=await due(t);check("P11",d.ageing.basis==="INVOICE_DATE"&&same(d.ageing.days31to60,10)&&same(d.ageing.days1to30,20),"without credit days the invoice date is used",d.ageing);
  }
  //UI
- const ids=[...Array(12)].map((_,i)=>"P"+(i+1)).concat([...Array(12)].map((_,i)=>"V"+(i+1))).filter(x=>x!=="P1"),missing=ids.filter(x=>!passed.has(x));assert.deepEqual(missing,[],"every locked item has a passing check");
- console.log("F-245 to F-260: P2 to P12 and V1 to V12 passed, "+[...passed.values()].reduce((a,b)=>a+b,0)+" checks");
+ const ids=[...Array(12)].map((_,i)=>"P"+(i+1)).concat([...Array(12)].map((_,i)=>"V"+(i+1))),missing=ids.filter(x=>!passed.has(x));assert.deepEqual(missing,[],"every locked item has a passing check");
+ console.log("F-245 to F-260: P1 to P12 and V1 to V12 passed, "+[...passed.values()].reduce((a,b)=>a+b,0)+" checks");
 
  async function thirdUser(){
   if(globalThis.__third)return globalThis.__third;
