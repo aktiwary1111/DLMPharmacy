@@ -666,9 +666,12 @@ public class PharmacyProcurementController {
   if(matches.size()!=1)bad("Scheme code is not uniquely eligible for this supplier and medicine");return matches.get(0);
  }
  private BigDecimal resolveInvoiceFixedSchemeAmount(long businessId,long branchId,long purchaseOrderId,long medicineId,BigDecimal invoiceQuantity,String schemeCode,BigDecimal enteredAmount){
-  if(schemeCode==null||schemeCode.isBlank())return enteredAmount;
-  Map<String,Object> poLine=db.query("SELECT pol.id,pol.ordered_quantity,pol.scheme_amount FROM pharmacy_purchase_order_lines pol JOIN pharmacy_purchase_orders po ON po.id=pol.order_id WHERE po.id=? AND po.business_id=? AND po.branch_id=? AND pol.medicine_id=? AND po.status NOT IN ('CANCELLED','REJECTED')",rs->rs.next()?Map.of("id",rs.getLong("id"),"ordered_quantity",rs.getBigDecimal("ordered_quantity"),"scheme_amount",rs.getBigDecimal("scheme_amount")):null,purchaseOrderId,businessId,branchId,medicineId);
+  Map<String,Object> poLine=db.query("SELECT pol.id,pol.ordered_quantity,pol.scheme_amount,pol.scheme_code FROM pharmacy_purchase_order_lines pol JOIN pharmacy_purchase_orders po ON po.id=pol.order_id WHERE po.id=? AND po.business_id=? AND po.branch_id=? AND pol.medicine_id=? AND po.status NOT IN ('CANCELLED','REJECTED')",rs->rs.next()?Map.of("id",rs.getLong("id"),"ordered_quantity",rs.getBigDecimal("ordered_quantity"),"scheme_amount",rs.getBigDecimal("scheme_amount"),"scheme_code",rs.getString("scheme_code")==null?"":rs.getString("scheme_code")):null,purchaseOrderId,businessId,branchId,medicineId);
   if(poLine==null)return enteredAmount;
+  String purchaseOrderSchemeCode=String.valueOf(poLine.get("scheme_code"));
+  String invoiceSchemeCode=schemeCode==null?"":schemeCode.trim();
+  if(!purchaseOrderSchemeCode.equals(invoiceSchemeCode))bad("Invoice scheme code must match the linked purchase-order line scheme code");
+  if(invoiceSchemeCode.isBlank())return enteredAmount;
   BigDecimal total=(BigDecimal)poLine.get("scheme_amount"),ordered=(BigDecimal)poLine.get("ordered_quantity");
   BigDecimal prior=db.queryForObject("SELECT COALESCE(SUM(pl.scheme_amount),0) FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id WHERE pi.purchase_order_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status NOT IN ('CANCELLED','REVERSED') AND pl.medicine_id=?",BigDecimal.class,purchaseOrderId,businessId,branchId,medicineId);
   BigDecimal priorQty=db.queryForObject("SELECT COALESCE(SUM(pl.quantity),0) FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id WHERE pi.purchase_order_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status NOT IN ('CANCELLED','REVERSED') AND pl.medicine_id=?",BigDecimal.class,purchaseOrderId,businessId,branchId,medicineId);
