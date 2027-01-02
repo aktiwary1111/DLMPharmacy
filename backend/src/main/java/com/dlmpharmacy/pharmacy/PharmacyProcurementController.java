@@ -213,7 +213,7 @@ public class PharmacyProcurementController {
   long supplier=num(body,"supplierId");if(!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_supplier_branches WHERE business_id=? AND supplier_id=? AND branch_id=? AND active)",b,supplier,br))bad("Supplier is not active for the current branch");
   db.queryForObject("SELECT id FROM pharmacy_suppliers WHERE id=? AND business_id=? FOR UPDATE",Long.class,supplier,b);
   Map<String,Object> supplierMaster=db.queryForMap("SELECT drug_license_number,licence_type,licence_valid_from,licence_valid_to FROM pharmacy_suppliers WHERE id=? AND business_id=?",supplier,b);
-  String invoiceNo=required(body,"supplierInvoiceNumber");Date invoiceDate;
+  String invoiceNo=required(body,"supplierInvoiceNumber");if(invoiceNo.length()>40)bad("Supplier invoice number must be 40 characters or fewer");Date invoiceDate;
   try{invoiceDate=date(body.get("invoiceDate"));}catch(RuntimeException invalidDate){bad("Invoice date must be a valid calendar date in YYYY-MM-DD format");return Map.of();}
   if(invoiceDate==null)bad("Invoice date is required");
   String supplierGstin=str(body,"supplierGstin").toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+","");
