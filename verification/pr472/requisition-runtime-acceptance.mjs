@@ -1269,6 +1269,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const schemeUpdateResult=await schemeUpdateResponse;assert.equal(schemeUpdateResult.status(),200,"B6 real-screen scheme amendment returns HTTP 200");
   const editedScheme=await pool.query("SELECT discount_value,promotion_source,active FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   const editAudit=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_procurement_audit WHERE business_id=$1 AND entity_type='SUPPLIER_SCHEME' AND action='UPDATED' AND entity_id=$2",[sd.businessId,allMedicineSaved.rows[0].id]);
+  console.log("B6 scheme edit persisted verification: "+JSON.stringify({discountValue:editedScheme.rows[0].discount_value,auditCount:editAudit.rows[0].n}));
   check(Number(editedScheme.rows[0].discount_value)===5.25&&editAudit.rows[0].n===1,"B6 real screen edits a scheme with a reason and records audit history");
   const endSchemeRow=page.locator("#procContent tr").filter({has:page.getByText(allMedicineSchemeCode,{exact:true})});
   await endSchemeRow.getByRole("button",{name:"End"}).click();
