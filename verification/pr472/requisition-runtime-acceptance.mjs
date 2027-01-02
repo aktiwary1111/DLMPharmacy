@@ -1325,6 +1325,111 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(analyticsAfterInvoiceReverse.status()===200&&!analyticsAfterInvoiceReverseBody.purchasePriceHistory.some(row=>Number(row.invoice_id)===invoiceId),"T9_landed_cost_accepted_units_idempotency_and_reversal");
   check(invoiceReverseStockDelta===5&&invoiceReverseLedger.rows[0].n===1&&invoiceReverseAgain.status()===409&&persistedOcrJson.includes("FHYBY005"),"T14_existing_procurement_stock_payable_and_ocr_regression");
 
+
+  // Locked T7/T8/T10/T11 runtime acceptance: use real PO, posted GRN,
+  // invoice-to-GRN allocations and landed-cost analytics.
+  const makeApprovedOrder=async(orderNumber,lines)=>{
+    const response=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber,orderDate:"2027-01-02",termsConditions:"Locked landed-cost acceptance",lines});
+    const responseText=await response.text();assert.equal(response.status(),200,orderNumber+" PO creation: "+responseText.slice(0,250));
+    const order=JSON.parse(responseText);
+    const submitted=await post("/api/v1/pharmacy/procurement/orders/"+order.id+"/submit",{});
+    assert.equal(submitted.status(),200,orderNumber+" PO submission");
+    const approved=await post("/api/v1/pharmacy/procurement/orders/"+order.id+"/approve",{decision:"APPROVE"});
+    assert.equal(approved.status(),200,orderNumber+" PO approval");
+    return order;
+  };
+  const makePostedGrn=async(orderId,specs,label)=>{
+    const response=await post("/api/v1/pharmacy/procurement/grns",{sourceType:"PO",supplierId,orderId,coldChainStatus:"MAINTAINED",lines:specs.map(x=>({orderLineId:x.orderLineId,receivedQuantity:x.receivedQuantity,freeQuantity:x.freeQuantity||0,rejectedQuantity:0,damagedQuantity:0,shortQuantity:x.shortQuantity||0,excessQuantity:0,batchNumber:x.batchNumber,manufacturingDate:"2026-01-01",expiryDate:x.expiryDate||"2028-12-31",mrp:x.mrp}))});
+    const responseText=await response.text();assert.equal(response.status(),200,label+" GRN creation: "+responseText.slice(0,250));
+    const grn=JSON.parse(responseText);
+    for(let i=0;i<grn.lines.length;i++){
+      const line=grn.lines[i],spec=specs[i];
+      const inspected=await put("/api/v1/pharmacy/procurement/grns/"+grn.id+"/lines/"+line.id+"/inspection",{barcode:label+"-"+i,batchNumber:spec.batchNumber,manufacturingDate:"2026-01-01",expiryDate:spec.expiryDate||"2028-12-31",mrp:spec.mrp,acceptedQuantity:spec.receivedQuantity,rejectedQuantity:0,damagedQuantity:0,wrongMedicine:false,notes:label+" accepted inspection"});
+      assert.equal(inspected.status(),200,label+" GRN line inspection");
+    }
+    const posted=await postAsApprover("/api/v1/pharmacy/procurement/grns/"+grn.id+"/approve-and-post",{approve:true});
+    const postedText=await posted.text();assert.equal(posted.status(),200,label+" GRN posting: "+postedText.slice(0,250));
+    return grn;
+  };
+  const makePostedInvoice=async(order,invoiceNumber,invoiceDate,declaredTotal,freight,lines,grns)=>{
+    const response=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:order.id,supplierInvoiceNumber:invoiceNumber,invoiceDate,supplierDeclaredGrandTotal:declaredTotal,freightAmount:freight,otherLandedCost:0,lines});
+    const responseText=await response.text();assert.equal(response.status(),200,invoiceNumber+" invoice creation: "+responseText.slice(0,250));
+    const invoice=JSON.parse(responseText);
+    for(const grn of grns){
+      const linked=await post("/api/v1/pharmacy/procurement/invoices/"+invoice.id+"/link-grn",{grnId:grn.id});
+      const linkedText=await linked.text();assert.equal(linked.status(),200,invoiceNumber+" GRN link: "+linkedText.slice(0,250));
+    }
+    const posted=await post("/api/v1/pharmacy/procurement/invoices/"+invoice.id+"/post",{});
+    const postedText=await posted.text();assert.equal(posted.status(),200,invoiceNumber+" invoice posting: "+postedText.slice(0,250));
+    return invoice;
+  };
+
+  const t7Order=await makeApprovedOrder("T7-MULTI-VALUE-"+Date.now(),[
+    {medicineId,quantity:10,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId:medicine2,quantity:10,ptr:200,pts:180,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]);
+  const t7Grn=await makePostedGrn(t7Order.id,[
+    {orderLineId:t7Order.lines.find(x=>Number(x.medicine_id)===medicineId).id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T7-M1-"+Date.now(),mrp:150},
+    {orderLineId:t7Order.lines.find(x=>Number(x.medicine_id)===medicine2).id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T7-M2-"+Date.now(),mrp:250}
+  ],"T7-MULTI");
+  const t7Invoice=await makePostedInvoice(t7Order,"T7-MULTI-INV-"+Date.now(),"2027-01-02",3100,100,[
+    {medicineId,batchNumber:t7Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:100,mrp:150,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId:medicine2,batchNumber:t7Grn.lines[1].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:200,mrp:250,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ],[t7Grn]);
+  const t7CostResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t7Invoice.id+"/landed-cost");
+  const t7Cost=(await t7CostResponse.json()).allocations.sort((a,b)=>Number(a.net_merchandise_value)-Number(b.net_merchandise_value));
+  check(t7CostResponse.status()===200&&t7Cost.length===2&&Number(t7Cost[0].net_merchandise_value)===1000&&Number(t7Cost[1].net_merchandise_value)===2000&&Number(t7Cost[0].freight_allocated)===33.33&&Number(t7Cost[1].freight_allocated)===66.67,"T7_multi_line_freight_value_and_quantity_fallback");
+
+  const t7FallbackOrder=await makeApprovedOrder("T7-QUANTITY-FALLBACK-"+Date.now(),[
+    {medicineId,quantity:10,ptr:100,pts:90,freeQuantity:0,discountPct:100,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId:medicine2,quantity:10,ptr:200,pts:180,freeQuantity:0,discountPct:100,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]);
+  const t7FallbackGrn=await makePostedGrn(t7FallbackOrder.id,[
+    {orderLineId:t7FallbackOrder.lines.find(x=>Number(x.medicine_id)===medicineId).id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T7-FB-M1-"+Date.now(),mrp:150},
+    {orderLineId:t7FallbackOrder.lines.find(x=>Number(x.medicine_id)===medicine2).id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T7-FB-M2-"+Date.now(),mrp:250}
+  ],"T7-FALLBACK");
+  const t7FallbackInvoice=await makePostedInvoice(t7FallbackOrder,"T7-FALLBACK-INV-"+Date.now(),"2027-01-02",100,100,[
+    {medicineId,batchNumber:t7FallbackGrn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:100,mrp:150,discountPct:100,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId:medicine2,batchNumber:t7FallbackGrn.lines[1].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:200,mrp:250,discountPct:100,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ],[t7FallbackGrn]);
+  const t7FallbackCost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t7FallbackInvoice.id+"/landed-cost")).json()).allocations;
+  check(t7FallbackCost.length===2&&t7FallbackCost.every(x=>Number(x.freight_allocated)===50),"T7_multi_line_freight_value_and_quantity_fallback");
+
+  const t8Order=await makeApprovedOrder("T8-MULTI-GRN-"+Date.now(),[
+    {medicineId,quantity:10,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]);
+  const t8OrderLine=t8Order.lines[0];
+  const t8GrnOne=await makePostedGrn(t8Order.id,[{orderLineId:t8OrderLine.id,receivedQuantity:6,freeQuantity:0,shortQuantity:4,batchNumber:"T8-BATCH-A-"+Date.now(),mrp:150}],"T8-GRN-A");
+  const t8GrnTwo=await makePostedGrn(t8Order.id,[{orderLineId:t8OrderLine.id,receivedQuantity:4,freeQuantity:0,shortQuantity:0,batchNumber:"T8-BATCH-B-"+Date.now(),mrp:150}],"T8-GRN-B");
+  const t8Invoice=await makePostedInvoice(t8Order,"T8-MULTI-GRN-INV-"+Date.now(),"2027-01-02",1100,100,[
+    {medicineId,batchNumber:t8GrnOne.lines[0].batch_number,expiryDate:"2028-12-31",quantity:6,freeQuantity:0,purchaseRate:100,mrp:150,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0},
+    {medicineId,batchNumber:t8GrnTwo.lines[0].batch_number,expiryDate:"2028-12-31",quantity:4,freeQuantity:0,purchaseRate:100,mrp:150,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ],[t8GrnOne,t8GrnTwo]);
+  const t8Cost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t8Invoice.id+"/landed-cost")).json()).allocations.sort((a,b)=>Number(a.accepted_quantity)-Number(b.accepted_quantity));
+  check(t8Cost.length===2&&Number(t8Cost[0].accepted_quantity)===4&&Number(t8Cost[0].freight_allocated)===40&&Number(t8Cost[1].accepted_quantity)===6&&Number(t8Cost[1].freight_allocated)===60,"T8_multi_grn_batch_allocation_is_reproducible");
+
+  const t10MedicineRow=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'T10 Landed Cost Scenario Medicine',0,0) RETURNING id",[sd.businessId,"T10-T11-"+Date.now()]);
+  const t10MedicineId=Number(t10MedicineRow.rows[0].id);
+  const t10Order=await makeApprovedOrder("T10-FREE-DISCOUNT-FREIGHT-"+Date.now(),[
+    {medicineId:t10MedicineId,quantity:10,ptr:100,pts:90,freeQuantity:2,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]);
+  const t10Grn=await makePostedGrn(t10Order.id,[{orderLineId:t10Order.lines[0].id,receivedQuantity:10,freeQuantity:2,shortQuantity:0,batchNumber:"T10-BATCH-"+Date.now(),mrp:150}],"T10-GRN");
+  const t10Invoice=await makePostedInvoice(t10Order,"T10-FREE-DISCOUNT-FREIGHT-INV-"+Date.now(),"2026-12-30",960,60,[
+    {medicineId:t10MedicineId,batchNumber:t10Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:2,purchaseRate:100,mrp:150,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ],[t10Grn]);
+  const t10Cost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t10Invoice.id+"/landed-cost")).json()).allocations;
+  check(t10Cost.length===1&&Number(t10Cost[0].accepted_quantity)===12&&Number(t10Cost[0].net_merchandise_value)===900&&Number(t10Cost[0].total_landed_cost)===60&&Number(t10Cost[0].effective_cost_per_unit)===80,"T10_effective_cost_includes_free_units_discount_and_freight");
+
+  const t11Order=await makeApprovedOrder("T11-SUPPLIER-RATE-MOVEMENT-"+Date.now(),[
+    {medicineId:t10MedicineId,quantity:10,ptr:110,pts:100,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ]);
+  const t11Grn=await makePostedGrn(t11Order.id,[{orderLineId:t11Order.lines[0].id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T11-BATCH-"+Date.now(),mrp:160}],"T11-GRN");
+  const t11Invoice=await makePostedInvoice(t11Order,"T11-SUPPLIER-RATE-MOVEMENT-INV-"+Date.now(),"2027-01-01",1100,0,[
+    {medicineId:t10MedicineId,batchNumber:t11Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:110,mrp:160,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  ],[t11Grn]);
+  const t11Analytics=await(await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+t10MedicineId)).json();
+  const t11Movement=t11Analytics.purchasePriceHistory.find(x=>Number(x.invoice_id)===Number(t11Invoice.id));
+  check(t11Movement&&Number(t11Movement.previous_purchase_rate)===100&&Number(t11Movement.purchase_rate)===110&&Number(t11Movement.purchase_price_variance)===10&&Number(t11Movement.purchase_price_variance_pct)===10,"T11_supplier_rate_and_landed_cost_movements");
 } finally {
   await browser.close();
   await pool.end();
