@@ -1011,6 +1011,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(excessHistory.some(x=>x.action==="POSTED"&&x.reason==="Supplier delivered an additional unit; accepted after authorized inspection"),"GRN audit trail retains the excess approval reason");
 
 
+   const photographedMedicineIds=new Map();
+   const photographedMedicineNames=["CYPOLACTIN SYP","KOFCLEAR LS SYP","P40DSRCAP","CIPCALHD12","ALKEMVIT CEE TAB 20*15","DR EXCEL D3 NANO SHOT","GABAVILE 100 TAB","PREDNIKEM-4MG 1*10","SITASURE-MS0","ARTIFLEX SPFORT TAB","ARTIFLEX-MR TAB","ETORIS-90","HEMOGLEN-XT TAB","MULTIVOTOL TOTAL 200ML","D3 GREAT 60K TAB","LINEZO-ACTION TAB","PANTAPOINT-40 TAB","PANTAPOINT-DSR CAP","GEMSOLIN-D3MAX","P40MG"];
+   for(let i=0;i<photographedMedicineNames.length;i++){const created=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,$3,0,0) RETURNING id",[sd.businessId,"A001348-"+String(i+1).padStart(2,"0"),photographedMedicineNames[i]]);photographedMedicineIds.set(photographedMedicineNames[i],Number(created.rows[0].id));}
    await page.evaluate(async()=>await window.DLMProcurement.openLanding("invoices"));
    // Exercise the real Supplier Invoice browser form against the original two-page A001348 supplier photographs.
    const browserOcrInvoiceNumber="A001348-BROWSER-"+Date.now();
@@ -1036,7 +1039,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    check(await page.locator(".proc-ocr-candidate").count()===20,"browser renders all 20 real-photo OCR candidates for operator review");
    const firstLiveCandidate=page.locator(".proc-ocr-candidate").first();
    check(await firstLiveCandidate.locator("[data-candidate-medicine]").inputValue()==="","real-photo browser candidates require explicit Medicine Master selection");
-   const liveCandidateCards=page.locator(".proc-ocr-candidate"); for(let i=0;i<livePhotoOcr.ocr.extracted.lines.length;i++){const card=liveCandidateCards.nth(i);await card.locator("[data-candidate-medicine]").selectOption(String(medicineId));if(i===0)await card.locator("[data-candidate-field=\"batchNumber\"]").fill("KL26D1039");await card.locator("[data-apply-ocr]").click();}
+   const liveCandidateCards=page.locator(".proc-ocr-candidate"); for(let i=0;i<livePhotoOcr.ocr.extracted.lines.length;i++){const card=liveCandidateCards.nth(i),masterId=photographedMedicineIds.get(livePhotoOcr.ocr.extracted.lines[i].medicineName);assert.ok(masterId,"Exact original-photo medicine master exists: "+livePhotoOcr.ocr.extracted.lines[i].medicineName);await card.locator("[data-candidate-medicine]").selectOption(String(masterId));if(i===0)await card.locator("[data-candidate-field=\"batchNumber\"]").fill("KL26D1039");await card.locator("[data-apply-ocr]").click();}
    check(await page.locator("#invoiceLines .proc-req-line").count()===20,"operator reviews and transfers all 20 original-photo candidates into invoice lines");
    check(await page.locator("#invoiceLines input[name=\"batchNumber\"]").first().inputValue()==="KL26D1039","browser operator correction of an original-photo batch candidate transfers into the editable invoice line");
    await page.locator('input[name="supplierInvoiceNumber"]').fill(browserOcrInvoiceNumber);
