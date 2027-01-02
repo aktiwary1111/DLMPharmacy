@@ -1474,19 +1474,22 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const b2GrnA2=await makePostedGrn(b2OrderA.id,[{orderLineId:b2OrderA.lines[0].id,receivedQuantity:50,freeQuantity:5,shortQuantity:0,batchNumber:"B2-A2-"+Date.now(),mrp:120}],"B2-A2");
   const b2InvA2=await makePostedInvoice(b2OrderA,"B2-A-INV-2-"+Date.now(),"2027-01-02",5000,0,[{medicineId,quantity:50,freeQuantity:5,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnA2]);
   const b2StockA=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number LIKE 'B2-A%'",[sd.businessId,sd.branchId,medicineId]);
-  check(b2InvA1.intake_status==="POSTED"&&b2InvA2.intake_status==="POSTED"&&Number(b2StockA.rows[0].qty)===110,"B2_T2_100_plus_10_two_50_plus_5_invoices_post_stock_110");
+  const b2PostedA=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_purchase_invoices WHERE id=ANY($1::bigint[]) AND intake_status='POSTED'",[[b2InvA1.id,b2InvA2.id]]);
+  check(b2PostedA.rows[0].n===2&&Number(b2StockA.rows[0].qty)===110,"B2_T2_100_plus_10_two_50_plus_5_invoices_post_stock_110");
 
   const b2OrderB=await makeApprovedOrder("B2-10-1-"+Date.now(),[{medicineId,quantity:10,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
   const b2GrnB1=await makePostedGrn(b2OrderB.id,[{orderLineId:b2OrderB.lines[0].id,receivedQuantity:5,freeQuantity:1,shortQuantity:5,batchNumber:"B2-B1-"+Date.now(),mrp:120}],"B2-B1");
   const b2InvB1=await makePostedInvoice(b2OrderB,"B2-B-INV-1-"+Date.now(),"2027-01-02",500,0,[{medicineId,quantity:5,freeQuantity:1,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnB1]);
   const b2GrnB2=await makePostedGrn(b2OrderB.id,[{orderLineId:b2OrderB.lines[0].id,receivedQuantity:5,freeQuantity:0,shortQuantity:0,batchNumber:"B2-B2-"+Date.now(),mrp:120}],"B2-B2");
   const b2InvB2=await makePostedInvoice(b2OrderB,"B2-B-INV-2-"+Date.now(),"2027-01-02",500,0,[{medicineId,quantity:5,freeQuantity:0,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnB2]);
-  check(b2InvB1.intake_status==="POSTED"&&b2InvB2.intake_status==="POSTED","B2_T2_10_plus_1_first_5_plus_1_then_5_plus_0");
+  const b2PostedB=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_purchase_invoices WHERE id=ANY($1::bigint[]) AND intake_status='POSTED'",[[b2InvB1.id,b2InvB2.id]]);
+  check(b2PostedB.rows[0].n===2,"B2_T2_10_plus_1_first_5_plus_1_then_5_plus_0");
 
   const b2OrderC=await makeApprovedOrder("B2-100-NO-FREE-"+Date.now(),[{medicineId,quantity:100,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
   const b2GrnC=await makePostedGrn(b2OrderC.id,[{orderLineId:b2OrderC.lines[0].id,receivedQuantity:100,freeQuantity:0,shortQuantity:0,batchNumber:"B2-C-"+Date.now(),mrp:120}],"B2-C");
   const b2InvC=await makePostedInvoice(b2OrderC,"B2-C-INV-"+Date.now(),"2027-01-02",10000,0,[{medicineId,quantity:100,freeQuantity:0,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnC]);
-  check(b2InvC.intake_status==="POSTED"&&Number(b2InvC.lines[0].free_quantity)===0,"B2_T2_100_paid_zero_free_goods_invoice_posts");
+  const b2PostedC=await pool.query("SELECT intake_status FROM pharmacy_purchase_invoices WHERE id=$1",[b2InvC.id]);
+  check(b2PostedC.rows[0]?.intake_status==="POSTED"&&Number(b2InvC.lines[0].free_quantity)===0,"B2_T2_100_paid_zero_free_goods_invoice_posts");
 
   const b2OrderD=await makeApprovedOrder("B2-OVER-FREE-"+Date.now(),[{medicineId,quantity:100,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
   const b2OverFree=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:b2OrderD.id,supplierInvoiceNumber:"B2-OVER-FREE-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10000,lines:[{medicineId,quantity:50,freeQuantity:11,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]});
