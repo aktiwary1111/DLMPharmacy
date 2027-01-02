@@ -18,6 +18,12 @@
 | B9 | Supplier-wise comparison missing from screen | Render supplierPriceComparison in Cost Analysis, lowest effective cost first, with missing landed cost shown as Pending. Example: Supplier A ₹80 and Supplier B ₹85 must both appear, A first. | T13_cost_analysis_two_supplier_comparison_real_screen | LOCKED — NOT DONE |
 | B10 | Zero percentage scheme accepted at creation | Reject a PERCENT_DISCOUNT scheme with 0% when saving; validation must match application-time rules. Example: 0% returns a validation error; 0.01% remains valid. | T1_zero_percent_scheme_rejected_on_save | LOCKED — NOT DONE |
 
+| B11 | F-233 | Persist PO line fixed Discount Amount and apply it consistently to line total, taxable base, tax, amendments and invoice matching. PO 10 × ₹100 less ₹50 must save ₹950 before GST; two partial invoices split the ₹50 amount by paid quantity with final remainder. | T4_po_manual_fixed_discount_amount_and_partial_invoice_split | LOCKED — NOT DONE |
+| B12 | F-231–F-237 | PO-linked invoices must use immutable scheme terms and promotion source saved on the PO line, not the live scheme master. A PO at 5% remains 5% after scheme edit to 6% or end. | T5_po_scheme_snapshot_survives_scheme_edit_and_end | LOCKED — NOT DONE |
+| B13 | F-235 | Posting must require invoice scheme code and allocated amount to match the linked PO line. A PO fixed scheme ₹100 cannot post with no code or a different amount. | T4_invoice_scheme_must_match_po_terms_at_posting | LOCKED — NOT DONE |
+| B14 | F-233 | Reject an invoice line combining a supplier scheme with manual Discount Amount; return a clear 400 validation message. | T4_invoice_scheme_and_manual_discount_rejected | LOCKED — NOT DONE |
+| B15 | F-236, F-240 | Scheme and landed-cost screens must display supplier and medicine names, not numeric IDs. | T13_scheme_supplier_and_landed_cost_medicine_names_real_screen | LOCKED — NOT DONE |
+
 ## Locked acceptance tests
 
 | ID | Feature | Required result | Test name | Status |
