@@ -502,6 +502,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const dateBoundPoResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T1-DATE-PO-"+Date.now(),orderDate:"2026-01-30",lines:[{medicineId,quantity:1,ptr:100,discountPct:0,schemeCode:dateBoundSchemeCode,schemeAmount:0,gstRate:0}]});
   assert.equal(dateBoundPoResponse.status(),200,"T1 PO dated inside the scheme validity window is eligible");
   const dateBoundPo=await dateBoundPoResponse.json();
+  const b5AmendAfterExpiry=await put("/api/v1/pharmacy/procurement/orders/"+dateBoundPo.id,{expectedDeliveryDate:"2027-02-15",termsConditions:"B5 amendment after scheme expiry",reason:"Retain scheme eligibility from saved PO order date",lines:[{medicineId,quantity:1,ptr:100,pts:100,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:dateBoundSchemeCode,schemeAmount:0,gstRate:0}]});
+  const b5AmendText=await b5AmendAfterExpiry.text();
+  check(b5AmendAfterExpiry.status()===200&&JSON.parse(b5AmendText).lines[0].scheme_code===dateBoundSchemeCode,"B5_po_amend_uses_saved_order_date_after_scheme_valid_to");
   const dateBoundPoInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:dateBoundPo.id,supplierInvoiceNumber:"T1-DATE-PO-INV-"+Date.now(),invoiceDate:"2026-02-03",supplierDeclaredGrandTotal:95,lines:[{medicineId,quantity:1,purchaseRate:100,mrp:120,discountPct:0,schemeCode:dateBoundSchemeCode,schemeAmount:0,gstRate:0}]});
   const dateBoundDirectInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T1-DATE-DIRECT-INV-"+Date.now(),invoiceDate:"2026-02-03",supplierDeclaredGrandTotal:100,lines:[{medicineId,quantity:1,purchaseRate:100,mrp:120,discountPct:0,schemeCode:dateBoundSchemeCode,schemeAmount:0,gstRate:0}]});
   check(dateBoundPoInvoice.status()===200&&Number((await dateBoundPoInvoice.json()).lines[0].discount_pct)===5&&dateBoundDirectInvoice.status()===400,"T1_scheme_eligibility_by_transaction_date");
@@ -734,6 +737,18 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_scheme_source_and_historical_snapshot_after_edit");
   check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_po_scheme_snapshot_survives_scheme_edit_and_end");
  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_po_scheme_snapshot_survives_scheme_edit_and_end");
+
+ const t4SchemeCode="T4-PO-MANUAL-SCHEME-"+Date.now();
+ const t4Scheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:t4SchemeCode,schemeName:"T4 PO manual discount conflict",schemeType:"FIXED_DISCOUNT",discountValue:2,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+ assert.equal(t4Scheme.status(),200,"T4 PO conflict scheme fixture is registered");
+ const t4PoCreate=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T4-PO-CREATE-CONFLICT-"+Date.now(),lines:[{medicineId:estimateMedicineId,quantity:1,ptr:100,pts:100,freeQuantity:0,discountPct:0,discountAmount:5,schemeCode:t4SchemeCode,schemeAmount:2,gstRate:5}]});
+ const t4PoCreateText=await t4PoCreate.text();
+ check(t4PoCreate.status()===400&&t4PoCreateText.includes("Manual Discount Amount cannot be combined with a supplier scheme"),"T4_po_create_scheme_and_manual_discount_rejected");
+ const t4PoAmendBase=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T4-PO-AMEND-BASE-"+Date.now(),lines:[{medicineId:estimateMedicineId,quantity:1,ptr:100,pts:100,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:5}]});
+ const t4PoAmendBaseText=await t4PoAmendBase.text();assert.equal(t4PoAmendBase.status(),200,"T4 PO amendment base order is created");
+ const t4PoAmend=await put("/api/v1/pharmacy/procurement/orders/"+JSON.parse(t4PoAmendBaseText).id,{expectedDeliveryDate:"2027-02-20",termsConditions:"T4 conflict amendment",reason:"Reject incompatible supplier scheme and manual discount",lines:[{medicineId:estimateMedicineId,quantity:1,ptr:100,pts:100,freeQuantity:0,discountPct:0,discountAmount:5,schemeCode:t4SchemeCode,schemeAmount:2,gstRate:5}]});
+ const t4PoAmendText=await t4PoAmend.text();
+ check(t4PoAmend.status()===400&&t4PoAmendText.includes("Manual Discount Amount cannot be combined with a supplier scheme"),"T4_po_amend_scheme_and_manual_discount_rejected");
 
  const b14Invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"B14-MANUAL-AND-SCHEME-"+Date.now(),invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:100,lines:[{medicineId:estimateMedicineId,quantity:1,purchaseRate:100,mrp:150,discountPct:0,discountAmount:5,schemeCode:"AMENDED-SCHEME",schemeAmount:0,gstRate:5}]});
  const b14Text=await b14Invoice.text();check(b14Invoice.status()===400&&b14Text.includes("Manual Discount Amount cannot be combined"),"T4_invoice_scheme_and_manual_discount_rejected");
