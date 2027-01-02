@@ -14,5 +14,10 @@ BEGIN
   RAISE EXCEPTION 'A branch isolation rule still uses a setting that the application does not send';
  END IF;
 END $$;
+-- Employee ID and mobile sign-in run before a business is known. Show only employees who have a login
+-- account, and only inside the sign-in lookup, which is the one place that sets dlm.login_lookup.
+DROP POLICY IF EXISTS pr472_login_lookup ON pharmacy_staff;
+CREATE POLICY pr472_login_lookup ON pharmacy_staff FOR SELECT
+ USING (login_user_id IS NOT NULL AND current_setting('dlm.login_lookup',true)='true');
 INSERT INTO dlm_schema_migrations(version,status) VALUES ('PR472_GRN_LINK_LIVE_ISOLATION_FIX','APPLIED') ON CONFLICT(version) DO NOTHING;
 COMMIT;

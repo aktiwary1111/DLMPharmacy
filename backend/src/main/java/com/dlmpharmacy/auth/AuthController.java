@@ -251,6 +251,10 @@ public class AuthController {
      * Established non-employee and Platform Super Admin usernames remain unchanged.
      */
     private boolean employeeIdentifierSelectionAllowed(String identifier, String identifierType) {
+        return LoginLookupScope.read(jdbcTemplate, () -> identifierSelectionAllowed(identifier, identifierType));
+    }
+
+    private boolean identifierSelectionAllowed(String identifier, String identifierType) {
         if (identifier == null || identifier.isBlank()) return false;
         String value = identifier.trim();
         Boolean establishedUsername = jdbcTemplate.queryForObject("""

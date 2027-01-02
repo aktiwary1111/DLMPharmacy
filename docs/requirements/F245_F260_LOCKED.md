@@ -43,6 +43,15 @@ Final list, agreed on 2 January 2027: 15 fixes (P1 to P15) and 14 tests (V1 to V
 
 P5, P6, P9, P11 and P12 are also tested through the real screen.
 
+## How the rules work
+
+- **P1:** the live database user also could not finish the first-time setup or sign in employees by employee ID or mobile number. Both are fixed under P1.
+- **P2:** payments recorded earlier through the older path become posted vouchers. They keep their number, date and amount, and a note says they had no approval.
+- **P3:** the database keeps one balance per supplier. The update rebuilds running balances and moves opening balances to the correct side of the ledger. It changes no other amount, date or reference.
+- **P6:** if a business has only two authorised users, the approver may reverse the payment, because nobody else can. The creator still cannot.
+- **P7:** the update stops and lists the vouchers if live payments already share a UTR or cheque number.
+- **Dates:** "today" for payments and ageing is the date in India.
+
 ## Backlog
 
 - Bank statement matching.

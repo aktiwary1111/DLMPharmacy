@@ -90,6 +90,7 @@ public class FirstRunSetupController {
             Long.class, businessId, branchName, branchPhone, branchEmail, "RETAIL");
         // The setup request has no authenticated Active Branch yet; bind the new MAIN branch
         // explicitly for the setup transaction so the audit row satisfies forced branch RLS.
+        db.queryForObject("SELECT set_config('dlm.active_business_id', ?, TRUE)", String.class, Long.toString(businessId));
         db.queryForObject("SELECT set_config('dlm.active_branch_id', ?, TRUE)", String.class, Long.toString(branchId));
         db.queryForObject("SELECT set_config('dlm.active_branch_can_view', 'true', TRUE)", String.class);
         db.queryForObject("SELECT set_config('dlm.active_branch_can_operate', 'true', TRUE)", String.class);

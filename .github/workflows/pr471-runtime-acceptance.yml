@@ -114,6 +114,7 @@ jobs:
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_EXCURSION_EVIDENCE.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F222_F230_INVOICE_CONTROLS.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_LINK_LIVE_ISOLATION_FIX.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F245_F260_SUPPLIER_PAYMENTS.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr471/assert-supplier-master-migration.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql

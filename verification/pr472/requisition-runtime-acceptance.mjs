@@ -1371,7 +1371,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(JSON.parse(paymentApprovalText).status==="POSTED","supplier payment transitions to POSTED after independent approval");
   const paymentLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(credit),0) AS credit FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_VOUCHER' AND reference_id=$1",[paymentVoucher.id]);
   check(paymentLedger.rows[0].n===1&&Number(paymentLedger.rows[0].credit)===5,"posted payment creates exactly one supplier-ledger credit for the voucher amount");
-  const paymentReverse=await post("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/reverse",{reason:"PR472 payment round-trip reversal acceptance"});
+  const paymentCreatorReverse=await post("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/reverse",{reason:"The creator must not reverse"});
+  check(paymentCreatorReverse.status()===409,"F-258 the user who created a payment cannot reverse it");
+  const paymentReverse=await postAsApprover("/api/v1/pharmacy/procurement/payments/"+paymentVoucher.id+"/reverse",{reason:"PR472 payment round-trip reversal acceptance"});
   const paymentReverseText=await paymentReverse.text();assert.equal(paymentReverse.status(),200,"posted supplier payment can be reversed with a mandatory reason: "+paymentReverseText.slice(0,250));
   check(JSON.parse(paymentReverseText).status==="REVERSED","supplier payment reversal changes the voucher status to REVERSED");
   const paymentReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(debit),0) AS debit FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_REVERSAL' AND reference_id=$1",[paymentVoucher.id]);

@@ -30,6 +30,10 @@ public class V2UserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        return LoginLookupScope.read(jdbcTemplate, () -> findUser(username));
+    }
+
+    private UserDetails findUser(String username) {
         if (username == null || username.isBlank()) {
             throw new UsernameNotFoundException("Invalid username or password");
         }
