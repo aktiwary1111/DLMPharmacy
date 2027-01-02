@@ -143,7 +143,7 @@ try{
  // ---------- Real screens: P5, P6, P9, P11, P12, then P13 to P15 and V14
  const TABS={requisitions:["ProcurementRequisitions","Purchase Requisitions"],orders:["ProcurementOrders","Purchase Orders"],grns:["ProcurementGoodsReceipt","Goods Receipt Notes"],invoices:["ProcurementInvoices","Supplier Invoices"],schemes:["ProcurementSchemes","Bulk Purchase & Schemes"],analytics:["ProcurementCostAnalysis","Purchase Cost & Margin Analysis"],payments:["ProcurementPayments","Supplier Payments"]};
  const openApp=async page=>{await page.goto(base+"/",{waitUntil:"domcontentloaded"});await page.waitForFunction(()=>window.__DLMRouterReady===true&&window.DLMProcurement,{timeout:30000});};
- const openTab=async(page,tab)=>{await page.evaluate(async t=>{await window.DLMProcurement.openLanding(t)},tab);await page.locator("#procContent").getByRole("heading",{name:TABS[tab][1],exact:true}).waitFor({timeout:15000});};
+ const openTab=async(page,tab)=>{await page.evaluate(async t=>{await window.DLMProcurement.openLanding(t)},tab);await page.locator("#procContent").getByRole("heading",{name:TABS[tab][1],exact:true}).waitFor({timeout:15000}).catch(async e=>{throw Error(tab+" tab did not open. Screen shows: "+(await page.locator("body").innerText()).slice(0,1500)+" | "+e.message)});};
  const row=(who,number)=>who.page.locator("#procContent tbody tr").filter({has:who.page.getByText(number,{exact:true})});
  const press=(who,number,name)=>row(who,number).getByRole("button",{name,exact:true}).click();
  const fill=(who,name,value)=>who.page.locator('#procForm [name="'+name+'"]').fill(String(value));
