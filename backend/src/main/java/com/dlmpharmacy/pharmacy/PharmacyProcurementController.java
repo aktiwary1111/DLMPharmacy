@@ -319,10 +319,11 @@ public class PharmacyProcurementController {
   for(Map<String,Object> row:rows){BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),lineAccepted=(BigDecimal)row.get("line_accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);BigDecimal weight=byValue?net.multiply(accepted).divide(lineAccepted,8,java.math.RoundingMode.HALF_UP):accepted;row.put("allocation_weight",weight);totalWeight=totalWeight.add(weight);}
   if(totalWeight.signum()<=0)bad("Landed-cost allocation requires a positive allocation weight");
   int lastWeightedIndex=-1;for(int i=0;i<rows.size();i++)if(((BigDecimal)rows.get(i).get("allocation_weight")).signum()>0)lastWeightedIndex=i;
-  BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO,netAllocated=BigDecimal.ZERO;
+  Map<Long,Integer> lastRowByLine=new java.util.HashMap<>();for(int i=0;i<rows.size();i++)lastRowByLine.put(((Number)rows.get(i).get("id")).longValue(),i);Map<Long,BigDecimal> netAllocatedByLine=new java.util.HashMap<>();
+  BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO;
   for(int i=0;i<rows.size();i++){
    Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),lineAccepted=(BigDecimal)row.get("line_accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO),weight=(BigDecimal)row.get("allocation_weight");
-   BigDecimal lineNet=i==lastWeightedIndex?net.subtract(netAllocated):net.multiply(accepted).divide(lineAccepted,2,java.math.RoundingMode.DOWN);netAllocated=netAllocated.add(lineNet);
+   long lineId=((Number)row.get("id")).longValue();BigDecimal netAllocated=netAllocatedByLine.getOrDefault(lineId,BigDecimal.ZERO);BigDecimal lineNet=i==lastRowByLine.get(lineId)?net.subtract(netAllocated):net.multiply(accepted).divide(lineAccepted,2,java.math.RoundingMode.DOWN);netAllocatedByLine.put(lineId,netAllocated.add(lineNet));
    BigDecimal lineFreight=i==lastWeightedIndex?freight.subtract(freightAllocated):freight.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
    BigDecimal lineOther=i==lastWeightedIndex?other.subtract(otherAllocated):other.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
    freightAllocated=freightAllocated.add(lineFreight);otherAllocated=otherAllocated.add(lineOther);
