@@ -268,8 +268,29 @@ public class PharmacyProcurementController {
       AND pl.gst_rate=pol.gst_rate
       AND pl.free_quantity<=pol.free_quantity
       AND pl.quantity<=pol.ordered_quantity
+      AND COALESCE(pl.scheme_code,'')=COALESCE(pol.scheme_code,'')
+      AND pl.discount_amount=CASE
+       WHEN COALESCE((SELECT SUM(prior_line.quantity) FROM pharmacy_purchase_invoices prior_invoice
+        JOIN pharmacy_purchase_lines prior_line ON prior_line.purchase_id=prior_invoice.id
+        WHERE prior_invoice.purchase_order_id=pol.order_id AND prior_invoice.id<>? AND prior_invoice.intake_status='POSTED'
+         AND prior_invoice.business_id=? AND prior_invoice.branch_id=? AND prior_line.medicine_id=pol.medicine_id),0)+pl.quantity>=pol.ordered_quantity
+       THEN pol.discount_amount-COALESCE((SELECT SUM(prior_line.discount_amount) FROM pharmacy_purchase_invoices prior_invoice
+        JOIN pharmacy_purchase_lines prior_line ON prior_line.purchase_id=prior_invoice.id
+        WHERE prior_invoice.purchase_order_id=pol.order_id AND prior_invoice.id<>? AND prior_invoice.intake_status='POSTED'
+         AND prior_invoice.business_id=? AND prior_invoice.branch_id=? AND prior_line.medicine_id=pol.medicine_id),0)
+       ELSE ROUND(pol.discount_amount*pl.quantity/pol.ordered_quantity,2) END
+      AND pl.scheme_amount=CASE
+       WHEN COALESCE((SELECT SUM(prior_line.quantity) FROM pharmacy_purchase_invoices prior_invoice
+        JOIN pharmacy_purchase_lines prior_line ON prior_line.purchase_id=prior_invoice.id
+        WHERE prior_invoice.purchase_order_id=pol.order_id AND prior_invoice.id<>? AND prior_invoice.intake_status='POSTED'
+         AND prior_invoice.business_id=? AND prior_invoice.branch_id=? AND prior_line.medicine_id=pol.medicine_id),0)+pl.quantity>=pol.ordered_quantity
+       THEN pol.scheme_amount-COALESCE((SELECT SUM(prior_line.scheme_amount) FROM pharmacy_purchase_invoices prior_invoice
+        JOIN pharmacy_purchase_lines prior_line ON prior_line.purchase_id=prior_invoice.id
+        WHERE prior_invoice.purchase_order_id=pol.order_id AND prior_invoice.id<>? AND prior_invoice.intake_status='POSTED'
+         AND prior_invoice.business_id=? AND prior_invoice.branch_id=? AND prior_line.medicine_id=pol.medicine_id),0)
+       ELSE ROUND(pol.scheme_amount*pl.quantity/pol.ordered_quantity,2) END
     )
-    """,Integer.class,id,purchaseOrderId);
+    """,Integer.class,id,purchaseOrderId,id,b,br,id,b,br,id,b,br,id,b,br);
    if(poMismatch==null||poMismatch>0)bad("Invoice lines must match the linked purchase order's medicine, quantity, PTR, discount, scheme and GST terms");
    Integer cumulativePoMismatch=db.queryForObject("""
     SELECT COUNT(*) FROM (
