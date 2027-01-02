@@ -1478,7 +1478,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     {medicineId:t10MedicineId,quantity:10,ptr:100,pts:90,freeQuantity:2,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:5}
   ]);
   const t10Grn=await makePostedGrn(t10Order.id,[{orderLineId:t10Order.lines[0].id,receivedQuantity:10,freeQuantity:2,shortQuantity:0,batchNumber:"T10-BATCH-"+Date.now(),mrp:105}],"T10-GRN");
-  const t10Invoice=await makePostedInvoice(t10Order,"T10-FREE-DISCOUNT-FREIGHT-INV-"+Date.now(),"2026-12-30",1005,60,[
+  const t10Invoice=await makePostedInvoice(t10Order,"T10-FREIGHT-"+Date.now(),"2026-12-30",1005,60,[
     {medicineId:t10MedicineId,batchNumber:t10Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:2,purchaseRate:100,mrp:105,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:5}
   ],[t10Grn]);
   const t10Cost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t10Invoice.id+"/landed-cost")).json()).allocations;
@@ -1488,7 +1488,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     {medicineId:t10MedicineId,quantity:10,ptr:110,pts:100,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
   ]);
   const t11Grn=await makePostedGrn(t11Order.id,[{orderLineId:t11Order.lines[0].id,receivedQuantity:10,freeQuantity:0,shortQuantity:0,batchNumber:"T11-BATCH-"+Date.now(),mrp:160}],"T11-GRN");
-  const t11Invoice=await makePostedInvoice(t11Order,"T11-SUPPLIER-RATE-MOVEMENT-INV-"+Date.now(),"2027-01-01",1100,0,[
+  const t11Invoice=await makePostedInvoice(t11Order,"T11-RATE-"+Date.now(),"2027-01-01",1100,0,[
     {medicineId:t10MedicineId,batchNumber:t11Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:0,purchaseRate:110,mrp:160,discountPct:0,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
   ],[t11Grn]);
   const t11Analytics=await(await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+t10MedicineId)).json();
