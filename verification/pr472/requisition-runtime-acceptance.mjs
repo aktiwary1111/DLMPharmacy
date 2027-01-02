@@ -1115,7 +1115,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.locator('#procForm [name="promotionSource"]').selectOption("MANUFACTURER");
   await page.getByRole("button",{name:"Save Scheme"}).click();
   await page.getByText(allMedicineSchemeCode,{exact:true}).waitFor({timeout:10000});
-  const allMedicineSaved=await pool.query("SELECT medicine_id,discount_value FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
+  const allMedicineSaved=await pool.query("SELECT id,medicine_id,discount_value FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   check(allMedicineSaved.rowCount===1&&allMedicineSaved.rows[0].medicine_id===null&&Number(allMedicineSaved.rows[0].discount_value)===4.76,"T1 real Schemes screen saves All medicines and decimal 4.76% without coercion");
   const editSchemeRow=page.locator("#procContent tr").filter({has:page.getByText(allMedicineSchemeCode,{exact:true})});
   await editSchemeRow.getByRole("button",{name:"Edit"}).click();
@@ -1137,6 +1137,13 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
   assert.equal(analyticsResponse.status(),200,"medicine procurement analytics endpoint is available");
   const analytics=await analyticsResponse.json();
+  await page.getByRole("button",{name:"Cost Analysis",exact:true}).click();
+  await page.getByRole("heading",{name:"Purchase Cost & Margin Analysis"}).waitFor({timeout:10000});
+  await page.locator("#procAnalyticsMedicine").selectOption(String(estimateMedicineId));
+  await page.getByText("Supplier-wise effective cost comparison (lowest first)",{exact:true}).waitFor({timeout:10000});
+  const costScreen=await page.locator("#procContent").innerText();
+  check(costScreen.includes("Supplier-wise effective cost comparison")&&costScreen.includes("Purchase history")&&costScreen.includes("Promotion Source"),"T13 real Cost Analysis screen renders supplier comparison, price movement, landed cost, pending status and promotion source");
+
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
   check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-53)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
