@@ -895,7 +895,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(String(invoice.invoice_file_path)===String(invoiceDocument.attachmentId),"F-211 invoice persists the exact uploaded supplier document reference");
   const linkedInvoiceDocument=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+invoiceDocument.attachmentId);
   check(linkedInvoiceDocument.status()===200,"F-211 linked invoice attachment is downloadable within its branch");
-  check(Number(invoice.grand_total)===100.10&&Number(invoice.supplier_declared_grand_total)===100.10&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"calculated payable reconciles to persisted supplier-declared total including fixed scheme, tax and landed costs");
+  check(Number(invoice.grand_total)===101.28&&Number(invoice.supplier_declared_grand_total)===101.28&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"calculated payable reconciles to persisted supplier-declared total including allocated PO fixed scheme, tax and landed costs");
   const duplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",lines:[{medicineId,quantity:1,purchaseRate:1}]});
   check(duplicateInvoice.status()===409,"duplicate supplier invoice number is rejected within the active branch");
   const caseDuplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber.toLowerCase(),invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:1,lines:[{medicineId,quantity:1,purchaseRate:1}]});
