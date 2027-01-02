@@ -1195,6 +1195,13 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const uiGrnAllocation=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(allocated_quantity),0) AS qty FROM pharmacy_purchase_invoice_grn_allocations WHERE purchase_invoice_id=$1",[invoiceId]);
    check(uiGrnAllocation.rows[0].n===1&&Number(uiGrnAllocation.rows[0].qty)===5,"Supplier Invoice UI links the posted GRN and persists the accepted five-unit allocation; DB rows="+JSON.stringify(uiGrnAllocation.rows));
    check((await page.locator("#procContent").innerText()).includes("Remaining Qty"),"Supplier Invoice GRN matching UI displays invoice-line remaining quantities and existing allocation details");
+   const b13SavedScheme=await pool.query("SELECT scheme_code,scheme_amount FROM pharmacy_purchase_lines WHERE purchase_id=$1",[invoiceId]);
+   assert.equal(b13SavedScheme.rowCount,1,"B13 posting tamper fixture has one linked PO invoice line");
+   await pool.query("UPDATE pharmacy_purchase_lines SET scheme_code='',scheme_amount=0 WHERE purchase_id=$1",[invoiceId]);
+   const b13TamperedPost=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
+   const b13TamperedPostText=await b13TamperedPost.text();
+   check(b13TamperedPost.status()===400&&b13TamperedPostText.includes("linked purchase order"),"T4_invoice_scheme_must_match_po_terms_at_posting");
+   await pool.query("UPDATE pharmacy_purchase_lines SET scheme_code=$1,scheme_amount=$2 WHERE purchase_id=$3",[b13SavedScheme.rows[0].scheme_code,b13SavedScheme.rows[0].scheme_amount,invoiceId]);
    const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
    check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
