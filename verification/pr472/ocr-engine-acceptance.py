@@ -53,7 +53,7 @@ assert len(set(match_results["ambiguous"])) == 1 and match_results["ambiguous"][
 assert match_results["duplicates"] == [100, 100], match_results
 assert match_results["none"] == 0, match_results
 assert "Suggestions only; no medicine is selected automatically" in ui_source and "tied.length>1" in ui_source, "UI must preserve human selection for ties"
-assert "supplierGstinRawCandidate" in ui_source and "Raw GSTIN OCR:" in ui_source and "No characters were guessed." in ui_source, "UI must show malformed GSTIN raw candidate and require manual correction"
+assert "supplierGstinRawCandidate" in ui_source and "Raw GSTIN OCR:" in ui_source and "No correction was accepted." in ui_source and "GSTIN position + checksum validation" in ui_source, "UI must disclose raw GSTIN OCR and any checksum-validated correction"
 assert "if(extracted.supplierGstin){" in ui_source and "f.elements.supplierGstin.value=extracted.supplierGstin" in ui_source, "UI may prefill only a structurally valid GSTIN candidate"
 print("PASS: Procurement.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
