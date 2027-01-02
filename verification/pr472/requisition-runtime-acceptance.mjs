@@ -1362,7 +1362,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByText("Supplier-wise effective cost comparison (lowest first)",{exact:true}).waitFor({timeout:10000});
   const costScreen=await page.locator("#procContent").innerText();
   const t13FirstSupplierPosition=costScreen.indexOf("PR472 Requisition Supplier"),t13PendingSupplierPosition=costScreen.indexOf("PR472 T13 Pending Supplier");
-  check(costScreen.includes("Supplier-wise effective cost comparison")&&costScreen.includes("Purchase history")&&costScreen.includes("Promotion Source")&&t13FirstSupplierPosition>=0&&t13PendingSupplierPosition>t13FirstSupplierPosition&&costScreen.includes("Pending"),"T13_cost_analysis_two_supplier_comparison_real_screen");
+  check(costScreen.includes("Supplier-wise effective cost comparison")&&costScreen.includes("Purchase history")&&costScreen.includes("Promotion Source")&&costScreen.includes("MANUFACTURER")&&costScreen.includes(String(t13ChangedRate))&&costScreen.includes(String(t13ChangedRate+20))&&t13FirstSupplierPosition>=0&&t13PendingSupplierPosition>t13FirstSupplierPosition&&costScreen.includes("Pending"),"T13_cost_analysis_two_supplier_comparison_real_screen");
   const b15SupplierRow=await pool.query("SELECT supplier_name FROM pharmacy_suppliers WHERE id=$1",[supplierId]);
   const b15MedicineRow=await pool.query("SELECT medicine_name FROM pharmacy_medicines WHERE id=$1",[estimateMedicineId]);
   await page.getByRole("button",{name:"Schemes",exact:true}).click();
