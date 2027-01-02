@@ -1328,6 +1328,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const endedSchemeDirectInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T1-ENDED-SCHEME-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,discountAmount:0,schemeCode:allMedicineSchemeCode,schemeAmount:0,gstRate:0}]});
   check(endedSchemePo.status()===400&&endedSchemeDirectInvoice.status()===400,"T1_scheme_eligibility_by_transaction_date");
 
+
   // T13 real-screen fixture: retain the existing supplier's posted landed-cost
   // history and add a second named supplier with a posted invoice whose landed
   // cost has not yet been allocated, so the UI must display Pending.
