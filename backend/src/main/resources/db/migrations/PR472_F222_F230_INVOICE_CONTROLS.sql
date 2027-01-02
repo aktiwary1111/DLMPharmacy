@@ -36,6 +36,9 @@ ALTER TABLE pharmacy_goods_receipt_lines
  ADD COLUMN IF NOT EXISTS reversed_free_quantity NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK(reversed_free_quantity>=0),
  ADD COLUMN IF NOT EXISTS reversed_rejected_quantity NUMERIC(14,3) NOT NULL DEFAULT 0 CHECK(reversed_rejected_quantity>=0);
 
+-- The live database owner is also subject to branch isolation, so lift it only for the checks below.
+ALTER TABLE pharmacy_purchase_invoices NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_procurement_audit NO FORCE ROW LEVEL SECURITY;
 UPDATE pharmacy_purchase_invoices i SET created_by=a.actor_id,price_set_by=a.actor_id
 FROM (SELECT DISTINCT ON(entity_id) entity_id,actor_id FROM pharmacy_procurement_audit
       WHERE entity_type='PURCHASE_INVOICE' AND action='CREATED' AND actor_id IS NOT NULL ORDER BY entity_id,id) a
@@ -66,6 +69,8 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_f225_purchase_invoice_supplier_number_year
  ON pharmacy_purchase_invoices(business_id,supplier_id,(UPPER(REGEXP_REPLACE(supplier_invoice_number,'\s+','','g'))),(EXTRACT(YEAR FROM (invoice_date-INTERVAL '3 months'))))
  WHERE intake_status<>'CANCELLED';
+ALTER TABLE pharmacy_purchase_invoices FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_procurement_audit FORCE ROW LEVEL SECURITY;
 INSERT INTO dlm_schema_migrations(version,status)
 VALUES ('PR472_F222_F230_INVOICE_CONTROLS','APPLIED')
 ON CONFLICT(version) DO NOTHING;

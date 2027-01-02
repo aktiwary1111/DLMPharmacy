@@ -101,6 +101,7 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_CLOSURE_HARDENING.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_EXCURSION_EVIDENCE.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F222_F230_INVOICE_CONTROLS.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_LINK_LIVE_ISOLATION_FIX.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
@@ -184,7 +185,18 @@ jobs:
           first.save("artifacts/A001348-original-two-page.pdf", "PDF", save_all=True, append_images=[second], resolution=150.0)
           print("Created original two-page supplier invoice PDF:", Path("artifacts/A001348-original-two-page.pdf").stat().st_size, "bytes")
           PY
+      - name: Use the restricted live database user for the application
+        env:
+          PGPASSWORD: pr472_test_only_password
+        run: |
+          # A superuser ignores branch isolation and hides live-only faults, so the application must not run as one.
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -c "ALTER ROLE dlmclinicflow_pr17_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'live_like_ci_only_password'"
+          test "$(psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -Atc "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='dlmclinicflow_pr17_app'")" = "f"
+          echo "PASS: P1 application runs as the restricted live database user"
       - name: Start two actual Spring Boot instances
+        env:
+          DB_USERNAME: dlmclinicflow_pr17_app
+          DB_PASSWORD: live_like_ci_only_password
         run: |
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr472-app1.log 2>&1 &
           echo $! > /tmp/pr472-app1.pid
