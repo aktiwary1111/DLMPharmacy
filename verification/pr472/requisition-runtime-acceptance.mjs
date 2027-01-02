@@ -525,6 +525,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(unknownSchemeResponse.status()===400,"explicit unknown supplier scheme code is rejected instead of falling back to manual values");
   const wrongTypeSchemeResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-WRONG-TYPE-SCHEME-"+Date.now(),supplierId,termsConditions:"Scheme type mismatch must fail closed",lines:[{medicineId,quantity:10,ptr:12.5,discountPct:5,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:5}]});
   check(wrongTypeSchemeResponse.status()===400,"manual percentage cannot be combined with an explicitly selected fixed-discount scheme");
+  const manualFreePo=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T4-MANUAL-FREE-PO-"+Date.now(),lines:[{medicineId,quantity:1,ptr:100,freeQuantity:1,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:0}]});
+  check(manualFreePo.status()===400,"T4_fixed_scheme_split_partial_invoice_and_no_stacking");
+  const manualFreeInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T4-MANUAL-FREE-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:100,lines:[{medicineId,quantity:1,freeQuantity:1,purchaseRate:100,mrp:150,discountPct:0,discountAmount:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:0}]});
+  check(manualFreeInvoice.status()===400,"T4_fixed_scheme_split_partial_invoice_and_no_stacking");
   const fixedPoResponse=await post("/api/v1/pharmacy/procurement/orders",{orderNumber:"PO-FIXED-SCHEME-"+Date.now(),supplierId,termsConditions:"Fixed discount line-basis acceptance",lines:[{medicineId,quantity:10,ptr:12.5,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:5}]});
   assert.equal(fixedPoResponse.status(),200,"eligible fixed scheme is applied to a purchase order line");
   const fixedPo=await fixedPoResponse.json();
@@ -1301,6 +1305,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const schemeEndResult=await schemeEndResponse;assert.equal(schemeEndResult.status(),200,"B6 real-screen scheme end returns HTTP 200");
   const endedScheme=await pool.query("SELECT active FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   check(endedScheme.rows[0].active===false,"B6 real screen ends a scheme with a reason and persists inactive status");
+  const endedSchemePo=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T1-ENDED-SCHEME-PO-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10,freeQuantity:0,discountPct:0,schemeCode:allMedicineSchemeCode,schemeAmount:0,gstRate:0}]});
+  const endedSchemeDirectInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T1-ENDED-SCHEME-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,discountAmount:0,schemeCode:allMedicineSchemeCode,schemeAmount:0,gstRate:0}]});
+  check(endedSchemePo.status()===400&&endedSchemeDirectInvoice.status()===400,"T1_scheme_eligibility_by_transaction_date");
 
   const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
   assert.equal(analyticsResponse.status(),200,"medicine procurement analytics endpoint is available");
