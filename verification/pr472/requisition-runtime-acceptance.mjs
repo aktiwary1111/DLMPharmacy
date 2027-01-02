@@ -507,6 +507,15 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const fixedPo=await fixedPoResponse.json();
   check(fixedPo.lines.length===1&&+fixedPo.lines[0].ordered_quantity===10&&+fixedPo.lines[0].scheme_amount===2,"F-233 fixed discount of ₹2 is applied once to the 10-unit purchase line, not multiplied by quantity");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+fixedPo.id+"/cancel",{reason:"Fixed discount acceptance fixture cleanup"})).status(),200,"fixed scheme acceptance fixture order is cancelled");
+  const fixedTaxScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-FIXED-TAX-"+Date.now(),schemeName:"Fixed discount tax base",schemeType:"FIXED_DISCOUNT",discountValue:100,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+  assert.equal(fixedTaxScheme.status(),200);const fixedTaxCode=(await fixedTaxScheme.json()).scheme_code;
+  const fixedTaxPoResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-FIXED-TAX-"+Date.now(),orderDate:"2027-01-02",lines:[{medicineId,quantity:10,ptr:100,schemeCode:fixedTaxCode,schemeAmount:0,discountPct:0,freeQuantity:0,gstRate:5}]});
+  assert.equal(fixedTaxPoResponse.status(),200,"B3 fixed scheme PO is created");const fixedTaxPo=await fixedTaxPoResponse.json();
+  check(Math.abs(Number(fixedTaxPo.tax_total)-45)<0.001&&Math.abs(Number(fixedTaxPo.expected_total)-945)<0.001,"B3 PO creation computes ₹45 GST on ₹900 taxable value after ₹100 fixed scheme discount");
+  const fixedTaxAmend=await put("/api/v1/pharmacy/procurement/orders/"+fixedTaxPo.id,{reason:"Verify fixed scheme tax after amendment",orderDate:"2027-01-02",lines:[{medicineId,quantity:10,ptr:100,schemeCode:fixedTaxCode,schemeAmount:0,discountPct:0,freeQuantity:0,gstRate:5}]});
+  assert.equal(fixedTaxAmend.status(),200,"B3 fixed scheme PO amendment succeeds");
+  const fixedTaxAmended=await fixedTaxAmend.json();check(Math.abs(Number(fixedTaxAmended.tax_total)-45)<0.001&&Math.abs(Number(fixedTaxAmended.expected_total)-945)<0.001,"B3 PO amendment preserves ₹45 GST and ₹945 total after fixed scheme discount");
+  await post("/api/v1/pharmacy/procurement/orders/"+fixedTaxPo.id+"/cancel",{reason:"B3 tax fixture cleanup"});
   const zeroPercentScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-ZERO-PCT-"+Date.now(),schemeName:"Invalid zero percentage",schemeType:"PERCENT_DISCOUNT",discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
   check(zeroPercentScheme.status()===400,"T1 zero-percent percentage scheme is rejected at creation rather than failing only at application");
   const schemeTypes=[
