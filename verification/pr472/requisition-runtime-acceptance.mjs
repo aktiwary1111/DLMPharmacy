@@ -981,8 +981,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.locator("#procForm input[name=termsConditions]").fill("Browser corrected supplier terms");
   await page.locator("#procForm input[name=reason]").fill("Supplier corrected quote in browser");
   await page.locator("#editPoLines [name=ptr]").first().fill("9.5");
+  await page.locator("#editPoLines [name=discountAmount]").first().fill("0.75");
   await page.getByRole("button",{name:"Save Changes"}).click();
-  await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).lines[0].ptr===9.5,uiReturnPo.id,{timeout:10000});
+  await page.waitForFunction(async id=>{const order=await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json();return order.lines[0].ptr===9.5&&Number(order.lines[0].discount_amount)===0.75;},uiReturnPo.id,{timeout:10000});
+  check(true,"B11_real_purchase_order_amendment_screen_preserves_fixed_discount_amount");
   await page.locator('[data-proc-action="submit-order"][data-id="'+uiReturnPo.id+'"]').click();
   await page.waitForFunction(async id=>(await(await fetch("/api/v1/pharmacy/procurement/orders/"+id)).json()).status==="PENDING_APPROVAL",uiReturnPo.id,{timeout:10000});
   await page.locator('[data-proc-action="approve-order"][data-id="'+uiReturnPo.id+'"]').click();
