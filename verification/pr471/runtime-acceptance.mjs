@@ -384,7 +384,7 @@ try {
   const unpostedGrnInvoiceNumber = "PR472-UNPOSTED-GRN-INVOICE-" + Date.now();
   const unpostedGrnInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
     supplierId, supplierInvoiceNumber: unpostedGrnInvoiceNumber, invoiceDate: today,
-    goodsReceiptId: Number(partialGrn.id),
+    goodsReceiptId: Number(partialGrn.id), supplierDeclaredGrandTotal: 409.75,
     lines: [
       { medicineId: partialMedicineIds[0], batchNumber: partialBatch,
         expiryDate: "2028-12-31", quantity: 6, freeQuantity: 0, purchaseRate: 37.25, mrp: 60, gstRate: 0 },
@@ -607,7 +607,7 @@ try {
   const invoiceNumber = "PR472-INVOICE-" + Date.now();
   const purchaseInvoiceResponse = await procurementPost("/api/v1/pharmacy/purchases", {
     supplierId, supplierInvoiceNumber: invoiceNumber, invoiceDate: today,
-    goodsReceiptId: Number(directGrn.id), freightAmount: 10, otherLandedCost: 5,
+    goodsReceiptId: Number(directGrn.id), freightAmount: 10, otherLandedCost: 5, supplierDeclaredGrandTotal: 89.5,
     invoiceKind: "TAX_INVOICE", placeOfSupply: "Karnataka",
     lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31",
       quantity: 2, freeQuantity: 0, purchaseRate: 37.25, mrp: 55, gstRate: 0 }]
@@ -649,7 +649,7 @@ try {
     "supplier ledger records the reconciled invoice payable exactly once");
   const secondGrnInvoice = await procurementPost("/api/v1/pharmacy/purchases", {
     supplierId, supplierInvoiceNumber: "PR472-SECOND-" + Date.now(), invoiceDate: today,
-    goodsReceiptId: Number(directGrn.id),
+    goodsReceiptId: Number(directGrn.id), supplierDeclaredGrandTotal: 74.5,
     lines: [{ medicineId, batchNumber: "PR472-BATCH-DIRECT", expiryDate: "2028-12-31",
       quantity: 2, freeQuantity: 0, purchaseRate: 37.25, mrp: 55, gstRate: 0 }]
   });

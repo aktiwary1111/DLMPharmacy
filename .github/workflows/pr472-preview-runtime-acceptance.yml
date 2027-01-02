@@ -100,6 +100,7 @@ jobs:
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_RELEASE_WORKFLOW.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_CLOSURE_HARDENING.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_EXCURSION_EVIDENCE.sql
+          psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F222_F230_INVOICE_CONTROLS.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
           psql -h 127.0.0.1 -U pr472_test -d dlm_pr472_runtime -v ON_ERROR_STOP=1 <<'SQL'
@@ -134,6 +135,7 @@ jobs:
           node --check backend/src/main/resources/static/Procurement/Procurement.js
           node --check frontend/Procurement/Procurement.js
           node --check verification/pr472/requisition-runtime-acceptance.mjs
+          node --check verification/pr472/f222-f230-acceptance.mjs
           cmp -s frontend/Procurement/Procurement.js backend/src/main/resources/static/Procurement/Procurement.js || { echo "Frontend and backend-served Procurement.js are out of sync"; exit 1; }
           node --check frontend/ProcurementRegister/ProcurementRegister.js
           node --check backend/src/main/resources/static/ProcurementRegister/ProcurementRegister.js
@@ -199,6 +201,11 @@ jobs:
           SECOND_INSTANCE_URL: http://127.0.0.1:8082
           TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
         run: node verification/pr472/requisition-runtime-acceptance.mjs
+      - name: F-222 to F-230 locked invoice acceptance (22 items)
+        env:
+          BASE_URL: http://127.0.0.1:8081
+          TEST_DB_URL: postgres://pr472_test:pr472_test_only_password@127.0.0.1:5432/dlm_pr472_runtime
+        run: node verification/pr472/f222-f230-acceptance.mjs
       - name: Upload browser preview artifact
         if: always() && hashFiles('artifacts/pr472-requisition-f156-f166.png', 'artifacts/pr472-procurement-register.png', 'artifacts/pr472-requisition-approval-tracking.png', 'artifacts/pr472-supplier-invoice-f207-f229.png') != ''
         uses: actions/upload-artifact@v4

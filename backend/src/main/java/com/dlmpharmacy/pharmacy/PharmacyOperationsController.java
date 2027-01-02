@@ -258,7 +258,7 @@ public class PharmacyOperationsController {
         for(Object raw:list(request,"allocations")) {
             if(!(raw instanceof Map<?,?>)) bad("Invalid supplier payment allocation.");
             Map<String,Object> a=(Map<String,Object>)raw; long purchaseId=number(a,"purchaseId"); BigDecimal part=positive(a,"amount");
-            Map<String,Object> inv=db.queryForMap("SELECT supplier_id,intake_status,grand_total FROM pharmacy_purchase_invoices WHERE id=? FOR UPDATE",purchaseId);
+            Map<String,Object> inv=db.queryForMap("SELECT supplier_id,intake_status,payable_amount AS grand_total FROM pharmacy_purchase_invoices WHERE id=? FOR UPDATE",purchaseId);
             if(((Number)inv.get("supplier_id")).longValue()!=supplierId || !"POSTED".equals(inv.get("intake_status"))) bad("Payment allocation must reference a posted invoice for this supplier.");
             BigDecimal paidBefore=db.queryForObject("SELECT COALESCE(SUM(a.amount),0) FROM pharmacy_supplier_payment_allocations a JOIN pharmacy_supplier_payments p ON p.id=a.payment_id WHERE a.purchase_id=?",BigDecimal.class,purchaseId);
             BigDecimal returns=db.queryForObject("SELECT COALESCE(SUM(total_amount),0) FROM pharmacy_purchase_returns WHERE purchase_id=? AND status='POSTED'",BigDecimal.class,purchaseId);

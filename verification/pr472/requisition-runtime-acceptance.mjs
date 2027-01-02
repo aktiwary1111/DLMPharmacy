@@ -1377,7 +1377,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const paymentReverseLedger=await pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(debit),0) AS debit FROM pharmacy_supplier_ledger WHERE reference_type='PAYMENT_REVERSAL' AND reference_id=$1",[paymentVoucher.id]);
   check(paymentReverseLedger.rows[0].n===1&&Number(paymentReverseLedger.rows[0].debit)===5,"payment reversal creates exactly one compensating supplier-ledger debit");
   const invoiceStockBeforeReverse=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,estimateMedicineId]);
-  const invoiceReverse=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"PR472 posted invoice stock and payable reversal acceptance"});
+  const invoiceSelfReverse=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"The user who posted must not reverse"});
+  check(invoiceSelfReverse.status()===409,"F-230 the user who posted an invoice cannot reverse it");
+  const invoiceReverse=await postAsApprover("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"PR472 posted invoice stock and payable reversal acceptance"});
   const invoiceReverseText=await invoiceReverse.text();assert.equal(invoiceReverse.status(),200,"F-230 posted supplier invoice reverses only after its payment allocation has been reversed: "+invoiceReverseText.slice(0,300));
   check(JSON.parse(invoiceReverseText).intake_status==="CANCELLED","posted supplier invoice reaches CANCELLED through the dedicated audited reversal workflow");
   const invoiceStockAfterReverse=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,estimateMedicineId]);

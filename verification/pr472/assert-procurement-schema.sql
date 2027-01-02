@@ -38,4 +38,9 @@ BEGIN
  THEN RAISE EXCEPTION 'F-156-F166 sales business/branch attribution is missing'; END IF;
  IF EXISTS(SELECT 1 FROM pharmacy_stock_batches) OR EXISTS(SELECT 1 FROM pharmacy_sales)
  THEN RAISE EXCEPTION 'F-156-F166 clean-install check expected no legacy stock batches or sales'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname='uq_f225_purchase_invoice_supplier_number_year')
+ OR EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='pharmacy_purchase_invoices'::regclass AND contype='u' AND pg_get_constraintdef(oid) ILIKE '%supplier_invoice_number%')
+ THEN RAISE EXCEPTION 'F-225 supplier invoice number must be unique per supplier and financial year, excluding cancelled invoices'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_invoices' AND column_name='payable_amount' AND is_generated='ALWAYS')
+ THEN RAISE EXCEPTION 'F-223 payable amount after supplier claim is missing'; END IF;
 END $pr472_req$;

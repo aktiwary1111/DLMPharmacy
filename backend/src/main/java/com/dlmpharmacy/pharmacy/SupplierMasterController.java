@@ -312,7 +312,7 @@ public class SupplierMasterController {
         return db.queryForMap("""
             SELECT
               (SELECT COUNT(*) FROM pharmacy_purchase_invoices WHERE supplier_id=? AND intake_status='POSTED') AS posted_purchase_invoices,
-              (SELECT COALESCE(SUM(grand_total),0) FROM pharmacy_purchase_invoices WHERE supplier_id=? AND intake_status='POSTED') AS purchase_value,
+              (SELECT COALESCE(SUM(payable_amount),0) FROM pharmacy_purchase_invoices WHERE supplier_id=? AND intake_status='POSTED') AS purchase_value,
               (SELECT COUNT(*) FROM pharmacy_purchase_returns WHERE supplier_id=? AND status='POSTED') AS posted_purchase_returns,
               (SELECT COALESCE(SUM(total_amount),0) FROM pharmacy_purchase_returns WHERE supplier_id=? AND status='POSTED') AS purchase_return_value,
               (SELECT COALESCE(SUM(amount),0) FROM pharmacy_supplier_payments WHERE supplier_id=?) AS total_payments,
