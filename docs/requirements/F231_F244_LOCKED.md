@@ -1,7 +1,7 @@
 # F-231–F-244 Locked Defect and Acceptance Register
 
 **Scope:** F-231–F-244 only. This register is closed after the initial source/database/screen audit at PR #19 head `df5189d98e010b9e6179070a8c91d28d85459c2a`.
-**Rule:** The ten bugs and fourteen tests below are the complete implementation scope. Later observations go under Backlog and are not worked unless a locked item cannot work without them. No OCR changes. No F-222–F-230 or F-245–F-260 work. Do not merge PR #19.
+**Rule:** The fifteen bugs and fourteen tests below are the complete and final implementation scope for F-231–F-244. B1–B15 and T1–T14 are locked; no additional bugs or tests may be added to this register. No OCR changes. No F-222–F-230 or F-245–F-260 work. Do not merge PR #19.
 
 ## Locked bugs
 
@@ -58,4 +58,4 @@
 
 ## Backlog
 
-Empty at lock time. New findings after this commit are recorded here only and are not worked unless required to make one of B1–B10 or T1–T14 pass.
+Empty at lock time. No new items may be added. The only permitted work is closing B1–B15 and T1–T14.
