@@ -530,10 +530,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   }
   const wrongSupplierScheme=await post("/api/v1/pharmacy/procurement/orders",{supplierId:supplierId+999999,orderNumber:"PR472-WRONG-SUP-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10,schemeCode:percentSchemeCode,discountPct:0,schemeAmount:0,gstRate:0}]});
   check(wrongSupplierScheme.status()>=400,"T1 scheme use with a supplier other than the scheme owner is rejected");
-  const underThreshold=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-BUY10-UNDER-"+Date.now(),lines:[{medicineId,quantity:9,ptr:10,schemeCode:quantitySchemeCode,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
-  check(underThreshold.status()===400,"T2 Buy-X-Get-Y rejects a PO quantity below the qualifying threshold");
   const buy10Get1=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-BUY10GET1-"+Date.now(),schemeName:"Buy ten get one",schemeType:"BUY_X_GET_Y",buyQuantity:10,freeQuantity:1,discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
   assert.equal(buy10Get1.status(),200);const buy10Code=(await buy10Get1.json()).scheme_code;
+  const underThreshold=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-BUY10-UNDER-"+Date.now(),lines:[{medicineId,quantity:9,ptr:10,schemeCode:buy10Code,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+  check(underThreshold.status()===400,"T2 Buy 10 Get 1 rejects a PO quantity of 9 below the qualifying threshold");
   for(const [paid,free] of [[10,1],[25,2],[100,10]]){
    const response=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-BUY10-"+paid+"-"+Date.now(),lines:[{medicineId,quantity:paid,ptr:10,schemeCode:buy10Code,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
    const data=await response.json();assert.equal(response.status(),200,"T2 Buy 10 Get 1 accepts "+paid);check(Number(data.lines[0].free_quantity)===free,"T2 Buy 10 Get 1 maps "+paid+" paid units to "+free+" free units");
