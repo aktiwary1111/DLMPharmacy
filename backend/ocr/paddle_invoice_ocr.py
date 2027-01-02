@@ -94,7 +94,17 @@ def _resolve_gstin_ocr_confusions(raw_candidate):
     # characters are structurally exact, recover a single OCR-corrupted check
     # character from the standard algorithm rather than accepting a mismatch.
     prefix = raw[:14]
-    if re.fullmatch(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z
+    if re.fullmatch(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z$', prefix):
+        alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        total = 0
+        factor = 2
+        for character in reversed(prefix):
+            product = alphabet.index(character) * factor
+            total += product // 36 + product % 36
+            factor = 1 if factor == 2 else 2
+        expected_check = alphabet[(36 - total % 36) % 36]
+        valid.add(prefix + expected_check)
+    return sorted(valid)[0] if len(valid) == 1 else None
 
 
 def extract_supplier_gstin_candidate(lines):
