@@ -611,10 +611,11 @@ public class PharmacyProcurementController {
   if(Set.of("BUY_X_GET_Y","FREE_QUANTITY","BONUS_STOCK").contains(type)&&(buy.signum()<=0||free.signum()<=0))bad("This scheme requires positive buy and free quantities");
   if("PERCENT_DISCOUNT".equals(type)&&(discount.signum()<=0||discount.compareTo(BigDecimal.valueOf(100))>0))bad("Percentage discount must be greater than zero and no more than 100");
   if("FIXED_DISCOUNT".equals(type)&&discount.signum()<=0)bad("Fixed discount must be greater than zero");
+  String schemeCode=required(body,"schemeCode");if(schemeCode.length()>40)bad("Scheme code must be 40 characters or fewer");
   String source=String.valueOf(body.getOrDefault("promotionSource","DISTRIBUTOR"));if(!Set.of("MANUFACTURER","DISTRIBUTOR").contains(source))bad("Unsupported promotion source");
   Date from=Date.valueOf(required(body,"validFrom")),to=date(body.get("validTo"));if(to!=null&&to.before(from))bad("Scheme end date cannot be before its start date");
   Long medicine=nullableLong(body.get("medicineId"));if(medicine!=null&&!exists("SELECT EXISTS(SELECT 1 FROM pharmacy_medicines WHERE id=? AND business_id=? AND active)",medicine,b))bad("Scheme medicine must be active");
-  long id=db.queryForObject("INSERT INTO pharmacy_supplier_schemes(business_id,supplier_id,medicine_id,scheme_code,scheme_name,scheme_type,buy_quantity,free_quantity,discount_value,valid_from,valid_to,promotion_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,supplier,medicine,required(body,"schemeCode"),required(body,"schemeName"),type,buy,free,discount,from,to,source);
+  long id=db.queryForObject("INSERT INTO pharmacy_supplier_schemes(business_id,supplier_id,medicine_id,scheme_code,scheme_name,scheme_type,buy_quantity,free_quantity,discount_value,valid_from,valid_to,promotion_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",Long.class,b,supplier,medicine,schemeCode,required(body,"schemeName"),type,buy,free,discount,from,to,source);
   audit(b,br,"SUPPLIER_SCHEME",id,"CREATED",auth.userId(req),null,body,null);return db.queryForMap("SELECT * FROM pharmacy_supplier_schemes WHERE id=?",id);
  }
  @PutMapping("/schemes/{id}") @Transactional public Map<String,Object> updateScheme(HttpServletRequest req,@PathVariable long id,@RequestBody Map<String,Object> body){
@@ -659,6 +660,7 @@ public class PharmacyProcurementController {
  }
  private Map<String,Object> eligibleScheme(long businessId,long supplierId,long medicineId,String schemeCode,Date effectiveDate){
   if(schemeCode==null||schemeCode.isBlank())return null;
+  if(schemeCode.length()>40)bad("Supplier scheme code must be 40 characters or fewer");
   List<Map<String,Object>> matches=db.queryForList("SELECT scheme_type,discount_value,buy_quantity,free_quantity,promotion_source FROM pharmacy_supplier_schemes WHERE business_id=? AND supplier_id=? AND scheme_code=? AND active=TRUE AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?) AND (medicine_id IS NULL OR medicine_id=?)",businessId,supplierId,schemeCode,effectiveDate,effectiveDate,medicineId);
   if(matches.isEmpty())bad("Explicit supplier scheme code is not active, valid or eligible for this supplier and medicine");
   if(matches.size()!=1)bad("Scheme code is not uniquely eligible for this supplier and medicine");return matches.get(0);
