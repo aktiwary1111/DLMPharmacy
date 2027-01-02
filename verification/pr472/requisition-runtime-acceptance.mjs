@@ -583,6 +583,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const overlengthPo=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"C2-LONG-CODE-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10,schemeCode:overlengthSchemeCode,discountPct:0,schemeAmount:0,gstRate:0}]});
   const overlengthPoText=await overlengthPo.text();
   check(overlengthPo.status()===400&&overlengthPoText.includes("Supplier scheme code must be 40 characters or fewer"),"C2_po_scheme_code_over_40_returns_clear_400_validation");
+  const overlengthInvoiceNumber="I".repeat(41);
+  const overlengthInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:overlengthInvoiceNumber,invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,purchaseRate:10,mrp:15,discountPct:0,gstRate:0}]});
+  const overlengthInvoiceText=await overlengthInvoice.text();
+  check(overlengthInvoice.status()===400&&overlengthInvoiceText.includes("Supplier invoice number must be 40 characters or fewer"),"C2_invoice_number_over_40_returns_clear_400_validation");
   const schemeTypes=[
    {type:"PERCENT_DISCOUNT",value:4.76,buy:0,free:0,expected:95.24,expectedFree:0},
    {type:"FIXED_DISCOUNT",value:2,buy:0,free:0,expected:98,expectedFree:0},
@@ -597,7 +601,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const poResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T1-"+spec.type.slice(0,3)+"-"+Date.now(),lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
    const poText=await poResponse.text();assert.equal(poResponse.status(),200,"T1 "+spec.type+" applies to PO: "+poText.slice(0,200));
    const poData=JSON.parse(poText);check(Number(poData.lines[0].free_quantity)===spec.expectedFree,"T1 "+spec.type+" PO free quantity matches its entitlement");
-   const invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-T1-INV-"+spec.type+"-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:spec.expected,lines:[{medicineId,quantity:10,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
+   const invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T1-"+spec.type.slice(0,3)+"-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:spec.expected,lines:[{medicineId,quantity:10,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
    const invoiceText=await invoice.text();assert.equal(invoice.status(),200,"T1 "+spec.type+" applies to invoice: "+invoiceText.slice(0,200));
    const invoiceData=JSON.parse(invoiceText);check(Number(invoiceData.lines[0].free_quantity)===spec.expectedFree,"T1 "+spec.type+" invoice free quantity matches its entitlement");
    await post("/api/v1/pharmacy/procurement/orders/"+poData.id+"/cancel",{reason:"T1 scheme type fixture cleanup"});
