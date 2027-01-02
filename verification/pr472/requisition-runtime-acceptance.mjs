@@ -1027,7 +1027,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const browserOcrResponseText=await browserOcrResponse.text();
    assert.equal(browserOcrResponse.status(),200,"browser uploads original two-page supplier invoice to the live OCR endpoint: "+browserOcrResponseText.slice(0,300));
    const livePhotoOcr=JSON.parse(browserOcrResponseText);
-   check(livePhotoOcr.ocrStatus!=="ENGINE_ERROR"&&livePhotoOcr.ocrStatus!=="TIMEOUT"&&Array.isArray(livePhotoOcr.ocr?.extracted?.lines),"live browser upload receives a successful PaddleOCR result for the original supplier photographs");
+   check(livePhotoOcr.ocrStatus!=="ENGINE_ERROR"&&livePhotoOcr.ocrStatus!=="TIMEOUT"&&Array.isArray(livePhotoOcr.ocr?.extracted?.lines),"live browser upload receives a successful PaddleOCR result for the original supplier photographs: "+JSON.stringify(livePhotoOcr).slice(0,1800));
    check(livePhotoOcr.ocr.extracted.lines.length===20,"live browser OCR returns all 20 medicine candidates from the original two-page invoice");
    check(livePhotoOcr.ocr.extracted.supplierInvoiceNumber==="A001348","live browser OCR extracts original supplier invoice number A001348");
    check(String(livePhotoOcr.ocr.extracted.invoiceDate||"").includes("2026-11-13"),"live browser OCR extracts and normalizes the photographed invoice date");
