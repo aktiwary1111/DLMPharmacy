@@ -1017,7 +1017,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    await page.locator("#runInvoiceOcr").click();
    await page.getByText(/Raw GSTIN OCR: J0AOAPXZI5OPIZH/).waitFor({timeout:10000});
    check(await page.locator('input[name="supplierGstin"]').inputValue()==="", "browser OCR does not prefill malformed supplier GSTIN");
-   check((await page.locator("#supplierGstinOcrHint").innerText()).includes("not field-calibrated")&&(await page.locator("#supplierGstinOcrHint").innerText()).includes("No characters were guessed"),"browser OCR exposes raw malformed GSTIN and honest confidence basis with manual correction instruction");
+   check((await page.locator("#supplierGstinOcrHint").innerText()).includes("not field-calibrated")&&(await page.locator("#supplierGstinOcrHint").innerText()).includes("No correction was accepted"),"browser OCR exposes raw malformed GSTIN and honest confidence basis with manual correction instruction");
    const browserCandidate=page.locator(".proc-ocr-candidate").first();
    check(await browserCandidate.locator("[data-candidate-medicine]").inputValue()==="","browser OCR candidate requires explicit Medicine Master selection");
    await browserCandidate.locator("[data-candidate-medicine]").selectOption(String(medicineId));
