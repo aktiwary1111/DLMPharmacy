@@ -140,9 +140,88 @@ try{
   let d=await due(s);check("V10 P11",Object.keys(expect).every(k=>same(d.ageing[k],expect[k]))&&d.ageing.basis==="DUE_DATE"&&d.invoices.map(x=>num(x.days_overdue)).sort((a,b)=>a-b).join()==="0,1,30,31,60,61,90,91","with 30 credit days, 0, 1, 30, 31, 60, 61, 90 and 91 days overdue fall in the right groups",d.ageing);
   const t=await supplier();await invoice(t,10,await daysAgo(31));await invoice(t,20,await daysAgo(30));d=await due(t);check("P11",d.ageing.basis==="INVOICE_DATE"&&same(d.ageing.days31to60,10)&&same(d.ageing.days1to30,20),"without credit days the invoice date is used",d.ageing);
  }
- //UI
- const ids=[...Array(12)].map((_,i)=>"P"+(i+1)).concat([...Array(12)].map((_,i)=>"V"+(i+1))),missing=ids.filter(x=>!passed.has(x));assert.deepEqual(missing,[],"every locked item has a passing check");
- console.log("F-245 to F-260: P1 to P12 and V1 to V12 passed, "+[...passed.values()].reduce((a,b)=>a+b,0)+" checks");
+ // ---------- Real screens: P5, P6, P9, P11, P12, then P13 to P15 and V14
+ const TABS={requisitions:["ProcurementRequisitions","Purchase Requisitions"],orders:["ProcurementOrders","Purchase Orders"],grns:["ProcurementGoodsReceipt","Goods Receipt Notes"],invoices:["ProcurementInvoices","Supplier Invoices"],schemes:["ProcurementSchemes","Bulk Purchase & Schemes"],analytics:["ProcurementCostAnalysis","Purchase Cost & Margin Analysis"],payments:["ProcurementPayments","Supplier Payments"]};
+ const openApp=async page=>{await page.goto(base+"/",{waitUntil:"domcontentloaded"});await page.waitForFunction(()=>window.__DLMRouterReady===true&&window.DLMProcurement,{timeout:30000});};
+ const openTab=async(page,tab)=>{await page.evaluate(async t=>{await window.DLMProcurement.openLanding(t)},tab);await page.locator("#procContent").getByRole("heading",{name:TABS[tab][1],exact:true}).waitFor({timeout:15000});};
+ const row=(who,number)=>who.page.locator("#procContent tbody tr").filter({has:who.page.getByText(number,{exact:true})});
+ const press=(who,number,name)=>row(who,number).getByRole("button",{name,exact:true}).click();
+ const fill=(who,name,value)=>who.page.locator('#procForm [name="'+name+'"]').fill(String(value));
+ const submit=async(who,part)=>{const wait=who.page.waitForResponse(r=>r.url().includes(part)&&r.request().method()==="POST");await who.page.locator("#procForm [type=submit]").click();const r=await wait;return {status:r.status(),text:await r.text()};};
+ const content=async who=>{await who.page.locator(".proc-detail").waitFor({timeout:15000});return who.page.locator("#procContent").innerText();};
+ const back=who=>who.page.locator("#procContent").getByRole("heading",{name:"Supplier Payments",exact:true}).waitFor({timeout:15000});
+ {
+  await openApp(maker.page);await openApp(checker.page);
+  const s=await supplier(30),old=await invoice(s,1000,await daysAgo(61)),fresh=await invoice(s,500);await pool.query("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,business_id,branch_id) VALUES($1,'OPENING','PR471_OPENING_BALANCE',$1,200,$2,$3)",[s.id,business,branch]);
+  const dueDate=(await one("SELECT ($1::date+30)::text AS d",[await daysAgo(61)])).d;
+  // create
+  await openTab(maker.page,"payments");await maker.page.locator("#procCreate").click();await maker.page.getByRole("heading",{name:"Create Supplier Payment Voucher"}).waitFor();
+  const box=maker.page.locator('#procForm [name="voucherDisplay"]');check("P12",!(await box.isEditable())&&(await box.inputValue()).includes("automatically"),"real screen: the voucher number cannot be typed");
+  await maker.page.locator('#procForm [name="supplierId"]').selectOption(String(s.id));await maker.page.locator("#allocationRows tbody tr").first().waitFor();
+  const dues=await maker.page.locator("#allocationRows").innerText(),age=await maker.page.locator("#supplierBalance").innerText();
+  check("P11",dues.includes("Due "+dueDate)&&dues.includes("31 days overdue")&&dues.includes("Not due yet")&&age.includes("Due date (30 credit days)")&&/31–60 DAYS\s*₹1000\.00/i.test(age),"real screen: due date, days overdue and the ageing group are shown",[dues,age]);
+  check("P5",dues.includes("Opening balance")&&dues.includes("₹200.00"),"real screen: the opening balance can be chosen for payment",dues);
+  await maker.page.locator('#procForm [name="paymentMode"]').selectOption("NEFT");await fill(maker,"amount",1600);await fill(maker,"referenceNumber","UI-"+run);await maker.page.locator('[data-allocate="OPENING"]').fill("200");await maker.page.locator('[data-allocate="'+old.id+'"]').fill("1000");
+  const made=await submit(maker,"/payments");assert.equal(made.status,200,made.text);const p=JSON.parse(made.text),number=p.voucher_number;await back(maker);await row(maker,number).waitFor();
+  check("P12",/^PV-.+-\d{4}-\d{6}$/.test(number),"real screen: the new voucher has an automatic number",number);
+  // approve
+  await press(maker,number,"Approve");check("P6",(await submit(maker,"/approve-and-post")).status===409,"real screen: the creator cannot approve when a second user exists");
+  await openTab(checker.page,"payments");await press(checker,number,"Approve");assert.equal((await submit(checker,"/approve-and-post")).status,200);await back(checker);check("P9",(await row(checker,number).innerText()).includes("POSTED"),"real screen: a second user approves and the list shows POSTED");
+  check("P5",(await row(checker,number).innerText()).includes("₹400.00"),"real screen: the unused advance of 400 is shown in the list");
+  // use advance, move
+  await press(checker,number,"Use Advance");await checker.page.locator('[data-allocate="'+fresh.id+'"]').fill("400");assert.equal((await submit(checker,"/allocate")).status,200);let d=await due(s);check("P5",same(d.branchOutstanding,100)&&same(d.advanceTotal,0),"real screen: the advance is applied to a later invoice, 100 due",d.branchOutstanding);
+  await back(checker);await press(checker,number,"Move");await checker.page.locator('#procForm [name="from"]').selectOption(String(old.id));await checker.page.locator('#procForm [name="to"]').selectOption(String(fresh.id));await fill(checker,"amount",100);await fill(checker,"reason","Paid against the wrong bill");assert.equal((await submit(checker,"/move")).status,200);d=await due(s);
+  check("P5",d.invoices.every(x=>num(x.id)!==num(fresh.id)||same(x.outstanding,0))&&same(d.invoices.find(x=>num(x.id)===num(old.id)).outstanding,100),"real screen: an amount is moved to another invoice with a reason",d.invoices);
+  // view, history, statement
+  await back(checker);await press(checker,number,"View");let t=await content(checker);check("P9",[number,s.name,"UI-"+run,"₹1600.00","POSTED","Opening"].every(x=>t.includes(x)),"real screen: View shows the voucher, supplier, reference, amount and allocations",t);
+  await checker.page.locator("#procClose").click();await back(checker);await press(checker,number,"History");t=await content(checker);check("P9",t.includes("Paid against the wrong bill")&&t.includes("pr472"),"real screen: History shows who did what and why",t);
+  await checker.page.locator("#procClose").click();await back(checker);await press(checker,number,"Statement");t=await content(checker);check("P11",t.includes("Supplier Statement")&&/SUPPLIER BALANCE, ALL BRANCHES\s*₹100\.00/i.test(t),"real screen: the statement shows the supplier is owed 100",t);
+  // reverse
+  await checker.page.locator("#procClose").click();await back(checker);const third=await thirdUser();await openTab(maker.page,"payments");await press(maker,number,"Reverse");await fill(maker,"reason","Mistake");check("P6",(await submit(maker,"/reverse")).status===409,"real screen: the creator cannot reverse");
+  await openApp(third.page);await openTab(third.page,"payments");await press(third,number,"Reverse");await fill(third,"reason","Bank returned the money");assert.equal((await submit(third,"/reverse")).status,200);d=await due(s);check("P6",same(d.branchOutstanding,1700),"real screen: a third user reverses and all 1700 is due again",d.branchOutstanding);
+  // reject
+  const r=ok(await pay(maker,s,50),"to reject");await openTab(checker.page,"payments");await press(checker,r.voucher_number,"Reject");await fill(checker,"reason","Wrong supplier");assert.equal((await submit(checker,"/approve-and-post")).status,200);d=await due(s);await back(checker);check("P9",same(d.branchOutstanding,1700)&&await ledgerCount(r)===0&&!(await row(checker,r.voucher_number).innerText()).includes("PENDING"),"real screen: Reject closes the voucher and posts nothing");
+ }
+ {
+  const page=maker.page,html=await(await page.request.get(base+"/")).text(),folders=Object.values(TABS).map(x=>x[0]);
+  for(const [tab,[folder]] of Object.entries(TABS)){
+   const js=await page.request.get(base+"/"+folder+"/"+folder+".js"),css=await page.request.get(base+"/"+folder+"/"+folder+".css"),code=await js.text(),style=(await css.text()).replace(/\/\*[\s\S]*?\*\//g,"");
+   check("P15 V14",js.ok()&&css.ok()&&html.includes("/"+folder+"/"+folder+".js")&&html.includes("/"+folder+"/"+folder+".css"),folder+" has its own JS and CSS file");
+   const rootClass=(code.match(/ROOT='([^']+)'/)||[])[1],globals=[...new Set(code.match(/DLM[A-Z][A-Za-z]+/g)||[])].filter(x=>x!=="DLM"+folder),others=[...folders,"Procurement","Customers","Purchases"].filter(x=>x!==folder&&(code.includes("/"+x+"/")||style.includes("/"+x+"/")));
+   check("P15 V14",globals.length===0&&others.length===0&&!/@import|\bimport\s|require\(/.test(code+style),folder+".js and .css use no other page's file or methods",[globals,others]);
+   const selectors=[...style.matchAll(/(^|[{}])\s*([^{}@]+)\{/g)].flatMap(x=>x[2].split(/,(?![^(]*\))/)).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#app ."+rootClass));
+   check("P15 V14",Boolean(rootClass)&&selectors.length===0,folder+".css styles only its own page",selectors.slice(0,5));
+  }
+  // each tab still opens when the other six tabs' files are missing
+  for(const [tab,[folder]] of Object.entries(TABS)){await page.route(u=>folders.some(x=>x!==folder&&u.pathname.startsWith("/"+x+"/")),r=>r.abort());await openApp(page);await openTab(page,tab);await page.unrouteAll({behavior:"ignoreErrors"});check("P15 V14",true,folder+" opens without the other tabs' files");}
+
+  // look and feel: same computed styles as the Customer List and Register Customer pages
+  await openApp(page);
+  const read=(selector,keys)=>page.evaluate(([q,k])=>{const e=[...document.querySelectorAll(q)].find(x=>x.offsetParent);return e?Object.fromEntries(k.map(y=>[y,getComputedStyle(e)[y]])):null},[selector,keys]);
+  const text=["fontSize","fontWeight","fontFamily","color"],control=["height",...text,"backgroundColor","borderTopColor","borderTopLeftRadius"];
+  const LIST=[["list title",".v091-list-title b",".proc-list-title h2",text],["record total",".v091-list-title small",".proc-list-title small",["fontSize","color"]],["tool button",".v091-tool-btn",".proc-tool",control],["new button","#masterAdd","#procCreate",["height","fontSize","fontWeight","color","backgroundColor","borderTopLeftRadius"]],["column heading",".v091-column-heading",".proc-list-table th",["height","fontSize","fontWeight","color"]],["filter button",".v091-column-filter-trigger",".proc-filter",["width","height","color"]],["page button",".v091-page-btn.active",".proc-page.active",control],["rows box",".v091-page-size-select",".proc-pager select",["height","fontSize","borderTopLeftRadius"]]];
+  const FORM=[["section heading bar",".patient-section-header",".proc-section-header",["height","backgroundColor"]],["section title",".patient-section-header h2",".proc-section-header h2",text],["section icon",".patient-section-icon",".proc-section-icon",["width","height","backgroundColor","borderTopLeftRadius"]],["field label",".patient-field label","#procForm .proc-form-grid label:has(>select,>input:not([type=radio]))",text],["text box","[name=firstName]","#procForm .proc-form-grid label>input:not([readonly]):not([type=file]):not([type=radio]):not([type=date])",control],["date box",".patient-field input[type=date]","#procForm .proc-form-grid label>input[type=date]:not([readonly])",control],["drop-down","[name=gender]","#procForm .proc-form-grid label>select:not(:disabled)",control],["save button","#customerSave","#procForm footer [type=submit]",control],["cancel button","#customerClear","#procCancel",control]];
+  const wanted={};await page.evaluate(()=>window.DLMApplicationRouter.navigate("customers"));await page.locator("#masterAdd").waitFor({timeout:20000});await page.waitForTimeout(500);for(const [name,q,,keys] of LIST)wanted[name]=await read(q,keys);await page.locator("#masterAdd").click();await page.locator("#customerSave").waitFor({timeout:20000});for(const [name,q,,keys] of FORM)wanted[name]=await read(q,keys);
+  assert.ok(Object.values(wanted).every(Boolean),"the Customer pages were measured: "+JSON.stringify(wanted));
+  const differs=async(list,tab)=>{const out=[];for(const [name,,q,keys] of list){const got=await read(q,keys);if(!got)out.push(name+" missing");else for(const k of keys)if(got[k]!==wanted[name][k])out.push(name+" "+k+": "+got[k]+" instead of "+wanted[name][k]);}return out;};
+  for(const tab of Object.keys(TABS)){
+   await openTab(page,tab);
+   if(tab==="analytics"){const m=ok(await maker.get("/api/v1/pharmacy/medicines"),"medicines")[0];await page.locator("#procAnalyticsMedicine").selectOption(String(m.id));await page.locator(".proc-list-table").waitFor();const bad=await differs(LIST.filter(x=>x[0]!=="new button"),tab);check("P13 V14",bad.length===0,"Cost Analysis list matches the Customer List page",bad);}
+   else{const bad=await differs(LIST,tab);check("P13 V14",bad.length===0,TABS[tab][1]+" list matches the Customer List page",bad);}
+   const parts=await page.evaluate(()=>{const q=s=>document.querySelector("#procContent "+s);return [q("#procClearFilters"),q("#procExport"),q("#procColumns"),q("[data-filter]"),q("[data-sort]"),q(".proc-pager select"),/Total [\d,]+ records/.test(q(".proc-list-title small").innerText)].every(Boolean)});check("P13",parts,TABS[tab][1]+" has filters, sort, columns, export, total records and page numbers");
+   if(tab==="analytics")continue;
+   await page.locator("#procCreate").click();await page.locator("#procForm .proc-section").first().waitFor({timeout:15000});const bad=await differs(FORM,tab);check("P14 V14",bad.length===0,TABS[tab][1]+" form matches the Register Customer page",bad);
+   const stars=await page.evaluate(()=>{const miss=[];for(const l of document.querySelectorAll("#procForm label")){const f=l.querySelector("input,select,textarea");if(!f||["radio","checkbox"].includes(f.type))continue;const need=f.required&&!f.readOnly,star=l.querySelector(".proc-star");if(need!==Boolean(star))miss.push(l.innerText.trim().slice(0,40));else if(star&&!/\*/.test(getComputedStyle(star,"::before").content+getComputedStyle(star,"::after").content+star.textContent))miss.push("blank star")}return miss});check("P14",stars.length===0,TABS[tab][1]+" form: a red * is on required fields only",stars);
+  }
+  // list tools really work
+  const s=await supplier();for(let k=0;k<12;k++)ok(await pay(maker,s,k+1),"list voucher");await openTab(page,"payments");const names=()=>page.locator("#procContent tbody tr td:nth-child(2)").allInnerTexts(),amounts=async()=>(await page.locator("#procContent tbody tr td:nth-child(6)").allInnerTexts()).map(x=>num(x.replace("₹","")));
+  await page.locator('[data-filter="supplier_name"]').click();await page.locator("#procFilterValue").fill(s.name);await page.locator(".proc-filter-apply").click();check("P13",(await names()).length===10&&(await names()).every(x=>x===s.name)&&(await page.locator(".proc-list-title small").innerText()).includes("12"),"the filter finds 12 records and shows 10 on the first page");
+  await page.locator('[data-sort="amount"]').click();check("P13",(await amounts()).join()==="1,2,3,4,5,6,7,8,9,10","sorting by amount works");await page.locator("#procNextPage").click();check("P13",(await amounts()).join()==="11,12","the second page shows the last 2 records");
+  const wait=page.waitForEvent("download");await page.locator("#procExport").click();const stream=await(await wait).createReadStream();let csv="";for await(const chunk of stream)csv+=chunk;check("P13",csv.trim().split("\n").length===13&&csv.includes("Voucher Number"),"export saves the 12 filtered records");
+  await page.locator("#procColumns").click();await page.locator('[data-column="payment_mode"]').uncheck();check("P13",!(await page.locator("#procContent thead").innerText()).includes("Mode"),"a column can be hidden");await page.locator("#procClearFilters").click();check("P13",!(await page.locator(".proc-list-title small").innerText()).includes("(Total 12 "),"Clear Filters shows all records again");
+ }
+ const ids=[...Array(15)].map((_,i)=>"P"+(i+1)).concat([...Array(12)].map((_,i)=>"V"+(i+1)),"V14"),missing=ids.filter(x=>!passed.has(x));assert.deepEqual(missing,[],"every locked item has a passing check");
+ console.log("F-245 to F-260: P1 to P15, V1 to V12 and V14 passed, "+[...passed.values()].reduce((a,b)=>a+b,0)+" checks");
 
  async function thirdUser(){
   if(globalThis.__third)return globalThis.__third;

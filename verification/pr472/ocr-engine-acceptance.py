@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # OCR discount is a monetary amount, never a percentage. Keep the review UI
 # field name aligned with the invoice API and retain legacy parser compatibility.
 for ui_path in (
-    ROOT / "frontend" / "Procurement" / "Procurement.js",
-    ROOT / "backend" / "src" / "main" / "resources" / "static" / "Procurement" / "Procurement.js",
+    ROOT / "frontend" / "ProcurementInvoices" / "ProcurementInvoices.js",
+    ROOT / "backend" / "src" / "main" / "resources" / "static" / "ProcurementInvoices" / "ProcurementInvoices.js",
 ):
     ui = ui_path.read_text(encoding="utf-8")
     assert "['discountAmount','Discount Amount']" in ui, str(ui_path)
@@ -24,10 +24,10 @@ for ui_path in (
     assert "(item.discountAmount??item.discountValue??'')" in ui, str(ui_path)
 print("PASS: OCR discount amount maps explicitly to invoice discountAmount, not discountPct (both UI copies)")
 
-# Exercise the actual Procurement.js normalizer and matcher, not a copied Python
+# Exercise the actual ProcurementInvoices.js normalizer and matcher, not a copied Python
 # implementation. Exact, OCR-near, ambiguous, duplicate and no-match cases
 # must retain the explicit human-selection policy.
-ui_source = (ROOT / "frontend" / "Procurement" / "Procurement.js").read_text(encoding="utf-8")
+ui_source = (ROOT / "frontend" / "ProcurementInvoices" / "ProcurementInvoices.js").read_text(encoding="utf-8")
 normalizer_start = ui_source.index("const normalizeMedicineName=")
 normalizer_end = ui_source.index(";", normalizer_start) + 1
 score_start = ui_source.index("const medicineMatchScore=", normalizer_end)
@@ -55,7 +55,7 @@ assert match_results["none"] == 0, match_results
 assert "Suggestions only; no medicine is selected automatically" in ui_source and "tied.length>1" in ui_source, "UI must preserve human selection for ties"
 assert "supplierGstinRawCandidate" in ui_source and "Raw GSTIN OCR:" in ui_source and "No correction was accepted." in ui_source and "GSTIN position + checksum validation" in ui_source, "UI must disclose raw GSTIN OCR and any checksum-validated correction"
 assert "if(extracted.supplierGstin){" in ui_source and "f.elements.supplierGstin.value=extracted.supplierGstin" in ui_source, "UI may prefill only a structurally valid GSTIN candidate"
-print("PASS: Procurement.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
+print("PASS: ProcurementInvoices.js medicine matching exact, OCR-near, ambiguous, duplicate and no-match cases (6 assertions)")
 RUNNER = ROOT / "backend" / "ocr" / "paddle_invoice_ocr.py"
 SPEC = importlib.util.spec_from_file_location("dlm_invoice_ocr", RUNNER)
 OCR_MODULE = importlib.util.module_from_spec(SPEC)
@@ -584,7 +584,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
 
     # F-214: compare all 20 actual photographed OCR candidates with the
     # canonical 20-product A001348 catalogue rows from the PR386 migration.
-    # Use the real Procurement.js matcher; suggestions remain non-selecting.
+    # Use the real ProcurementInvoices.js matcher; suggestions remain non-selecting.
     catalogue_sql = (ROOT / "backend" / "src" / "main" / "resources" / "db" / "migrations" / "PR386_INVOICE_MEDICINE_MASTER_CATALOGUE.sql").read_text(encoding="utf-8")
     catalogue_block = catalogue_sql.split(") AS (VALUES", 1)[1].split("\n)\nINSERT INTO pharmacy_medicines", 1)[0]
     catalogue_names = [m.group(1) for line in catalogue_block.splitlines() if (m := re.match(r"\s*\('([^']+)'", line))]

@@ -1,0 +1,99 @@
+/* Procurement > Goods Receipt: this page's own styles. Sizes and colours match the Customer List and Register Customer pages. */
+#app .dlm-procurement-goods-receipt{--dlm-control-height:clamp(34px,5.6vh,50px);padding:0;overflow:hidden;min-height:0}
+#app .dlm-procurement-goods-receipt .proc-hint{margin:0;padding:5px 8px;color:#718198;font-size:9.5px;line-height:1.35}
+#app .dlm-procurement-goods-receipt .proc-error{margin:8px;padding:10px;border-radius:6px;background:#fff0ef;color:#a52f2a;font-size:11px}
+#app .dlm-procurement-goods-receipt .proc-status{display:inline-block;padding:3px 6px;border-radius:4px;background:#edf3f8;color:#315b7c;font-size:8.5px;font-weight:700}
+/* List */
+#app .dlm-procurement-goods-receipt .proc-list{position:relative;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;background:#fff}
+#app .dlm-procurement-goods-receipt .proc-list-head{position:relative;flex:0 0 30px;min-height:30px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border-bottom:1px solid #e1e8f0;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-list-title{display:flex;align-items:center;gap:6px;min-width:0}
+#app .dlm-procurement-goods-receipt .proc-list-title h2{margin:0;color:#20364f;font-size:11px;line-height:14px;font-weight:800}
+#app .dlm-procurement-goods-receipt .proc-list-title small{color:#718198;font-size:8.5px}
+#app .dlm-procurement-goods-receipt .proc-list-tools{display:flex;align-items:center;gap:5px}
+#app .dlm-procurement-goods-receipt .proc-tool{height:25px;min-height:25px;padding:0 8px;border:1px solid #cfdbe7;border-radius:6px;background:#fff;color:#23496d;font-size:8.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+#app .dlm-procurement-goods-receipt .proc-primary{height:24px;min-height:24px;width:auto;padding:0 14px;border:1px solid #0b877b;border-radius:7px;background:#0b877b;color:#fff;font-size:10px;font-weight:850;cursor:pointer;white-space:nowrap;box-shadow:none}
+#app .dlm-procurement-goods-receipt .proc-list-tools .proc-primary{padding:0 10px;font-size:9px;font-weight:800}
+#app .dlm-procurement-goods-receipt .proc-primary:disabled{opacity:.55;cursor:default}
+#app .dlm-procurement-goods-receipt .proc-secondary,#app .dlm-procurement-goods-receipt .btn{height:24px;min-height:24px;width:auto;padding:0 14px;border:1px solid #cfdbe7;border-radius:7px;background:#fff;color:#173d68;font-size:10px;font-weight:850;line-height:1;cursor:pointer;white-space:nowrap;box-shadow:none}
+#app .dlm-procurement-goods-receipt .proc-action{height:22px;min-height:22px;min-width:38px;margin:0 2px 0 0;padding:0 7px;border:1px solid #cbd9e7;border-radius:5px;background:#fff;color:#17466f;font-size:8px;font-weight:800}
+#app .dlm-procurement-goods-receipt .proc-columns-menu{position:absolute;z-index:6;top:29px;right:8px;max-height:300px;overflow:auto;display:grid;gap:5px;padding:9px;border:1px solid #d6e2ed;border-radius:8px;background:#fff;color:#294861;font-size:10px;box-shadow:0 8px 24px rgba(22,55,88,.16)}
+#app .dlm-procurement-goods-receipt .proc-columns-menu[hidden]{display:none}
+#app .dlm-procurement-goods-receipt .proc-columns-menu label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#app .dlm-procurement-goods-receipt .proc-table-wrap{width:100%;min-width:0;overflow:auto;background:#fff;border:1px solid #dbe5ef;border-radius:7px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-list-table{flex:1 1 auto;min-height:0;border:0;border-radius:0}
+#app .dlm-procurement-goods-receipt .proc-table-wrap table{width:100%;border-collapse:collapse;white-space:nowrap}
+#app .dlm-procurement-goods-receipt .proc-table-wrap th{position:sticky;top:0;z-index:2;height:26px;padding:0 6px;border:0;background:#f5f8fc;color:#173d68;font-size:9px;font-weight:850;text-align:left;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-table-wrap td{height:30px;padding:3px 6px;border:0;border-bottom:1px solid #e7edf3;background:#fff;color:#294861;font-size:9.5px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-list-table td{height:var(--proc-row-height,30px)}
+#app .dlm-procurement-goods-receipt .proc-empty{text-align:center;color:#8093a6}
+#app .dlm-procurement-goods-receipt .proc-column{display:flex;align-items:center;gap:3px}
+#app .dlm-procurement-goods-receipt .proc-column-label{flex:1 1 auto}
+#app .dlm-procurement-goods-receipt .proc-filter,#app .dlm-procurement-goods-receipt .proc-sort{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:18px;height:20px;min-height:20px;padding:0;border:0;background:transparent;color:#71879c;cursor:pointer;box-shadow:none}
+#app .dlm-procurement-goods-receipt .proc-filter svg{width:11px;height:13px;fill:currentColor}
+#app .dlm-procurement-goods-receipt .proc-filter.active{color:#0b877b}
+#app .dlm-procurement-goods-receipt .proc-sort{font-size:8px;font-weight:850}
+#app .dlm-procurement-goods-receipt .proc-sort::before{content:'↕'}
+#app .dlm-procurement-goods-receipt .proc-sort[data-dir=asc]::before{content:'↑'}
+#app .dlm-procurement-goods-receipt .proc-sort[data-dir=desc]::before{content:'↓'}
+#app .dlm-procurement-goods-receipt .proc-filter-panel{position:absolute;z-index:7;width:212px;display:flex;flex-direction:column;gap:8px;padding:9px;border:1px solid #d5e0ea;border-radius:7px;background:#fff;box-sizing:border-box;box-shadow:0 8px 24px rgba(22,55,88,.16)}
+#app .dlm-procurement-goods-receipt .proc-filter-panel>div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#173d68;font-size:10px}
+#app .dlm-procurement-goods-receipt .proc-filter-panel input{--dlm-control-height:28px;width:100%;height:28px;padding:4px 7px;border:1px solid #cfdbe7;border-radius:6px;color:#294861;font-size:9px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-filter-panel button{height:26px;min-height:26px;padding:0 12px;border:1px solid #cfdbe7;border-radius:6px;background:#fff;color:#173d68;font-size:9px;font-weight:700;cursor:pointer}
+#app .dlm-procurement-goods-receipt .proc-filter-panel .proc-filter-apply{border-color:#0b877b;background:#0b877b;color:#fff}
+#app .dlm-procurement-goods-receipt .proc-filter-panel .proc-filter-close{height:20px;min-height:20px;padding:0 6px;border:0}
+#app .dlm-procurement-goods-receipt .proc-pager{flex:0 0 26px;min-height:26px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1px 8px;border-top:1px solid #e1e8f0;box-sizing:border-box;color:#718198;font-size:8px}
+#app .dlm-procurement-goods-receipt .proc-pager>div{display:flex;align-items:center;gap:3px}
+#app .dlm-procurement-goods-receipt .proc-pager label{margin:0 2px 0 6px;color:#718198;font-size:7.5px;font-weight:700}
+#app .dlm-procurement-goods-receipt .proc-page{height:24px;min-height:24px;min-width:24px;padding:0 6px;border:1px solid #cfdbe7;border-radius:6px;background:#fff;color:#173d68;font-size:8px;font-weight:800;cursor:pointer}
+#app .dlm-procurement-goods-receipt .proc-page.active{border-color:#0b877b;background:#0b877b;color:#fff}
+#app .dlm-procurement-goods-receipt .proc-page:disabled{opacity:.45;cursor:default}
+#app .dlm-procurement-goods-receipt .proc-pager select{--dlm-control-height:24px;width:auto;height:24px;min-height:24px;padding:0 6px;border:1px solid #cfdbe7;border-radius:6px;background:#fff;color:#173d68;font-size:8px;font-weight:800}
+/* Form and detail pages */
+#app .dlm-procurement-goods-receipt .proc-workspace{width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:#fff}
+#app .dlm-procurement-goods-receipt .proc-workspace>header{flex:0 0 32px;min-height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-workspace>header h2{flex:1 1 auto;margin:0;color:#20364f;font-size:13px;font-weight:800}
+#app .dlm-procurement-goods-receipt .proc-workspace>form{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#app .dlm-procurement-goods-receipt .proc-form-body,#app .dlm-procurement-goods-receipt .proc-detail{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:0 1px 8px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-section{flex:0 0 auto;min-width:0;border:1px solid #dbe5ef;border-radius:10px;background:#fff;color:#203f66}
+#app .dlm-procurement-goods-receipt .proc-section-header{height:32px;min-height:32px;display:flex;align-items:center;gap:7px;padding:3px 8px;border-bottom:1px solid #dce6ef;border-radius:14px 14px 0 0;background:#f5f8fc;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-section-header h2{margin:0;color:#0b6f67;font-size:11px;font-weight:900}
+#app .dlm-procurement-goods-receipt .proc-section-icon{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:#0b877b;color:#fff;font-size:12px;font-weight:900}
+#app .dlm-procurement-goods-receipt .proc-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:8px 10px;padding:8px 10px 10px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-form-grid>section,#app .dlm-procurement-goods-receipt .proc-form-grid>p,#app .dlm-procurement-goods-receipt .proc-form-grid>h3,#app .dlm-procurement-goods-receipt .proc-form-grid>fieldset,#app .dlm-procurement-goods-receipt .proc-form-grid>.proc-table-wrap,#app .dlm-procurement-goods-receipt .proc-form-grid>.proc-wide{grid-column:1/-1;min-width:0}
+#app .dlm-procurement-goods-receipt .proc-form-grid>h3{margin:4px 0 0;color:#20364f;font-size:11px}
+#app .dlm-procurement-goods-receipt .proc-form-grid>.proc-hint{align-self:center;padding:0}
+#app .dlm-procurement-goods-receipt .proc-form-grid label{display:block;min-width:0;margin:0;color:#526a80;font-size:10px;line-height:1.05;font-weight:850}
+#app .dlm-procurement-goods-receipt .proc-form-grid label>input:not([type=radio]):not([type=checkbox]),#app .dlm-procurement-goods-receipt .proc-form-grid label>select{display:block;width:100%;min-width:0;height:var(--dlm-control-height);min-height:var(--dlm-control-height);margin:3px 0 0;padding:0 10px;border:1px solid #c8ddef;border-radius:8px;background:#fff;color:#183e79;font-size:12px;font-weight:400;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-form-grid label>input[type=file]{line-height:calc(var(--dlm-control-height) - 2px);padding-top:0}
+#app .dlm-procurement-goods-receipt .proc-form-grid label>input[readonly]{background:#eef4fb;color:#526a80;font-weight:700;cursor:not-allowed}
+#app .dlm-procurement-goods-receipt .proc-form-grid label>input:focus,#app .dlm-procurement-goods-receipt .proc-form-grid label>select:focus{outline:0;border-color:#0b877b;box-shadow:0 0 0 2px rgba(11,135,123,.12)}
+#app .dlm-procurement-goods-receipt .proc-star::after{content:' *';color:#c44b4b;font-weight:750}
+#app .dlm-procurement-goods-receipt .proc-workspace>footer,#app .dlm-procurement-goods-receipt .proc-workspace>form>footer{flex:0 0 var(--dlm-action,36px);min-height:var(--dlm-action,36px);display:flex;align-items:center;justify-content:flex-end;gap:7px;padding:0 4px;border-top:1px solid #e1e8f0;background:#fff;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;padding:8px 10px 10px}
+#app .dlm-procurement-goods-receipt .proc-facts label{display:block;min-width:0;color:#526a80;font-size:10px;font-weight:850}
+#app .dlm-procurement-goods-receipt .proc-facts strong{display:flex;align-items:center;min-height:34px;margin-top:3px;padding:4px 10px;border:1px solid #c8ddef;border-radius:8px;background:#eef4fb;color:#526a80;font-size:12px;font-weight:700;overflow-wrap:anywhere;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-section>.proc-table-wrap{border:0;border-radius:0 0 10px 10px}
+@media(max-width:900px){#app .dlm-procurement-goods-receipt .proc-form-grid,#app .dlm-procurement-goods-receipt .proc-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#app .dlm-procurement-goods-receipt .proc-form-grid,#app .dlm-procurement-goods-receipt .proc-facts{grid-template-columns:1fr}#app .dlm-procurement-goods-receipt .proc-list-head{flex-wrap:wrap}}
+#app .dlm-procurement-goods-receipt [hidden]{display:none!important}
+/* Medicine lines */
+#app .dlm-procurement-goods-receipt .proc-req-lines{min-width:0}
+#app .dlm-procurement-goods-receipt .proc-grn-lines-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+#app .dlm-procurement-goods-receipt .proc-grn-lines-head h3,#app .dlm-procurement-goods-receipt .proc-grn-lines-head h4{margin:0;color:#20364f;font-size:11px}
+#app .dlm-procurement-goods-receipt .proc-req-line{position:relative;padding:8px 0;border:0;border-bottom:1px solid #e7edf3;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-req-line-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;gap:8px}
+#app .dlm-procurement-goods-receipt .proc-req-line label>input:not([type=radio]):not([type=checkbox]),#app .dlm-procurement-goods-receipt .proc-req-line label>select{height:34px;min-height:34px}
+#app .dlm-procurement-goods-receipt .proc-source-type{display:flex;align-items:center;gap:18px;margin:0;padding:6px 10px;border:1px solid #c8ddef;border-radius:8px}
+#app .dlm-procurement-goods-receipt .proc-source-type legend{padding:0 4px;color:#526a80;font-size:10px;font-weight:850}
+#app .dlm-procurement-goods-receipt .proc-source-type label{display:flex;align-items:center;gap:6px}
+#app .dlm-procurement-goods-receipt .proc-grn-line{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;gap:8px}
+#app .dlm-procurement-goods-receipt .proc-grn-line>.proc-grn-lines-head{grid-column:1/-1;margin:0}
+#app .dlm-procurement-goods-receipt .proc-inspection-list{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:0 1px 8px}
+#app .dlm-procurement-goods-receipt .proc-inspection-line{border:1px solid #dbe5ef;border-radius:10px;padding:0 10px 10px;background:#fff}
+#app .dlm-procurement-goods-receipt .proc-inspection-line h3{height:32px;display:flex;align-items:center;margin:0 -10px 8px;padding:3px 10px;border-bottom:1px solid #dce6ef;border-radius:10px 10px 0 0;background:#f5f8fc;color:#0b6f67;font-size:11px;font-weight:900;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-inspection-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:8px 10px;margin-bottom:8px}
+#app .dlm-procurement-goods-receipt .proc-inspection-grid label{display:block;color:#526a80;font-size:10px;font-weight:850}
+#app .dlm-procurement-goods-receipt .proc-inspection-grid input,#app .dlm-procurement-goods-receipt .proc-inspection-grid select{display:block;width:100%;height:34px;min-height:34px;margin:3px 0 0;padding:0 10px;border:1px solid #c8ddef;border-radius:8px;background:#fff;color:#183e79;font-size:12px;box-sizing:border-box}
+#app .dlm-procurement-goods-receipt .proc-inspection-state{margin-left:8px;color:#718198;font-size:10px}
+#app .dlm-procurement-goods-receipt .proc-close{height:24px;min-height:24px;padding:0 10px;border:1px solid #cfdbe7;border-radius:7px;background:#fff;color:#173d68;font-size:14px;cursor:pointer}
+@media(max-width:900px){#app .dlm-procurement-goods-receipt .proc-grn-line{grid-template-columns:repeat(3,minmax(0,1fr))}#app .dlm-procurement-goods-receipt .proc-inspection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

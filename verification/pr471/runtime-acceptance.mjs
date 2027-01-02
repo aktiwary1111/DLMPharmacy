@@ -171,7 +171,7 @@ try {
     "SELECT debit,credit,balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=$1 AND transaction_type='OPENING' AND reference_type='PR471_OPENING_BALANCE'",
     [supplierId]
   );
-  check(openingLedger.rowCount === 1 && Number(openingLedger.rows[0].credit) === 1200
+  check(openingLedger.rowCount === 1 && Number(openingLedger.rows[0].debit) === 1200
     && Number(openingLedger.rows[0].balance_after) === 1200,
     "opening balance is posted once to the existing supplier ledger");
 
