@@ -792,12 +792,12 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
 
  await page.screenshot({path:"artifacts/pr472-procurement-register.png",fullPage:false});
   const badInvoiceDate=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-BAD-DATE-"+Date.now(),invoiceDate:"2026-02-31",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,purchaseRate:10,mrp:15,gstRate:0}]});
-  check(badInvoiceDate.status()===400,"F-207 malformed calendar invoice date returns a controlled validation error");
+  check(badInvoiceDate.status()===400,"F-208 malformed calendar invoice date returns a controlled validation error");
   const badSupplierGstin=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-BAD-GSTIN-"+Date.now(),invoiceDate:"2026-12-30",supplierGstin:"29INVALID",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,purchaseRate:10,mrp:15,gstRate:0}]});
-  check(badSupplierGstin.status()===400,"F-208 malformed supplier GSTIN is rejected before invoice persistence");
+  check(badSupplierGstin.status()===400,"F-209 malformed supplier GSTIN is rejected before invoice persistence");
   const invoiceDocCsrf=await csrf();
   const invoiceDocUpload=await page.request.post(base+"/api/v1/pharmacy/procurement/attachments",{multipart:{kind:"SUPPLIER_DOCUMENT",file:{name:"invoice-source.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4\\nPR472 invoice attachment fixture\\n%%EOF")}},headers:{[invoiceDocCsrf.headerName]:invoiceDocCsrf.token}});
-  assert.equal(invoiceDocUpload.status(),200,"F-210 supplier invoice PDF upload is accepted and stored");
+  assert.equal(invoiceDocUpload.status(),200,"F-211 supplier invoice PDF upload is accepted and stored");
   const invoiceDocument=await invoiceDocUpload.json();
   const invoiceNumber="M5-INV-"+Date.now();
   const overValueSchemeInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber+"-OVER-SCHEME",invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:0,lines:[{medicineId,quantity:1,purchaseRate:1,discountPct:0,schemeCode:fixedSchemeCode,schemeAmount:0,gstRate:0}]});
@@ -817,9 +817,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const invoiceAfterSupplierLicenceChangeBody=await invoiceAfterSupplierLicenceChange.json();
   check(invoiceAfterSupplierLicenceChange.status()===200&&invoiceAfterSupplierLicenceChangeBody.supplier_drug_license_snapshot==="DL-PR472-001"&&invoiceAfterSupplierLicenceChangeBody.supplier_licence_type_snapshot==="WHOLESALE"&&String(invoiceAfterSupplierLicenceChangeBody.supplier_licence_valid_from_snapshot).startsWith("2026-01-01")&&String(invoiceAfterSupplierLicenceChangeBody.supplier_licence_valid_to_snapshot).startsWith("2028-12-31"),"F-210 invoice licence snapshot remains unchanged after supplier master licence details change");
   await pool.query("UPDATE pharmacy_suppliers SET drug_license_number='DL-PR472-001',licence_type='WHOLESALE',licence_valid_from='2026-01-01',licence_valid_to='2028-12-31' WHERE id=$1",[supplierId]);
-  check(String(invoice.invoice_file_path)===String(invoiceDocument.attachmentId),"F-210 invoice persists the exact uploaded supplier document reference");
+  check(String(invoice.invoice_file_path)===String(invoiceDocument.attachmentId),"F-211 invoice persists the exact uploaded supplier document reference");
   const linkedInvoiceDocument=await page.request.get(base+"/api/v1/pharmacy/procurement/attachments/"+invoiceDocument.attachmentId);
-  check(linkedInvoiceDocument.status()===200,"F-210 linked invoice attachment is downloadable within its branch");
+  check(linkedInvoiceDocument.status()===200,"F-211 linked invoice attachment is downloadable within its branch");
   check(Number(invoice.grand_total)===100.10&&Number(invoice.supplier_declared_grand_total)===100.10&&Number(invoice.freight_amount)===25&&Number(invoice.other_landed_cost)===10,"calculated payable reconciles to persisted supplier-declared total including fixed scheme, tax and landed costs");
   const duplicateInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",lines:[{medicineId,quantity:1,purchaseRate:1}]});
   check(duplicateInvoice.status()===409,"duplicate supplier invoice number is rejected within the active branch");
