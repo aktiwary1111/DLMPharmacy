@@ -1437,6 +1437,36 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
     return invoice;
   };
 
+
+  // B2/T2 locked partial-free invoice scenarios: free goods are declared only
+  // when physically received, may be invoiced on either partial invoice, and
+  // are never forced onto an invoice when the supplier did not deliver them.
+  const b2OrderA=await makeApprovedOrder("B2-100-10-"+Date.now(),[{medicineId,quantity:100,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
+  assert.equal(Number(b2OrderA.lines[0].free_quantity),10,"B2 100+10 PO entitlement");
+  const b2GrnA1=await makePostedGrn(b2OrderA.id,[{orderLineId:b2OrderA.lines[0].id,receivedQuantity:50,freeQuantity:5,shortQuantity:50,batchNumber:"B2-A1-"+Date.now(),mrp:120}],"B2-A1");
+  const b2InvA1=await makePostedInvoice(b2OrderA,"B2-A-INV-1-"+Date.now(),"2027-01-02",5000,0,[{medicineId,quantity:50,freeQuantity:5,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnA1]);
+  const b2GrnA2=await makePostedGrn(b2OrderA.id,[{orderLineId:b2OrderA.lines[0].id,receivedQuantity:50,freeQuantity:5,shortQuantity:0,batchNumber:"B2-A2-"+Date.now(),mrp:120}],"B2-A2");
+  const b2InvA2=await makePostedInvoice(b2OrderA,"B2-A-INV-2-"+Date.now(),"2027-01-02",5000,0,[{medicineId,quantity:50,freeQuantity:5,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnA2]);
+  const b2StockA=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3 AND batch_number LIKE 'B2-A%'",[sd.businessId,sd.branchId,medicineId]);
+  check(b2InvA1.intake_status==="POSTED"&&b2InvA2.intake_status==="POSTED"&&Number(b2StockA.rows[0].qty)===110,"B2_T2_100_plus_10_two_50_plus_5_invoices_post_stock_110");
+
+  const b2OrderB=await makeApprovedOrder("B2-10-1-"+Date.now(),[{medicineId,quantity:10,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
+  const b2GrnB1=await makePostedGrn(b2OrderB.id,[{orderLineId:b2OrderB.lines[0].id,receivedQuantity:5,freeQuantity:1,shortQuantity:5,batchNumber:"B2-B1-"+Date.now(),mrp:120}],"B2-B1");
+  const b2InvB1=await makePostedInvoice(b2OrderB,"B2-B-INV-1-"+Date.now(),"2027-01-02",500,0,[{medicineId,quantity:5,freeQuantity:1,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnB1]);
+  const b2GrnB2=await makePostedGrn(b2OrderB.id,[{orderLineId:b2OrderB.lines[0].id,receivedQuantity:5,freeQuantity:0,shortQuantity:0,batchNumber:"B2-B2-"+Date.now(),mrp:120}],"B2-B2");
+  const b2InvB2=await makePostedInvoice(b2OrderB,"B2-B-INV-2-"+Date.now(),"2027-01-02",500,0,[{medicineId,quantity:5,freeQuantity:0,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnB2]);
+  check(b2InvB1.intake_status==="POSTED"&&b2InvB2.intake_status==="POSTED","B2_T2_10_plus_1_first_5_plus_1_then_5_plus_0");
+
+  const b2OrderC=await makeApprovedOrder("B2-100-NO-FREE-"+Date.now(),[{medicineId,quantity:100,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
+  const b2GrnC=await makePostedGrn(b2OrderC.id,[{orderLineId:b2OrderC.lines[0].id,receivedQuantity:100,freeQuantity:0,shortQuantity:0,batchNumber:"B2-C-"+Date.now(),mrp:120}],"B2-C");
+  const b2InvC=await makePostedInvoice(b2OrderC,"B2-C-INV-"+Date.now(),"2027-01-02",10000,0,[{medicineId,quantity:100,freeQuantity:0,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}],[b2GrnC]);
+  check(b2InvC.intake_status==="POSTED"&&Number(b2InvC.lines[0].free_quantity)===0,"B2_T2_100_paid_zero_free_goods_invoice_posts");
+
+  const b2OrderD=await makeApprovedOrder("B2-OVER-FREE-"+Date.now(),[{medicineId,quantity:100,ptr:100,pts:90,freeQuantity:0,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]);
+  const b2OverFree=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:b2OrderD.id,supplierInvoiceNumber:"B2-OVER-FREE-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10000,lines:[{medicineId,quantity:50,freeQuantity:11,purchaseRate:100,mrp:120,discountPct:0,discountAmount:0,schemeCode:buyPartialCode,schemeAmount:0,gstRate:0}]});
+  const b2OverFreeText=await b2OverFree.text();
+  check(b2OverFree.status()===400&&b2OverFreeText.toLowerCase().includes("free"),"B2_T2_free_quantity_above_remaining_po_entitlement_rejected");
+
   const t7ZeroMedicineRow=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'T7 Zero Value Medicine',0,0) RETURNING id",[sd.businessId,"T7-ZERO-"+Date.now()]);
   const t7ZeroMedicineId=Number(t7ZeroMedicineRow.rows[0].id);
   const t7Order=await makeApprovedOrder("T7-MULTI-VALUE-"+Date.now(),[
