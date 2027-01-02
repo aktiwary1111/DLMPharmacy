@@ -1188,6 +1188,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
 
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
+  const marginRow=analytics.purchasePriceHistory.find(x=>x.effective_cost_per_unit!=null&&Number(x.mrp)>0);
+  if(marginRow){const preGstMrp=Number(marginRow.mrp)/(1+Number(marginRow.gst_rate||0)/100),expectedMargin=preGstMrp-Number(marginRow.effective_cost_per_unit);check(Math.abs(Number(marginRow.purchase_margin_per_unit)-expectedMargin)<0.00001&&String(marginRow.margin_basis||"").includes("pre-GST"),"B4 indicative margin uses GST-exclusive MRP less pre-GST effective cost");}
+
   check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-53)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
   check(Math.abs(Number(analytics.schemeBenefitTotal)-3)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","F-244 attributes fixed and percentage supplier scheme benefits to the manufacturer promotion");
 
