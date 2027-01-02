@@ -1286,15 +1286,16 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const b15MedicineRow=await pool.query("SELECT medicine_name FROM pharmacy_medicines WHERE id=$1",[estimateMedicineId]);
   await page.getByRole("button",{name:"Schemes",exact:true}).click();
   await page.getByRole("heading",{name:"Bulk Purchase & Schemes"}).waitFor({timeout:10000});
-  const b15SchemeScreen=await page.locator("#procContent").innerText();
-  check(b15SupplierRow.rowCount===1&&b15SchemeScreen.includes(b15SupplierRow.rows[0].supplier_name)&&!b15SchemeScreen.includes(String(supplierId)),"B15_real_scheme_screen_displays_supplier_name_not_supplier_id");
+  const b15SchemeRow=page.locator("#procContent tr").filter({hasText:allMedicineSchemeCode});
+  const b15SupplierCell=(await b15SchemeRow.locator("td").nth(3).innerText()).trim();
+  check(b15SupplierRow.rowCount===1&&await b15SchemeRow.count()===1&&b15SupplierCell===b15SupplierRow.rows[0].supplier_name&&b15SupplierCell!==String(supplierId),"B15_real_scheme_screen_displays_supplier_name_not_supplier_id");
   await page.getByRole("button",{name:"Invoices",exact:true}).click();
   await page.getByRole("heading",{name:"Supplier Invoices"}).waitFor({timeout:10000});
   const b15InvoiceRow=page.locator("#procContent tr").filter({hasText:invoiceNumber});
   await b15InvoiceRow.getByRole("button",{name:"Cost Detail"}).click();
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
-  const b15LandedCostScreen=await page.locator("#procContent").innerText();
-  check(b15MedicineRow.rowCount===1&&b15LandedCostScreen.includes(b15MedicineRow.rows[0].medicine_name)&&!b15LandedCostScreen.includes(String(estimateMedicineId)),"B15_real_landed_cost_screen_displays_medicine_name_not_medicine_id");
+  const b15LandedMedicineCells=(await page.locator("#procContent tr td:first-child").allTextContents()).map(x=>x.trim()).filter(Boolean);
+  check(b15MedicineRow.rowCount===1&&b15LandedMedicineCells.includes(b15MedicineRow.rows[0].medicine_name)&&!b15LandedMedicineCells.includes(String(estimateMedicineId)),"B15_real_landed_cost_screen_displays_medicine_name_not_medicine_id");
 
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
   check(Number(analytics.supplierPriceComparison[0].effective_cost_per_unit)>0&&Number(analytics.supplierPriceComparison[0].purchase_margin_per_unit)>0,"F-241 purchase margin is calculated from MRP and effective landed unit cost");
