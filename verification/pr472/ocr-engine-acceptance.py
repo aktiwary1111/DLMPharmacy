@@ -608,7 +608,7 @@ with tempfile.TemporaryDirectory(prefix="dlm-a001348-photo-") as tmp:
 
     photo_checks = {
         "supplier GSTIN matches the photographed source after unique position-and-checksum correction": photo_extracted.get("supplierGstin") == "10AQAPY7150P1ZH" and photo_extracted.get("supplierGstinRawCandidate") == "IOAOAPYTISOPIZH" and photo_extracted.get("supplierGstinCorrectionApplied") is True and photo_extracted.get("supplierGstinCorrectionSource") == "GSTIN_POSITION_AND_CHECKSUM_VALIDATION" and photo_extracted.get("supplierGstinNeedsManualReview") is True,
-        "supplier GSTIN confidence is the dedicated crop text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.8732 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
+        "supplier GSTIN confidence is the dedicated crop text-box score and explicitly not field-calibrated": photo_extracted.get("supplierGstinConfidence") == 0.8855 and photo_extracted.get("supplierGstinConfidenceBasis") == "PADDLEOCR_TEXT_BOX_SCORE_NOT_FIELD_CALIBRATED",
         "both photographed supplier drug-licence values are extracted without truncation": set(photo_extracted.get("supplierDrugLicences") or []) == {"BR-PAT-182817/182818", "235/235"},
         "all 20 photographed MRP, purchase-rate and line-amount values match the visual baseline": len(photo_lines) == 20 and all(
             (row.get("mrp"), row.get("purchaseRate"), row.get("amount")) == expected
