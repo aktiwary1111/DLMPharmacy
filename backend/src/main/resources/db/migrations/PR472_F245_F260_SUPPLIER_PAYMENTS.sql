@@ -61,13 +61,50 @@ BEGIN
   UNION ALL
   SELECT string_agg(voucher_number,', ' ORDER BY id) FROM pharmacy_supplier_payment_vouchers
   WHERE status IN ('PENDING_APPROVAL','APPROVED','POSTED') AND legacy_payment_id IS NULL AND payment_mode='CHEQUE' AND COALESCE(cheque_number,'')<>''
-  GROUP BY business_id,UPPER(REGEXP_REPLACE(cheque_number,'\s+','','g')) HAVING COUNT(*)>1) d;
+  GROUP BY business_id,UPPER(REGEXP_REPLACE(cheque_number,'\s+','','g')) HAVING COUNT(*)>1
+  UNION ALL
+  SELECT n.voucher_number||', '||o.voucher_number FROM pharmacy_supplier_payment_vouchers n JOIN pharmacy_supplier_payment_vouchers o
+   ON o.business_id=n.business_id AND o.legacy_payment_id IS NOT NULL AND o.status='POSTED' AND o.payment_mode<>'CASH' AND (o.payment_mode='CHEQUE')=(n.payment_mode='CHEQUE')
+   AND UPPER(REGEXP_REPLACE(o.reference_number,'\s+','','g'))=UPPER(REGEXP_REPLACE(CASE WHEN n.payment_mode='CHEQUE' THEN n.cheque_number ELSE n.reference_number END,'\s+','','g'))
+  WHERE n.legacy_payment_id IS NULL AND n.status IN ('PENDING_APPROVAL','APPROVED','POSTED') AND n.payment_mode<>'CASH' AND REGEXP_REPLACE(o.reference_number,'\s+','','g')<>'') d;
  IF clash IS NOT NULL THEN RAISE EXCEPTION 'These payment vouchers share a UTR or cheque number. Reject or reverse the repeated ones before this update: %',clash; END IF;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_f253_payment_reference ON pharmacy_supplier_payment_vouchers(business_id,(UPPER(REGEXP_REPLACE(reference_number,'\s+','','g'))))
  WHERE status IN ('PENDING_APPROVAL','APPROVED','POSTED') AND legacy_payment_id IS NULL AND payment_mode NOT IN ('CASH','CHEQUE') AND reference_number<>'';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_f255_cheque_number ON pharmacy_supplier_payment_vouchers(business_id,(UPPER(REGEXP_REPLACE(cheque_number,'\s+','','g'))))
  WHERE status IN ('PENDING_APPROVAL','APPROVED','POSTED') AND legacy_payment_id IS NULL AND payment_mode='CHEQUE' AND cheque_number<>'';
+
+-- P7: older payments may already share a number with each other, so they cannot be in the unique indexes.
+-- Their numbers are kept here, for all branches of the business, and a new payment cannot use them until the older payment is reversed.
+CREATE TABLE IF NOT EXISTS pharmacy_legacy_payment_references(
+ voucher_id BIGINT PRIMARY KEY REFERENCES pharmacy_supplier_payment_vouchers(id),business_id BIGINT NOT NULL,is_cheque BOOLEAN NOT NULL,reference_key TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_f253_legacy_reference ON pharmacy_legacy_payment_references(business_id,is_cheque,reference_key);
+ALTER TABLE pharmacy_legacy_payment_references ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_legacy_payment_references NO FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS pr472_legacy_reference_business ON pharmacy_legacy_payment_references;
+CREATE POLICY pr472_legacy_reference_business ON pharmacy_legacy_payment_references
+ USING(business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT) WITH CHECK(business_id=NULLIF(current_setting('dlm.active_business_id',TRUE),'')::BIGINT);
+INSERT INTO pharmacy_legacy_payment_references(voucher_id,business_id,is_cheque,reference_key)
+SELECT id,business_id,payment_mode='CHEQUE',UPPER(REGEXP_REPLACE(reference_number,'\s+','','g')) FROM pharmacy_supplier_payment_vouchers
+WHERE legacy_payment_id IS NOT NULL AND status='POSTED' AND payment_mode<>'CASH' AND REGEXP_REPLACE(reference_number,'\s+','','g')<>''
+ON CONFLICT(voucher_id) DO NOTHING;
+ALTER TABLE pharmacy_legacy_payment_references FORCE ROW LEVEL SECURITY;
+CREATE OR REPLACE FUNCTION pr472_legacy_payment_reference() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE rule TEXT:=CASE WHEN NEW.payment_mode='CHEQUE' THEN 'uq_f255_cheque_number' ELSE 'uq_f253_payment_reference' END;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF NEW.legacy_payment_id IS NOT NULL AND NEW.status IN ('REVERSED','CANCELLED') THEN DELETE FROM pharmacy_legacy_payment_references WHERE voucher_id=NEW.id; END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.legacy_payment_id IS NULL AND NEW.payment_mode<>'CASH' AND EXISTS(SELECT 1 FROM pharmacy_legacy_payment_references
+   WHERE business_id=NEW.business_id AND is_cheque=(NEW.payment_mode='CHEQUE')
+   AND reference_key=UPPER(REGEXP_REPLACE(CASE WHEN NEW.payment_mode='CHEQUE' THEN NEW.cheque_number ELSE NEW.reference_number END,'\s+','','g'))) THEN
+  RAISE EXCEPTION 'The number is already used by an older payment (%)',rule USING ERRCODE='unique_violation',CONSTRAINT=rule;
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS trg_pr472_legacy_payment_reference ON pharmacy_supplier_payment_vouchers;
+CREATE TRIGGER trg_pr472_legacy_payment_reference BEFORE INSERT OR UPDATE OF status ON pharmacy_supplier_payment_vouchers FOR EACH ROW EXECUTE FUNCTION pr472_legacy_payment_reference();
 
 -- P12: voucher numbers per branch and year.
 CREATE TABLE IF NOT EXISTS pharmacy_payment_voucher_counters(

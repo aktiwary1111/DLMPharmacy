@@ -3,6 +3,7 @@
 import {chromium} from "playwright";
 import pg from "pg";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 const base=process.env.BASE_URL,API="/api/v1/pharmacy/procurement",OLD="/api/v1/pharmacy/suppliers/",password="PR472-CI-Only!Pass2026";
 const pool=new pg.Pool({connectionString:process.env.TEST_DB_URL}),browser=await chromium.launch({headless:true});
 const run=Date.now(),passed=new Map();let n=0;
@@ -116,7 +117,7 @@ try{
   const dup=await pay(maker,s,10,[],{paymentMode:"IMPS",referenceNumber:("utr"+run+"2").toUpperCase()});check("P7",dup.status===409&&dup.text.includes("already used"),"a repeated UTR is rejected, ignoring case, spaces and mode",dup.text);
   const i=await invoice(s,1000),third=await thirdUser(),ch={paymentMode:"CHEQUE",chequeNumber:"CH"+run};check("V6",(await pay(maker,s,1000,[[i,1000]],{paymentMode:"CHEQUE"})).status===400,"a cheque without a number is rejected");const c=await paid(s,1000,[[i,1000]],ch);let d=await due(s);const left=()=>num(d.invoices.find(x=>num(x.id)===i.id).outstanding);check("V6",left()===0,"a posted cheque clears the invoice");
   check("P7",(await pay(maker,s,10,[],ch)).status===409,"a repeated cheque number is rejected");ok(await third.post(API+"/payments/"+c.id+"/reverse",{reason:"Cheque bounced"}),"bounce");d=await due(s);check("V6",left()===1000,"a bounced cheque is reversed and 1000 is due again");check("P7",(await pay(maker,s,10,[],ch)).status===200,"the number can be used again after the reversal");
-  const a=ok(await pay(maker,s,10,[],{paymentMode:"UPI",referenceNumber:"REJ"+run}),"x");ok(await checker.post(API+"/payments/"+a.id+"/approve-and-post",{approve:false,reason:"typo"}),"reject");check("P7",(await pay(maker,s,10,[],{paymentMode:"UPI",referenceNumber:"REJ"+run})).status===200,"the UTR can be used again after a rejection");
+  const a=ok(await pay(maker,s,10,[],{paymentMode:"UPI",referenceNumber:"REJ"+run}),"x");ok(await checker.post(API+"/payments/"+a.id+"/approve-and-post",{approve:false,reason:"typo"}),"reject");check("P7",(await pay(maker,s,10,[],{paymentMode:"UPI",referenceNumber:"REJ"+run})).status===200,"the UTR can be used again after a rejection, which cancels the first payment");
  }
  // ---------- V7
  {const s=await supplier(),i=await invoice(s,1000),two=await Promise.all([pay(maker,s,600,[[i,600]]),pay(checker,s,600,[[i,600]])]);check("V7",two.map(x=>x.status).sort().join()==="200,400"&&same((await due(s)).branchOutstanding,400),"two people paying 600 on one 1000 invoice at once: one is accepted",two.map(x=>x.status));}
@@ -133,6 +134,19 @@ try{
  {
   const s=await supplier(),p=await paid(s,75),q=ok(await pay(maker,s,25),"pending"),rows=ok(await maker.get("/api/v1/pharmacy/reports/supplier-payments"),"report");check("P10",rows.some(x=>x.voucher_number===p.voucher_number&&same(x.amount,75))&&!rows.some(x=>x.voucher_number===q.voucher_number),"the payment report lists the posted voucher and not the pending one");
   const perf=ok(await maker.get("/api/v1/pharmacy/supplier-master/suppliers/"+s.id+"/performance"),"performance");check("P10",same(perf.total_payments,75)&&same(perf.current_payable_balance,-75),"supplier totals include the posted voucher",perf);
+ }
+ // ---------- P7: payments from the older path, brought in by the real update
+ {
+  const b=num((await one("INSERT INTO branches(business_id,code,name,phone,email) VALUES($1,$2,$3,'9876500003','f245b@pr472.invalid') RETURNING id",[business,"F253-"+run,"F253 Branch "+run])).id),s=await supplier(null,[branch,b]),third=await thirdUser();
+  const old=async(at,mode,ref)=>num((await one("INSERT INTO pharmacy_supplier_payments(business_id,branch_id,supplier_id,voucher_number,payment_date,payment_mode,amount,reference_number) VALUES($1,$2,$3,$4,$5,$6,10,$7) RETURNING id",[business,at,s.id,"OLD-"+run+"-"+(++n),today,mode,ref])).id);
+  const here=await old(branch,"NEFT","Legacy "+run+"A");await old(branch,"NEFT","LEGACY"+run+"A");await old(b,"UPI","LEGACY"+run+"B");await old(branch,"Cheque","LC"+run);await old(branch,"Cash","LEGACY"+run+"C");
+  const update=await readFile("backend/src/main/resources/db/migrations/PR472_F245_F260_SUPPLIER_PAYMENTS.sql","utf8");await pool.query(update);await pool.query(update);
+  const fresh=(ref,extra={})=>pay(maker,s,10,[],{paymentMode:"IMPS",referenceNumber:ref,...extra}),refused=r=>r.status===409&&r.text.includes("already used");
+  let r=await fresh("legacy "+run+"a");check("P7",refused(r),"a UTR on an older posted payment is rejected",r.text);r=await fresh("LEGACY"+run+"B");check("P7",refused(r),"a UTR on an older payment of another branch is rejected",r.text);
+  r=await fresh("",{paymentMode:"CHEQUE",chequeNumber:"lc"+run});check("P7",refused(r),"a cheque number on an older posted payment is rejected",r.text);check("P7",(await fresh("LEGACY"+run+"C")).status===200,"a note on an older cash payment does not block a UTR");
+  const both=(await pool.query("SELECT id FROM pharmacy_supplier_payment_vouchers WHERE legacy_payment_id IN ($1::bigint,$1::bigint+1) ORDER BY id",[here])).rows;assert.equal(both.length,2);
+  ok(await third.post(API+"/payments/"+both[0].id+"/reverse",{reason:"Returned"}),"reverse older payment");check("P7",refused(await fresh("LEGACY"+run+"A")),"the UTR stays blocked while a second older payment with it is still posted");
+  ok(await third.post(API+"/payments/"+both[1].id+"/reverse",{reason:"Returned"}),"reverse second older payment");check("P7",(await fresh("LEGACY"+run+"A")).status===200,"the UTR can be used again after the older payments are reversed");
  }
  // ---------- P11 / V10
  {

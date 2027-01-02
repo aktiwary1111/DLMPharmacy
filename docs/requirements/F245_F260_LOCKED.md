@@ -49,7 +49,7 @@ P5, P6, P9, P11 and P12 are also tested through the real screen.
 - **P2:** payments recorded earlier through the older path become posted vouchers. They keep their number, date and amount, and a note says they had no approval.
 - **P3:** the database keeps one balance per supplier. The update rebuilds running balances and moves opening balances to the correct side of the ledger. It changes no other amount, date or reference.
 - **P6:** if a business has only two authorised users, the approver may reverse the payment, because nobody else can. The creator still cannot.
-- **P7:** the update stops and lists the vouchers if live payments already share a UTR or cheque number.
+- **P7:** rejecting a payment cancels it (its status becomes CANCELLED), so its number can be used again. Payments from the older path block their UTR or cheque number in every branch until they are reversed. The update stops and lists the vouchers if a payment from the approval screen shares a number with any other live payment. Older payments that share a number only with each other do not stop it, because the old version had no way to reverse them.
 - **Dates:** "today" for payments and ageing is the date in India.
 
 ## Backlog
