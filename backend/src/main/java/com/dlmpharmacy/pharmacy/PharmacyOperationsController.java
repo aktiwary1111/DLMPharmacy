@@ -4,6 +4,8 @@ import java.math.*;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.*;
+import com.dlmpharmacy.core.AuthorizationService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,12 +22,15 @@ public class PharmacyOperationsController {
     private static final int SCALE = 2;
     private static final RoundingMode ROUND = RoundingMode.HALF_UP;
     private final JdbcTemplate db;
+    private final AuthorizationService auth;
 
-    public PharmacyOperationsController(JdbcTemplate db) { this.db = db; }
+    private final SupplierPaymentController supplierPayments;
+    public PharmacyOperationsController(JdbcTemplate db, AuthorizationService auth, SupplierPaymentController supplierPayments) { this.db = db; this.auth = auth; this.supplierPayments = supplierPayments; }
 
     @PostMapping("/sales")
     @Transactional
-    public Map<String,Object> createSale(@RequestBody Map<String,Object> request) {
+    public Map<String,Object> createSale(HttpServletRequest http, @RequestBody Map<String,Object> request) {
+        long businessId=auth.businessId(http), branchId=auth.activeBranch(http); auth.requireBranchOperate(http,branchId);
         List<?> lines = list(request,"lines");
         if (lines.isEmpty()) bad("Add at least one medicine to the sale.");
         String pharmacyState = str(request,"pharmacyState");
@@ -43,8 +48,8 @@ public class PharmacyOperationsController {
 
         String invoice = "SI-" + UUID.randomUUID().toString().substring(0,10).toUpperCase(Locale.ROOT);
         long saleId = db.queryForObject(
-            "INSERT INTO pharmacy_sales(invoice_number,customer_id,place_of_supply_state,pharmacy_state,tax_type) VALUES(?,?,?,?,?) RETURNING id",
-            Long.class,invoice,customerId,placeState,pharmacyState,taxType);
+            "INSERT INTO pharmacy_sales(business_id,branch_id,invoice_number,customer_id,place_of_supply_state,pharmacy_state,tax_type) VALUES(?,?,?,?,?,?,?) RETURNING id",
+            Long.class,businessId,branchId,invoice,customerId,placeState,pharmacyState,taxType);
         BigDecimal subtotal=BigDecimal.ZERO, discountTotal=BigDecimal.ZERO, taxableTotal=BigDecimal.ZERO;
         BigDecimal cgstTotal=BigDecimal.ZERO, sgstTotal=BigDecimal.ZERO, igstTotal=BigDecimal.ZERO, grandTotal=BigDecimal.ZERO;
 
@@ -74,9 +79,9 @@ public class PharmacyOperationsController {
             // FEFO: lock all eligible batches in expiry order and consume atomically.
             List<Map<String,Object>> batches=db.queryForList(
                 "SELECT b.id,b.batch_number,b.expiry_date,b.quantity_on_hand,b.mrp,b.recalled,b.quarantined,COALESCE(c.batch_status,'AVAILABLE') compliance_status,COALESCE((SELECT SUM(sb.quantity_blocked-sb.quantity_released-sb.quantity_disposed) FROM pharmacy_stock_blocks sb WHERE sb.batch_id=b.id),0) blocked_quantity " +
-                "FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
+                "FROM pharmacy_stock_batches b LEFT JOIN medicine_batch_compliance c ON c.batch_id=b.id WHERE b.business_id=? AND b.branch_id=? AND b.medicine_id=? AND b.expiry_date>CURRENT_DATE " +
                 "AND b.recalled=FALSE AND b.quarantined=FALSE AND COALESCE(c.batch_status,'AVAILABLE') NOT IN ('RECALLED','QUARANTINED','EXPIRED') AND b.quantity_on_hand>0 " +
-                "ORDER BY b.expiry_date,b.id FOR UPDATE OF b",medicineId);
+                "ORDER BY b.expiry_date,b.id FOR UPDATE OF b",businessId,branchId,medicineId);
             BigDecimal requested=remaining;
             BigDecimal allocated=BigDecimal.ZERO;
             BigDecimal taxableAssigned=BigDecimal.ZERO, cgstAssigned=BigDecimal.ZERO, sgstAssigned=BigDecimal.ZERO, igstAssigned=BigDecimal.ZERO, totalAssigned=BigDecimal.ZERO;
@@ -144,8 +149,9 @@ public class PharmacyOperationsController {
 
     @PostMapping("/sales/{saleId}/returns")
     @Transactional
-    public Map<String,Object> createSalesReturn(@PathVariable long saleId,@RequestBody Map<String,Object> request) {
-        Map<String,Object> sale=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=? FOR UPDATE",saleId);
+    public Map<String,Object> createSalesReturn(HttpServletRequest http,@PathVariable long saleId,@RequestBody Map<String,Object> request) {
+        long businessId=auth.businessId(http), branchId=auth.activeBranch(http); auth.requireBranchOperate(http,branchId);
+        Map<String,Object> sale=db.queryForMap("SELECT * FROM pharmacy_sales WHERE id=? AND business_id=? AND branch_id=? FOR UPDATE",saleId,businessId,branchId);
         if (!"POSTED".equals(sale.get("status"))) bad("Only a posted sale can be returned.");
         String reason=required(request,"reason");
         List<?> lines=list(request,"lines"); if(lines.isEmpty()) bad("Select at least one sale line to return.");
@@ -241,35 +247,18 @@ public class PharmacyOperationsController {
             "amount",amount,"balanceBefore",current,"balanceAfter",next,"paymentMode",paymentMode);
     }
 
+    /** Older payment path. It now creates a voucher that needs approval, under the same rules as Procurement > Supplier Payments. */
     @PostMapping("/suppliers/{supplierId}/payments")
     @Transactional
-    public Map<String,Object> supplierPayment(@PathVariable long supplierId,@RequestBody Map<String,Object> request) {
-        db.queryForMap("SELECT id FROM pharmacy_suppliers WHERE id=? AND active=TRUE FOR UPDATE",supplierId);
-        BigDecimal amount=positive(request,"amount");
-        String voucher="SP-"+UUID.randomUUID().toString().substring(0,10).toUpperCase(Locale.ROOT);
-        long paymentId=db.queryForObject("INSERT INTO pharmacy_supplier_payments(supplier_id,voucher_number,payment_date,payment_mode,amount,reference_number,notes) VALUES(?,?,?,?,?,?,?) RETURNING id",
-            Long.class,supplierId,voucher,Date.valueOf(str(request,"paymentDate").isBlank()?LocalDate.now().toString():str(request,"paymentDate")),required(request,"paymentMode"),amount,str(request,"referenceNumber"),str(request,"notes"));
-        BigDecimal allocated=BigDecimal.ZERO;
+    public Map<String,Object> supplierPayment(HttpServletRequest req,@PathVariable long supplierId,@RequestBody Map<String,Object> request) {
+        Map<String,Object> voucher=new java.util.LinkedHashMap<>(request); voucher.put("supplierId",supplierId);
+        List<Map<String,Object>> allocations=new java.util.ArrayList<>();
         for(Object raw:list(request,"allocations")) {
-            if(!(raw instanceof Map<?,?>)) bad("Invalid supplier payment allocation.");
-            Map<String,Object> a=(Map<String,Object>)raw; long purchaseId=number(a,"purchaseId"); BigDecimal part=positive(a,"amount");
-            Map<String,Object> inv=db.queryForMap("SELECT supplier_id,intake_status,grand_total FROM pharmacy_purchase_invoices WHERE id=? FOR UPDATE",purchaseId);
-            if(((Number)inv.get("supplier_id")).longValue()!=supplierId || !"POSTED".equals(inv.get("intake_status"))) bad("Payment allocation must reference a posted invoice for this supplier.");
-            BigDecimal paidBefore=db.queryForObject("SELECT COALESCE(SUM(a.amount),0) FROM pharmacy_supplier_payment_allocations a JOIN pharmacy_supplier_payments p ON p.id=a.payment_id WHERE a.purchase_id=?",BigDecimal.class,purchaseId);
-            BigDecimal returns=db.queryForObject("SELECT COALESCE(SUM(total_amount),0) FROM pharmacy_purchase_returns WHERE purchase_id=? AND status='POSTED'",BigDecimal.class,purchaseId);
-            BigDecimal due=((BigDecimal)inv.get("grand_total")).subtract(paidBefore).subtract(returns);
-            if(part.compareTo(due)>0) bad("Allocation exceeds the remaining invoice balance.");
-            db.update("INSERT INTO pharmacy_supplier_payment_allocations(payment_id,purchase_id,amount) VALUES(?,?,?)",paymentId,purchaseId,part);
-            allocated=allocated.add(part);
+            if(!(raw instanceof Map<?,?> a)) { bad("Invalid supplier payment allocation."); continue; }
+            Map<String,Object> allocation=new java.util.LinkedHashMap<>(); allocation.put("invoiceId",a.get("purchaseId")==null?a.get("invoiceId"):a.get("purchaseId")); allocation.put("amount",a.get("amount")); allocations.add(allocation);
         }
-        if(allocated.compareTo(amount)>0) bad("Allocated amount cannot exceed payment amount.");
-        BigDecimal previous=db.queryForObject("SELECT COALESCE((SELECT balance_after FROM pharmacy_supplier_ledger WHERE supplier_id=? ORDER BY id DESC LIMIT 1),0)",BigDecimal.class,supplierId);
-        db.update("INSERT INTO pharmacy_supplier_ledger(supplier_id,transaction_type,reference_type,reference_id,debit,credit,balance_after,notes) VALUES(?,'PAYMENT','SUPPLIER_PAYMENT',?,0,?,?,?)",
-            supplierId,paymentId,amount,previous.subtract(amount),"Supplier payment "+voucher);
-        audit("SUPPLIER_PAYMENT",paymentId,"POSTED",Map.of("voucher",voucher,"amount",amount.toPlainString()));
-        Map<String,Object> out=db.queryForMap("SELECT * FROM pharmacy_supplier_payments WHERE id=?",paymentId);
-        out.put("allocations",db.queryForList("SELECT * FROM pharmacy_supplier_payment_allocations WHERE payment_id=?",paymentId));
-        return out;
+        voucher.put("allocations",allocations);
+        return supplierPayments.createPayment(req,voucher);
     }
 
     @PostMapping("/stock-counts")

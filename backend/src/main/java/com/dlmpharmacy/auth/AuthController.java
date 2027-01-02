@@ -253,36 +253,37 @@ public class AuthController {
     private boolean employeeIdentifierSelectionAllowed(String identifier, String identifierType) {
         if (identifier == null || identifier.isBlank()) return false;
         String value = identifier.trim();
-        Boolean establishedUsername = jdbcTemplate.queryForObject("""
+        StaffLoginIndex index = StaffLoginIndex.of(jdbcTemplate);
+        Boolean establishedUsername = jdbcTemplate.queryForObject(index.sql("""
             SELECT EXISTS (
                 SELECT 1 FROM app_users u
                 WHERE LOWER(u.username)=LOWER(?)
-                  AND (NOT EXISTS (SELECT 1 FROM pharmacy_staff e WHERE e.login_user_id=u.id)
+                  AND (NOT EXISTS (SELECT 1 FROM {staff} e WHERE e.login_user_id=u.id)
                        OR EXISTS (SELECT 1 FROM platform_super_admins p WHERE p.user_id=u.id AND p.active=TRUE))
             )
-            """, Boolean.class, value);
+            """), Boolean.class, value);
         if (Boolean.TRUE.equals(establishedUsername)) return true;
 
         try {
-            Boolean employeeAlias = jdbcTemplate.queryForObject("""
+            Boolean employeeAlias = jdbcTemplate.queryForObject(index.sql("""
                 SELECT EXISTS (
-                    SELECT 1 FROM app_users u JOIN pharmacy_staff e ON e.login_user_id=u.id
+                    SELECT 1 FROM app_users u JOIN {staff} e ON e.login_user_id=u.id
                     WHERE LOWER(e.employee_id)=LOWER(?)
-                       OR (regexp_replace(COALESCE(e.mobile,''),'[^0-9]','','g')=regexp_replace(?,'[^0-9]','','g')
+                       OR ({mobile}
                            AND length(regexp_replace(?,'[^0-9]','','g'))>=8)
                 )
-                """, Boolean.class, value, value, value);
+                """), Boolean.class, value, value, value);
             if (!Boolean.TRUE.equals(employeeAlias)) return true;
 
-            return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+            return Boolean.TRUE.equals(jdbcTemplate.queryForObject(index.sql("""
                 SELECT EXISTS (
-                    SELECT 1 FROM app_users u JOIN pharmacy_staff e ON e.login_user_id=u.id
+                    SELECT 1 FROM app_users u JOIN {staff} e ON e.login_user_id=u.id
                     WHERE ((?='EMPLOYEE_ID' AND LOWER(e.employee_id)=LOWER(?))
-                        OR (?='MOBILE' AND regexp_replace(COALESCE(e.mobile,''),'[^0-9]','','g')=regexp_replace(?,'[^0-9]','','g')
+                        OR (?='MOBILE' AND {mobile}
                             AND length(regexp_replace(?,'[^0-9]','','g'))>=8))
                       AND u.login_identifiers @> ARRAY[?]::TEXT[]
                 )
-                """, Boolean.class, identifierType, value, identifierType, value, value, identifierType));
+                """), Boolean.class, identifierType, value, identifierType, value, value, identifierType));
         } catch (org.springframework.dao.DataAccessException ex) {
             // Let V2UserDetailsService return its existing migration-specific message
             // if the additive login_identifiers migration has not been applied yet.

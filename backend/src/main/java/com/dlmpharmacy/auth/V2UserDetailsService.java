@@ -34,42 +34,43 @@ public class V2UserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Invalid username or password");
         }
         String identifier = username.trim();
+        StaffLoginIndex index = StaffLoginIndex.of(jdbcTemplate);
 
         // Existing Admin and Platform Super Admin username login must not depend
         // on pharmacy_staff or the PR420.5 login_identifiers column.
-        List<UserRow> users = jdbcTemplate.query("""
+        List<UserRow> users = jdbcTemplate.query(index.sql("""
             SELECT u.id, u.username, u.password_hash, u.active, u.account_status,
                    COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::text[]) AS roles
             FROM app_users u
             LEFT JOIN user_roles ur ON ur.user_id = u.id
             LEFT JOIN roles r ON r.id = ur.role_id AND r.business_id = u.business_id AND r.active = TRUE
             WHERE LOWER(u.username) = LOWER(?)
-              AND (NOT EXISTS (SELECT 1 FROM pharmacy_staff e WHERE e.login_user_id = u.id)
+              AND (NOT EXISTS (SELECT 1 FROM {staff} e WHERE e.login_user_id = u.id)
                    OR EXISTS (SELECT 1 FROM platform_super_admins p WHERE p.user_id = u.id AND p.active = TRUE))
             GROUP BY u.id, u.username, u.password_hash, u.active, u.account_status
             ORDER BY u.created_at, u.id
             LIMIT 2
-            """, this::mapUser, identifier);
+            """), this::mapUser, identifier);
 
         if (users.isEmpty()) {
             // AuthController has already validated the selected employee identifier
             // against login_identifiers. Resolve the selected Employee ID or mobile alias
             // here while keeping this UserDetailsService independent of page/UI concerns.
             try {
-                users = jdbcTemplate.query("""
+                users = jdbcTemplate.query(index.sql("""
                     SELECT u.id, u.username, u.password_hash, u.active, u.account_status,
                            COALESCE(array_agg(r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::text[]) AS roles
                     FROM app_users u
-                    JOIN pharmacy_staff e ON e.login_user_id = u.id
+                    JOIN {staff} e ON e.login_user_id = u.id
                     LEFT JOIN user_roles ur ON ur.user_id = u.id
                     LEFT JOIN roles r ON r.id = ur.role_id AND r.business_id = u.business_id AND r.active = TRUE
                     WHERE LOWER(e.employee_id) = LOWER(?)
-                       OR (regexp_replace(COALESCE(e.mobile, ''), '[^0-9]', '', 'g') = regexp_replace(?, '[^0-9]', '', 'g')
+                       OR ({mobile}
                            AND length(regexp_replace(?, '[^0-9]', '', 'g')) >= 8)
                     GROUP BY u.id, u.username, u.password_hash, u.active, u.account_status
                     ORDER BY u.created_at, u.id
                     LIMIT 2
-                    """, this::mapUser, identifier, identifier, identifier);
+                    """), this::mapUser, identifier, identifier, identifier);
             } catch (DataAccessException ex) {
                 // Do not block established Admin/Super Admin logins if an older
                 // database has not yet received the additive employee migration.

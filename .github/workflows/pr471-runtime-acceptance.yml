@@ -2,7 +2,7 @@ name: PR471 Runtime and Browser Acceptance
 
 on:
   push:
-    branches: [PR471-supplier-master-F134-F155]
+    branches: [PR471-supplier-master-F134-F155, PR472-preview-purchase-lifecycle]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -86,6 +86,36 @@ jobs:
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_CUSTOMER_CREDIT_SINGLE_SOURCE_AND_LOYALTY.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_BUSINESS_LOYALTY_FOUNDATION.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR471_SUPPLIER_MASTER_F134_F155.sql
+          # The pull_request trigger runs against the PR merge ref. When a later PR
+          # changes procurement code, this inherited supplier acceptance suite must
+          # build the same approved schema baseline as the application under test.
+          # Apply PR472's additive migrations only to this disposable CI database.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_LIFECYCLE_F156_F260.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_DECLARED_TOTAL_RECONCILIATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_ROUND_OFF_RECONCILIATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_SUPPLIER_LICENSE_SNAPSHOT.sql
+          # The current invoice writer persists fixed discounts; keep this inherited clean-install acceptance schema aligned.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_INVOICE_LINE_FIXED_DISCOUNT_AMOUNT.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_ORDER_REJECTION_STATUS.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_ORDER_RETURN_WORKFLOW.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_NUMBER_SEQUENCE.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_INVOICE_BRANCH_UNIQUENESS.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PURCHASE_INVOICE_GRN_RECONCILIATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_LANDED_COST_ALLOCATION.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F231_F244_SCHEME_SNAPSHOT.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F231_F244_GRN_LANDED_COST.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_PO_LINE_FIXED_DISCOUNT_AMOUNT.sql
+          # PR472 F-156-F166 adds branch-scoped stock/sales attribution, demand snapshots and immutable requisition audit. Apply before schema assertions and supplier runtime tests.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_REQUISITION_BRANCH_ATTRIBUTION_F156_F166.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_REQUISITION_AUDIT_IMMUTABILITY_F166.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_EXPLICIT_SOURCE_LINEAGE.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_RELEASE_WORKFLOW.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_CLOSURE_HARDENING.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_COLD_CHAIN_EXCURSION_EVIDENCE.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F222_F230_INVOICE_CONTROLS.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_GRN_LINK_LIVE_ISOLATION_FIX.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f backend/src/main/resources/db/migrations/PR472_F245_F260_SUPPLIER_PAYMENTS.sql
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr472/assert-procurement-schema.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr471/assert-supplier-master-migration.sql
           psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -f verification/pr416/assert-clean-bootstrap.sql
           # Recreate the least-privileged application role expected by the RLS
@@ -121,12 +151,23 @@ jobs:
           $pr471_release_assertions$;
           SQL
       - name: Build backend and run automated tests
-        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml clean verify
+        run: mvn --batch-mode --no-transfer-progress --file backend/pom.xml verify
       - name: Install Chromium and database test dependencies
         run: |
           npm install --no-save playwright@1.56.1 pg@8.16.3
           npx playwright install --with-deps chromium
+      - name: Use the restricted live database user for the application
+        env:
+          PGPASSWORD: pr471_test_only_password
+        run: |
+          # A superuser ignores branch isolation and hides live-only faults, so the application must not run as one.
+          psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -v ON_ERROR_STOP=1 -c "ALTER ROLE dlmclinicflow_pr17_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'live_like_ci_only_password'"
+          test "$(psql -h 127.0.0.1 -U pr471_test -d dlm_pr471_runtime -Atc "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='dlmclinicflow_pr17_app'")" = "f"
+          echo "PASS: P1 application runs as the restricted live database user"
       - name: Start two real Spring Boot instances
+        env:
+          DB_USERNAME: dlmclinicflow_pr17_app
+          DB_PASSWORD: live_like_ci_only_password
         run: |
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr471-app1.log 2>&1 &
           echo $! > /tmp/pr471-app1.pid

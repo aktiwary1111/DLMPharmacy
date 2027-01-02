@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.ContentCachingResponseWrapper;
 
 /**
  * Binds the authenticated user's Active Branch and branch grants to the PostgreSQL transaction.
@@ -53,6 +54,9 @@ public class BranchDatabaseContextFilter extends OncePerRequestFilter {
             return;
         }
 
+        // Hold the reply until the transaction has committed. Otherwise the browser can be told
+        // "success" before the data is saved, or even when the commit then fails.
+        ContentCachingResponseWrapper reply = new ContentCachingResponseWrapper(response);
         try {
             transaction.executeWithoutResult(status -> {
                 List<Map<String, Object>> grants = db.queryForList("""
@@ -74,16 +78,17 @@ public class BranchDatabaseContextFilter extends OncePerRequestFilter {
                 db.queryForObject("SELECT set_config('dlm.active_branch_can_operate', ?, TRUE)", String.class,
                     Boolean.toString(canOperate));
                 try {
-                    chain.doFilter(request, response);
+                    chain.doFilter(request, reply);
                     // MVC resolves controller exceptions into HTTP responses. Roll back the
                     // request transaction for every error response, including nested @Transactional failures.
-                    if (response.getStatus() >= HttpServletResponse.SC_BAD_REQUEST) {
+                    if (reply.getStatus() >= HttpServletResponse.SC_BAD_REQUEST) {
                         status.setRollbackOnly();
                     }
                 } catch (IOException | ServletException ex) {
                     throw new BranchRequestException(ex);
                 }
             });
+            reply.copyBodyToResponse();
         } catch (InvalidActiveBranchException ex) {
             request.getSession(false).removeAttribute(OperationContextService.ACTIVE_BRANCH_SESSION_KEY);
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "The selected Active Branch is not authorized for this account");
