@@ -53,8 +53,12 @@ public class PharmacyInvoiceOcrController {
     try {
      String python=resolvePython();
      Path diagnosticFile=dirForDiagnostics(target);
+     Path errorFile=diagnosticFile.resolveSibling(diagnosticFile.getFileName().toString()+".stderr");
      try {
-      Process process=new ProcessBuilder(python,runner.toString(),target.toString()).redirectErrorStream(true).redirectOutput(diagnosticFile.toFile()).start();
+      // Keep machine-readable OCR JSON on stdout separate from PaddleOCR diagnostics on stderr.
+      // Merging both streams can cause braces in diagnostic records to corrupt JSON extraction.
+      Process process=new ProcessBuilder(python,runner.toString(),target.toString())
+       .redirectOutput(diagnosticFile.toFile()).redirectError(errorFile.toFile()).start();
       boolean finished=process.waitFor(180,java.util.concurrent.TimeUnit.SECONDS);
       if(!finished) {
        process.destroy();
@@ -63,22 +67,22 @@ public class PharmacyInvoiceOcrController {
        result.put("ocrMessage","Local invoice OCR exceeded the 180-second processing limit. The uploaded invoice is retained for manual entry.");
       } else {
        String output=Files.exists(diagnosticFile)?Files.readString(diagnosticFile,StandardCharsets.UTF_8):"";
+       String errors=Files.exists(errorFile)?Files.readString(errorFile,StandardCharsets.UTF_8):"";
        int code=process.exitValue();
-        if(code==0) {
-         int start=output.indexOf('{'); int end=output.lastIndexOf('}');
-         if(start>=0&&end>start) {
-          try { result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); }
-          catch(Exception malformedOutput) { result.put("ocrStatus","ENGINE_ERROR"); result.put("ocrMessage","OCR engine returned malformed output. The uploaded invoice is retained for manual entry."); }
-         } else { result.put("ocrStatus","NO_TEXT"); result.put("ocrMessage","OCR completed without a readable invoice payload. The uploaded invoice is retained for manual entry."); }
-        }
-       else {
+       if(code==0) {
+        int start=output.indexOf('{'); int end=output.lastIndexOf('}');
+        if(start>=0&&end>start) {
+         try { result.put("ocr",new com.fasterxml.jackson.databind.ObjectMapper().readValue(output.substring(start,end+1),Map.class)); }
+         catch(Exception malformedOutput) { result.put("ocrStatus","ENGINE_ERROR"); result.put("ocrMessage","OCR engine returned malformed output. The uploaded invoice is retained for manual entry."); }
+        } else { result.put("ocrStatus","NO_TEXT"); result.put("ocrMessage","OCR completed without a readable invoice payload. The uploaded invoice is retained for manual entry."); }
+       } else {
         result.put("ocrStatus","ENGINE_ERROR");
-        String diagnostic=output.trim();
+        String diagnostic=(output+"\\n"+errors).trim();
         if(diagnostic.length()>1800) diagnostic=diagnostic.substring(diagnostic.length()-1800);
         result.put("ocrMessage",diagnostic.isBlank()?"PaddleOCR exited with code "+code+". Run backend\\ocr\\setup-ocr.ps1 and retry.":diagnostic);
        }
       }
-     } finally { Files.deleteIfExists(diagnosticFile); }
+     } finally { Files.deleteIfExists(diagnosticFile); Files.deleteIfExists(errorFile); }
     } catch(Exception engineFailure) {
      result.put("ocrStatus","ENGINE_ERROR");
      String diagnostic=Objects.requireNonNullElse(engineFailure.getMessage(),"Local OCR engine could not start.");
