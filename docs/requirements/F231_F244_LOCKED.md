@@ -12,7 +12,7 @@ No other feature work is authorized. Any newly discovered issue belongs under **
 | ID | Required fix | Acceptance evidence |
 |---|---|---|
 | C1 | In the PR471 workflow, run `PR472_F231_F244_SCHEME_SNAPSHOT.sql` and `PR472_F231_F244_GRN_LANDED_COST.sql` immediately after `PR472_LANDED_COST_ALLOCATION.sql`. Apply the same migration ordering anywhere else that installs PR472 migrations. | Latest PR471 runtime workflow completes successfully with both migrations applied in order. |
-| C2 | Resolve the PostgreSQL `character varying(40)` failure at the scheme-code boundary. Find and shorten any overlength test fixture. The server must validate scheme-code length and return a clear 400 validation response, never a 500/database exception. | `C2_scheme_code_over_40_returns_clear_400_validation`; `C2_po_scheme_code_over_40_returns_clear_400_validation`. |
+| C2 | Resolve the PostgreSQL `character varying(40)` failure at the supplier-invoice-number boundary. The `PR472-T1-INV-` + full scheme type + timestamp fixture for `PERCENT_DISCOUNT` exceeded 40 characters; shorten it. Validate supplier invoice numbers and scheme codes server-side and return clear 400 validation responses, never a 500/database exception. | `C2_scheme_code_over_40_returns_clear_400_validation`; `C2_po_scheme_code_over_40_returns_clear_400_validation`. |
 
 ## B. Locked bugs
 
