@@ -1182,7 +1182,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByRole("heading",{name:new RegExp("Edit Supplier Scheme")}).waitFor({timeout:10000});
   await page.locator('#procForm [name="discountValue"]').fill("5.25");
   await page.locator('#procForm [name="reason"]').fill("Corrected supplier promotion percentage");
+  const schemeUpdateResponse=page.waitForResponse(response=>response.url().includes("/api/v1/pharmacy/procurement/schemes/"+allMedicineSaved.rows[0].id)&&response.request().method()==="PUT");
   await page.getByRole("button",{name:"Save Changes"}).click();
+  const schemeUpdateResult=await schemeUpdateResponse;assert.equal(schemeUpdateResult.status(),200,"B6 real-screen scheme amendment returns HTTP 200");
   const editedScheme=await pool.query("SELECT discount_value,promotion_source,active FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   const editAudit=await pool.query("SELECT COUNT(*)::int AS n FROM pharmacy_procurement_audit WHERE business_id=$1 AND entity_type='SUPPLIER_SCHEME' AND action='UPDATED' AND entity_id=$2",[sd.businessId,allMedicineSaved.rows[0].id]);
   check(Number(editedScheme.rows[0].discount_value)===5.25&&editAudit.rows[0].n===1,"B6 real screen edits a scheme with a reason and records audit history");
