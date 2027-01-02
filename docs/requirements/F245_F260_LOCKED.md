@@ -45,7 +45,7 @@ P5, P6, P9, P11 and P12 are also tested through the real screen.
 
 ## How the rules work
 
-- **P1:** the live database user also could not finish the first-time setup or sign in employees by employee ID or mobile number. Both are fixed under P1.
+- **P1:** the live database user also could not finish the first-time setup or sign in employees by employee ID or mobile number. Both are fixed under P1. Staff with only the Purchase Invoices page could not open the forms that list suppliers; this is fixed too.
 - **P2:** payments recorded earlier through the older path become posted vouchers. They keep their number, date and amount, and a note says they had no approval.
 - **P3:** the database keeps one balance per supplier. The update rebuilds running balances and moves opening balances to the correct side of the ledger. It changes no other amount, date or reference.
 - **P6:** if a business has only two authorised users, the approver may reverse the payment, because nobody else can. The creator still cannot.

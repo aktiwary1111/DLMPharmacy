@@ -791,6 +791,8 @@ public class PharmacyProcurementController {
    Map<String,Object> before=grn(grnId,b,br);if(db.update("UPDATE pharmacy_goods_receipts SET status='REVERSED',reversed_by=?,reversed_at=CURRENT_TIMESTAMP,reversal_reason=? WHERE id=? AND status='POSTED'",actor,reason,grnId)==1)audit(b,br,"GRN",grnId,"REVERSED",actor,before,grn(grnId,b,br),reason);
   }
  }
+ /** Suppliers for the procurement forms. Needs only procurement access and returns no bank details. */
+ @GetMapping("/suppliers") public List<Map<String,Object>> suppliers(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT s.id,s.supplier_code,s.supplier_name,s.gstin,s.drug_license_number,s.licence_type,s.licence_valid_from,s.licence_valid_to,s.credit_period_days,s.active FROM pharmacy_suppliers s JOIN pharmacy_supplier_branches sb ON sb.business_id=s.business_id AND sb.supplier_id=s.id AND sb.branch_id=? WHERE s.business_id=? AND s.active AND s.supplier_status='ACTIVE' AND sb.active ORDER BY s.supplier_name",auth.activeBranch(req),auth.businessId(req));}
  @GetMapping("/schemes") public List<Map<String,Object>> schemes(HttpServletRequest req){auth.requirePage(req,PAGE);return db.queryForList("SELECT ss.*,s.supplier_name,m.medicine_name FROM pharmacy_supplier_schemes ss JOIN pharmacy_suppliers s ON s.id=ss.supplier_id LEFT JOIN pharmacy_medicines m ON m.id=ss.medicine_id WHERE ss.business_id=? ORDER BY ss.active DESC,ss.valid_from DESC",auth.businessId(req));}
  @PostMapping("/schemes") @Transactional public Map<String,Object> createScheme(HttpServletRequest req,@RequestBody Map<String,Object> body){
   auth.requireOperation(req,PAGE,"CREATE");long b=auth.businessId(req),br=auth.activeBranch(req);auth.requireBranchOperate(req,br);

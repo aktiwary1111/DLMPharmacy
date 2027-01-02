@@ -56,7 +56,7 @@ async function load(){const sequence=++loadSequence;try{
 }catch(e){if(sequence===loadSequence)root.innerHTML='<p class="proc-error" role="alert">'+esc(e.message)+'</p>'}}
 async function create(){try{
 
-  const [meds,suppliers,context,identity]=await Promise.all([master('medicines'),master('supplier-master/suppliers'),fetch('/api/v1/context/snapshot',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated operating context');return r.json()}),fetch('/api/v1/auth/me',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated user');return r.json()})]);
+  const [meds,suppliers,context,identity]=await Promise.all([master('medicines'),req('/suppliers'),fetch('/api/v1/context/snapshot',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated operating context');return r.json()}),fetch('/api/v1/auth/me',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error('Unable to load authenticated user');return r.json()})]);
   const editing=editingRecord||null;editingRecord=null;
   const existing=editing?await req('/requisitions/'+editing):null;
   const f=form(editing?'Edit Purchase Requisition':'New Purchase Requisition',

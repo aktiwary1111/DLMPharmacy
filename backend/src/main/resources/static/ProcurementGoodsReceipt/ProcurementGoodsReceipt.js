@@ -56,7 +56,7 @@ async function load(){const sequence=++loadSequence;try{
 }catch(e){if(sequence===loadSequence)root.innerHTML='<p class="proc-error" role="alert">'+esc(e.message)+'</p>'}}
 async function create(){try{
 
-  const [suppliers,meds,invoices]=await Promise.all([master('supplier-master/suppliers'),master('medicines'),req('/invoices')]);
+  const [suppliers,meds,invoices]=await Promise.all([req('/suppliers'),master('medicines'),req('/invoices')]);
   const orders=(cache.orders||[]).filter(o=>['APPROVED','PARTIALLY_RECEIVED'].includes(o.status));
   const medOptions=meds.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.medicine_name+' · '+m.sku)+'</option>').join('');
   const f=form('Receive Purchase Order',

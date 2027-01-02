@@ -55,7 +55,7 @@ async function load(){const sequence=++loadSequence;try{
 }catch(e){if(sequence===loadSequence)root.innerHTML='<p class="proc-error" role="alert">'+esc(e.message)+'</p>'}}
 async function create(){try{
 
-  const [suppliers,meds,requisitions,orders]=await Promise.all([master('supplier-master/suppliers'),master('medicines'),req('/requisitions'),req('/orders')]);cache.orders=orders;
+  const [suppliers,meds,requisitions,orders]=await Promise.all([req('/suppliers'),master('medicines'),req('/requisitions'),req('/orders')]);cache.orders=orders;
   const approved=requisitions.filter(r=>r.status==='APPROVED');
   const options=approved.map(r=>({value:r.id,label:r.requisition_number+' · '+(r.branch_name||'Active branch')}));
   const f=form('New Purchase Order',part('Order Information','📋')+select('Approved Requisition','requisitionId',options)+
