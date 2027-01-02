@@ -1,61 +1,66 @@
-# F-231–F-244 Locked Defect and Acceptance Register
+# F-231–F-244 Final Locked Scope
 
-**Scope:** F-231–F-244 only. This register is closed after the initial source/database/screen audit at PR #19 head `df5189d98e010b9e6179070a8c91d28d85459c2a`.
-**Rule:** The fifteen bugs and fourteen tests below are the complete and final implementation scope for F-231–F-244. B1–B15 and T1–T14 are locked; no additional bugs or tests may be added to this register. No OCR changes. No F-222–F-230 or F-245–F-260 work. Do not merge PR #19.
+**Repository:** `aktiwary1111/DLMPharmacy`
+**PR:** #19
+**Branch:** `PR472-preview-purchase-lifecycle`
+**Scope:** F-231–F-244 only. This is the final locked list: 2 CI fixes, 15 bugs and 14 tests (31 items total).
 
-## Locked bugs
+No other feature work is authorized. Any newly discovered issue belongs under **Backlog** and must not be implemented unless a locked item cannot work without it. Do not change OCR. Do not start F-222–F-230 or F-245–F-260. Do not merge PR #19.
 
-| ID | Feature | Required result (numeric example) | Test name | Status |
-|---|---|---|---|---|
-| B1 | Fixed scheme split across partial invoices | Allocate a fixed scheme discount proportionally by invoiced paid quantity, with the final invoice taking the rounding remainder. PO: 10 × ₹100, fixed discount ₹100; two invoices of 5 must allocate ₹50 each and total pre-GST payable ₹900, not ₹800. Posting accepts both allocations. | T4_fixed_scheme_split_partial_invoice_and_no_stacking | LOCKED — NOT DONE |
-| B2 | PO scheme free quantity on partial invoices | Do not recalculate the free entitlement from each partial invoice quantity. Use PO free entitlement and quantities actually received/allocated. Buy 10 Get 1, PO 10+1; two paid receipts of 5 must allocate the PO's one free unit once, not reject each 5-unit invoice as below minimum. | T2_buy10_get1_po_grn_invoice_partial_receipts | LOCKED — NOT DONE |
-| B3 | PO tax after fixed scheme discount | Include fixed scheme discount in taxable base in create and amend calculations. 10 × ₹100 less ₹100 fixed discount at 5% GST gives taxable ₹900 and tax ₹45, not tax -₹55. | T6_supplier_commercial_snapshot_and_T3_bonus_payable | LOCKED — NOT DONE |
-| B4 | GST-consistent indicative margin | Compare pre-GST selling value (MRP divided by 1+GST rate) with pre-GST effective cost. MRP ₹105 at 5% GST gives ₹100 pre-GST; cost ₹80 means ₹20 margin and 20%, not ₹25 and 23.81%. Correct per-unit, total and percentage. | T12_indicative_margin_excludes_output_gst | LOCKED — NOT DONE |
-| B5 | Scheme validity date basis | Evaluate scheme validity using PO order date for PO lines and PO-linked invoices; otherwise use invoice date. Example: scheme valid 1–31 Jan; a PO dated 30 Jan remains eligible for its linked invoice on 3 Feb, while a direct invoice dated 3 Feb is rejected. | T1_scheme_eligibility_by_transaction_date | LOCKED — NOT DONE |
-| B6 | Scheme edit and end lifecycle | Add edit and end actions with mandatory reason and audit history. Existing PO/invoice commercial snapshot and promotion source remain unchanged after scheme edits. Example: a ₹2 fixed scheme used on an old PO remains ₹2 after master is changed to ₹3. | T5_scheme_source_and_historical_snapshot_after_edit | LOCKED — NOT DONE |
-| B7 | All-medicines scheme form | Allow the optional Medicine selector to submit an empty value as supplier-wide/all medicines; persist medicine_id as NULL. Example: one supplier-wide 5% scheme is eligible for two different medicines. | T1_all_medicines_scheme_real_screen | LOCKED — NOT DONE |
-| B8 | Decimal scheme values in UI | Allow valid decimal percentages and quantities using appropriate input step. Example: 4.76% saves and is applied as 4.76%, not rounded or blocked as an integer. | T1_decimal_scheme_value_real_screen | LOCKED — NOT DONE |
-| B9 | Supplier-wise comparison missing from screen | Render supplierPriceComparison in Cost Analysis, lowest effective cost first, with missing landed cost shown as Pending. Example: Supplier A ₹80 and Supplier B ₹85 must both appear, A first. | T13_cost_analysis_two_supplier_comparison_real_screen | LOCKED — NOT DONE |
-| B10 | Zero percentage scheme accepted at creation | Reject a PERCENT_DISCOUNT scheme with 0% when saving; validation must match application-time rules. Example: 0% returns a validation error; 0.01% remains valid. | T1_zero_percent_scheme_rejected_on_save | LOCKED — NOT DONE |
+## A. CI fixes
 
-| B11 | F-233 | Persist PO line fixed Discount Amount and apply it consistently to line total, taxable base, tax, amendments and invoice matching. PO 10 × ₹100 less ₹50 must save ₹950 before GST; two partial invoices split the ₹50 amount by paid quantity with final remainder. | T4_po_manual_fixed_discount_amount_and_partial_invoice_split | LOCKED — NOT DONE |
-| B12 | F-231–F-237 | PO-linked invoices must use immutable scheme terms and promotion source saved on the PO line, not the live scheme master. A PO at 5% remains 5% after scheme edit to 6% or end. | T5_po_scheme_snapshot_survives_scheme_edit_and_end | LOCKED — NOT DONE |
-| B13 | F-235 | Posting must require invoice scheme code and allocated amount to match the linked PO line. A PO fixed scheme ₹100 cannot post with no code or a different amount. | T4_invoice_scheme_must_match_po_terms_at_posting | LOCKED — NOT DONE |
-| B14 | F-233 | Reject an invoice line combining a supplier scheme with manual Discount Amount; return a clear 400 validation message. | T4_invoice_scheme_and_manual_discount_rejected | LOCKED — NOT DONE |
-| B15 | F-236, F-240 | Scheme and landed-cost screens must display supplier and medicine names, not numeric IDs. | T13_scheme_supplier_and_landed_cost_medicine_names_real_screen | LOCKED — NOT DONE |
+| ID | Required fix | Acceptance evidence |
+|---|---|---|
+| C1 | In the PR471 workflow, run `PR472_F231_F244_SCHEME_SNAPSHOT.sql` and `PR472_F231_F244_GRN_LANDED_COST.sql` immediately after `PR472_LANDED_COST_ALLOCATION.sql`. Apply the same migration ordering anywhere else that installs PR472 migrations. | Latest PR471 runtime workflow completes successfully with both migrations applied in order. |
+| C2 | Resolve the PostgreSQL `character varying(40)` failure at the scheme-code boundary. Find and shorten any overlength test fixture. The server must validate scheme-code length and return a clear 400 validation response, never a 500/database exception. | `C2_scheme_code_over_40_returns_clear_400_validation`; `C2_po_scheme_code_over_40_returns_clear_400_validation`. |
 
-## Locked acceptance tests
+## B. Locked bugs
 
-| ID | Feature | Required result | Test name | Status |
-|---|---|---|---|---|
-| T1 | Scheme eligibility and scheme screen | All five scheme types work on PO and invoice. Wrong supplier, wrong medicine, ended and out-of-date schemes rejected. All-medicines and decimal values work in real screen. Zero-percent scheme rejected on save. | T1_scheme_eligibility_by_transaction_date; T1_all_medicines_scheme_real_screen; T1_decimal_scheme_value_real_screen; T1_zero_percent_scheme_rejected_on_save | LOCKED — NOT DONE |
-| T2 | Buy 10 Get 1 | 10→1, 25→2, 100→10; 9 rejected. PO, GRN and invoice agree, including partial receipts. | T2_buy10_get1_po_grn_invoice_partial_receipts | LOCKED — NOT DONE |
-| T3 | Bonus stock | 10 paid + 2 free at ₹100 gives pre-GST payable ₹1,000; exactly 12 stock units added once; benefit ₹200 counted once. | T3_bonus_stock_payable_stock_and_benefit_once | LOCKED — NOT DONE |
-| T4 | One scheme per line and fixed split | Scheme plus manual discount or manual free quantity rejected clearly. Fixed discount split over partial invoices with remainder on last invoice; combined pre-GST payable ₹900 in the stated example. | T4_fixed_scheme_split_partial_invoice_and_no_stacking | LOCKED — NOT DONE |
-| T5 | Promotion source and history | Manufacturer/Distributor source shown correctly from PO to analytics. Old records do not change after scheme edit/end. | T5_scheme_source_and_historical_snapshot_after_edit | LOCKED — NOT DONE |
-| T6 | Original commercial snapshot | Supplier's original rate, quantity, discount, free goods and scheme amount remain separately saved and never overwritten by computed scheme/landed-cost values. | T6_supplier_commercial_snapshot_is_immutable | LOCKED — NOT DONE |
-| T7 | Multi-line freight allocation | ₹100 freight on ₹1,000 and ₹2,000 lines allocates ₹33.33 and ₹66.67; zero-value line gets zero. If all line values zero, allocate by accepted quantity. Allocation sum always equals charge. | T7_multi_line_freight_value_and_quantity_fallback | LOCKED — NOT DONE |
-| T8 | Multiple GRNs/batches for one line | One line received 6+4 in two GRNs/batches with total cost ₹100 allocates ₹60 and ₹40, consistently on repeated reads/calculation. | T8_multi_grn_batch_allocation_is_reproducible | LOCKED — NOT DONE |
-| T9 | Landed-cost eligibility and idempotency | Rejected/damaged units receive no landed cost; posting twice does not duplicate; reversed invoice excluded from cost, margin and comparison. | T9_landed_cost_accepted_units_idempotency_and_reversal | LOCKED — NOT DONE |
-| T10 | Effective unit cost | 10 paid + 2 free at ₹100, 10% discount, freight ₹60: (₹900+₹60)/12 = ₹80 per accepted unit before GST. | T10_effective_cost_includes_free_units_discount_and_freight | LOCKED — NOT DONE |
-| T11 | Purchase price movement | Same supplier/medicine rate ₹100 then ₹110 gives +₹10 and +10%. Missing previous rate or zero previous rate displays “-” without error. Rate movement and landed-cost movement shown separately. | T11_supplier_rate_and_landed_cost_movements | LOCKED — NOT DONE |
-| T12 | Indicative margin | MRP ₹105, GST 5%, cost ₹80 gives pre-GST MRP ₹100, margin ₹20 and 20%. Label “Indicative, at MRP”; never label as actual profit. | T12_indicative_margin_excludes_output_gst | LOCKED — NOT DONE |
-| T13 | Cost Analysis screen | Real screen shows two suppliers, scheme source, price change, landed cost and Pending where landed cost missing. | T13_cost_analysis_two_supplier_comparison_real_screen | LOCKED — NOT DONE |
-| T14 | Regression | Existing PO, GRN, invoice, stock, payable and OCR tests remain passing. No OCR source or fixture changes. | T14_existing_procurement_stock_payable_and_ocr_regression | LOCKED — NOT DONE |
+| ID | Requirement | Exact required result | Required test/evidence |
+|---|---|---|---|
+| B1 | Fixed scheme allocation across partial invoices | PO 10 × ₹100, fixed scheme ₹100; two invoices of 5 split ₹50 each, with the final invoice taking any rounding remainder. Combined pre-GST payable is ₹900, not ₹800. | `T4_fixed_scheme_split_partial_invoice_and_no_stacking` |
+| B2 | Buy-X-Get-Y partial invoices | Partial invoices use the PO free entitlement and quantities actually received. Buy 10 Get 1 must not fail minimum quantity when paid units arrive in partial receipts. | `T2_buy10_get1_po_grn_invoice_partial_receipts` |
+| B3 | PO tax after fixed scheme | Fixed scheme reduces taxable base on create and amend. 10 × ₹100 − ₹100 = ₹900 taxable; GST 5% = ₹45, not −₹55. | B3 create and amend assertions in runtime acceptance |
+| B4 | GST-consistent margin | Use MRP ÷ (1 + GST%). MRP ₹105 at 5% GST gives ₹100 pre-GST; cost ₹80 gives margin ₹20 and 20%, for per-unit, total and percentage. | `T12_indicative_margin_excludes_output_gst` |
+| B5 | Scheme validity date | Use PO date for POs and PO-linked invoices; use invoice date for direct invoices. Never use today's date. | `T1_scheme_eligibility_by_transaction_date` |
+| B6 | Scheme edit and end | Scheme can be edited and ended with a mandatory reason and audit history. Existing PO/invoice snapshots remain unchanged. | Real-screen edit/end checks and `T5_scheme_source_and_historical_snapshot_after_edit` |
+| B7 | All-medicines scheme | Scheme screen saves supplier-wide “All medicines” with no medicine ID. | Real-screen `T1_all_medicines_scheme_real_screen` |
+| B8 | Decimal scheme values | Scheme screen accepts and applies decimal values, including 4.76%. | Real-screen `T1_decimal_scheme_value_real_screen` |
+| B9 | Supplier-wise Cost Analysis | Show supplier-wise price comparison, lowest effective cost first. | Real-screen `T13_cost_analysis_two_supplier_comparison_real_screen` |
+| B10 | Reject 0% percentage scheme | A 0% PERCENT_DISCOUNT scheme is rejected when saving. | `T1_zero_percent_scheme_rejected_on_save` |
+| B11 | PO manual Discount Amount | 10 × ₹100 less ₹50 manual discount saves ₹950 before GST. Persist and apply it to line total, tax, amendment and invoice matching; split across partial invoices as in B1. | B11 API, amendment and real PO-screen checks; `T4_po_manual_fixed_discount_amount_and_partial_invoice_split` |
+| B12 | Immutable PO scheme snapshot | A PO made at 5% remains 5% after its scheme is edited to 6% or ended. PO-linked invoices use terms and promotion source saved on the PO line. | `T5_po_scheme_snapshot_survives_scheme_edit_and_end` |
+| B13 | Scheme validation at posting | Invoice scheme code and allocated amount must match the PO line. Missing code or a different amount is rejected. | `T4_invoice_scheme_must_match_po_terms_at_posting` |
+| B14 | No scheme plus manual discount | Reject an invoice line containing both a supplier scheme and manual Discount Amount with a clear validation message. | `T4_invoice_scheme_and_manual_discount_rejected` |
+| B15 | Names, not IDs, in screens | Scheme list displays supplier name; landed-cost screen displays medicine name. | Real-screen B15 supplier and medicine name checks |
 
-## Initial audit evidence (baseline)
+## C. Locked tests
 
-- PO create/amend computes each line total after percentage and fixed scheme discount, but aggregate PO tax subtracts only percentage discount; the fixed scheme amount is omitted from the tax subtraction. This reproduces B3.
-- Scheme resolution queries `CURRENT_DATE`, rather than the PO/invoice transaction date. This reproduces B5.
-- Invoice scheme resolution applies the fixed scheme amount to each invoice line without allocating the PO discount over partial invoice quantities. This reproduces B1.
-- Invoice free quantity resolution derives entitlement from invoice quantity rather than the PO's approved free entitlement and accepted receipt allocation. This reproduces B2.
-- Scheme creation permits zero percentage, while scheme application rejects percentage values less than or equal to zero. This reproduces B10.
-- Scheme creation has no edit/end lifecycle endpoint in the audited controller. This reproduces B6.
-- Scheme form uses a required Medicine select despite an empty “All medicines” option, and generic number input has no decimal step. This reproduces B7 and B8.
-- Analytics backend returns supplier comparison, but the Cost Analysis screen renders purchasePriceHistory only. This reproduces B9.
-- Analytics computes margin as MRP minus pre-GST effective cost, with MRP not converted to pre-GST value. This reproduces B4.
-- Both deployed Procurement.js copies at `frontend/Procurement/Procurement.js` and `backend/src/main/resources/static/Procurement/Procurement.js` have the same baseline blob SHA `377a98069c893e650110512664f69b76f59c3b4e`; they must remain byte-identical.
+| ID | Requirement | Exact acceptance values and behaviour | Test name |
+|---|---|---|---|
+| T1 | Scheme types and eligibility | All five scheme types work on PO and invoice. Reject wrong supplier, wrong medicine, out-of-date and ended schemes on new POs/direct invoices. All-medicines and decimal schemes work; 0% percentage scheme is rejected. | `T1_scheme_eligibility_by_transaction_date`; `T1_all_medicines_scheme_real_screen`; `T1_decimal_scheme_value_real_screen`; `T1_zero_percent_scheme_rejected_on_save` |
+| T2 | Buy 10 Get 1 | 10→1 free, 25→2, 100→10; 9 rejected. PO, GRN and invoice agree, including partial receipts. | `T2_buy10_get1_po_grn_invoice_partial_receipts` |
+| T3 | Bonus stock | 10 paid + 2 free at ₹100: ₹1,000 payable before GST, 12 stock units added once, ₹200 benefit counted once. | `T3_bonus_stock_payable_stock_and_benefit_once` |
+| T4 | One scheme per line and split rules | One scheme per line. Scheme plus manual discount or manual free quantity is rejected. Partial fixed-scheme splits are correct. | `T4_fixed_scheme_split_partial_invoice_and_no_stacking`; `T4_po_manual_fixed_discount_amount_and_partial_invoice_split`; `T4_invoice_scheme_and_manual_discount_rejected`; `T4_invoice_scheme_must_match_po_terms_at_posting` |
+| T5 | Promotion source and history | Manufacturer/Distributor source is correct from PO to analytics. Old records do not change after scheme edit/end. | `T5_scheme_source_and_historical_snapshot_after_edit`; `T5_po_scheme_snapshot_survives_scheme_edit_and_end` |
+| T6 | Original commercial snapshot | Original rate, quantity, discount, free goods and scheme amount are stored separately and never overwritten. | `T6_supplier_commercial_snapshot_is_immutable` |
+| T7 | Freight allocation | ₹100 freight on lines of ₹1,000 and ₹2,000 gives ₹33.33 and ₹66.67. Zero-value line gets ₹0. If all lines are zero value, split by accepted quantity. Allocated total always equals charges. | `T7_multi_line_freight_value_and_quantity_fallback` |
+| T8 | Multiple GRNs/batches | One line received as 6 + 4 in two GRNs/batches with cost ₹100 shows ₹60 and ₹40, consistently on repeat calculation. | `T8_multi_grn_batch_allocation_is_reproducible` |
+| T9 | Landed-cost eligibility and idempotency | Rejected/damaged units receive no landed cost; posting twice does not duplicate it; reversed invoice is excluded from cost, margin and comparison. | `T9_landed_cost_accepted_units_idempotency_and_reversal` |
+| T10 | Effective unit cost | 10 paid + 2 free at ₹100, 10% discount, freight ₹60: effective cost ₹80 per unit before GST. | `T10_effective_cost_includes_free_units_discount_and_freight` |
+| T11 | Rate and landed-cost movement | Rate ₹100 then ₹110 gives +₹10 and +10%. Missing previous rate or zero rate displays “-”. Rate change and landed-cost change are shown separately. | `T11_supplier_rate_and_landed_cost_movements` |
+| T12 | Indicative margin | Apply B4 formula and label “Indicative, at MRP”. | `T12_indicative_margin_excludes_output_gst` |
+| T13 | Cost Analysis real screen | Show two suppliers, scheme source, price change, landed cost, and “Pending” when landed cost is missing. | `T13_cost_analysis_two_supplier_comparison_real_screen` |
+| T14 | Regression | Existing PO, GRN, invoice, stock, payable and OCR tests still pass. | `T14_existing_procurement_stock_payable_and_ocr_regression` |
+
+## D. Execution rules
+
+- Every B1–B15 bug must have at least one passing test using its exact numeric example. Every bug check prints its B-ID in the CI log (for example, `PASS: B11`).
+- B6–B9, B11, B15 and T13 must be tested through the real browser screen, not API-only checks.
+- `frontend/Procurement/Procurement.js` and `backend/src/main/resources/static/Procurement/Procurement.js` must remain byte-identical.
+- Do not weaken or delete tests. If a test expecting an old incorrect value must change, list that test and the reason in the PR evidence.
+- Do not change OCR, do not work outside F-231–F-244, and do not merge.
 
 ## Backlog
 
-Empty at lock time. No new items may be added. The only permitted work is closing B1–B15 and T1–T14.
+Empty. New findings go here and are not worked on unless a locked item cannot work without them.
