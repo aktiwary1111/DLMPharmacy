@@ -8,7 +8,21 @@ const base=process.env.BASE_URL,second=process.env.SECOND_INSTANCE_URL;
 const pool=new pg.Pool({connectionString:process.env.TEST_DB_URL});
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1440,height:1000}});
 const username="pr472admin",password="PR472-CI-Only!Pass2026";let checks=0;
-const check=(v,m)=>{assert.ok(v,m);checks++;console.log("PASS:",m)};
+const bugTestIds=[
+ ["B1",["T4_fixed_scheme_split_partial_invoice_and_no_stacking"]],
+ ["B2",["T2_buy10_get1_po_grn_invoice_partial_receipts"]],
+ ["B4",["T12_indicative_margin_excludes_output_gst"]],
+ ["B5",["T1_scheme_eligibility_by_transaction_date"]],
+ ["B7",["T1_all_medicines_scheme_real_screen"]],
+ ["B8",["T1_decimal_scheme_value_real_screen"]],
+ ["B9",["T13_cost_analysis_two_supplier_comparison_real_screen"]],
+ ["B10",["T1_zero_percent_scheme_rejected_on_save"]],
+ ["B12",["T5_po_scheme_snapshot_survives_scheme_edit_and_end"]],
+ ["B13",["T4_invoice_scheme_must_match_po_terms_at_posting"]],
+ ["B14",["T4_invoice_scheme_and_manual_discount_rejected"]],
+ ["B15",["B15_real_scheme_screen_displays_supplier_name_not_supplier_id","B15_real_landed_cost_screen_displays_medicine_name_not_medicine_id"]]
+];
+const check=(v,m)=>{assert.ok(v,m);checks++;console.log("PASS:",m);for(const [id,names] of bugTestIds)if(names.includes(m))console.log("PASS:",id);if(m.startsWith("B6 real screen"))console.log("PASS: B6");};
 const csrf=async()=>{const r=await page.request.get(base+"/api/v1/auth/csrf");assert.equal(r.status(),200);return r.json()};
 const post=async(p,d)=>{const t=await csrf();return page.request.post(base+p,{data:d,headers:{[t.headerName]:t.token}})};
 const put=async(p,d)=>{const t=await csrf();return page.request.put(base+p,{data:d,headers:{[t.headerName]:t.token}})};
@@ -558,6 +572,13 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(Number(buyPartialStock.rows[0].qty)===11&&Number(buyPartialPo.lines[0].free_quantity)===1,"T2_buy10_get1_po_grn_invoice_partial_receipts");
   const zeroPercentScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-ZERO-PCT-"+Date.now(),schemeName:"Invalid zero percentage",schemeType:"PERCENT_DISCOUNT",discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
   check(zeroPercentScheme.status()===400,"T1_zero_percent_scheme_rejected_on_save");
+  const overlengthSchemeCode="X".repeat(41);
+  const overlengthScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:overlengthSchemeCode,schemeName:"Overlength scheme code must be rejected",schemeType:"PERCENT_DISCOUNT",discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+  const overlengthSchemeText=await overlengthScheme.text();
+  check(overlengthScheme.status()===400&&overlengthSchemeText.includes("Scheme code must be 40 characters or fewer"),"C2_scheme_code_over_40_returns_clear_400_validation");
+  const overlengthPo=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"C2-LONG-CODE-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10,schemeCode:overlengthSchemeCode,discountPct:0,schemeAmount:0,gstRate:0}]});
+  const overlengthPoText=await overlengthPo.text();
+  check(overlengthPo.status()===400&&overlengthPoText.includes("Supplier scheme code must be 40 characters or fewer"),"C2_po_scheme_code_over_40_returns_clear_400_validation");
   const schemeTypes=[
    {type:"PERCENT_DISCOUNT",value:4.76,buy:0,free:0,expected:95.24,expectedFree:0},
    {type:"FIXED_DISCOUNT",value:2,buy:0,free:0,expected:98,expectedFree:0},
