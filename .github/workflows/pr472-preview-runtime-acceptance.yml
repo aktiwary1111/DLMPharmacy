@@ -156,6 +156,27 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1 pg@8.16.3
           npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/ocr/requirements.txt
+      - name: Install the real local OCR runtime for browser invoice acceptance
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/ocr/requirements.txt
+          python -c "from paddleocr import PaddleOCR; from PIL import Image; print('Live browser OCR runtime installed')"
+      - name: Assemble the two original supplier photographs into one two-page PDF
+        run: |
+          mkdir -p artifacts
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          first = Image.open("verification/pr472/fixtures/IMG-20261205-WA0028.jpg").convert("RGB")
+          second = Image.open("verification/pr472/fixtures/IMG-20261205-WA0029.jpg").convert("RGB")
+          first.save("artifacts/A001348-original-two-page.pdf", "PDF", save_all=True, append_images=[second], resolution=150.0)
+          print("Created original two-page supplier invoice PDF:", Path("artifacts/A001348-original-two-page.pdf").stat().st_size, "bytes")
+          PY
       - name: Start two actual Spring Boot instances
         run: |
           nohup java -jar backend/target/dlm-pharmacy-backend-1.0.0-SNAPSHOT.jar > /tmp/pr472-app1.log 2>&1 &
