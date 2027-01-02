@@ -542,7 +542,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    {type:"BONUS_STOCK",value:0,buy:5,free:1,expected:100,expectedFree:2}
   ];
   for(const spec of schemeTypes){
-   const code="PR472-ALL-TYPES-"+spec.type+"-"+Date.now();
+   const code="T1-"+spec.type+"-"+Date.now();
    const created=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:code,schemeName:"All scheme types "+spec.type,schemeType:spec.type,buyQuantity:spec.buy,freeQuantity:spec.free,discountValue:spec.value,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
    assert.equal(created.status(),200,"T1 "+spec.type+" scheme master created");
    const poResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T1-"+spec.type.slice(0,3)+"-"+Date.now(),lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
