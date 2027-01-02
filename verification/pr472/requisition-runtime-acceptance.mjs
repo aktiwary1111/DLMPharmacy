@@ -1157,7 +1157,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const landedCost=await landedCostResponse.json();
   check(landedCost.allocations.length===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"F-240 landed-cost allocation uses five accepted units, including accepted quantity basis");
   check(Number(landedCost.allocations[0].freight_allocated)===25&&Number(landedCost.allocations[0].other_cost_allocated)===10&&Number(landedCost.allocations[0].total_landed_cost)===35,"F-240 allocates all freight and other landed charges exactly once");
-  check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-19.4)<0.000001,"F-242 effective pre-GST unit cost includes net line value and allocated landed charges across accepted units");
+  check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-19.624)<0.000001,"F-242 effective pre-GST unit cost includes the allocated PO scheme discount and landed charges across accepted units");
   // F-231–F-244: real-screen scheme edit/end, all-medicines and decimal-value acceptance.
   await page.getByRole("button",{name:"Schemes",exact:true}).click();
   await page.getByRole("heading",{name:"Bulk Purchase & Schemes"}).waitFor({timeout:10000});
