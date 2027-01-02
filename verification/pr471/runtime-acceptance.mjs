@@ -468,6 +468,22 @@ try {
   const linkedInvoiceBody = await linkedInvoiceResponse.text();
   assert.equal(linkedInvoiceResponse.status(), 200,
     "posted GRN must be linked and allocated to its invoice: " + linkedInvoiceBody.slice(0, 500));
+  // F-229: the older posting path now checks the purchase-order terms too.
+  const mismatchedInvoicePost = await procurementPost(
+    "/api/v1/pharmacy/purchases/" + unpostedGrnInvoice.id + "/post", {});
+  check(mismatchedInvoicePost.status() === 400
+    && (await mismatchedInvoicePost.text()).includes("linked purchase order"),
+    "older purchase path blocks an invoice whose rate, discount and GST differ from its purchase order");
+  // PO terms: PTR 43.50, 2% discount, fixed amount 1.00 per 105 units, GST 5%.
+  const correctedInvoice = await procurementPut("/api/v1/pharmacy/procurement/invoices/" + unpostedGrnInvoice.id, {
+    supplierId, supplierInvoiceNumber: unpostedGrnInvoiceNumber, invoiceDate: today,
+    purchaseOrderId: partialOrder.orderId, supplierDeclaredGrandTotal: 492.26, reason: "Correct the lines to the purchase order terms",
+    lines: [[6, 0.06, ""], [3, 0.03, "-2"], [2, 0.02, "-3"]].map(([quantity, schemeAmount, suffix], index) => ({
+      id: unpostedGrnInvoice.lines[index].id, medicineId: partialMedicineIds[index], batchNumber: partialBatch + suffix,
+      expiryDate: "2028-12-31", quantity, freeQuantity: 0, purchaseRate: 43.5, mrp: 60, discountPct: 2, schemeAmount, gstRate: 5 }))
+  });
+  const correctedInvoiceBody = await correctedInvoice.text();
+  assert.equal(correctedInvoice.status(), 200, "draft invoice can be corrected to the purchase order terms: " + correctedInvoiceBody.slice(0, 500));
   const releasedInvoice = await procurementPost(
     "/api/v1/pharmacy/purchases/" + unpostedGrnInvoice.id + "/post", {});
   const releasedInvoiceBody = await releasedInvoice.text();
