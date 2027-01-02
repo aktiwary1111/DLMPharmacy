@@ -1011,6 +1011,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(await poEditorLines.count()===2,"Purchase Order UI expands both approved requisition medicines into separate editable PO lines");
   await poEditorLines.nth(0).locator("[name=ptr]").fill("10");
   await poEditorLines.nth(0).locator("[name=pts]").fill("9");
+  await poEditorLines.nth(0).locator("[name=discountAmount]").fill("1.25");
   await poEditorLines.nth(1).locator("[name=ptr]").fill("12");
   await poEditorLines.nth(1).locator("[name=pts]").fill("11");
   const multiPoSave=page.waitForResponse(r=>r.url().includes("/api/v1/pharmacy/procurement/orders")&&r.request().method()==="POST");
@@ -1019,6 +1020,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(multiPoSaveResponse.status(),200,"two-line Purchase Order saves through the actual UI: "+multiPoSaveText.slice(0,300));
   const multiPo=JSON.parse(multiPoSaveText);
   check(multiPo.lines.length===2&&multiPo.lines.some(l=>Number(l.medicine_id)===medicineId&&Number(l.ordered_quantity)===3)&&multiPo.lines.some(l=>Number(l.medicine_id)===medicine2&&Number(l.ordered_quantity)===4),"Purchase Order UI persists both medicine identities and their independent requested quantities");
+  check(multiPo.lines.some(l=>Number(l.medicine_id)===medicineId&&Number(l.discount_amount)===1.25),"B11_real_purchase_order_screen_persists_fixed_discount_amount");
   check(Number(multiPo.expected_total)>0,"two-line Purchase Order calculates and persists a non-zero expected total");
   await page.getByRole("button",{name:"Goods Receipt"}).click();
   await page.getByRole("heading",{name:"Goods Receipt Notes"}).waitFor({timeout:15000});
