@@ -1436,15 +1436,17 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   ],[t8GrnOne,t8GrnTwo]);
   const t8Cost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t8Invoice.id+"/landed-cost")).json()).allocations.sort((a,b)=>Number(a.accepted_quantity)-Number(b.accepted_quantity));
   check(t8Cost.length===2&&Number(t8Cost[0].accepted_quantity)===4&&Number(t8Cost[0].freight_allocated)===40&&Number(t8Cost[1].accepted_quantity)===6&&Number(t8Cost[1].freight_allocated)===60&&t8Cost.reduce((sum,x)=>sum+Number(x.freight_allocated),0)===100,"T8_multi_grn_batch_allocation_is_reproducible");
+  const t8CostAgain=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t8Invoice.id+"/landed-cost")).json()).allocations.sort((a,b)=>Number(a.accepted_quantity)-Number(b.accepted_quantity));
+  check(t8CostAgain.length===2&&Number(t8CostAgain[0].freight_allocated)===40&&Number(t8CostAgain[1].freight_allocated)===60,"T8_multi_grn_batch_allocation_is_reproducible");
 
   const t10MedicineRow=await pool.query("INSERT INTO pharmacy_medicines(business_id,sku,medicine_name,reorder_level,reorder_quantity) VALUES($1,$2,'T10 Landed Cost Scenario Medicine',0,0) RETURNING id",[sd.businessId,"T10-T11-"+Date.now()]);
   const t10MedicineId=Number(t10MedicineRow.rows[0].id);
   const t10Order=await makeApprovedOrder("T10-FREE-DISCOUNT-FREIGHT-"+Date.now(),[
-    {medicineId:t10MedicineId,quantity:10,ptr:100,pts:90,freeQuantity:2,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+    {medicineId:t10MedicineId,quantity:10,ptr:100,pts:90,freeQuantity:2,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:5}
   ]);
-  const t10Grn=await makePostedGrn(t10Order.id,[{orderLineId:t10Order.lines[0].id,receivedQuantity:10,freeQuantity:2,shortQuantity:0,batchNumber:"T10-BATCH-"+Date.now(),mrp:150}],"T10-GRN");
-  const t10Invoice=await makePostedInvoice(t10Order,"T10-FREE-DISCOUNT-FREIGHT-INV-"+Date.now(),"2026-12-30",960,60,[
-    {medicineId:t10MedicineId,batchNumber:t10Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:2,purchaseRate:100,mrp:150,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:0}
+  const t10Grn=await makePostedGrn(t10Order.id,[{orderLineId:t10Order.lines[0].id,receivedQuantity:10,freeQuantity:2,shortQuantity:0,batchNumber:"T10-BATCH-"+Date.now(),mrp:105}],"T10-GRN");
+  const t10Invoice=await makePostedInvoice(t10Order,"T10-FREE-DISCOUNT-FREIGHT-INV-"+Date.now(),"2026-12-30",1005,60,[
+    {medicineId:t10MedicineId,batchNumber:t10Grn.lines[0].batch_number,expiryDate:"2028-12-31",quantity:10,freeQuantity:2,purchaseRate:100,mrp:105,discountPct:10,discountAmount:0,schemeCode:"",schemeAmount:0,gstRate:5}
   ],[t10Grn]);
   const t10Cost=(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+t10Invoice.id+"/landed-cost")).json()).allocations;
   check(t10Cost.length===1&&Number(t10Cost[0].accepted_quantity)===12&&Number(t10Cost[0].net_merchandise_value)===900&&Number(t10Cost[0].total_landed_cost)===60&&Number(t10Cost[0].effective_cost_per_unit)===80,"T10_effective_cost_includes_free_units_discount_and_freight");
@@ -1460,6 +1462,13 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const t11Movement=t11Analytics.purchasePriceHistory.find(x=>Number(x.invoice_id)===Number(t11Invoice.id));
   const t10Movement=t11Analytics.purchasePriceHistory.find(x=>Number(x.invoice_id)===Number(t10Invoice.id));
   check(t10Movement&&t10Movement.previous_purchase_rate===null&&t11Movement&&Number(t11Movement.previous_purchase_rate)===100&&Number(t11Movement.purchase_rate)===110&&Number(t11Movement.purchase_price_variance)===10&&Number(t11Movement.purchase_price_variance_pct)===10&&Number(t11Movement.landed_cost_variance)===30,"T11_supplier_rate_and_landed_cost_movements");
+  check(Number(t10Movement.pre_gst_mrp_per_unit)===100&&Number(t10Movement.purchase_margin_per_unit)===20&&Number(t10Movement.purchase_margin_pct)===20&&String(t10Movement.margin_basis).includes("pre-GST"),"T12_indicative_margin_excludes_output_gst");
+  await page.locator('[data-proc-tab="analytics"]').click();
+  await page.getByRole("heading",{name:"Purchase Cost & Margin Analysis"}).waitFor({timeout:10000});
+  await page.locator("#procAnalyticsMedicine").selectOption(String(t10MedicineId));
+  await page.waitForFunction(()=>document.querySelector("#procAnalyticsResult")?.innerText.includes("Purchase history"));
+  const t11Screen=await page.locator("#procAnalyticsResult").innerText();
+  check(t11Screen.includes("—")&&t11Screen.includes("10")&&t11Screen.includes("30"),"T11_supplier_rate_and_landed_cost_movements");
 } finally {
   await browser.close();
   await pool.end();
