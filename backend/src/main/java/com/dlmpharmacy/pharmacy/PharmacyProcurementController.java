@@ -351,11 +351,12 @@ public class PharmacyProcurementController {
    WHERE pl.medicine_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status='POSTED'
    ORDER BY pi.invoice_date,pi.id,pl.id
    """,medicineId,b,br);
-  Map<Long,BigDecimal> previousBySupplier=new java.util.HashMap<>();Map<Long,Map<String,Object>> latestBySupplier=new java.util.LinkedHashMap<>();
+  Map<Long,BigDecimal> previousBySupplier=new java.util.HashMap<>(),previousLandedBySupplier=new java.util.HashMap<>();Map<Long,Map<String,Object>> latestBySupplier=new java.util.LinkedHashMap<>();
   BigDecimal schemeBenefitTotal=BigDecimal.ZERO,sellingValueTotal=BigDecimal.ZERO,effectiveCostTotal=BigDecimal.ZERO,grossMarginTotal=BigDecimal.ZERO;
   for(Map<String,Object> row:history){
-   long supplier=((Number)row.get("supplier_id")).longValue();BigDecimal rate=(BigDecimal)row.get("purchase_rate"),previous=previousBySupplier.put(supplier,rate);
-   if(previous!=null){BigDecimal variance=rate.subtract(previous);row.put("previous_purchase_rate",previous);row.put("purchase_price_variance",variance);row.put("purchase_price_variance_pct",previous.signum()==0?null:variance.multiply(BigDecimal.valueOf(100)).divide(previous,2,java.math.RoundingMode.HALF_UP));}
+   long supplier=((Number)row.get("supplier_id")).longValue();BigDecimal rate=(BigDecimal)row.get("purchase_rate"),previous=previousBySupplier.put(supplier,rate),landed=(BigDecimal)row.get("effective_cost_per_unit"),previousLanded=previousLandedBySupplier.put(supplier,landed);
+   if(previous!=null&&previous.signum()!=0){BigDecimal variance=rate.subtract(previous);row.put("previous_purchase_rate",previous);row.put("purchase_price_variance",variance);row.put("purchase_price_variance_pct",variance.multiply(BigDecimal.valueOf(100)).divide(previous,2,java.math.RoundingMode.HALF_UP));}else{row.put("previous_purchase_rate",null);row.put("purchase_price_variance",null);row.put("purchase_price_variance_pct",null);}
+   if(previousLanded!=null&&landed!=null)row.put("landed_cost_variance",landed.subtract(previousLanded));else row.put("landed_cost_variance",null);
    BigDecimal qty=(BigDecimal)row.get("quantity"),free=(BigDecimal)row.get("free_quantity"),discountPct=(BigDecimal)row.get("discount_pct"),schemeAmount=(BigDecimal)row.get("scheme_amount"),mrp=(BigDecimal)row.get("mrp"),gst=(BigDecimal)row.get("gst_rate");
    BigDecimal schemeBenefit=qty.multiply(rate).multiply(discountPct).movePointLeft(2).add(schemeAmount).add(free.multiply(rate));
    if(row.get("scheme_code")==null||String.valueOf(row.get("scheme_code")).isBlank())schemeBenefit=BigDecimal.ZERO;
