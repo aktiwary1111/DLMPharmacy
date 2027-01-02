@@ -706,7 +706,7 @@ public class PharmacyProcurementController {
   BigDecimal prior=db.queryForObject("SELECT COALESCE(SUM(pl.free_quantity),0) FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id WHERE pi.purchase_order_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status NOT IN ('CANCELLED','REVERSED') AND pl.medicine_id=?",BigDecimal.class,purchaseOrderId,businessId,branchId,medicineId);
   BigDecimal priorQty=db.queryForObject("SELECT COALESCE(SUM(pl.quantity),0) FROM pharmacy_purchase_lines pl JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id WHERE pi.purchase_order_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status NOT IN ('CANCELLED','REVERSED') AND pl.medicine_id=?",BigDecimal.class,purchaseOrderId,businessId,branchId,medicineId);
   BigDecimal remainingQty=ordered.subtract(priorQty);if(invoiceQuantity.compareTo(remainingQty)>0)bad("Invoice quantity exceeds the remaining purchase-order quantity");
-  BigDecimal allocated=invoiceQuantity.compareTo(remainingQty)==0?total.subtract(prior):total.multiply(invoiceQuantity).divide(ordered,3,java.math.RoundingMode.HALF_UP);
+  BigDecimal allocated=invoiceQuantity.compareTo(remainingQty)==0?total.subtract(prior):BigDecimal.ZERO.setScale(3,java.math.RoundingMode.HALF_UP);
   if(allocated.signum()<0||prior.add(allocated).compareTo(total)>0)bad("Free quantity allocation exceeds the purchase-order quantity");
   if(enteredFreeQuantity.signum()>0&&enteredFreeQuantity.compareTo(allocated)!=0)bad("Invoice free quantity must match the allocated purchase-order free quantity");
   return allocated;
