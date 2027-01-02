@@ -1328,15 +1328,31 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const endedSchemeDirectInvoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"T1-ENDED-SCHEME-INV-"+Date.now(),invoiceDate:"2027-01-02",supplierDeclaredGrandTotal:10,lines:[{medicineId,quantity:1,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,discountAmount:0,schemeCode:allMedicineSchemeCode,schemeAmount:0,gstRate:0}]});
   check(endedSchemePo.status()===400&&endedSchemeDirectInvoice.status()===400,"T1_scheme_eligibility_by_transaction_date");
 
+  // T13 real-screen fixture: retain the existing supplier's posted landed-cost
+  // history and add a second named supplier with a posted invoice whose landed
+  // cost has not yet been allocated, so the UI must display Pending.
+  const t13SupplierToken=await csrf();
+  const t13SupplierResponse=await page.request.post(base+"/api/v1/pharmacy/supplier-master/suppliers",{data:{supplierName:"PR472 T13 Pending Supplier",legalBusinessName:"PR472 T13 Pending Supplier Private Limited",contactPerson:"T13 Contact",phone:"9876543216",email:"t13-pending-"+Date.now()+"@pr472.invalid",gstin:"29T13AB1234C1Z5",pan:"T13AB1234C",drugLicenseNumber:"DL-T13-"+Date.now(),licenceType:"WHOLESALE",licenceValidFrom:"2026-01-01",licenceValidTo:"2028-12-31",supplierCategory:"DISTRIBUTOR",paymentTerms:"Net 30",creditPeriodDays:30,creditLimit:50000,openingBalance:0,addressLine1:"T13 Supplier Road",city:"Bengaluru",state:"Karnataka",postalCode:"560002",country:"India"},headers:{[t13SupplierToken.headerName]:t13SupplierToken.token}});
+  const t13SupplierText=await t13SupplierResponse.text();assert.equal(t13SupplierResponse.status(),200,"T13 second named supplier fixture created: "+t13SupplierText.slice(0,250));
+  const t13SupplierId=Number(JSON.parse(t13SupplierText).id);
+  const t13PendingInvoice=await pool.query("INSERT INTO pharmacy_purchase_invoices(supplier_id,supplier_invoice_number,invoice_date,intake_status,subtotal,grand_total,business_id,branch_id,supplier_declared_grand_total) VALUES($1,$2,'2027-01-02','POSTED',100,100,$3,$4,100) RETURNING id",[t13SupplierId,"T13-PENDING-"+Date.now(),sd.businessId,sd.branchId]);
+  await pool.query("INSERT INTO pharmacy_purchase_lines(business_id,branch_id,purchase_id,medicine_id,quantity,free_quantity,purchase_rate,discount_pct,scheme_amount,scheme_code,mrp,gst_rate,line_total) VALUES($1,$2,$3,$4,1,0,100,0,0,'',150,0,100)",[sd.businessId,sd.branchId,t13PendingInvoice.rows[0].id,estimateMedicineId]);
   const analyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
   assert.equal(analyticsResponse.status(),200,"medicine procurement analytics endpoint is available");
   const analytics=await analyticsResponse.json();
+  const t13AnalyticsResponse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
+  assert.equal(t13AnalyticsResponse.status(),200,"T13 supplier comparison analytics reloads after second supplier fixture");
+  const t13Analytics=await t13AnalyticsResponse.json();
+  const t13SupplierNames=t13Analytics.supplierPriceComparison.map(x=>x.supplier_name);
+  check(t13SupplierNames.includes("PR472 Requisition Supplier")&&t13SupplierNames.includes("PR472 T13 Pending Supplier")&&t13Analytics.supplierPriceComparison.length===2&&t13Analytics.supplierPriceComparison[0].effective_cost_per_unit!==null&&t13Analytics.supplierPriceComparison[1].effective_cost_per_unit===null,"T13_two_named_suppliers_lowest_known_effective_cost_first_and_missing_cost_pending");
+  check(t13Analytics.purchasePriceHistory.some(x=>x.promotion_source==="MANUFACTURER"&&Number(x.total_landed_cost)>0&&Number(x.effective_cost_per_unit)>0),"T13_actual_scheme_source_and_landed_cost_values");
+
   await page.getByRole("button",{name:"Cost Analysis",exact:true}).click();
   await page.getByRole("heading",{name:"Purchase Cost & Margin Analysis"}).waitFor({timeout:10000});
   await page.locator("#procAnalyticsMedicine").selectOption(String(estimateMedicineId));
   await page.getByText("Supplier-wise effective cost comparison (lowest first)",{exact:true}).waitFor({timeout:10000});
   const costScreen=await page.locator("#procContent").innerText();
-  check(costScreen.includes("Supplier-wise effective cost comparison")&&costScreen.includes("Purchase history")&&costScreen.includes("Promotion Source"),"T13_cost_analysis_two_supplier_comparison_real_screen");
+  check(costScreen.includes("Supplier-wise effective cost comparison")&&costScreen.includes("Purchase history")&&costScreen.includes("Promotion Source")&&costScreen.includes("PR472 Requisition Supplier")&&costScreen.includes("PR472 T13 Pending Supplier")&&costScreen.includes("Pending"),"T13_cost_analysis_two_supplier_comparison_real_screen");
   const b15SupplierRow=await pool.query("SELECT supplier_name FROM pharmacy_suppliers WHERE id=$1",[supplierId]);
   const b15MedicineRow=await pool.query("SELECT medicine_name FROM pharmacy_medicines WHERE id=$1",[estimateMedicineId]);
   await page.getByRole("button",{name:"Schemes",exact:true}).click();
