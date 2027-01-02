@@ -703,6 +703,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const b12InvoiceAfterEndText=await b12InvoiceAfterEnd.text();assert.equal(b12InvoiceAfterEnd.status(),200,"B12 linked invoice still applies PO five-percent terms after scheme master is ended: "+b12InvoiceAfterEndText.slice(0,250));
  const b12SnapshotRows=await pool.query("SELECT pl.discount_pct,pl.scheme_promotion_source_snapshot FROM pharmacy_purchase_lines pl WHERE pl.purchase_id IN ($1,$2) ORDER BY pl.purchase_id",[Number(JSON.parse(b12InvoiceAfterEditText).id),Number(JSON.parse(b12InvoiceAfterEndText).id)]);
  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_scheme_source_and_historical_snapshot_after_edit");
+  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_po_scheme_snapshot_survives_scheme_edit_and_end");
  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"T5_po_scheme_snapshot_survives_scheme_edit_and_end");
 
  const b14Invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"B14-MANUAL-AND-SCHEME-"+Date.now(),invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:100,lines:[{medicineId:estimateMedicineId,quantity:1,purchaseRate:100,mrp:150,discountPct:0,discountAmount:5,schemeCode:"AMENDED-SCHEME",schemeAmount:0,gstRate:5}]});
@@ -1224,6 +1225,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    await pool.query("UPDATE pharmacy_purchase_lines SET scheme_code=$1,scheme_amount=$2 WHERE purchase_id=$3",[b13SavedScheme.rows[0].scheme_code,b13SavedScheme.rows[0].scheme_amount,invoiceId]);
    const invoicePosted=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
    const invoicePostedText=await invoicePosted.text();assert.equal(invoicePosted.status(),200,"fully reconciled supplier invoice posts without posting stock: "+invoicePostedText.slice(0,300));
+   const duplicateInvoicePost=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/post",{});
+   check(duplicateInvoicePost.status()===409,"T9_landed_cost_accepted_units_idempotency_and_reversal");
    check(JSON.parse(invoicePostedText).intake_status==="POSTED","supplier invoice posts only after accepted GRN matching and does not post stock again");
    const postedCancel=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/cancel",{reason:"Attempted cancellation after posting"});
    check(postedCancel.status()===409&&(await(await page.request.get(base+"/api/v1/pharmacy/procurement/invoices/"+invoiceId)).json()).intake_status==="POSTED","F-230 posted invoice cannot use the draft cancellation endpoint; the dedicated stock-and-finance reversal endpoint is required");
@@ -1231,6 +1234,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   assert.equal(landedCostResponse.status(),200,"posted invoice exposes persisted landed-cost allocation");
   const landedCost=await landedCostResponse.json();
   check(landedCost.allocations.length===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"F-240 landed-cost allocation uses five accepted units, including accepted quantity basis");
+  const t9GrnDisposition=await pool.query("SELECT accepted_quantity,rejected_quantity,damaged_quantity FROM pharmacy_goods_receipt_lines WHERE grn_id=$1 ORDER BY id",[grnId]);
+  check(t9GrnDisposition.rowCount===2&&Number(t9GrnDisposition.rows[0].accepted_quantity)===5&&Number(t9GrnDisposition.rows[0].rejected_quantity)===2&&Number(t9GrnDisposition.rows[1].damaged_quantity)===1&&Number(landedCost.allocations[0].accepted_quantity)===5,"T9_landed_cost_accepted_units_idempotency_and_reversal");
   check(Number(landedCost.allocations[0].freight_allocated)===25&&Number(landedCost.allocations[0].other_cost_allocated)===10&&Number(landedCost.allocations[0].total_landed_cost)===35,"F-240 allocates all freight and other landed charges exactly once");
   check(Math.abs(Number(landedCost.allocations[0].effective_cost_per_unit)-19.624)<0.000001,"F-242 effective pre-GST unit cost includes the allocated PO scheme discount and landed charges across accepted units");
   // F-231–F-244: real-screen scheme edit/end, all-medicines and decimal-value acceptance.
@@ -1298,6 +1303,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
   const b15LandedMedicineCells=(await page.locator("#procContent tr td:first-child").allTextContents()).map(x=>x.trim()).filter(Boolean);
   check(b15MedicineRow.rowCount===1&&b15LandedMedicineCells.includes(b15MedicineRow.rows[0].medicine_name)&&!b15LandedMedicineCells.includes(String(estimateMedicineId)),"B15_real_landed_cost_screen_displays_medicine_name_not_medicine_id");
+  check(b15SupplierCell===b15SupplierRow.rows[0].supplier_name&&b15LandedMedicineCells.includes(b15MedicineRow.rows[0].medicine_name),"T13_scheme_supplier_and_landed_cost_medicine_names_real_screen");
  check(b15SupplierCell===b15SupplierRow.rows[0].supplier_name&&b15LandedMedicineCells.includes(b15MedicineRow.rows[0].medicine_name),"T13_scheme_supplier_and_landed_cost_medicine_names_real_screen");
 
   check(analytics.purchasePriceHistory.length>=1&&analytics.supplierPriceComparison.length>=1,"F-239/F-243 purchase price history and supplier-wise comparison are returned");
@@ -1341,7 +1347,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(invoiceReverseAgain.status()===409,"posted invoice reversal is not repeatable after the invoice is cancelled");
   const analyticsAfterInvoiceReverse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
   const analyticsAfterInvoiceReverseBody=await analyticsAfterInvoiceReverse.json();
-  check(analyticsAfterInvoiceReverse.status()===200&&!analyticsAfterInvoiceReverseBody.purchasePriceHistory.some(row=>Number(row.invoice_id)===invoiceId),"T9_landed_cost_accepted_units_idempotency_and_reversal");
+  check(analyticsAfterInvoiceReverse.status()===200&&!analyticsAfterInvoiceReverseBody.purchasePriceHistory.some(row=>Number(row.invoice_id)===invoiceId)&&analyticsAfterInvoiceReverseBody.supplierPriceComparison.length===0&&Number(analyticsAfterInvoiceReverseBody.schemeBenefitTotal)===0&&Number(analyticsAfterInvoiceReverseBody.schemeProfitability.grossMarginAfterScheme)===0,"T9_landed_cost_accepted_units_idempotency_and_reversal");
   check(invoiceReverseStockDelta===5&&invoiceReverseLedger.rows[0].n===1&&invoiceReverseAgain.status()===409&&persistedOcrJson.includes("FHYBY005"),"T14_existing_procurement_stock_payable_and_ocr_regression");
 
 
@@ -1452,7 +1458,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   ],[t11Grn]);
   const t11Analytics=await(await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+t10MedicineId)).json();
   const t11Movement=t11Analytics.purchasePriceHistory.find(x=>Number(x.invoice_id)===Number(t11Invoice.id));
-  check(t11Movement&&Number(t11Movement.previous_purchase_rate)===100&&Number(t11Movement.purchase_rate)===110&&Number(t11Movement.purchase_price_variance)===10&&Number(t11Movement.purchase_price_variance_pct)===10,"T11_supplier_rate_and_landed_cost_movements");
+  const t10Movement=t11Analytics.purchasePriceHistory.find(x=>Number(x.invoice_id)===Number(t10Invoice.id));
+  check(t10Movement&&t10Movement.previous_purchase_rate===null&&t11Movement&&Number(t11Movement.previous_purchase_rate)===100&&Number(t11Movement.purchase_rate)===110&&Number(t11Movement.purchase_price_variance)===10&&Number(t11Movement.purchase_price_variance_pct)===10&&Number(t11Movement.landed_cost_variance)===30,"T11_supplier_rate_and_landed_cost_movements");
 } finally {
   await browser.close();
   await pool.end();
