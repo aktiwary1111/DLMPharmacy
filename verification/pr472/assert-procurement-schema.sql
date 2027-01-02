@@ -4,6 +4,10 @@ BEGIN
  THEN RAISE EXCEPTION 'PR472 supplier-declared invoice total column is missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_invoices' AND column_name='round_off_amount' AND data_type='numeric')
  THEN RAISE EXCEPTION 'PR472 explicit supplier invoice round-off column is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_order_lines' AND column_name='discount_amount' AND data_type='numeric' AND is_nullable='NO')
+ THEN RAISE EXCEPTION 'B11 purchase-order line manual discount amount column is missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_purchase_lines' AND column_name='discount_amount' AND data_type='numeric' AND is_nullable='NO')
+ THEN RAISE EXCEPTION 'B11 supplier invoice line manual discount amount column is missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='pharmacy_purchase_orders'::regclass AND conname='pharmacy_purchase_orders_status_check' AND pg_get_constraintdef(oid) LIKE '%RETURNED%')
  THEN RAISE EXCEPTION 'F-167-F186 PO RETURNED lifecycle status is missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name='pharmacy_grn_cold_chain_releases' AND column_name='observed_excursion_minutes' AND data_type='numeric')
