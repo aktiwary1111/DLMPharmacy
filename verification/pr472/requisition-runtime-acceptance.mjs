@@ -664,6 +664,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const auditState=v=>{const raw=v?.value??v;if(typeof raw==="string"){try{return JSON.parse(raw)}catch{return null}}return raw};check(poHistory.some(e=>e.action==="SUBMITTED"&&auditState(e.before_state)?.status==="DRAFT"&&auditState(e.after_state)?.status==="PENDING_APPROVAL")&&poHistory.some(e=>e.action==="REJECTED"&&auditState(e.before_state)?.status==="PENDING_APPROVAL"&&auditState(e.after_state)?.status==="REJECTED"),"F-181/F-186 submission and rejection audit retain actual before/after PO snapshots");
  const reissue=await post("/api/v1/pharmacy/procurement/orders",{...poBody,orderNumber:"PO-PR472-REISSUE-"+Date.now()});const reissueText=await reissue.text();assert.equal(reissue.status(),200,"rejected PO quantities are released back to approved requisition: "+reissueText.slice(0,300));check(JSON.parse(reissueText).lines.length===2,"F-177-F186 replacement PO can re-use all rejected requisition quantities");
   const reissuedPo=JSON.parse(reissueText);
+  const amendedScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:"AMENDED-SCHEME",schemeName:"Amended PO fixed discount snapshot",schemeType:"FIXED_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
+  assert.equal(amendedScheme.status(),200,"B12 registered PO scheme fixture preserves manufacturer source before order amendment");
   const amendedPo=await put("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id,{
    expectedDeliveryDate:"2027-02-02",
    termsConditions:"Amended delivery and commercial terms",
@@ -1213,8 +1215,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const marginRow=analytics.purchasePriceHistory.find(x=>x.effective_cost_per_unit!=null&&Number(x.mrp)>0);
   if(marginRow){const preGstMrp=Number(marginRow.mrp)/(1+Number(marginRow.gst_rate||0)/100),expectedMargin=preGstMrp-Number(marginRow.effective_cost_per_unit);check(Math.abs(Number(marginRow.purchase_margin_per_unit)-expectedMargin)<0.00001&&String(marginRow.margin_basis||"").includes("pre-GST"),"B4 indicative margin uses GST-exclusive MRP less pre-GST effective cost");}
 
-  check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-53)<0.000001,"F-244 scheme profitability reports gross margin after supplier discounts and landed costs");
-  check(Math.abs(Number(analytics.schemeBenefitTotal)-3)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","F-244 attributes fixed and percentage supplier scheme benefits to the manufacturer promotion");
+  check(Math.abs(Number(analytics.schemeProfitability.grossMarginAfterScheme)-44.737145)<0.000001,"F-244 scheme profitability reports GST-exclusive gross margin after allocated PO scheme discount and landed costs");
+  check(Math.abs(Number(analytics.schemeBenefitTotal)-1.88)<0.000001&&analytics.purchasePriceHistory[0].promotion_source==="MANUFACTURER","B12_F244 attributes the partial-invoice PO scheme allocation to its saved manufacturer promotion source");
 
 
   const stockAfterInvoice=await pool.query("SELECT COALESCE(SUM(quantity_on_hand),0) AS qty FROM pharmacy_stock_batches WHERE business_id=$1 AND branch_id=$2 AND medicine_id=$3",[sd.businessId,sd.branchId,medicineId]);
