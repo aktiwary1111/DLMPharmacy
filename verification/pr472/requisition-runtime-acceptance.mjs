@@ -943,6 +943,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const invoiceResponse=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,purchaseOrderId:reissuedPo.id,supplierInvoiceNumber:invoiceNumber,invoiceDate:"2026-12-30",supplierGstin:"29ABCDE1234F1Z5",invoiceKind:"TAX_INVOICE",placeOfSupply:"Karnataka",interState:false,freightAmount:25,otherLandedCost:10,supplierDeclaredGrandTotal:101.28,invoiceAttachmentId:Number(invoiceDocument.attachmentId),ocrPayload:reviewedOcrPayload,lines:[{medicineId:estimateMedicineId,batchNumber:"GRN-MULTI-BATCH-1",expiryDate:"2028-12-31",quantity:5,freeQuantity:0,purchaseRate:13,mrp:30,discountPct:0,schemeCode:"AMENDED-SCHEME",schemeAmount:0,gstRate:5,hsnCode:"300490"}]});
   const invoiceText=await invoiceResponse.text();assert.equal(invoiceResponse.status(),200,"supplier invoice and OCR review save atomically: "+invoiceText.slice(0,300));const invoice=JSON.parse(invoiceText),invoiceId=Number(invoice.id);
   check(invoice.intake_status==="REVIEW"&&invoice.lines.length===1&&invoice.lines[0].hsn_code==="300490","invoice and reviewed OCR metadata persist together in review state");
+  const originalCommercialSnapshot=await pool.query("SELECT ordered_quantity,ptr,discount_pct,free_quantity,scheme_amount,scheme_code FROM pharmacy_purchase_order_lines WHERE order_id=$1 AND medicine_id=$2",[reissuedPo.id,estimateMedicineId]);
+  check(originalCommercialSnapshot.rowCount===1&&Number(originalCommercialSnapshot.rows[0].ordered_quantity)===8&&Number(originalCommercialSnapshot.rows[0].ptr)===13&&Number(originalCommercialSnapshot.rows[0].discount_pct)===0&&Number(originalCommercialSnapshot.rows[0].free_quantity)===0&&Number(originalCommercialSnapshot.rows[0].scheme_amount)===3&&originalCommercialSnapshot.rows[0].scheme_code==="AMENDED-SCHEME","T6_supplier_commercial_snapshot_is_immutable");
   check(invoice.supplier_drug_license_snapshot==="DL-PR472-001"&&invoice.supplier_licence_type_snapshot==="WHOLESALE"&&String(invoice.supplier_licence_valid_from_snapshot).startsWith("2026-01-01")&&String(invoice.supplier_licence_valid_to_snapshot).startsWith("2028-12-31"),"F-210 invoice persists supplier drug-licence number, licence type, valid-from and valid-to snapshot");
   const licenceMutation=await pool.query("UPDATE pharmacy_suppliers SET drug_license_number='DL-CHANGED-AFTER-INVOICE',licence_type='RETAIL',licence_valid_from='2027-01-01',licence_valid_to='2027-12-31' WHERE id=$1 RETURNING id",[supplierId]);
   assert.equal(licenceMutation.rowCount,1,"supplier master licence mutation fixture updated");
@@ -1246,6 +1248,8 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await page.getByText(allMedicineSchemeCode,{exact:true}).waitFor({timeout:10000});
   const allMedicineSaved=await pool.query("SELECT id,medicine_id,discount_value FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   check(allMedicineSaved.rowCount===1&&allMedicineSaved.rows[0].medicine_id===null&&Number(allMedicineSaved.rows[0].discount_value)===4.76,"T1 real Schemes screen saves All medicines and decimal 4.76% without coercion");
+  check(allMedicineSaved.rows[0].medicine_id===null,"T1_all_medicines_scheme_real_screen");
+  check(Number(allMedicineSaved.rows[0].discount_value)===4.76,"T1_decimal_scheme_value_real_screen");
   const editSchemeRow=page.locator("#procContent tr").filter({has:page.getByText(allMedicineSchemeCode,{exact:true})});
   await editSchemeRow.getByRole("button",{name:"Edit"}).click();
   await page.getByRole("heading",{name:new RegExp("Edit Supplier Scheme")}).waitFor({timeout:10000});
@@ -1316,6 +1320,10 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   check(invoiceReverseLedger.rows[0].n===1&&Number(invoiceReverseLedger.rows[0].credit)>0,"posted invoice reversal creates exactly one compensating supplier-ledger entry");
   const invoiceReverseAgain=await post("/api/v1/pharmacy/procurement/invoices/"+invoiceId+"/reverse",{reason:"Duplicate invoice reversal must fail"});
   check(invoiceReverseAgain.status()===409,"posted invoice reversal is not repeatable after the invoice is cancelled");
+  const analyticsAfterInvoiceReverse=await page.request.get(base+"/api/v1/pharmacy/procurement/analytics/medicine/"+estimateMedicineId);
+  const analyticsAfterInvoiceReverseBody=await analyticsAfterInvoiceReverse.json();
+  check(analyticsAfterInvoiceReverse.status()===200&&!analyticsAfterInvoiceReverseBody.purchasePriceHistory.some(row=>Number(row.invoice_id)===invoiceId),"T9_landed_cost_accepted_units_idempotency_and_reversal");
+  check(invoiceReverseStockDelta===5&&invoiceReverseLedger.rows[0].n===1&&invoiceReverseAgain.status()===409&&persistedOcrJson.includes("FHYBY005"),"T14_existing_procurement_stock_payable_and_ocr_regression");
 
 } finally {
   await browser.close();
