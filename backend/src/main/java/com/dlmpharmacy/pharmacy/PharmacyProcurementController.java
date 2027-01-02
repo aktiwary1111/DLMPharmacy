@@ -305,34 +305,29 @@ public class PharmacyProcurementController {
  }
  private void allocateInvoiceLandedCosts(long invoiceId,long businessId,long branchId,BigDecimal freight,BigDecimal other){
   List<Map<String,Object>> rows=db.queryForList("""
-   SELECT pl.id,COALESCE(pl.taxable_value,0) AS net_value,
-    COALESCE(SUM(a.allocated_quantity+a.allocated_free_quantity) FILTER (WHERE g.id IS NOT NULL),0) AS accepted_quantity
+   SELECT pl.id,COALESCE(pl.taxable_value,0) AS net_value,a.grn_id,a.grn_line_id,
+    (a.allocated_quantity+a.allocated_free_quantity) AS accepted_quantity,
+    SUM(a.allocated_quantity+a.allocated_free_quantity) OVER(PARTITION BY pl.id) AS line_accepted_quantity
    FROM pharmacy_purchase_lines pl
-   LEFT JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id AND a.purchase_invoice_id=pl.purchase_id
-   LEFT JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED' AND g.business_id=? AND g.branch_id=?
-   WHERE pl.purchase_id=? GROUP BY pl.id,pl.taxable_value ORDER BY pl.id
+   JOIN pharmacy_purchase_invoice_grn_allocations a ON a.purchase_line_id=pl.id AND a.purchase_invoice_id=pl.purchase_id
+   JOIN pharmacy_goods_receipts g ON g.id=a.grn_id AND g.status='POSTED' AND g.business_id=? AND g.branch_id=?
+   WHERE pl.purchase_id=? ORDER BY pl.id,a.grn_line_id
    """,businessId,branchId,invoiceId);
-  if(rows.isEmpty())bad("Landed-cost allocation requires invoice lines");
+  if(rows.isEmpty())bad("Landed-cost allocation requires accepted invoice-to-GRN line allocations");
   BigDecimal totalWeight=BigDecimal.ZERO;boolean byValue=false;
-  for(Map<String,Object> row:rows){BigDecimal accepted=(BigDecimal)row.get("accepted_quantity");if(accepted==null||accepted.signum()<=0)bad("Every invoice line requires accepted paid or free quantity before landed-cost allocation");BigDecimal net=(BigDecimal)row.get("net_value");if(net.signum()>0)byValue=true;totalWeight=totalWeight.add(net.max(BigDecimal.ZERO));}
-  if(!byValue){totalWeight=BigDecimal.ZERO;for(Map<String,Object> row:rows)totalWeight=totalWeight.add((BigDecimal)row.get("accepted_quantity"));}
+  for(Map<String,Object> row:rows){BigDecimal net=(BigDecimal)row.get("net_value");if(net.signum()>0)byValue=true;}
+  for(Map<String,Object> row:rows){BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),lineAccepted=(BigDecimal)row.get("line_accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);BigDecimal weight=byValue?net.multiply(accepted).divide(lineAccepted,8,java.math.RoundingMode.HALF_UP):accepted;row.put("allocation_weight",weight);totalWeight=totalWeight.add(weight);}
   if(totalWeight.signum()<=0)bad("Landed-cost allocation requires a positive allocation weight");
-  int lastWeightedIndex=-1;
+  int lastWeightedIndex=-1;for(int i=0;i<rows.size();i++)if(((BigDecimal)rows.get(i).get("allocation_weight")).signum()>0)lastWeightedIndex=i;
+  BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO,netAllocated=BigDecimal.ZERO;
   for(int i=0;i<rows.size();i++){
-   Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);
-   BigDecimal weight=byValue?net:accepted;
-   if(weight.signum()>0)lastWeightedIndex=i;
-  }
-  if(lastWeightedIndex<0)bad("Landed-cost allocation requires at least one positive-weight invoice line");
-  BigDecimal freightAllocated=BigDecimal.ZERO,otherAllocated=BigDecimal.ZERO;
-  for(int i=0;i<rows.size();i++){
-   Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO);
-   BigDecimal weight=byValue?net:accepted;
+   Map<String,Object> row=rows.get(i);BigDecimal accepted=(BigDecimal)row.get("accepted_quantity"),lineAccepted=(BigDecimal)row.get("line_accepted_quantity"),net=((BigDecimal)row.get("net_value")).max(BigDecimal.ZERO),weight=(BigDecimal)row.get("allocation_weight");
+   BigDecimal lineNet=i==lastWeightedIndex?net.subtract(netAllocated):net.multiply(accepted).divide(lineAccepted,2,java.math.RoundingMode.DOWN);netAllocated=netAllocated.add(lineNet);
    BigDecimal lineFreight=i==lastWeightedIndex?freight.subtract(freightAllocated):freight.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
    BigDecimal lineOther=i==lastWeightedIndex?other.subtract(otherAllocated):other.multiply(weight).divide(totalWeight,2,java.math.RoundingMode.DOWN);
    freightAllocated=freightAllocated.add(lineFreight);otherAllocated=otherAllocated.add(lineOther);
-   BigDecimal total=lineFreight.add(lineOther),effective=net.add(total).divide(accepted,6,java.math.RoundingMode.HALF_UP);
-   db.update("INSERT INTO pharmacy_purchase_line_landed_costs(business_id,branch_id,purchase_invoice_id,purchase_line_id,accepted_quantity,net_merchandise_value,freight_allocated,other_cost_allocated,total_landed_cost,effective_cost_per_unit,allocation_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(purchase_line_id) DO NOTHING",businessId,branchId,invoiceId,row.get("id"),accepted,net,lineFreight,lineOther,total,effective,byValue?"NET_LINE_VALUE":"ACCEPTED_QUANTITY");
+   BigDecimal total=lineFreight.add(lineOther),effective=lineNet.add(total).divide(accepted,6,java.math.RoundingMode.HALF_UP);
+   db.update("INSERT INTO pharmacy_purchase_line_landed_costs(business_id,branch_id,purchase_invoice_id,purchase_line_id,accepted_quantity,net_merchandise_value,freight_allocated,other_cost_allocated,total_landed_cost,effective_cost_per_unit,allocation_basis,grn_id,grn_line_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(purchase_line_id,grn_line_id) DO UPDATE SET accepted_quantity=EXCLUDED.accepted_quantity,net_merchandise_value=EXCLUDED.net_merchandise_value,freight_allocated=EXCLUDED.freight_allocated,other_cost_allocated=EXCLUDED.other_cost_allocated,total_landed_cost=EXCLUDED.total_landed_cost,effective_cost_per_unit=EXCLUDED.effective_cost_per_unit,allocation_basis=EXCLUDED.allocation_basis",businessId,branchId,invoiceId,row.get("id"),accepted,lineNet,lineFreight,lineOther,total,effective,byValue?"NET_LINE_VALUE":"ACCEPTED_QUANTITY",row.get("grn_id"),row.get("grn_line_id"));
   }
  }
  @GetMapping("/analytics/medicine/{medicineId}") public Map<String,Object> medicineProcurementAnalytics(HttpServletRequest req,@PathVariable long medicineId){
@@ -346,7 +341,7 @@ public class PharmacyProcurementController {
    FROM pharmacy_purchase_lines pl
    JOIN pharmacy_purchase_invoices pi ON pi.id=pl.purchase_id
    JOIN pharmacy_suppliers s ON s.id=pi.supplier_id
-   LEFT JOIN pharmacy_purchase_line_landed_costs lc ON lc.purchase_line_id=pl.id
+   LEFT JOIN (SELECT purchase_line_id,SUM(accepted_quantity) AS accepted_quantity,SUM(total_landed_cost) AS total_landed_cost,CASE WHEN SUM(accepted_quantity)>0 THEN SUM(effective_cost_per_unit*accepted_quantity)/SUM(accepted_quantity) ELSE NULL END AS effective_cost_per_unit FROM pharmacy_purchase_line_landed_costs GROUP BY purchase_line_id) lc ON lc.purchase_line_id=pl.id
    LEFT JOIN pharmacy_supplier_schemes ss ON ss.business_id=pi.business_id AND ss.supplier_id=pi.supplier_id AND ss.scheme_code=pl.scheme_code AND (ss.medicine_id IS NULL OR ss.medicine_id=pl.medicine_id)
    WHERE pl.medicine_id=? AND pi.business_id=? AND pi.branch_id=? AND pi.intake_status='POSTED'
    ORDER BY pi.invoice_date,pi.id,pl.id
