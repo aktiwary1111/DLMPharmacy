@@ -1192,7 +1192,9 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   await endSchemeRow.getByRole("button",{name:"End"}).click();
   await page.getByRole("heading",{name:"End Supplier Scheme"}).waitFor({timeout:10000});
   await page.locator('#procForm [name="reason"]').fill("Promotion ended by supplier");
+  const schemeEndResponse=page.waitForResponse(response=>response.url().includes("/api/v1/pharmacy/procurement/schemes/"+allMedicineSaved.rows[0].id+"/end")&&response.request().method()==="POST");
   await page.getByRole("button",{name:"Confirm"}).click();
+  const schemeEndResult=await schemeEndResponse;assert.equal(schemeEndResult.status(),200,"B6 real-screen scheme end returns HTTP 200");
   const endedScheme=await pool.query("SELECT active FROM pharmacy_supplier_schemes WHERE business_id=$1 AND scheme_code=$2",[sd.businessId,allMedicineSchemeCode]);
   check(endedScheme.rows[0].active===false,"B6 real screen ends a scheme with a reason and persists inactive status");
 
