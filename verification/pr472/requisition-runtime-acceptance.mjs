@@ -678,6 +678,23 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const b12InvoiceAfterEndText=await b12InvoiceAfterEnd.text();assert.equal(b12InvoiceAfterEnd.status(),200,"B12 linked invoice still applies PO five-percent terms after scheme master is ended: "+b12InvoiceAfterEndText.slice(0,250));
  const b12SnapshotRows=await pool.query("SELECT pl.discount_pct,pl.scheme_promotion_source_snapshot FROM pharmacy_purchase_lines pl WHERE pl.purchase_id IN ($1,$2) ORDER BY pl.purchase_id",[Number(JSON.parse(b12InvoiceAfterEditText).id),Number(JSON.parse(b12InvoiceAfterEndText).id)]);
  check(b12SnapshotRows.rowCount===2&&b12SnapshotRows.rows.every(x=>Number(x.discount_pct)===5&&x.scheme_promotion_source_snapshot==="MANUFACTURER"),"B12 linked invoices retain PO five-percent terms and manufacturer source after scheme edit and end");
+
+ const b14Invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"B14-MANUAL-AND-SCHEME-"+Date.now(),invoiceDate:"2026-12-30",supplierDeclaredGrandTotal:100,lines:[{medicineId:estimateMedicineId,quantity:1,purchaseRate:100,mrp:150,discountPct:0,discountAmount:5,schemeCode:"AMENDED-SCHEME",schemeAmount:0,gstRate:5}]});
+ const b14Text=await b14Invoice.text();check(b14Invoice.status()===400&&b14Text.includes("Manual Discount Amount cannot be combined"),"B14_invoice_rejects_manual_discount_amount_with_supplier_scheme");
+
+ const b15SupplierRow=await pool.query("SELECT supplier_name FROM pharmacy_suppliers WHERE id=$1",[supplierId]);
+ const b15MedicineRow=await pool.query("SELECT medicine_name FROM pharmacy_medicines WHERE id=$1",[estimateMedicineId]);
+ await page.getByRole("button",{name:"Schemes",exact:true}).click();
+ await page.getByRole("heading",{name:"Bulk Purchase & Schemes"}).waitFor({timeout:10000});
+ const b15SchemeScreen=await page.locator("#procContent").innerText();
+ check(b15SupplierRow.rowCount===1&&b15SchemeScreen.includes(b15SupplierRow.rows[0].supplier_name)&&!b15SchemeScreen.includes(String(supplierId)),"B15_real_scheme_screen_displays_supplier_name_not_supplier_id");
+ await page.getByRole("button",{name:"Invoices",exact:true}).click();
+ await page.getByRole("heading",{name:"Supplier Invoices"}).waitFor({timeout:10000});
+ const b15InvoiceRow=page.locator("#procContent tr").filter({hasText:invoiceNumber});
+ await b15InvoiceRow.getByRole("button",{name:"Cost Detail"}).click();
+ await page.getByRole("heading",{name:"Invoice Landed Cost Allocation"}).waitFor({timeout:10000});
+ const b15LandedCostScreen=await page.locator("#procContent").innerText();
+ check(b15MedicineRow.rowCount===1&&b15LandedCostScreen.includes(b15MedicineRow.rows[0].medicine_name)&&!b15LandedCostScreen.includes(String(estimateMedicineId)),"B15_real_landed_cost_screen_displays_medicine_name_not_medicine_id");
  const poNumber="PO-PR472-REJECT-"+Date.now();
  const poBody={orderNumber:poNumber,requisitionId:id,supplierId,orderDate:"2027-01-05",expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId:estimateMedicineId,quantity:9,ptr:12.5,pts:10.5,batchNumber:"BATCH-REQ-1",freeQuantity:0,discountPct:0,schemeCode:"BUY10",schemeAmount:2,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,pts:7,batchNumber:"BATCH-REQ-2",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:5}]};
  const poCreate=await post("/api/v1/pharmacy/procurement/orders",poBody),poText=await poCreate.text();assert.equal(poCreate.status(),200,"multi-line PO created from approved requisition: "+poText.slice(0,300));const po=JSON.parse(poText);
