@@ -132,6 +132,7 @@ jobs:
         run: |
           node --check backend/src/main/resources/static/Procurement/Procurement.js
           node --check frontend/Procurement/Procurement.js
+          node --check verification/pr472/requisition-runtime-acceptance.mjs
           cmp -s frontend/Procurement/Procurement.js backend/src/main/resources/static/Procurement/Procurement.js || { echo "Frontend and backend-served Procurement.js are out of sync"; exit 1; }
           node --check frontend/ProcurementRegister/ProcurementRegister.js
           node --check backend/src/main/resources/static/ProcurementRegister/ProcurementRegister.js
