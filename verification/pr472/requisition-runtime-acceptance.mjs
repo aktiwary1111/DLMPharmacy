@@ -659,7 +659,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const manualInvoice2Text=await manualInvoice2.text();assert.equal(manualInvoice2.status(),200,"B11 second partial invoice receives the remaining PO manual discount: "+manualInvoice2Text.slice(0,250));
  const manualInvoice2Id=Number(JSON.parse(manualInvoice2Text).id);
  const manualInvoiceDiscounts=await pool.query("SELECT purchase_id,discount_amount,line_total FROM pharmacy_purchase_lines WHERE purchase_id IN ($1,$2) ORDER BY purchase_id",[manualInvoice1Id,manualInvoice2Id]);
- check(manualInvoiceDiscounts.rowCount===2&&manualInvoiceDiscounts.rows.every(x=>Number(x.discount_amount)===25&&Number(x.line_total)===498.75)&&manualInvoiceDiscounts.reduce((sum,x)=>sum+Number(x.discount_amount),0)===50,"B11 splits Rs 50 PO discount into Rs 25 on each five-unit partial invoice");
+ console.log("B11 partial invoice persisted rows: "+JSON.stringify(manualInvoiceDiscounts.rows));check(manualInvoiceDiscounts.rowCount===2&&manualInvoiceDiscounts.rows.every(x=>Number(x.discount_amount)===25&&Number(x.line_total)===498.75)&&manualInvoiceDiscounts.rows.reduce((sum,x)=>sum+Number(x.discount_amount),0)===50,"T4_po_manual_fixed_discount_amount_and_partial_invoice_split");
 
  const b12SchemeCode="B12-PERCENT-"+Date.now();
  const b12SchemeResponse=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:b12SchemeCode,schemeName:"PO snapshot percent scheme",schemeType:"PERCENT_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:5,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
