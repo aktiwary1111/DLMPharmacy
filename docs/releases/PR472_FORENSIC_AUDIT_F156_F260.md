@@ -1405,3 +1405,31 @@ The latest PR472 Procurement Preview Runtime Acceptance run **53209215841** comp
 Other workflows on this head also completed successfully: PR471 runtime run 53209215921; PR471 runtime run 53209220845; PR460 PostgreSQL/Browser/SMTP/HTTPS run 53209220895; Windows package run 53209220817; PR468 run 53209220788; PR471 business/branch run 53209220794; PR464 startup run 53209220856; PR459/PR460 backend safety run 53209220862.
 
 F-209 remains the one confirmed feature-level open item: the photographed GSTIN OCR is malformed and is deliberately held for manual correction. F-214 and F-215 now have all-20 photographed-source acceptance evidence. Field-calibrated confidence and broad multi-supplier photo robustness remain evidence limitations, not extra feature IDs.
+
+
+
+## Invoice total reconciliation correction — 2027-01-02 — supersedes the ₹0.43 note
+
+The earlier browser-preview note recorded a calculated line total of ₹13,719.57 and a ₹0.43 difference to the photographed supplier-declared grand total of ₹13,720.00. That figure is superseded by the current 20-line invoice calculation and persisted-database acceptance in `verification/pr472/requisition-runtime-acceptance.mjs`.
+
+The current acceptance uses all 20 photographed invoice quantity/rate pairs and asserts the following persisted values:
+
+| Component | Verified amount |
+|---|---:|
+| Merchandise subtotal | ₹13,719.30 |
+| Line-level discount total (4.76%, currency-rounded per line) | ₹653.03 |
+| CGST total | ₹326.67 |
+| SGST total | ₹326.67 |
+| Total GST | ₹653.34 |
+| Calculated payable before supplier round-off | ₹13,719.61 |
+| Supplier-declared photographed grand total | ₹13,720.00 |
+| Required round-off adjustment | **+₹0.39** |
+| Reconciled invoice grand total | **₹13,720.00** |
+
+Arithmetic: ₹13,719.30 − ₹653.03 + ₹653.34 = ₹13,719.61; ₹13,719.61 + ₹0.39 = ₹13,720.00.
+
+The runtime acceptance asserts the persisted subtotal, discount, tax, line amount, CGST, SGST, `round_off_amount=0.39`, `grand_total=13720.00`, and `supplier_declared_grand_total=13720.00`. The backend persists the difference as the invoice round-off field and the posting path reconciles line amounts plus landed costs and round-off against the declared total.
+
+**Disposition:** the previously reported ₹0.43 figure is stale and must not be carried forward as the current variance. The current evidence-backed residual is ₹0.39, represented as the supplier invoice round-off adjustment. This correction does not claim that the supplier printed a separate “round off” line; it records the arithmetic adjustment required to reconcile the photographed declared grand total. The PR472 runtime workflow must pass on the updated branch head before this correction is treated as CI-verified.
+
+PR #19 remains open and unmerged. No production database operation or destructive reset was performed.
