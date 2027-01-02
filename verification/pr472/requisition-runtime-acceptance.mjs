@@ -545,7 +545,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
    const code="PR472-ALL-TYPES-"+spec.type+"-"+Date.now();
    const created=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:code,schemeName:"All scheme types "+spec.type,schemeType:spec.type,buyQuantity:spec.buy,freeQuantity:spec.free,discountValue:spec.value,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
    assert.equal(created.status(),200,"T1 "+spec.type+" scheme master created");
-   const poResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-T1-PO-"+spec.type+"-"+Date.now(),lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
+   const poResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"T1-"+spec.type.slice(0,3)+"-"+Date.now(),lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
    const poText=await poResponse.text();assert.equal(poResponse.status(),200,"T1 "+spec.type+" applies to PO: "+poText.slice(0,200));
    const poData=JSON.parse(poText);check(Number(poData.lines[0].free_quantity)===spec.expectedFree,"T1 "+spec.type+" PO free quantity matches its entitlement");
    const invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-T1-INV-"+spec.type+"-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:spec.expected,lines:[{medicineId,quantity:10,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
