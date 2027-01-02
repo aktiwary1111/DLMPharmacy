@@ -645,7 +645,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const ap=await post("/api/v1/pharmacy/procurement/requisitions/"+id+"/approve",{decision:"APPROVE"});assert.equal(ap.status(),200,"approval succeeds");check((await ap.json()).status==="APPROVED","F-165 approval recorded");
  const buy10Scheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:"BUY10",schemeName:"PO fixed discount acceptance fixture",schemeType:"FIXED_DISCOUNT",discountValue:2,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
  assert.equal(buy10Scheme.status(),200,"BUY10 scheme is registered before the PO references it");
- const amendedScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:"AMENDED-SCHEME",schemeName:"Invoice scheme profitability fixture",schemeType:"FIXED_DISCOUNT",discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
+ const registeredAmendedScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:"AMENDED-SCHEME",schemeName:"Invoice scheme profitability fixture",schemeType:"FIXED_DISCOUNT",discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
  assert.equal(amendedScheme.status(),200,"AMENDED-SCHEME is registered before PO amendment and invoice use");
  const poNumber="PO-PR472-REJECT-"+Date.now();
  const poBody={orderNumber:poNumber,requisitionId:id,supplierId,orderDate:"2027-01-05",expectedDeliveryDate:"2027-01-25",termsConditions:"F167-F186 rejection/reissue acceptance",lines:[{medicineId:estimateMedicineId,quantity:9,ptr:12.5,pts:10.5,batchNumber:"BATCH-REQ-1",freeQuantity:0,discountPct:0,schemeCode:"BUY10",schemeAmount:2,gstRate:5},{medicineId:medicine2,quantity:5,ptr:8,pts:7,batchNumber:"BATCH-REQ-2",freeQuantity:0,discountPct:0,schemeCode:"",schemeAmount:0,gstRate:5}]};
@@ -665,7 +665,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
  const reissue=await post("/api/v1/pharmacy/procurement/orders",{...poBody,orderNumber:"PO-PR472-REISSUE-"+Date.now()});const reissueText=await reissue.text();assert.equal(reissue.status(),200,"rejected PO quantities are released back to approved requisition: "+reissueText.slice(0,300));check(JSON.parse(reissueText).lines.length===2,"F-177-F186 replacement PO can re-use all rejected requisition quantities");
   const reissuedPo=JSON.parse(reissueText);
   const amendedScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId:estimateMedicineId,schemeCode:"AMENDED-SCHEME",schemeName:"Amended PO fixed discount snapshot",schemeType:"FIXED_DISCOUNT",buyQuantity:0,freeQuantity:0,discountValue:3,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"MANUFACTURER"});
-  assert.equal(amendedScheme.status(),200,"B12 registered PO scheme fixture preserves manufacturer source before order amendment");
+  assert.equal(registeredAmendedScheme.status(),200,"B12 registered PO scheme fixture preserves manufacturer source before order amendment");
   const amendedPo=await put("/api/v1/pharmacy/procurement/orders/"+reissuedPo.id,{
    expectedDeliveryDate:"2027-02-02",
    termsConditions:"Amended delivery and commercial terms",
