@@ -1289,7 +1289,7 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const b15SchemeRow=page.locator("#procContent tr").filter({hasText:allMedicineSchemeCode});
   const b15SupplierCell=(await b15SchemeRow.locator("td").nth(3).innerText()).trim();
   check(b15SupplierRow.rowCount===1&&await b15SchemeRow.count()===1&&b15SupplierCell===b15SupplierRow.rows[0].supplier_name&&b15SupplierCell!==String(supplierId),"B15_real_scheme_screen_displays_supplier_name_not_supplier_id");
-  await page.getByRole("button",{name:"Invoices",exact:true}).click();
+  await page.getByRole("button",{name:"Supplier Invoices",exact:true}).click();
   await page.getByRole("heading",{name:"Supplier Invoices"}).waitFor({timeout:10000});
   const b15InvoiceRow=page.locator("#procContent tr").filter({hasText:invoiceNumber});
   await b15InvoiceRow.getByRole("button",{name:"Cost Detail"}).click();
