@@ -507,6 +507,39 @@ const foreignReqHistory=await page.request.get(base+"/api/v1/pharmacy/procuremen
   const fixedPo=await fixedPoResponse.json();
   check(fixedPo.lines.length===1&&+fixedPo.lines[0].ordered_quantity===10&&+fixedPo.lines[0].scheme_amount===2,"F-233 fixed discount of ₹2 is applied once to the 10-unit purchase line, not multiplied by quantity");
   assert.equal((await post("/api/v1/pharmacy/procurement/orders/"+fixedPo.id+"/cancel",{reason:"Fixed discount acceptance fixture cleanup"})).status(),200,"fixed scheme acceptance fixture order is cancelled");
+  const zeroPercentScheme=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-ZERO-PCT-"+Date.now(),schemeName:"Invalid zero percentage",schemeType:"PERCENT_DISCOUNT",discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+  check(zeroPercentScheme.status()===400,"T1 zero-percent percentage scheme is rejected at creation rather than failing only at application");
+  const schemeTypes=[
+   {type:"PERCENT_DISCOUNT",value:4.76,buy:0,free:0,expected:95.24,expectedFree:0},
+   {type:"FIXED_DISCOUNT",value:2,buy:0,free:0,expected:98,expectedFree:0},
+   {type:"BUY_X_GET_Y",value:0,buy:5,free:1,expected:100,expectedFree:2},
+   {type:"FREE_QUANTITY",value:0,buy:5,free:1,expected:100,expectedFree:2},
+   {type:"BONUS_STOCK",value:0,buy:5,free:1,expected:100,expectedFree:2}
+  ];
+  for(const spec of schemeTypes){
+   const code="PR472-ALL-TYPES-"+spec.type+"-"+Date.now();
+   const created=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:code,schemeName:"All scheme types "+spec.type,schemeType:spec.type,buyQuantity:spec.buy,freeQuantity:spec.free,discountValue:spec.value,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+   assert.equal(created.status(),200,"T1 "+spec.type+" scheme master created");
+   const poResponse=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-T1-PO-"+spec.type+"-"+Date.now(),lines:[{medicineId,quantity:10,ptr:10,freeQuantity:0,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
+   const poText=await poResponse.text();assert.equal(poResponse.status(),200,"T1 "+spec.type+" applies to PO: "+poText.slice(0,200));
+   const poData=JSON.parse(poText);check(Number(poData.lines[0].free_quantity)===spec.expectedFree,"T1 "+spec.type+" PO free quantity matches its entitlement");
+   const invoice=await post("/api/v1/pharmacy/procurement/invoices",{supplierId,supplierInvoiceNumber:"PR472-T1-INV-"+spec.type+"-"+Date.now(),invoiceDate:"2026-12-31",supplierDeclaredGrandTotal:spec.expected,lines:[{medicineId,quantity:10,freeQuantity:0,purchaseRate:10,mrp:15,discountPct:0,schemeAmount:0,schemeCode:code,gstRate:0}]});
+   const invoiceText=await invoice.text();assert.equal(invoice.status(),200,"T1 "+spec.type+" applies to invoice: "+invoiceText.slice(0,200));
+   const invoiceData=JSON.parse(invoiceText);check(Number(invoiceData.lines[0].free_quantity)===spec.expectedFree,"T1 "+spec.type+" invoice free quantity matches its entitlement");
+   await post("/api/v1/pharmacy/procurement/orders/"+poData.id+"/cancel",{reason:"T1 scheme type fixture cleanup"});
+  }
+  const wrongSupplierScheme=await post("/api/v1/pharmacy/procurement/orders",{supplierId:supplierId+999999,orderNumber:"PR472-WRONG-SUP-"+Date.now(),lines:[{medicineId,quantity:1,ptr:10,schemeCode:percentSchemeCode,discountPct:0,schemeAmount:0,gstRate:0}]});
+  check(wrongSupplierScheme.status()>=400,"T1 scheme use with a supplier other than the scheme owner is rejected");
+  const underThreshold=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-BUY10-UNDER-"+Date.now(),lines:[{medicineId,quantity:9,ptr:10,schemeCode:quantitySchemeCode,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+  check(underThreshold.status()===400,"T2 Buy-X-Get-Y rejects a PO quantity below the qualifying threshold");
+  const buy10Get1=await post("/api/v1/pharmacy/procurement/schemes",{supplierId,medicineId,schemeCode:"PR472-BUY10GET1-"+Date.now(),schemeName:"Buy ten get one",schemeType:"BUY_X_GET_Y",buyQuantity:10,freeQuantity:1,discountValue:0,validFrom:"2026-01-01",validTo:"2027-12-31",promotionSource:"DISTRIBUTOR"});
+  assert.equal(buy10Get1.status(),200);const buy10Code=(await buy10Get1.json()).scheme_code;
+  for(const [paid,free] of [[10,1],[25,2],[100,10]]){
+   const response=await post("/api/v1/pharmacy/procurement/orders",{supplierId,orderNumber:"PR472-BUY10-"+paid+"-"+Date.now(),lines:[{medicineId,quantity:paid,ptr:10,schemeCode:buy10Code,freeQuantity:0,discountPct:0,schemeAmount:0,gstRate:0}]});
+   const data=await response.json();assert.equal(response.status(),200,"T2 Buy 10 Get 1 accepts "+paid);check(Number(data.lines[0].free_quantity)===free,"T2 Buy 10 Get 1 maps "+paid+" paid units to "+free+" free units");
+   await post("/api/v1/pharmacy/procurement/orders/"+data.id+"/cancel",{reason:"T2 threshold fixture cleanup"});
+  }
+
 
 
 
